@@ -6,6 +6,7 @@ import { AuditModule } from './audit/audit.module.js';
 import { AuthModule } from './auth/auth.module.js';
 import { HttpExceptionFilter } from './common/http-exception.filter.js';
 import { RequestLoggerMiddleware } from './common/request-logger.middleware.js';
+import { SecurityHeadersMiddleware } from './common/security-headers.middleware.js';
 import { validateEnv } from './config/env.validation.js';
 import { BranchesModule } from './branches/branches.module.js';
 import { ExamsModule } from './exams/exams.module.js';
@@ -51,6 +52,8 @@ import { UsersModule } from './users/users.module.js';
 })
 export class AppModule implements NestModule {
   configure(consumer: MiddlewareConsumer): void {
-    consumer.apply(RequestLoggerMiddleware).forRoutes('{*splat}');
+    consumer
+      .apply(SecurityHeadersMiddleware, RequestLoggerMiddleware)
+      .forRoutes('{*splat}');
   }
 }

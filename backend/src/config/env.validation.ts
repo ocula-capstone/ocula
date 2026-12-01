@@ -55,6 +55,11 @@ export class EnvironmentVariables {
   @IsString()
   MAIL_FROM?: string;
 
+  /** "false" hides /api/docs (set it on production). Default: shown. */
+  @IsOptional()
+  @IsString()
+  SWAGGER_ENABLED?: string;
+
   /**
    * Vercel Cron sends it as "Authorization: Bearer <CRON_SECRET>" to /api/cron/*.
    * While unset, the cron routes answer 503 (the admin can still run the job by hand).

@@ -105,10 +105,11 @@ End with a short summary Renz can paste to his planning chat:
 
 ## Status (update when a module merges)
 
-- **Done:** CI, staging, schema (21 tables), errors and logging, auth, admin users and branches, admin extras (settings, booking toggle, audit log), accounts v2 (phone login, rate limits), patients, schedules, free slots, appointments, branch guard, eye exams (draft → final) and prescriptions, file uploads (exam photos, Supabase Storage signed URLs).
-- **Next, in order (target Thu Dec 10, 2026):**
-  1. Products, per-branch inventory and stock movements
-  2. Orders, partial payments and job orders (glasses released only when fully paid)
-  3. Notifications, recalls and daily cron
-  4. EOD reports, dashboard numbers, OCR with Gemini (drafts only), frame recommendation
-  5. Security pass and API summary
+- **Done (through Dec 1, 2026):** CI, staging, schema, errors and logging, auth (+ sign-up rate limit), admin users/branches/settings/audit, phone login, patients (+ list stats lastVisit/visitCount/balance), schedules, slots, appointments (in_exam/exam_done visit flow, 2-visit online cap, multi-status filter), branch guard, eye exams and prescriptions (staff + optometrists, prescribing doctor), exam photo uploads, products and inventory, orders/payments/job orders, notifications, nightly no-show cron, security headers, staging demo data (`npm run db:seed:demo -- --confirm-staging`).
+- **API overview for the frontend:** `docs/api/backend-api.md` (keep it in step with new endpoints).
+- **Next (additional features, in order):**
+  1. CRM: recalls + reminders (recall list, daily cron, fill `nextRecall`, patient filters `overdue_recall`/`due_today`, sort `next_recall`) and a patient history view
+  2. OCR with Gemini (reads the exam photo into draft readings; optometrist verifies)
+  3. Frame recommendation
+  4. EOD report (staff must not see revenue)
+- **Later:** production Supabase + backend (separate project, backups), product photos, Google sign-in, SMS.
