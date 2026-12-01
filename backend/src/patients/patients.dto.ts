@@ -198,4 +198,36 @@ export class ListPatientsQueryDto extends PageQueryDto {
   @IsString()
   @MaxLength(120)
   companyName?: string;
+
+  @ApiPropertyOptional({
+    type: String,
+    enum: ['today', '7d', '30d'],
+    description:
+      'Last visit (checked in) today, in the last 7 days or in the last 30 days.',
+  })
+  @IsOptional()
+  @IsIn(['today', '7d', '30d'], { message: 'Use today, 7d or 30d.' })
+  lastVisit?: 'today' | '7d' | '30d';
+
+  @ApiPropertyOptional({
+    type: String,
+    enum: ['has_balance'],
+    description:
+      'has_balance: money still owed on confirmed orders. (overdue_recall and due_today come with recalls.)',
+  })
+  @IsOptional()
+  @IsIn(['has_balance'], { message: 'Use has_balance.' })
+  status?: 'has_balance';
+
+  @ApiPropertyOptional({
+    type: String,
+    enum: ['name', 'recent', 'balance'],
+    description:
+      'name (A–Z, default), recent (last visit first) or balance (highest first).',
+  })
+  @IsOptional()
+  @IsIn(['name', 'recent', 'balance'], {
+    message: 'Use name, recent or balance.',
+  })
+  sort?: 'name' | 'recent' | 'balance';
 }
