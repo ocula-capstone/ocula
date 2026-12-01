@@ -11,6 +11,7 @@ const branchSelect = {
   address: true,
   phone: true,
   onlineBookingEnabled: true,
+  closingTime: true,
 } as const;
 
 @Injectable()

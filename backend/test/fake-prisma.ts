@@ -46,6 +46,7 @@ export interface BranchRow {
   address: string | null;
   phone: string | null;
   onlineBookingEnabled: boolean;
+  closingTime: string;
 }
 
 export interface AuditRow {
@@ -442,6 +443,12 @@ export function createFakePrisma() {
     };
   };
 
+  const notifications: (Row & {
+    userId: string;
+    readAt: Date | null;
+    createdAt: Date;
+  })[] = [];
+
   type NestedBranches = {
     deleteMany?: object;
     create?: { branchId: string }[];
@@ -475,6 +482,7 @@ export function createFakePrisma() {
         address: null,
         phone: null,
         onlineBookingEnabled: true,
+        closingTime: '17:00',
         ...row,
       };
       branches.push(branch);
@@ -1294,6 +1302,54 @@ export function createFakePrisma() {
         const rows = jobOrders.filter((j) => plain(j, where));
         for (const j of rows)
           assignDefined(j, { ...data, updatedAt: new Date() });
+        return { count: rows.length };
+      },
+    },
+
+    notifications,
+    notification: {
+      create: async ({ data }: { data: Record<string, unknown> }) => {
+        const row = {
+          id: randomUUID(),
+          data: null,
+          readAt: null,
+          // Strictly increasing so "newest first" is stable in tests.
+          createdAt: new Date(Date.now() + notifications.length),
+          ...data,
+        } as unknown as (typeof notifications)[number];
+        notifications.push(row);
+        return { ...row };
+      },
+      findMany: async ({
+        where,
+        skip = 0,
+        take,
+      }: {
+        where?: Where;
+        skip?: number;
+        take?: number;
+      }) =>
+        newestFirst(
+          notifications.filter((n) => plain(n, where)),
+          'createdAt',
+        )
+          .slice(skip, take === undefined ? undefined : skip + take)
+          .map((n) => ({ ...n })),
+      count: async ({ where }: { where?: Where } = {}) =>
+        notifications.filter((n) => plain(n, where)).length,
+      findUnique: async ({ where }: { where: Where }) => {
+        const n = notifications.find((x) => plain(x, where));
+        return n ? { ...n } : null;
+      },
+      updateMany: async ({
+        where,
+        data,
+      }: {
+        where: Where;
+        data: Record<string, unknown>;
+      }) => {
+        const rows = notifications.filter((n) => plain(n, where));
+        for (const n of rows) Object.assign(n, data);
         return { count: rows.length };
       },
     },

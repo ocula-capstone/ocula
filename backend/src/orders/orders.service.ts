@@ -20,6 +20,7 @@ import {
 } from '../inventory/inventory.service.js';
 import { patientCode } from '../patients/patients.service.js';
 import { fieldError } from '../prescriptions/prescriptions.service.js';
+import { NotificationsService } from '../notifications/notifications.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { isStocked } from '../products/products.service.js';
 import { SettingsService } from '../settings/settings.service.js';
@@ -298,6 +299,7 @@ export class OrdersService {
     private readonly branches: BranchAccessService,
     private readonly settings: SettingsService,
     private readonly audit: AuditService,
+    private readonly notifications: NotificationsService,
   ) {}
 
   // ── Orders ────────────────────────────────────────────────
@@ -824,6 +826,7 @@ export class OrdersService {
       entityId: id,
       data: { from: job.status, to: dto.status },
     });
+    if (dto.status === 'ready') await this.notifyReady(order);
     return this.getJob(id, user);
   }
 
@@ -1058,6 +1061,25 @@ export class OrdersService {
     await this.prisma.order.updateMany({
       where: { id: orderId, status: 'confirmed' },
       data: { status: 'completed' },
+    });
+  }
+
+  /** "Your glasses are ready", to the patient's login if they have one. */
+  private async notifyReady(order: OrderRow) {
+    const patient = (await this.prisma.patient.findUnique({
+      where: { id: order.patient.id },
+      select: { userId: true },
+    })) as { userId: string | null } | null;
+    const balance = cents(order.total) - paidCents(order);
+    await this.notifications.notify(patient?.userId, {
+      type: 'job_order_ready',
+      title: 'Your glasses are ready',
+      body:
+        `Your glasses (${jobCode(order.jobOrder!.jobNo)}) are ready for pickup at ${order.branch.name}.` +
+        (balance > 0
+          ? ` Please settle the balance of ₱${pesos(balance).toFixed(2)} on pickup.`
+          : ''),
+      data: { orderId: order.id, jobOrderId: order.jobOrder!.id },
     });
   }
 

@@ -55,6 +55,14 @@ export class EnvironmentVariables {
   @IsString()
   MAIL_FROM?: string;
 
+  /**
+   * Vercel Cron sends it as "Authorization: Bearer <CRON_SECRET>" to /api/cron/*.
+   * While unset, the cron routes answer 503 (the admin can still run the job by hand).
+   */
+  @IsOptional()
+  @IsString()
+  CRON_SECRET?: string;
+
   /** e.g. https://abcd.supabase.co. Storage features answer 503 while this or the key is unset. */
   @IsOptional()
   @IsString()
