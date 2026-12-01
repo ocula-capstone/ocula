@@ -111,7 +111,7 @@ describe('Products and inventory (e2e)', () => {
       expect(db.products[0].frameColor).toBeNull();
     });
 
-    it('only the admin changes products; cost is hidden from others', async () => {
+    it('admin and optometrists change products; staff and patients cannot; cost hidden from staff', async () => {
       const { body } = await frame().expect(201);
       await http().post('/api/products').set(staff).send({}).expect(403);
       await http()
@@ -121,16 +121,35 @@ describe('Products and inventory (e2e)', () => {
         .expect(403);
       await http().get('/api/products').set(patient).expect(403);
 
+      const byDoctor = await http()
+        .post('/api/products')
+        .set(doctor)
+        .send({
+          sku: 'CL-1',
+          name: 'Daily contacts',
+          category: 'contact_lens',
+          price: 1200,
+          cost: 700,
+        })
+        .expect(201);
+      expect(byDoctor.body.cost).toBe(700);
+      await http()
+        .patch(`/api/products/${body.id}`)
+        .set(doctor)
+        .send({ price: 3600 })
+        .expect(200);
+
       const asStaff = await http()
         .get(`/api/products/${body.id}`)
         .set(staff)
         .expect(200);
       expect(asStaff.body).not.toHaveProperty('cost');
+      expect(asStaff.body.price).toBe(3600);
       const asDoctor = await http()
-        .get('/api/products')
+        .get(`/api/products/${body.id}`)
         .set(doctor)
         .expect(200);
-      expect(asDoctor.body.items[0]).not.toHaveProperty('cost');
+      expect(asDoctor.body.cost).toBe(1800);
     });
 
     it('admin edits price and retires a product; search and filters work', async () => {
@@ -440,12 +459,30 @@ describe('Products and inventory (e2e)', () => {
       expect(missing.body.error.code).toBe('not_found');
     });
 
-    it('roles: optometrists read stock only; patients get nothing', async () => {
+    it('roles: optometrists manage stock at their branch too; patients get nothing', async () => {
       await receive(frameId, 1).expect(200);
       await http().get('/api/inventory').set(doctor).expect(200);
-      await receive(frameId, 1, doctor).expect(403);
-      await http().get('/api/inventory/movements').set(doctor).expect(403);
+      await receive(frameId, 1, doctor).expect(200);
+      await http()
+        .post('/api/inventory/adjust')
+        .set(doctor)
+        .send({
+          branchId: PASAY,
+          productId: frameId,
+          quantityChange: -1,
+          reason: 'Demo unit',
+        })
+        .expect(200);
+      await http()
+        .put('/api/inventory/reorder-level')
+        .set(doctor)
+        .send({ branchId: PASAY, productId: frameId, reorderLevel: 2 })
+        .expect(200);
+      await http().get('/api/inventory/movements').set(doctor).expect(200);
+      const other = await receive(frameId, 1, doctor, TAGUIG).expect(403);
+      expect(other.body.error.code).toBe('branch_forbidden');
       await http().get('/api/inventory').set(patient).expect(403);
+      await http().get('/api/inventory/movements').set(patient).expect(403);
     });
 
     it('low-stock list and reorder levels', async () => {

@@ -6,10 +6,13 @@ import { AuditModule } from './audit/audit.module.js';
 import { AuthModule } from './auth/auth.module.js';
 import { HttpExceptionFilter } from './common/http-exception.filter.js';
 import { RequestLoggerMiddleware } from './common/request-logger.middleware.js';
+import { SecurityHeadersMiddleware } from './common/security-headers.middleware.js';
 import { validateEnv } from './config/env.validation.js';
 import { BranchesModule } from './branches/branches.module.js';
 import { ExamsModule } from './exams/exams.module.js';
 import { InventoryModule } from './inventory/inventory.module.js';
+import { NotificationsModule } from './notifications/notifications.module.js';
+import { OrdersModule } from './orders/orders.module.js';
 import { PrescriptionsModule } from './prescriptions/prescriptions.module.js';
 import { HealthController } from './health/health.controller.js';
 import { MailModule } from './mail/mail.module.js';
@@ -41,12 +44,16 @@ import { UsersModule } from './users/users.module.js';
     ExamsModule,
     ProductsModule,
     InventoryModule,
+    OrdersModule,
+    NotificationsModule,
   ],
   controllers: [HealthController],
   providers: [{ provide: APP_FILTER, useClass: HttpExceptionFilter }],
 })
 export class AppModule implements NestModule {
   configure(consumer: MiddlewareConsumer): void {
-    consumer.apply(RequestLoggerMiddleware).forRoutes('{*splat}');
+    consumer
+      .apply(SecurityHeadersMiddleware, RequestLoggerMiddleware)
+      .forRoutes('{*splat}');
   }
 }

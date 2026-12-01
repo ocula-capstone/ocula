@@ -157,6 +157,26 @@ describe('Auth (e2e)', () => {
     expect(again.body.error.code).toBe('email_taken');
   });
 
+  it('limits sign-ups to 10 per hour per network address', async () => {
+    const signUp = (n: number, ip?: string) => {
+      const req = request(app.getHttpServer())
+        .post('/api/auth/register')
+        .send({
+          fullName: `Patient ${n}`,
+          phone: `0917555${String(n).padStart(4, '0')}`,
+          password: 'patient-pass-1',
+          birthDate: '1990-01-01',
+        });
+      return ip ? req.set('X-Real-IP', ip) : req;
+    };
+    for (let n = 1; n <= 10; n++) await signUp(n).expect(201);
+    const blocked = await signUp(11).expect(429);
+    expect(blocked.body.error.code).toBe('too_many_attempts');
+    expect(blocked.headers['retry-after']).toBeDefined();
+    // Another network (Vercel's x-real-ip) has its own count.
+    await signUp(12, '203.0.113.7').expect(201);
+  });
+
   it('register ignores a role sent by the client', async () => {
     const res = await request(app.getHttpServer())
       .post('/api/auth/register')

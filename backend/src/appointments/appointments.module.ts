@@ -4,9 +4,14 @@ import {
   MyAppointmentsController,
 } from './appointments.controller.js';
 import { AppointmentsService } from './appointments.service.js';
+import { CronController } from './cron.controller.js';
 
 @Module({
-  controllers: [MyAppointmentsController, AppointmentsController],
+  controllers: [
+    MyAppointmentsController,
+    AppointmentsController,
+    CronController,
+  ],
   providers: [AppointmentsService],
 })
 export class AppointmentsModule {}

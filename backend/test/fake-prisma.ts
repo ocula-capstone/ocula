@@ -46,6 +46,7 @@ export interface BranchRow {
   address: string | null;
   phone: string | null;
   onlineBookingEnabled: boolean;
+  closingTime: string;
 }
 
 export interface AuditRow {
@@ -311,6 +312,9 @@ export function createFakePrisma() {
     ...r,
     patient: patientRef(r.patientId),
     issuedBy: userRef(r.issuedById),
+    prescribedBy: userRef(
+      (r as { prescribedById?: string | null }).prescribedById ?? null,
+    ),
   });
 
   const withExamRelations = (e: (typeof eyeExams)[number]) => {
@@ -321,6 +325,12 @@ export function createFakePrisma() {
       branch: { id: b.id, code: b.code, name: b.name },
       optometrist: userRef(e.optometristId),
       verifiedBy: userRef(e.verifiedById),
+      createdBy: userRef(
+        (e as { createdById?: string | null }).createdById ?? null,
+      ),
+      updatedBy: userRef(
+        (e as { updatedById?: string | null }).updatedById ?? null,
+      ),
       prescriptions: newestFirst(
         prescriptions.filter((r) => r.examId === e.id),
         'issuedAt',
@@ -380,6 +390,65 @@ export function createFakePrisma() {
     );
   };
 
+  const orders: (Row & {
+    orderNo: number;
+    patientId: string;
+    branchId: string;
+    status: string;
+    createdAt: Date;
+  })[] = [];
+  const orderItems: (Row & { orderId: string; productId: string })[] = [];
+  const payments: (Row & {
+    orderId: string;
+    paidAt: Date;
+    receivedById: string | null;
+  })[] = [];
+  const jobOrders: (Row & {
+    jobNo: number;
+    orderId: string;
+    branchId: string;
+    status: string;
+    createdAt: Date;
+  })[] = [];
+  let nextOrderNo = 1;
+  let nextJobNo = 1;
+
+  const withOrderRelations = (o: (typeof orders)[number]) => {
+    const p = patients.find((x) => x.id === o.patientId)!;
+    const job = jobOrders.find((j) => j.orderId === o.id);
+    return {
+      ...o,
+      patient: { id: p.id, patientNo: p.patientNo, fullName: p.fullName },
+      branch: branchRef(o.branchId),
+      createdBy: userRef(o.createdById),
+      items: orderItems
+        .filter((i) => i.orderId === o.id)
+        .map((i) => {
+          const pr = products.find((x) => x.id === i.productId)!;
+          return {
+            ...i,
+            product: {
+              id: pr.id,
+              sku: pr.sku,
+              name: pr.name,
+              category: pr.category,
+            },
+          };
+        }),
+      payments: payments
+        .filter((x) => x.orderId === o.id)
+        .sort((a, b) => a.paidAt.getTime() - b.paidAt.getTime())
+        .map((x) => ({ ...x, receivedBy: userRef(x.receivedById) })),
+      jobOrder: job ? { ...job } : null,
+    };
+  };
+
+  const notifications: (Row & {
+    userId: string;
+    readAt: Date | null;
+    createdAt: Date;
+  })[] = [];
+
   type NestedBranches = {
     deleteMany?: object;
     create?: { branchId: string }[];
@@ -413,6 +482,7 @@ export function createFakePrisma() {
         address: null,
         phone: null,
         onlineBookingEnabled: true,
+        closingTime: '17:00',
         ...row,
       };
       branches.push(branch);
@@ -789,6 +859,17 @@ export function createFakePrisma() {
         Object.assign(r, data);
         return withAppointmentRelations(r);
       },
+      updateMany: async ({
+        where,
+        data,
+      }: {
+        where: Where;
+        data: Record<string, unknown>;
+      }) => {
+        const rows = appointments.filter((x) => plain(x, where));
+        for (const r of rows) Object.assign(r, data);
+        return { count: rows.length };
+      },
     },
 
     eyeExams,
@@ -1067,6 +1148,210 @@ export function createFakePrisma() {
           }),
       count: async ({ where }: { where?: Where } = {}) =>
         stockMovements.filter((m) => plain(m, where)).length,
+    },
+
+    orders,
+    orderItems,
+    payments,
+    jobOrders,
+
+    order: {
+      create: async ({ data }: { data: Record<string, unknown> }) => {
+        const now = new Date();
+        const row = {
+          id: randomUUID(),
+          orderNo: nextOrderNo++,
+          status: 'draft',
+          prescriptionId: null,
+          notes: null,
+          createdById: null,
+          createdAt: now,
+          updatedAt: now,
+          ...data,
+        } as unknown as (typeof orders)[number];
+        orders.push(row);
+        return { ...row };
+      },
+      findUnique: async ({ where }: { where: Where }) => {
+        const o = orders.find((x) => plain(x, where));
+        return o ? withOrderRelations(o) : null;
+      },
+      findMany: async ({
+        where,
+        skip = 0,
+        take,
+      }: {
+        where?: Where;
+        skip?: number;
+        take?: number;
+      }) =>
+        newestFirst(
+          orders.filter((o) => plain(o, where)),
+          'createdAt',
+        )
+          .slice(skip, take === undefined ? undefined : skip + take)
+          .map(withOrderRelations),
+      count: async ({ where }: { where?: Where } = {}) =>
+        orders.filter((o) => plain(o, where)).length,
+      updateMany: async ({
+        where,
+        data,
+      }: {
+        where: Where;
+        data: Record<string, unknown>;
+      }) => {
+        const rows = orders.filter((o) => plain(o, where));
+        for (const o of rows)
+          assignDefined(o, { ...data, updatedAt: new Date() });
+        return { count: rows.length };
+      },
+    },
+
+    orderItem: {
+      createMany: async ({ data }: { data: Record<string, unknown>[] }) => {
+        for (const d of data)
+          orderItems.push({
+            id: randomUUID(),
+            ...d,
+          } as unknown as (typeof orderItems)[number]);
+        return { count: data.length };
+      },
+      deleteMany: async ({ where }: { where: Where }) => {
+        const keep = orderItems.filter((i) => !plain(i, where));
+        const removed = orderItems.length - keep.length;
+        orderItems.splice(0, orderItems.length, ...keep);
+        return { count: removed };
+      },
+    },
+
+    payment: {
+      create: async ({ data }: { data: Record<string, unknown> }) => {
+        const row = {
+          id: randomUUID(),
+          reference: null,
+          receivedById: null,
+          paidAt: new Date(Date.now() + payments.length),
+          ...data,
+        } as unknown as (typeof payments)[number];
+        payments.push(row);
+        return { ...row };
+      },
+    },
+
+    jobOrder: {
+      create: async ({ data }: { data: Record<string, unknown> }) => {
+        if (jobOrders.some((j) => j.orderId === data.orderId))
+          throw uniqueError('orderId');
+        const now = new Date();
+        const row = {
+          id: randomUUID(),
+          jobNo: nextJobNo++,
+          status: 'pending',
+          prescriptionId: null,
+          lab: null,
+          promisedAt: null,
+          releasedAt: null,
+          notes: null,
+          createdAt: now,
+          updatedAt: now,
+          ...data,
+        } as unknown as (typeof jobOrders)[number];
+        jobOrders.push(row);
+        return { ...row };
+      },
+      findUnique: async ({ where }: { where: Where }) => {
+        const j = jobOrders.find((x) => plain(x, where));
+        return j ? { ...j } : null;
+      },
+      findMany: async ({
+        where,
+        skip = 0,
+        take,
+      }: {
+        where?: Where;
+        skip?: number;
+        take?: number;
+      }) =>
+        newestFirst(
+          jobOrders.filter((j) => plain(j, where)),
+          'createdAt',
+        )
+          .slice(skip, take === undefined ? undefined : skip + take)
+          .map((j) => ({ ...j })),
+      count: async ({ where }: { where?: Where } = {}) =>
+        jobOrders.filter((j) => plain(j, where)).length,
+      update: async ({
+        where,
+        data,
+      }: {
+        where: Where;
+        data: Record<string, unknown>;
+      }) => {
+        const j = jobOrders.find((x) => plain(x, where));
+        if (!j) throw new Error('not found');
+        assignDefined(j, { ...data, updatedAt: new Date() });
+        return { ...j };
+      },
+      updateMany: async ({
+        where,
+        data,
+      }: {
+        where: Where;
+        data: Record<string, unknown>;
+      }) => {
+        const rows = jobOrders.filter((j) => plain(j, where));
+        for (const j of rows)
+          assignDefined(j, { ...data, updatedAt: new Date() });
+        return { count: rows.length };
+      },
+    },
+
+    notifications,
+    notification: {
+      create: async ({ data }: { data: Record<string, unknown> }) => {
+        const row = {
+          id: randomUUID(),
+          data: null,
+          readAt: null,
+          // Strictly increasing so "newest first" is stable in tests.
+          createdAt: new Date(Date.now() + notifications.length),
+          ...data,
+        } as unknown as (typeof notifications)[number];
+        notifications.push(row);
+        return { ...row };
+      },
+      findMany: async ({
+        where,
+        skip = 0,
+        take,
+      }: {
+        where?: Where;
+        skip?: number;
+        take?: number;
+      }) =>
+        newestFirst(
+          notifications.filter((n) => plain(n, where)),
+          'createdAt',
+        )
+          .slice(skip, take === undefined ? undefined : skip + take)
+          .map((n) => ({ ...n })),
+      count: async ({ where }: { where?: Where } = {}) =>
+        notifications.filter((n) => plain(n, where)).length,
+      findUnique: async ({ where }: { where: Where }) => {
+        const n = notifications.find((x) => plain(x, where));
+        return n ? { ...n } : null;
+      },
+      updateMany: async ({
+        where,
+        data,
+      }: {
+        where: Where;
+        data: Record<string, unknown>;
+      }) => {
+        const rows = notifications.filter((n) => plain(n, where));
+        for (const n of rows) Object.assign(n, data);
+        return { count: rows.length };
+      },
     },
 
     rateLimits,

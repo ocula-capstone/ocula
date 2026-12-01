@@ -12,6 +12,8 @@ import {
   clinicDateOf,
   clinicDayRange,
   clinicInstant,
+  clinicMinutesOf,
+  clockToMinutes,
   dayOfWeek,
   isValidDate,
   overlaps,
@@ -19,9 +21,14 @@ import {
 } from '../common/clinic-time.js';
 import { Page, pageArgs } from '../common/pagination.js';
 import { patientCode } from '../patients/patients.service.js';
+import {
+  clinicWhen,
+  NotificationsService,
+} from '../notifications/notifications.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { scheduleSelect, ScheduleRow } from '../schedules/schedules.service.js';
 import {
+  APPOINTMENT_STATUSES,
   AppointmentStatusName,
   CancelAppointmentDto,
   CreateAppointmentDto,
@@ -31,10 +38,17 @@ import {
 } from './appointments.dto.js';
 
 /** Statuses that keep the time taken. Cancelled and no-show free it again. */
+/** Closed visits: the open=true filter leaves these out. */
+const CLOSED: AppointmentStatusName[] = ['completed', 'cancelled', 'no_show'];
+/** How many upcoming (pending or confirmed) visits a patient may book online. */
+export const ONLINE_UPCOMING_CAP = 2;
+
 const HOLDS_SLOT: AppointmentStatusName[] = [
   'pending',
   'confirmed',
   'checked_in',
+  'in_exam',
+  'exam_done',
   'completed',
 ];
 const WALK_IN_MINUTES = 30;
@@ -167,6 +181,7 @@ export class AppointmentsService {
     private readonly prisma: PrismaService,
     private readonly access: BranchAccessService,
     private readonly audit: AuditService,
+    private readonly notifications: NotificationsService,
   ) {}
 
   // ── Free time slots ─────────────────────────────────────────
@@ -296,6 +311,7 @@ export class AppointmentsService {
       dto.optometristId,
     );
     await this.assertPatientFree(patient.id, slot.startsAt, slot.endsAt);
+    await this.assertUnderCap(patient.id);
     const row = (await this.prisma.appointment.create({
       data: {
         patientId: patient.id,
@@ -446,7 +462,7 @@ export class AppointmentsService {
       ...(range ? { startsAt: range } : {}),
       ...(query.optometristId ? { optometristId: query.optometristId } : {}),
       ...(query.patientId ? { patientId: query.patientId } : {}),
-      ...(query.status ? { status: query.status } : {}),
+      ...this.statusFilter(query.status, query.open),
     };
     const [rows, total] = await Promise.all([
       this.prisma.appointment.findMany({
@@ -483,9 +499,9 @@ export class AppointmentsService {
     const now = new Date();
     const isUpcoming = (r: AppointmentRow) =>
       r.endsAt > now &&
-      (r.status === 'pending' ||
-        r.status === 'confirmed' ||
-        r.status === 'checked_in');
+      ['pending', 'confirmed', 'checked_in', 'in_exam', 'exam_done'].includes(
+        r.status,
+      );
     return {
       upcoming: rows.filter(isUpcoming).map((r) => toView(r, true)),
       past: rows
@@ -559,6 +575,14 @@ export class AppointmentsService {
         to: times.startsAt.toISOString(),
       },
     });
+    if (user.role !== 'patient') {
+      await this.notifications.notify(current.patient.userId, {
+        type: 'appointment_rescheduled',
+        title: 'Appointment moved',
+        body: `Your appointment at ${current.branch.name} was moved from ${clinicWhen(current.startsAt)} to ${clinicWhen(times.startsAt)}.`,
+        data: { appointmentId: id, branchId: current.branchId },
+      });
+    }
     return toView(row, user.role === 'patient');
   }
 
@@ -589,6 +613,17 @@ export class AppointmentsService {
       entityId: id,
       data: { by: user.role, reason: dto.reason ?? null },
     });
+    if (user.role !== 'patient') {
+      await this.notifications.notify(current.patient.userId, {
+        type: 'appointment_cancelled',
+        title: 'Appointment cancelled',
+        body:
+          `Your appointment on ${clinicWhen(current.startsAt)} at ${current.branch.name} was cancelled by the clinic` +
+          (dto.reason ? ` (${dto.reason}).` : '.') +
+          ' You can book another time in the app or call the clinic.',
+        data: { appointmentId: id, branchId: current.branchId },
+      });
+    }
     return toView(row, user.role === 'patient');
   }
 
@@ -596,7 +631,14 @@ export class AppointmentsService {
     const current = await this.findFor(id, user);
     if (current.status !== 'pending')
       throw invalidStatus('Only pending appointments can be confirmed.');
-    return toView(await this.setStatus(current, 'confirmed'));
+    const row = await this.setStatus(current, 'confirmed');
+    await this.notifications.notify(current.patient.userId, {
+      type: 'appointment_confirmed',
+      title: 'Appointment confirmed',
+      body: `Your appointment on ${clinicWhen(current.startsAt)} at ${current.branch.name} is confirmed. See you!`,
+      data: { appointmentId: id, branchId: current.branchId },
+    });
+    return toView(row);
   }
 
   async checkIn(id: string, user: AuthUser): Promise<AppointmentView> {
@@ -616,8 +658,11 @@ export class AppointmentsService {
 
   async complete(id: string, user: AuthUser): Promise<AppointmentView> {
     const current = await this.findFor(id, user);
-    if (current.status !== 'checked_in') {
-      throw invalidStatus('Check the patient in before completing the visit.');
+    // in_exam and exam_done are set by the exam itself (see exams/visit-flow.ts).
+    if (current.status !== 'exam_done') {
+      throw invalidStatus(
+        'Finish the exam first: the appointment completes after the final prescription is saved.',
+      );
     }
     return toView(await this.setStatus(current, 'completed'));
   }
@@ -639,6 +684,58 @@ export class AppointmentsService {
       entityId: id,
     });
     return toView(row);
+  }
+
+  /**
+   * The daily no-show job: at every branch whose closing time has passed, pending or
+   * confirmed appointments that never checked in become no_show. Earlier days that were
+   * missed are caught too.
+   */
+  async markNoShows(
+    now = new Date(),
+    actorId: string | null = null,
+  ): Promise<{ marked: number; branches: { code: string; marked: number }[] }> {
+    const branches = (await this.prisma.branch.findMany({
+      select: { id: true, code: true, closingTime: true },
+      orderBy: { code: 'asc' },
+    })) as { id: string; code: string; closingTime: string }[];
+    const today = clinicDateOf(now);
+    const result: { code: string; marked: number }[] = [];
+
+    for (const branch of branches) {
+      const closed = clinicMinutesOf(now) >= clockToMinutes(branch.closingTime);
+      const day = clinicDayRange(today);
+      const cutoff = closed ? day.end : day.start;
+      const stale = (await this.prisma.appointment.findMany({
+        where: {
+          branchId: branch.id,
+          status: { in: ['pending', 'confirmed'] },
+          startsAt: { lt: cutoff },
+        },
+        select: { id: true },
+      })) as { id: string }[];
+      if (stale.length) {
+        await this.prisma.appointment.updateMany({
+          where: {
+            id: { in: stale.map((a) => a.id) },
+            status: { in: ['pending', 'confirmed'] },
+          },
+          data: { status: 'no_show' },
+        });
+        await this.audit.log({
+          userId: actorId,
+          action: 'appointment.no_show_auto',
+          entity: 'branch',
+          entityId: branch.id,
+          data: { count: stale.length, appointmentIds: stale.map((a) => a.id) },
+        });
+      }
+      result.push({ code: branch.code, marked: stale.length });
+    }
+    return {
+      marked: result.reduce((n, b) => n + b.marked, 0),
+      branches: result,
+    };
   }
 
   // ── Helpers ─────────────────────────────────────────────────
@@ -768,6 +865,39 @@ export class AppointmentsService {
         error: {
           code: 'patient_busy',
           message: 'This patient already has an appointment at that time.',
+        },
+      });
+    }
+  }
+
+  /** status=pending,confirmed and/or open=true → one "in" list. */
+  private statusFilter(
+    statuses: AppointmentStatusName[] | undefined,
+    open: boolean | undefined,
+  ) {
+    let list = statuses?.length ? statuses : undefined;
+    if (open) {
+      list = (list ?? [...APPOINTMENT_STATUSES]).filter(
+        (s) => !CLOSED.includes(s),
+      );
+    }
+    return list ? { status: { in: list } } : {};
+  }
+
+  /** Online bookings only: at most 2 pending or confirmed visits from today on. */
+  private async assertUnderCap(patientId: string) {
+    const upcoming = await this.prisma.appointment.count({
+      where: {
+        patientId,
+        status: { in: ['pending', 'confirmed'] },
+        startsAt: { gte: clinicDayRange(clinicDateOf(new Date())).start },
+      },
+    });
+    if (upcoming >= ONLINE_UPCOMING_CAP) {
+      throw new ConflictException({
+        error: {
+          code: 'too_many_upcoming',
+          message: `You already have ${upcoming} upcoming appointments. Cancel or finish one before booking another, or call the clinic.`,
         },
       });
     }

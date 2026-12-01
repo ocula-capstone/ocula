@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import type { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import { hashPassword } from './../src/common/password.js';
@@ -65,6 +66,107 @@ describe('Patients (e2e)', () => {
       account: null,
     });
     expect(db.auditLogs.some((a) => a.action === 'patient.create')).toBe(true);
+  });
+
+  it('list shows last visit, visit count and balance; filters and sorts by them', async () => {
+    const id = async (fullName: string) =>
+      (await newFile({ fullName }).expect(201)).body.id as string;
+    const ana = await id('Ana');
+    const ben = await id('Ben');
+    const cara = await id('Cara');
+    const DAY = 24 * 60 * 60 * 1000;
+    const visit = (patientId: string, status: string, daysAgo: number) =>
+      db.appointments.push({
+        id: randomUUID(),
+        patientId,
+        branchId: PASAY,
+        optometristId: null,
+        status,
+        source: 'walk_in',
+        startsAt: new Date(Date.now() - daysAgo * DAY),
+        endsAt: new Date(Date.now() - daysAgo * DAY + 30 * 60_000),
+      });
+    visit(ana, 'checked_in', 0);
+    visit(ana, 'completed', 40);
+    visit(ben, 'completed', 10);
+    visit(cara, 'cancelled', 1); // not a visit
+    visit(cara, 'no_show', 2); // not a visit
+    const order = (
+      patientId: string,
+      status: string,
+      total: number,
+      paid: number[],
+    ) => {
+      const orderId = randomUUID();
+      db.orders.push({
+        id: orderId,
+        orderNo: db.orders.length + 1,
+        patientId,
+        branchId: PASAY,
+        status,
+        subtotal: total,
+        discount: 0,
+        total,
+        createdAt: new Date(),
+      });
+      for (const amount of paid)
+        db.payments.push({
+          id: randomUUID(),
+          orderId,
+          amount,
+          method: 'cash',
+          paidAt: new Date(),
+          receivedById: null,
+        });
+    };
+    order(ben, 'confirmed', 1000, [300]);
+    order(ben, 'confirmed', 250.5, []);
+    order(ana, 'completed', 500, [500]);
+    order(cara, 'cancelled', 900, []);
+
+    const list = await http().get('/api/patients').set(staff).expect(200);
+    const byName = Object.fromEntries(
+      list.body.items.map((p: { fullName: string }) => [p.fullName, p]),
+    );
+    expect(byName.Ana).toMatchObject({
+      visitCount: 2,
+      balance: 0,
+      nextRecall: null,
+    });
+    expect(byName.Ana.lastVisit).toBeTruthy();
+    expect(byName.Ben).toMatchObject({ visitCount: 1, balance: 950.5 });
+    expect(byName.Cara).toMatchObject({
+      visitCount: 0,
+      balance: 0,
+      lastVisit: null,
+    });
+
+    const names = async (q: string) =>
+      (
+        await http().get(`/api/patients?${q}`).set(staff).expect(200)
+      ).body.items.map((p: { fullName: string }) => p.fullName);
+    expect(await names('lastVisit=today')).toEqual(['Ana']);
+    expect(await names('lastVisit=7d')).toEqual(['Ana']);
+    expect(await names('lastVisit=30d')).toEqual(['Ana', 'Ben']);
+    expect(await names('status=has_balance')).toEqual(['Ben']);
+    expect(await names('sort=recent')).toEqual(['Ana', 'Ben', 'Cara']);
+    expect(await names('sort=balance')).toEqual(['Ben', 'Ana', 'Cara']);
+    expect(await names('sort=recent&pageSize=1&page=2')).toEqual(['Ben']);
+    const paged = await http()
+      .get('/api/patients?sort=balance&pageSize=1')
+      .set(staff)
+      .expect(200);
+    expect(paged.body.total).toBe(3);
+
+    const bad = await http()
+      .get('/api/patients?sort=age&status=overdue_recall&lastVisit=1y')
+      .set(staff)
+      .expect(422);
+    expect(Object.keys(bad.body.error.fields).sort()).toEqual([
+      'lastVisit',
+      'sort',
+      'status',
+    ]);
   });
 
   it('validates the file', async () => {

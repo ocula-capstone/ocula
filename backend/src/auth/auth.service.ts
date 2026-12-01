@@ -162,7 +162,14 @@ export class AuthService {
    * Self-registration is for patients only. Creates the login and the patient file together.
    * Staff and optometrist accounts are made by the admin.
    */
-  async register(dto: RegisterDto, userAgent?: string): Promise<AuthResult> {
+  async register(
+    dto: RegisterDto,
+    ip: string,
+    userAgent?: string,
+  ): Promise<AuthResult> {
+    const ipKey = `register-ip:${ip}`;
+    await this.limits.assertNotLocked(ipKey);
+    await this.limits.hit(ipKey, LIMITS.registerIp);
     const birthDate = new Date(`${dto.birthDate.slice(0, 10)}T00:00:00Z`);
     if (
       Number.isNaN(birthDate.getTime()) ||
