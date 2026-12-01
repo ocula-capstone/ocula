@@ -17,6 +17,7 @@ const v = (
 ): Appointment => ({
   id,
   patient: `Patient ${id}`,
+  branch: 'PASAY',
   day: TODAY,
   time,
   service: 'Eye exam',
@@ -89,6 +90,10 @@ describe('summaryLine', () => {
     );
     expect(summaryLine(11, 0, 'today')).toBe('Showing all 11 visits today.');
     expect(summaryLine(1, 0, 'on Fri, Nov 27')).toBe('Showing all 1 visit on Fri, Nov 27.');
+  });
+  it('does not say "all 0 visits" when only no-shows or cancellations are left', () => {
+    expect(summaryLine(0, 1, 'on Tue, Nov 24')).toBe('1 visit did not happen on Tue, Nov 24.');
+    expect(summaryLine(0, 2, 'today')).toBe('2 visits did not happen today.');
   });
 });
 

@@ -47,7 +47,9 @@ export function groupVisits(
 // "Showing all 11 visits today, plus 2 that did not happen." The second part only when some did not.
 // `when` finishes the sentence: "today", or "on Fri, Nov 27".
 export const summaryLine = (shown: number, away: number, when: string): string =>
-  `Showing all ${plural(shown, 'visit')} ${when}${away > 0 ? `, plus ${away} that did not happen` : ''}.`;
+  shown === 0
+    ? `${plural(away, 'visit')} did not happen ${when}.`
+    : `Showing all ${plural(shown, 'visit')} ${when}${away > 0 ? `, plus ${away} that did not happen` : ''}.`;
 
 export const countThatHappened = (visits: Appointment[]) =>
   visits.filter((v) => !didNotHappen(v)).length;

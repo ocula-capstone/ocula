@@ -15,6 +15,7 @@ import {
 } from '@/features/appointments/store';
 import { useAuth } from '@/features/auth/auth-context';
 import { manilaToday } from '@/lib/dates';
+import { branches } from '@/mocks/data/branches';
 import { doctors } from '@/mocks/data/samples';
 import type { Appointment } from '@/types/clinic';
 
@@ -27,9 +28,11 @@ export function MyAppointmentsPage() {
   const today = manilaToday();
   const [booking, setBooking] = useState<BookingStart | null>(null);
   const name = user?.fullName ?? '';
+  // Visits are matched on the record id, never the name: two patients can share a name.
+  const patientId = user?.patientId ?? user?.id ?? '';
 
-  const mine = visits.filter((v) => v.patient === name && v.status !== 'Cancelled');
-  const upcoming = upcomingFor(visits, name, today).sort((a, b) =>
+  const mine = visits.filter((v) => v.patientId === patientId && v.status !== 'Cancelled');
+  const upcoming = upcomingFor(visits, patientId, today).sort((a, b) =>
     (a.day + a.time).localeCompare(b.day + b.time),
   );
   const past = mine.filter((v) => !upcoming.includes(v)).sort((a, b) => b.day.localeCompare(a.day));
@@ -54,6 +57,8 @@ export function MyAppointmentsPage() {
                   day: v.day,
                   time: v.time,
                   patient: name,
+                  patientId,
+                  branch: v.branch,
                   service: v.service,
                   doctor: v.doctor,
                   rescheduleId: v.id,
@@ -79,7 +84,7 @@ export function MyAppointmentsPage() {
         actions={
           <PrimaryAction
             label="Book a visit"
-            onClick={() => !full && setBooking({ patient: name, day: today })}
+            onClick={() => !full && setBooking({ patient: name, patientId, day: today })}
           />
         }
       />
@@ -115,6 +120,7 @@ export function MyAppointmentsPage() {
           today={today}
           doctors={doctors}
           visits={visits}
+          branchChoices={branches}
           onClose={() => setBooking(null)}
         />
       )}

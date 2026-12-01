@@ -27,16 +27,20 @@ export const useAppointments = (): State => useSyncExternalStore(subscribe, () =
 // account can tie up. Staff booking at the desk are not limited.
 export const MAX_UPCOMING = 2;
 // The visits a patient still has ahead: today or later, and not finished, cancelled or missed.
-export const upcomingFor = (visits: Appointment[], patient: string, today: string): Appointment[] =>
+export const upcomingFor = (
+  visits: Appointment[],
+  patientId: string,
+  today: string,
+): Appointment[] =>
   visits.filter(
     (v) =>
-      v.patient === patient &&
+      v.patientId === patientId &&
       v.day >= today &&
       ['Booked', 'Waiting', 'In exam'].includes(v.status),
   );
 
 const SLOT_MINUTES = 30;
-const slotKey = (day: string, time: string) => `${day} ${time}`;
+const slotKey = (branch: string, day: string, time: string) => `${branch} ${day} ${time}`;
 const inactive = (v: Appointment) => v.status === 'Cancelled' || v.status === 'No-show';
 
 // shortcut: every visit lasts this long until services carry their own length.
@@ -53,20 +57,24 @@ export const overlapping = (visits: Appointment[], day: string, time: string): A
 export const blocks = (v: Appointment, doctor: string | null): boolean =>
   v.doctor === null || doctor === null || v.doctor === doctor;
 
+// Only visits at the same branch can clash: Pasay's 10:00 does not block Taguig's.
 export const findConflict = (
   visits: Appointment[],
+  branch: string,
   day: string,
   time: string,
   doctor: string | null,
-): Appointment | undefined => overlapping(visits, day, time).find((v) => blocks(v, doctor));
+): Appointment | undefined =>
+  overlapping(visits, day, time).find((v) => v.branch === branch && blocks(v, doctor));
 // A freed or booked time moves its open slot with it.
-const withoutSlot = (slots: OpenSlot[], day: string, time: string) =>
-  slots.filter((s) => slotKey(s.day, s.time) !== slotKey(day, time));
+const withoutSlot = (slots: OpenSlot[], branch: string, day: string, time: string) =>
+  slots.filter((s) => slotKey(s.branch, s.day, s.time) !== slotKey(branch, day, time));
 
 // The open slot a visit leaves behind. Its id includes the time, so a visit moved and then
 // cancelled never leaves two slots with the same id.
 const freedSlot = (v: Appointment): OpenSlot => ({
   id: `free-${v.id}-${v.day}-${v.time}`,
+  branch: v.branch,
   day: v.day,
   time: v.time,
   minutes: SLOT_MINUTES,
@@ -112,7 +120,7 @@ export function cancelVisit(id: string, by: 'patient' | 'clinic' | 'other') {
     visits: state.visits.map((v) =>
       v.id === id ? { ...v, status: 'Cancelled', cancelledBy: by, cancelledOn: manilaToday() } : v,
     ),
-    slots: [...withoutSlot(slots, before.day, before.time), freedSlot(before)],
+    slots: [...withoutSlot(slots, before.branch, before.day, before.time), freedSlot(before)],
   });
   showUndo(`${before.patient}'s visit cancelled`, () => restore(before, slots));
 }
@@ -135,7 +143,7 @@ export function restoreVisit(id: string) {
   const before = find(id);
   if (!before) return;
   const others = state.visits.filter((v) => v.id !== id);
-  if (findConflict(others, before.day, before.time, before.doctor)) {
+  if (findConflict(others, before.branch, before.day, before.time, before.doctor)) {
     showUndo(`${before.time} is taken now, so ${before.patient}'s visit can't be restored.`);
     return;
   }
@@ -144,7 +152,7 @@ export function restoreVisit(id: string) {
     visits: state.visits.map((v) =>
       v.id === id ? { ...v, status: 'Booked', cancelledBy: undefined, cancelledOn: undefined } : v,
     ),
-    slots: withoutSlot(slots, before.day, before.time),
+    slots: withoutSlot(slots, before.branch, before.day, before.time),
   });
   showUndo(`${before.patient}'s visit restored`, () => restore(before, slots));
 }
@@ -152,6 +160,7 @@ export function restoreVisit(id: string) {
 export interface BookingInput {
   patient: string;
   patientId?: string;
+  branch: string;
   service: string;
   doctor: string | null;
   day: string;
@@ -161,14 +170,17 @@ export interface BookingInput {
 // Books a new visit, or moves `reschedule` (its old time becomes open again).
 export function saveBooking(input: BookingInput, reschedule?: string): Appointment | null {
   const others = state.visits.filter((v) => v.id !== reschedule);
-  if (findConflict(others, input.day, input.time, input.doctor)) return null;
+  if (findConflict(others, input.branch, input.day, input.time, input.doctor)) return null;
   const before = reschedule ? find(reschedule) : undefined;
   const slots = state.slots;
-  let nextSlots = withoutSlot(slots, input.day, input.time);
+  let nextSlots = withoutSlot(slots, input.branch, input.day, input.time);
   // The old time opens up only if it moved, and only if the visit was still holding it.
   const moved = before && (before.day !== input.day || before.time !== input.time);
   if (before && moved && !inactive(before)) {
-    nextSlots = [...withoutSlot(nextSlots, before.day, before.time), freedSlot(before)];
+    nextSlots = [
+      ...withoutSlot(nextSlots, before.branch, before.day, before.time),
+      freedSlot(before),
+    ];
   }
   const visit: Appointment = before
     ? { ...before, ...input, status: 'Booked' }

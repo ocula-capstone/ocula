@@ -43,7 +43,12 @@ const summaryOf = (picked: string[], noun: string) =>
 // visits are listed too, in their own group under the others.
 export function AppointmentsPage() {
   const { current } = useBranch();
-  const { visits, slots } = useAppointments();
+  const all = useAppointments();
+  // Staff see (and book against) only the branch they are working in.
+  const inBranch = <T extends { branch: string }>(rows: T[]) =>
+    current ? rows.filter((r) => r.branch === current.code) : rows;
+  const visits = inBranch(all.visits);
+  const slots = inBranch(all.slots);
   const today = manilaToday();
   const [date, setDate] = useState<DateChoice>(NO_DATE);
   const [doctor, setDoctor] = useState<string[]>([]);

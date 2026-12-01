@@ -5,6 +5,7 @@ vi.mock('@/mocks/data/samples', () => ({
     {
       id: 'a1',
       patient: 'Ana Reyes',
+      branch: 'PASAY',
       day: '2026-11-26',
       time: '6:30 PM',
       service: 'Eye exam',
@@ -14,6 +15,7 @@ vi.mock('@/mocks/data/samples', () => ({
     {
       id: 'a2',
       patient: 'Rosa Villanueva',
+      branch: 'PASAY',
       day: '2026-11-26',
       time: '8:00 AM',
       service: 'Eye exam',
@@ -21,7 +23,7 @@ vi.mock('@/mocks/data/samples', () => ({
       status: 'Done',
     },
   ],
-  openSlots: [{ id: 's1', day: '2026-11-26', time: '7:45 PM', minutes: 30 }],
+  openSlots: [{ id: 's1', branch: 'PASAY', day: '2026-11-26', time: '7:45 PM', minutes: 30 }],
 }));
 
 const load = async () => {
@@ -55,6 +57,7 @@ describe('appointments store', () => {
     expect(result.current.slots.some((s) => s.time === '6:30 PM')).toBe(true);
     const input = {
       patient: 'Paolo',
+      branch: 'PASAY',
       service: 'Eye exam',
       doctor: null,
       day: '2026-11-26',
@@ -92,6 +95,7 @@ describe('appointments store', () => {
     const { result } = renderHook(() => store.useAppointments());
     const move = {
       patient: 'Ana Reyes',
+      branch: 'PASAY',
       service: 'Eye exam',
       doctor: null,
       day: '2026-11-26',
@@ -110,6 +114,7 @@ describe('appointments store', () => {
     const { store } = await load();
     const clash = {
       patient: 'Paolo',
+      branch: 'PASAY',
       service: 'Eye exam',
       doctor: null,
       day: '2026-11-26',
@@ -185,6 +190,7 @@ describe('appointments store', () => {
       () =>
         void store.saveBooking({
           patient: 'Paolo',
+          branch: 'PASAY',
           service: 'Eye exam',
           doctor: null,
           day: '2026-11-26',
@@ -205,6 +211,7 @@ describe('appointments store', () => {
         void store.saveBooking(
           {
             patient: 'Ana Reyes',
+            branch: 'PASAY',
             service: 'Eye exam',
             doctor: 'Dr. Jun Bueza',
             day: '2026-11-26',
@@ -226,7 +233,14 @@ describe('appointments store', () => {
       act(
         () =>
           void store.saveBooking(
-            { patient: 'Ana Reyes', service: 'Eye exam', doctor: null, day: '2026-11-26', time },
+            {
+              patient: 'Ana Reyes',
+              branch: 'PASAY',
+              service: 'Eye exam',
+              doctor: null,
+              day: '2026-11-26',
+              time,
+            },
             'a1',
           ),
       );
@@ -251,6 +265,7 @@ describe('appointments store', () => {
         void store.saveBooking(
           {
             patient: 'Ana Reyes',
+            branch: 'PASAY',
             service: 'Eye exam',
             doctor: null,
             day: '2026-11-26',

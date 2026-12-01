@@ -9,6 +9,7 @@ import type { Appointment } from '@/types/clinic';
 // its tooltip and screen-reader label. `value` is "HH:MM". A time off the grid that was prefilled
 // gets its own cell.
 export function TimeGrid({
+  branch,
   day,
   doctor,
   visits,
@@ -16,6 +17,7 @@ export function TimeGrid({
   onChange,
   earliest,
 }: {
+  branch: string;
   day: string;
   doctor: string | null;
   // Every other visit; the one being rescheduled is left out by the caller.
@@ -30,7 +32,7 @@ export function TimeGrid({
   return (
     <ul aria-label="Times" className="grid grid-cols-3 gap-2">
       {slotTimes(value ? from24(value) : '').map((time) => {
-        const taken = findConflict(visits, day, time, doctor);
+        const taken = findConflict(visits, branch, day, time, doctor);
         const on = to24(time) === value;
         const past = earliest !== undefined && minutesOf(time) < earliest;
         return (

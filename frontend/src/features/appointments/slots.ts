@@ -23,9 +23,11 @@ export function slotTimes(extra = ''): string[] {
 // `earliest` (minutes since midnight; today's past, for a patient booking online) are not counted.
 export const freeCount = (
   visits: Appointment[],
+  branch: string,
   day: string,
   doctor: string | null,
   earliest = 0,
 ): number =>
-  slotTimes().filter((t) => minutesOf(t) >= earliest && !findConflict(visits, day, t, doctor))
-    .length;
+  slotTimes().filter(
+    (t) => minutesOf(t) >= earliest && !findConflict(visits, branch, day, t, doctor),
+  ).length;

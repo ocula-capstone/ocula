@@ -52,6 +52,7 @@ describe('toApiUser', () => {
       'fullName',
       'id',
       'mustChangePassword',
+      'patientId',
       'phone',
       'role',
     ]);

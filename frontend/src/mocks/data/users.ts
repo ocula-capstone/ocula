@@ -11,6 +11,7 @@ export interface MockUser {
   fullName: string;
   role: Role;
   mustChangePassword: boolean;
+  patientId?: string;
   // Ids of the branches this person works at. Patients have none. An admin sees every branch
   // whatever this says, as on the real server.
   branchIds: string[];
@@ -97,6 +98,7 @@ const seeded: MockUser[] = [
     fullName: 'Pat Patient',
     role: 'patient',
     mustChangePassword: false,
+    patientId: 'P-001013', // the demo record named Pat Patient (see demo.ts)
     branchIds: [],
   },
 ];
@@ -192,6 +194,7 @@ export function toApiUser(user: MockUser): AuthUser {
     fullName: user.fullName,
     role: user.role,
     mustChangePassword: user.mustChangePassword,
+    patientId: user.patientId,
     branches: assigned.map(({ id, code, name }) => ({ id, code, name })),
   };
 }

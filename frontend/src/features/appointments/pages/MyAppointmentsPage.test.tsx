@@ -18,6 +18,8 @@ vi.mock('@/mocks/data/samples', () => {
   ) => ({
     id,
     patient,
+    patientId: patient, // each test patient is their own record
+    branch: 'PASAY',
     day,
     time,
     service,
@@ -35,12 +37,15 @@ vi.mock('@/mocks/data/samples', () => {
       v('o1', 'Test User', '2027-03-01', '10:00 AM', 'Eye exam'),
       v('x1', 'Cancel Patient', '2027-03-01', '9:00 AM', 'Eye exam'),
       v('x2', 'Cancel Patient', '2027-03-02', '9:00 AM', 'Frame fitting'),
+      v('t1', 'Twin Patient', '2027-03-01', '9:00 AM', 'Frame fitting'),
+      // Same name, a different person (another record id).
+      { ...v('t2', 'Twin Patient', '2027-03-02', '9:00 AM', 'Glasses pickup'), patientId: 'other' },
       v('m1', 'Move Patient', '2027-03-01', '9:00 AM', 'Eye exam'),
     ],
   };
 });
 
-const patient = (fullName: string) => fakeUser({ role: 'patient', fullName });
+const patient = (fullName: string) => fakeUser({ role: 'patient', fullName, id: fullName });
 const open = () => userEvent.click(screen.getByRole('button', { name: /Book a visit/ }));
 
 // "Now" is Thursday 26 Nov 2026, 3:00 PM in Manila.
@@ -57,6 +62,12 @@ describe('My appointments', () => {
     expect(screen.getByText('Frame fitting', { selector: 'p' })).toBeInTheDocument();
     expect(screen.queryByText('Glasses pickup', { selector: 'p' })).not.toBeInTheDocument();
     expect(screen.getAllByText('Confirmed')).toHaveLength(2);
+  });
+
+  it('does not show or let a patient touch another patient’s visits with the same name', () => {
+    renderWithProviders(<MyAppointmentsPage />, { user: patient('Twin Patient') });
+    expect(screen.getByText('Frame fitting', { selector: 'p' })).toBeInTheDocument();
+    expect(screen.queryByText('Glasses pickup', { selector: 'p' })).not.toBeInTheDocument();
   });
 
   it('at the limit, explains why and does not open the booking box', async () => {

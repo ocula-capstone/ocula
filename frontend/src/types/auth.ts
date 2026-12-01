@@ -10,6 +10,9 @@ export interface AuthUser {
   fullName: string;
   role: Role;
   mustChangePassword: boolean;
+  // A patient's record id ("P-001013"), which their visits are matched on. Missing until the
+  // server sends it; the account id stands in.
+  patientId?: string;
   // Branches the person works at. Admin: all. Patients: none.
   branches: BranchRef[];
 }

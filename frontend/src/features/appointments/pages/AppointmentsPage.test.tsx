@@ -17,6 +17,7 @@ vi.mock('@/mocks/data/samples', () => {
   ) => ({
     id,
     patient,
+    branch: 'PASAY',
     day,
     time,
     service: 'Eye exam',
@@ -25,7 +26,7 @@ vi.mock('@/mocks/data/samples', () => {
     ...extra,
   });
   return {
-    openSlots: [{ id: 's1', day: '2026-11-26', time: '12:30 PM', minutes: 30 }],
+    openSlots: [{ id: 's1', branch: 'PASAY', day: '2026-11-26', time: '12:30 PM', minutes: 30 }],
     doctors: [],
     patients: [
       {
@@ -92,7 +93,13 @@ function renderPage() {
       </Routes>
       <UndoToastHost />
     </>,
-    { user: fakeUser({ role: 'staff' }), route: '/staff/appointments' },
+    {
+      user: fakeUser({
+        role: 'staff',
+        branches: [{ id: 'b-pasay', code: 'PASAY', name: 'MRB Optical Clinic Pasay' }],
+      }),
+      route: '/staff/appointments',
+    },
   );
 }
 const row = (name: string) => screen.getByText(name).closest('[role="row"]') as HTMLElement;

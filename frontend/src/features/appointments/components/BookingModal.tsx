@@ -28,6 +28,8 @@ const SERVICES = [
 export interface BookingStart {
   patient?: string;
   patientId?: string;
+  // The branch code; defaults to the branch being worked in.
+  branch?: string;
   service?: string;
   doctor?: string | null;
   day: string;
@@ -73,6 +75,7 @@ export function BookingModal({
   doctors,
   visits,
   self,
+  branchChoices,
   onClose,
 }: {
   start: BookingStart;
@@ -83,6 +86,8 @@ export function BookingModal({
   // A patient booking for themselves: their name is fixed, and times that have passed today
   // cannot be picked.
   self?: boolean;
+  // For a patient, who works at no branch: the branches they can choose between.
+  branchChoices?: { code: string; name: string }[];
   onClose: () => void;
 }) {
   const moving = Boolean(start.rescheduleId);
@@ -95,21 +100,24 @@ export function BookingModal({
   const [time, setTime] = useState(start.time ? to24(start.time) : '');
   const [error, setError] = useState('');
   const { current } = useBranch();
+  const [branch, setBranch] = useState(
+    start.branch ?? current?.code ?? branchChoices?.[0]?.code ?? '',
+  );
 
   const others = visits.filter((v) => v.id !== start.rescheduleId);
   const who = doctor || null;
   // A patient booking online cannot pick today's times that have passed.
   const nowMin = self ? manilaMinutes() : 0;
   const earliestOn = (d: string) => (d === today ? nowMin : 0);
-  const open = freeCount(others, day, who, earliestOn(day));
-  const booked = slotTimes().filter((t) => findConflict(others, day, t, who)).length;
-  const conflict = time ? findConflict(others, day, from24(time), who) : undefined;
+  const open = freeCount(others, branch, day, who, earliestOn(day));
+  const booked = slotTimes().filter((t) => findConflict(others, branch, day, t, who)).length;
+  const conflict = time ? findConflict(others, branch, day, from24(time), who) : undefined;
   const ready = Boolean(patient && time && !conflict);
 
   // Under each day: "Full", or "N left" when it is nearly full. Anything longer would not fit the cell.
   const dayNote = (d: string): DayNote | null => {
     if (d < today) return null;
-    const n = freeCount(others, d, who, earliestOn(d));
+    const n = freeCount(others, branch, d, who, earliestOn(d));
     if (n === 0) return { text: 'Full', tone: 'muted' };
     return n <= 3 ? { text: `${n} left`, tone: 'warn' } : null;
   };
@@ -121,6 +129,7 @@ export function BookingModal({
       {
         patient: patient.name,
         patientId: patient.id,
+        branch,
         service,
         doctor: who,
         day,
@@ -148,6 +157,24 @@ export function BookingModal({
       >
         <Column title="Patient">
           <PatientPicker value={patient} onChange={setPatient} locked={moving || self} />
+          {branchChoices && !moving && (
+            <div className="flex flex-col gap-2">
+              <Label>Branch</Label>
+              <OptionMenu
+                bare
+                label="Branch"
+                summary={branchChoices.find((b) => b.code === branch)?.name ?? 'Choose a branch'}
+                options={branchChoices.map((b) => ({ value: b.code, label: b.name }))}
+                selected={[branch]}
+                onChange={([b]) => {
+                  setBranch(b);
+                  setTime('');
+                  setError('');
+                }}
+                className="min-h-11 w-full justify-between rounded-xl border-field-border lg:min-h-11"
+              />
+            </div>
+          )}
           <div className="flex flex-col gap-2">
             <Label>Doctor</Label>
             <OptionMenu
@@ -197,11 +224,12 @@ export function BookingModal({
               setError('');
             }}
             dayNote={dayNote}
-            isDisabled={(d) => d < today || freeCount(others, d, who, earliestOn(d)) === 0}
+            isDisabled={(d) => d < today || freeCount(others, branch, d, who, earliestOn(d)) === 0}
           />
         </Column>
         <Column title="Time" hint={`${formatDay(day)} · ${open} open · ${booked} booked`}>
           <TimeGrid
+            branch={branch}
             day={day}
             doctor={who}
             visits={others}

@@ -5,6 +5,8 @@ import type { Appointment } from '@/types/clinic';
 const visit = (over: Partial<Appointment>): Appointment => ({
   id: 'a',
   patient: 'Ana Reyes',
+  patientId: 'P-1',
+  branch: 'PASAY',
   day: '2026-11-27',
   time: '9:00 AM',
   service: 'Eye exam',
@@ -22,8 +24,8 @@ describe('upcomingFor', () => {
       visit({ id: '4', status: 'Cancelled' }),
       visit({ id: '5', status: 'No-show' }),
       visit({ id: '6', status: 'Done' }),
-      visit({ id: '7', patient: 'Someone Else' }),
+      visit({ id: '7', patientId: 'P-2' }), // same name, different record
     ];
-    expect(upcomingFor(visits, 'Ana Reyes', '2026-11-26').map((v) => v.id)).toEqual(['1', '2']);
+    expect(upcomingFor(visits, 'P-1', '2026-11-26').map((v) => v.id)).toEqual(['1', '2']);
   });
 });

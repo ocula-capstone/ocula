@@ -19,6 +19,8 @@ export interface Appointment {
   patient: string;
   // The patient record's id ("P-001284"); missing for rows made before the record is saved.
   patientId?: string;
+  // The branch the visit is at, by code ("PASAY"); a time is only taken within its own branch.
+  branch: string;
   // The Manila calendar day, "YYYY-MM-DD", and the time as the desk reads it, "5:45 PM".
   day: string;
   time: string;
@@ -38,6 +40,7 @@ export interface Appointment {
 // A free bookable gap in a day's schedule.
 export interface OpenSlot {
   id: string;
+  branch: string;
   day: string;
   time: string;
   minutes: number;
