@@ -31,12 +31,13 @@ Live values are the `@theme` tokens in `src/index.css`; `.dark` overrides them f
 | `field-border` | `#7B8499` | Input borders (3.75:1 on white, passes the 3:1 minimum for UI components) |
 | `page` | `#F3F7FA` | Soft Ice: app page background |
 | `surface` | `#FFFFFF` | Pure White: cards, the top bar and menus |
-| `error` | `#DC2626` | Errors (bg `red-50`, text `red-900`) |
+| `error` | `#B42318` | Error text and borders (light `#FCA5A5` in dark mode) |
+| `success`, `warning`, `danger`, `info` | `#1F7A4D`, `#B8860B`, `#B42318`, `#087E8B` | Solid status colours: dots, filled danger buttons, icons |
+| `*-soft`, `*-ink`, `*-line` | per tone, see `src/index.css` | A status pill, badge or banner is the soft fill, the ink for its text and the line for its border (`bg-warning-soft text-warning-ink border-warning-line`). Each ink on its soft fill is contrast-tested in both modes |
+| `neutral-soft`, `neutral-line` | `#EDF2F6`, `#D5DFE8` | Quiet grey for anything closed or inactive |
 | `success` | `green-600` | Valid/match state |
-| `teal` | `#087E8B` | Secondary accent: info, charts, staff highlights. Non-text, or large text only |
-| `gold` | `#B8860B` | Warning/attention accents. Icons and borders only; text needs a darker shade |
 
-Text on `primary` is white. Text on `teal` or `gold` is never small white text (fails 4.5:1).
+Text on `brand` is white. Never put small white text on the solid `warning` or `info` colours (it fails 4.5:1); use the `*-ink` text on a `*-soft` fill.
 
 ## Typography
 
@@ -94,6 +95,6 @@ Subtle only. Hover/focus transitions 150-250ms; no animation on width/height; re
 
 ## Rules for new screens
 
-- Reuse these tokens; no new hex values in components.
+- Reuse these tokens; no new hex values in components, and no raw Tailwind palette colours (`amber-*`, `red-*`, `slate-*`). Status colours come from the status tokens above.
 - Patient screens: mobile first, test at 375px; staff screens: test at 1024px and 1440px.
 - Contrast 4.5:1 for text, 3:1 for icons and borders; keyboard reachable; touch targets 44px+ on patient side.
