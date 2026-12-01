@@ -26,16 +26,15 @@ import {
 } from './inventory.dto.js';
 import { InventoryService } from './inventory.service.js';
 
-/** Stock per branch. Staff only see and change their own branches; the admin sees all. */
+/** Stock per branch. Staff and optometrists only see and change their own branches; the admin sees all. */
 @ApiTags('inventory')
 @ApiBearerAuth()
-@Roles('admin', 'staff')
+@Roles('admin', 'staff', 'optometrist')
 @Controller('inventory')
 export class InventoryController {
   constructor(private readonly inventory: InventoryService) {}
 
   @Get()
-  @Roles('admin', 'staff', 'optometrist')
   @ApiOperation({
     summary: 'Stock rows at your branches. lowStock=true for the reorder list.',
   })

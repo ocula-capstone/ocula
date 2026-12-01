@@ -20,6 +20,9 @@ import {
   UpdateProductDto,
 } from './products.dto.js';
 
+/** Who manages products, so who sees the buying cost. */
+const SEES_COST: string[] = ['admin', 'optometrist'];
+
 /** Categories that never have stock (e.g. the eye exam fee). */
 export const UNSTOCKED: ProductCategoryName[] = ['service'];
 export const isStocked = (category: string) =>
@@ -77,7 +80,7 @@ export interface ProductView {
   category: ProductCategoryName;
   brand: string | null;
   price: number;
-  /** Only for the admin. */
+  /** Only for the admin and optometrists. */
   cost?: number | null;
   isActive: boolean;
   description: string | null;
@@ -429,7 +432,9 @@ export class ProductsService {
       category: row.category,
       brand: row.brand,
       price: decimalToNumber(row.price) ?? 0,
-      ...(user.role === 'admin' ? { cost: decimalToNumber(row.cost) } : {}),
+      ...(SEES_COST.includes(user.role)
+        ? { cost: decimalToNumber(row.cost) }
+        : {}),
       isActive: row.isActive,
       description: row.description,
       frame: frameOf(row),
