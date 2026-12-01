@@ -1,4 +1,8 @@
-import { UnprocessableEntityException, ValidationPipe } from '@nestjs/common';
+import {
+  Logger,
+  UnprocessableEntityException,
+  ValidationPipe,
+} from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { NestFactory } from '@nestjs/core';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
@@ -10,6 +14,17 @@ async function bootstrap() {
   const app = await NestFactory.create(AppModule);
   const config =
     app.get<ConfigService<EnvironmentVariables, true>>(ConfigService);
+  const logger = new Logger('Bootstrap');
+
+  // Don't announce the framework.
+  (
+    app.getHttpAdapter().getInstance() as { disable?: (name: string) => void }
+  ).disable?.('x-powered-by');
+  if (config.get('JWT_ACCESS_SECRET', { infer: true }).length < 32) {
+    logger.warn(
+      'JWT_ACCESS_SECRET is shorter than 32 characters. Use a long random value.',
+    );
+  }
 
   // Every endpoint lives under /api, e.g. /api/auth/login
   app.setGlobalPrefix('api');
@@ -40,7 +55,14 @@ async function bootstrap() {
     }),
   );
 
-  // API docs at /api/docs (JSON at /api/docs-json)
+  // API docs at /api/docs (JSON at /api/docs-json). SWAGGER_ENABLED=false hides them.
+  if (config.get('SWAGGER_ENABLED', { infer: true }) !== 'false') {
+    setupSwagger(app);
+  }
+  await app.listen(config.get('PORT', { infer: true }));
+}
+
+function setupSwagger(app: Awaited<ReturnType<typeof NestFactory.create>>) {
   const swaggerConfig = new DocumentBuilder()
     .setTitle('OCULA API')
     .setDescription('Backend for the OCULA optical clinic system (MRB Clinic).')
@@ -62,6 +84,6 @@ async function bootstrap() {
       ],
     },
   );
-  await app.listen(config.get('PORT', { infer: true }));
 }
+
 void bootstrap();

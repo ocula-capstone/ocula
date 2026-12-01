@@ -58,12 +58,16 @@ export class AuthController {
   @ApiCreatedResponse({
     description: 'New patient account, already logged in.',
   })
-  @ApiConflictResponse({ description: 'email_taken' })
+  @ApiConflictResponse({ description: 'email_taken, phone_taken' })
+  @ApiTooManyRequestsResponse({
+    description: 'too_many_attempts (10 sign-ups per hour per network)',
+  })
   register(
     @Body() dto: RegisterDto,
+    @ClientIp() ip: string,
     @UserAgent() userAgent?: string,
   ): Promise<AuthResult> {
-    return this.auth.register(dto, userAgent);
+    return this.auth.register(dto, ip, userAgent);
   }
 
   @Public()

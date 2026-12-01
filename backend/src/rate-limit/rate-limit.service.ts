@@ -17,6 +17,8 @@ export const LIMITS = {
   loginIp: { max: 30, windowMinutes: 15, lockMinutes: 15 },
   /** Forgot-password and reset-password requests per network address. */
   resetIp: { max: 10, windowMinutes: 15, lockMinutes: 15 },
+  /** New patient accounts per network address (stops mass sign-ups). */
+  registerIp: { max: 10, windowMinutes: 60, lockMinutes: 60 },
 } satisfies Record<string, LimitRule>;
 
 /**

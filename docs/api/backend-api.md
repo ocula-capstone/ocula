@@ -1,0 +1,153 @@
+# OCULA backend API — summary for the frontend
+
+Staging: `https://ocula-mu.vercel.app/api` · Full, always-current reference with request/response shapes: **`/api/docs`** (Swagger).
+This page is the overview: who can call what, the status flows and the error codes. Last updated Dec 1, 2026.
+
+## Basics
+
+| Topic | Rule |
+|---|---|
+| Base path | Every route starts with `/api`. |
+| Auth | `Authorization: Bearer <accessToken>` on every route except the public ones (marked 🌐). Access tokens last **15 minutes**; get a new pair with `POST /auth/refresh { refreshToken }`. |
+| Roles | `admin` (one account), `staff`, `optometrist`, `patient`. A wrong role → **403**. |
+| Branches | Staff and optometrists only see and change data for **their own branches**. Another branch's record → **404**; writing to another branch → **403 `branch_forbidden`**. The admin sees everything. Patients, exams and prescriptions are shared across branches. |
+| Errors | Always `{ "error": { "code": "snake_case", "message": "Readable text", "fields": { "field": "message" } } }`. `fields` only on validation errors. |
+| Validation | **422 `validation_failed`** with `fields`. |
+| Not logged in / expired | **401 `unauthorized`**. |
+| Too many tries | **429 `too_many_attempts`** with a `Retry-After` header (seconds). |
+| Lists | `?page=1&pageSize=20` (max 100) → `{ items, total, page, pageSize }`. `/me/*` lists return plain arrays (except notifications). |
+| Money | JSON numbers in pesos, 2 decimals (`4500.5`). |
+| Dates & times | Clinic time is **Manila**. Query `date`/`from`/`to` are Manila days `YYYY-MM-DD`. Timestamps are ISO with offset, e.g. `2026-12-08T09:30:00+08:00`. |
+| Phones | Send any PH mobile format; stored and returned as `+639XXXXXXXXX`. |
+| Codes | Patients `P-000123`, orders `OR-000123`, job orders `JO-000123`. Searches accept `P-000123`, `000123` or `123`. |
+
+## Auth & account
+
+| Method | Path | Who | Notes |
+|---|---|---|---|
+| POST | `/auth/login` 🌐 | anyone | `{ identifier (email or phone), password }` → `{ accessToken, refreshToken, user }`. 401 `invalid_credentials`, 403 `account_disabled`, 429 after 5 fails/15 min per account. |
+| POST | `/auth/register` 🌐 | anyone | New **patient** `{ fullName, phone, email?, password, birthDate, sex? }` → logged in + patient file. 409 `phone_taken` / `email_taken`. 429 after 10 sign-ups/hour per network. |
+| POST | `/auth/refresh` 🌐 | anyone | Rotates the refresh token. Reusing an old one logs that session family out. |
+| POST | `/auth/logout` 🌐 | anyone | `{ refreshToken }`. |
+| GET | `/auth/me` | logged in | `{ id, email, phone, fullName, role, mustChangePassword, branches }`. Show a banner when `mustChangePassword` (no forced redirect). |
+| POST | `/auth/change-password` | logged in | `{ currentPassword, newPassword }`. Ends your other sessions. |
+| POST | `/auth/forgot-password` 🌐 | anyone | `{ email }` → always 202. Phone-only patients ask staff instead. |
+| POST | `/auth/reset-password` 🌐 | anyone | `{ token, newPassword }` from the email link. |
+
+## Admin
+
+| Method | Path | Who | Notes |
+|---|---|---|---|
+| GET/POST | `/users` | admin | Staff and optometrists. Create returns a one-time `temporaryPassword`. |
+| GET/PATCH | `/users/:id` | admin | Edit name, email, phone, role, branches, `isActive`. |
+| POST | `/users/:id/reset-password` | admin | New temporary password. |
+| GET | `/branches` | logged in | Includes `onlineBookingEnabled`, `closingTime`. |
+| PATCH | `/branches/:id` | admin | Name, address, phone, `onlineBookingEnabled`, `closingTime` (`"17:00"`). |
+| GET / PATCH | `/settings` | clinic / admin | Clinic settings (recall interval, low-stock threshold…). |
+| GET | `/audit-logs` | admin | Who did what. |
+
+## Patients
+
+| Method | Path | Who | Notes |
+|---|---|---|---|
+| GET | `/patients` | admin, staff, optometrist | Search name/phone/email/code; `homeBranchId`, `hasAccount`, `companyName`. Each item has **`lastVisit`, `visitCount`, `balance`, `nextRecall`** (null until recalls). Filters `lastVisit=today\|7d\|30d`, `status=has_balance`. Sort `sort=name\|recent\|balance`. |
+| POST | `/patients` | admin, staff, optometrist | A file **without** a login (walk-in). |
+| GET/PATCH | `/patients/:id` | admin, staff, optometrist | `""` clears a field. |
+| POST | `/patients/:id/portal-access` | admin, staff | Gives the file a login → one-time `temporaryPassword`. 409 `already_has_account`, `phone_taken`, `email_taken`. |
+| POST | `/patients/:id/reset-password` | admin, staff | For patients without email. 409 `no_account`. |
+| GET/PATCH | `/me/patient` | patient | Own file (no staff notes). |
+
+## Schedules & appointments
+
+**Appointment statuses:** `pending → confirmed → checked_in → in_exam → exam_done → completed`, plus `cancelled` and `no_show`.
+- Online bookings start **pending** (staff press Confirm); staff bookings start **confirmed**; walk-ins can start **now**.
+- **in_exam** and **exam_done** are automatic (see Exams). **Complete only from exam_done.**
+- A nightly job (9 PM) marks pending/confirmed visits as **no_show** after each branch's `closingTime`.
+- Wrong step → **409 `invalid_status`**.
+
+| Method | Path | Who | Notes |
+|---|---|---|---|
+| GET | `/schedules` | clinic | Weekly hours per optometrist + branch. |
+| POST/PATCH/DELETE | `/schedules[/:id]` | admin, staff | `{ optometristId, branchId, dayOfWeek 0–6, startTime "09:00", endTime "17:00", slotMinutes 15\|20\|30\|45\|60, isActive }`. 409 `schedule_overlap`. |
+| GET | `/appointments/slots?branchId&date&optometristId?` | logged in | Each optometrist's slots with `available`. Patients get 403 `booking_disabled` if the branch's online booking is off. |
+| GET | `/appointments` | clinic | Filters: `date` or `from`/`to`, `branchId`, `optometristId`, `patientId`, **`status=pending,confirmed`** (one or many), **`open=true`** (not completed/cancelled/no-show). |
+| GET | `/appointments/:id` | clinic | |
+| POST | `/appointments` | patient, staff, admin | Patient: `{ branchId, startsAt, optometristId?, reason? }` into an open slot. Staff: add `patientId`; `source: "walk_in"` may leave out `startsAt`. Errors: `slot_taken`, `patient_busy`, `booking_disabled`, **`too_many_upcoming`** (online patients max 2 upcoming pending/confirmed). |
+| PATCH | `/appointments/:id/reschedule` | patient (own), staff, admin | `{ startsAt, optometristId? }`. |
+| POST | `/appointments/:id/cancel` | patient (own), staff, admin | `{ reason? }` → `cancelReason`. |
+| POST | `/appointments/:id/confirm` | staff, admin | pending → confirmed. |
+| POST | `/appointments/:id/check-in` | staff, admin | Same Manila day only. |
+| POST | `/appointments/:id/complete` | staff, admin, optometrist | Only from `exam_done`. |
+| POST | `/appointments/:id/no-show` | staff, admin | After the start time. |
+| POST | `/appointments/mark-no-shows` | admin | Runs the nightly no-show job now. |
+| GET | `/me/appointments` | patient | `{ upcoming, past }`, no staff notes. |
+
+## Exams & prescriptions
+
+- Staff **and** optometrists at the exam's branch create, edit and finalize exams and upload the photo. Drafts are visible to the admin and to that branch's staff/optometrists; final exams to every clinic user.
+- Staff must send **`optometristId`** (exam) / **`prescribedById`** (prescription): an active optometrist at that branch. Optometrists default to themselves.
+- The **exam** holds the machine reading; the **prescription** holds the final numbers.
+- First reading (typed numbers or photo) → visit **in_exam**. Saving the final prescription (or finalizing) → exam **final** + visit **exam_done**.
+- Refraction (minus-cylinder): sphere ±30 and cylinder −10…0 in 0.25 steps; axis 1–180 required when cylinder ≠ 0; add +0.75…+4.00; PD 50–75; VA ≤ 20 chars.
+
+| Method | Path | Who | Notes |
+|---|---|---|---|
+| POST | `/exams` | staff, optometrist | `{ patientId, branchId, appointmentId?, optometristId?, chiefComplaint?, readings… }`. Appointment must be checked in, same patient/branch, one exam each (409 `appointment_has_exam`). |
+| GET | `/exams` | clinic | `patientId`, `branchId`, `optometristId`, `status`, `from`/`to`. |
+| GET/PATCH/DELETE | `/exams/:id` | clinic / staff, optometrist | Edit/delete drafts only (409 `exam_final`). Response has `createdBy`, `updatedBy`. |
+| POST | `/exams/:id/finalize` | staff, optometrist | Needs both spheres. Optional `{ createPrescription, type, expiresAt, notes, prescribedById }`. |
+| POST | `/exams/:id/image/upload-url` | staff, optometrist | `{ contentType: image/jpeg\|png\|webp }` → `{ path, uploadUrl, … }`. Then `PUT` the file to `uploadUrl` (straight to Supabase), then `PUT /exams/:id/image { path }`. Max 10 MB. |
+| GET/DELETE | `/exams/:id/image` | clinic / staff, optometrist | GET → `{ url, expiresIn: 300 }`. 404 `no_image`, 503 `storage_unavailable`. |
+| POST | `/prescriptions` | staff, optometrist | **Final Rx for an exam:** `{ examId, prescribedById?, type?, expiresAt?, notes?, final numbers? }` (numbers left out are copied from the exam). **Outside Rx:** `{ patientId, type, numbers… }`. Never edited; a correction is a new prescription. Response: `issuedBy` (typed by), `prescribedBy` (doctor). |
+| GET | `/prescriptions[/:id]` | clinic | `patientId`, `examId`. |
+| GET | `/me/exams` | patient | Final exams only. |
+| GET | `/me/prescriptions` | patient | Newest first, `isExpired`, `prescribedBy` (name), notes. |
+
+## Products & inventory
+
+| Method | Path | Who | Notes |
+|---|---|---|---|
+| GET | `/catalog/products` 🌐 | anyone | Public frames/services page: active only, no cost, `availability[{ branch, inStock }]`. `search`, `category`, `branchId`. |
+| GET | `/products[/:id]` | clinic | With stock at your branches. `cost` only for admin and optometrists. |
+| POST/PATCH | `/products[/:id]` | admin, optometrist | SKU unique (409 `sku_taken`), category fixed, `isActive:false` to retire. |
+| GET | `/inventory` | admin, staff, optometrist | `branchId`, `search`, `category`, **`lowStock=true`**. |
+| POST | `/inventory/receive` · `/adjust` · `/transfer` | admin, staff, optometrist | Adjust needs a `reason`. Transfer = from your branch to the other in one step. 409 `insufficient_stock`, `not_stocked` (services), `product_inactive`. |
+| PUT | `/inventory/reorder-level` | admin, staff, optometrist | `{ branchId, productId, reorderLevel }`. |
+| GET | `/inventory/movements` | admin, staff, optometrist | Stock history. |
+
+## Orders, payments & job orders
+
+**Order:** `draft → confirmed → completed` (+ `cancelled`). Completed is automatic when fully paid **and** glasses released (or no job order).
+**Job order:** `pending → at_lab → ready → released` (+ `cancelled`). Release only with **zero balance**.
+
+| Method | Path | Who | Notes |
+|---|---|---|---|
+| GET | `/orders` | admin, staff | `status`, `patientId`, `branchId`, `from`/`to`, `search` (OR number), **`withBalance=true`**. |
+| POST | `/orders` | admin, staff | Draft `{ patientId, branchId, items:[{ productId, quantity }], discount?, prescriptionId?, notes? }`. Prices come from the product list. |
+| PATCH | `/orders/:id` | admin, staff | Drafts only (409 `order_not_draft`). Sending `items` replaces the list. |
+| POST | `/orders/:id/confirm` | admin, staff | Takes stock out (409 `insufficient_stock`). `{ createJobOrder?, lab?, promisedDate?, notes? }`. |
+| POST | `/orders/:id/cancel` | admin, staff | `{ reason }`. Confirmed orders return stock. 409 `has_payments`, `job_released`. |
+| POST | `/orders/:id/payments` | admin, staff | `{ amount, method: cash\|gcash\|card, reference? }` (reference required for GCash/card). 409 `order_not_confirmed`, `overpayment`. |
+| POST | `/orders/:id/job-order` | admin, staff | For a confirmed order without one. 409 `job_order_exists`. |
+| GET/PATCH | `/job-orders[/:id]` | admin, staff | Edit `lab`, `promisedDate`, `notes`. |
+| POST | `/job-orders/:id/status` | admin, staff | `{ status: at_lab\|ready }`. Ready notifies the patient. |
+| POST | `/job-orders/:id/release` | admin, staff | 409 `balance_due`. |
+| GET | `/me/orders` | patient | Own non-draft orders, payments, balance, job order stage. |
+
+## Notifications
+
+Created when staff **confirm, cancel or reschedule** an appointment, and when **glasses are ready** (email too if the patient has one). The app polls.
+
+| Method | Path | Who | Notes |
+|---|---|---|---|
+| GET | `/me/notifications` | logged in | `?unread=true`, paginated. Item: `{ id, type, title, body, data, readAt, createdAt }`. Types: `appointment_confirmed`, `appointment_cancelled`, `appointment_rescheduled`, `job_order_ready`. `data` has `appointmentId` / `orderId` / `jobOrderId`. |
+| GET | `/me/notifications/unread-count` | logged in | `{ count }` for the bell. |
+| POST | `/me/notifications/:id/read` · `/read-all` | logged in | |
+
+## Coming next
+
+Additional features: **CRM** (recalls + reminders, patient history view; fills `nextRecall` and adds `status=overdue_recall|due_today`, `sort=next_recall`), **OCR** (reads the exam photo into draft readings), **frame recommendation**, **EOD report**.
+
+## Test accounts (staging)
+
+`demo.staff@ocula.test` (Pasay), `demo.staff.taguig@ocula.test` (Taguig), `demo.doctor@ocula.test` (both; Mon–Sat 9–5 at Pasay), `demo.patient@ocula.test`. Phones `09170000001`–`04`. The password is shared privately; never commit it.
