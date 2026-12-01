@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useSearchParams } from 'react-router';
-import { EmptyState } from '@/components/EmptyState';
+import { EmptyState, ErrorState } from '@/components/EmptyState';
 import { FilterField } from '@/components/FilterField';
 import { FilterSearch } from '@/components/SearchBox';
 import { FilterTabs } from '@/components/FilterTabs';
@@ -9,18 +9,17 @@ import { PageHeader, PrimaryAction } from '@/components/PageHeader';
 import { Pagination } from '@/components/Pagination';
 import { useAuth } from '@/features/auth/auth-context';
 import { PatientCards, PatientTable } from '@/features/patients/PatientList';
-import { LastVisitPicker } from '@/features/patients/LastVisitPicker';
-import { PAGE_SIZES, usePatientList } from '@/features/patients/usePatientList';
+import { PAGE_SIZES, usePatientCount, usePatientList } from '@/features/patients/usePatientList';
 import { useMediaQuery } from '@/lib/useMediaQuery';
 import { manilaToday } from '@/lib/dates';
 import { plural } from '@/lib/format';
-import { patients } from '@/mocks/samples';
 
 const VIEWS = ['Table', 'Cards'];
 
 // Everyone registered, newest visit first. One card holds the search (name, ID or phone), the four
 // filters and the count; the list below it is a table or cards. A link with ?q= opens it already
-// searched. The filtering itself is in usePatientList. Phones always get cards.
+// searched. The server does the searching, filtering and paging (see usePatientList). Phones
+// always get cards.
 export function PatientRecordsPage() {
   const { user } = useAuth();
   const isStaff = user?.role === 'staff';
@@ -43,7 +42,8 @@ export function PatientRecordsPage() {
     setText(value);
     setParams(value ? { q: value } : {}, { replace: true });
   };
-  const list = usePatientList(patients, q, today);
+  const list = usePatientList(q);
+  const count = usePatientCount();
   const filtering = list.filtering || q !== '';
 
   const footer = list.total > 0 && (
@@ -59,18 +59,22 @@ export function PatientRecordsPage() {
       onPageSize={list.setPageSize}
     />
   );
-  const emptyTitle = patients.length === 0 ? 'No patients yet' : 'No patient matches';
-  const emptyDescription =
-    patients.length === 0 ? 'Registered patients appear here.' : 'Try another filter or search.';
+  const none = count === 0;
+  const emptyTitle = none ? 'No patients yet' : 'No patient matches';
+  const emptyDescription = none
+    ? 'Registered patients appear here.'
+    : 'Try another filter or search.';
 
   return (
     <>
       <PageHeader
         title="Patient records"
         description={
-          patients.length === 0
-            ? 'Patients from Pasay and Taguig will appear here'
-            : `${plural(patients.length, 'patient')} across Pasay and Taguig`
+          count === undefined
+            ? 'Patients from Pasay and Taguig'
+            : none
+              ? 'Patients from Pasay and Taguig will appear here'
+              : `${plural(count, 'patient')} across Pasay and Taguig`
         }
         actions={isStaff && <PrimaryAction label="New patient" />}
       />
@@ -99,10 +103,10 @@ export function PatientRecordsPage() {
             <OptionMenu field multi label="Status" {...list.status} />
           </FilterField>
           <FilterField label="Last visit">
-            <LastVisitPicker today={today} {...list.visit} />
+            <OptionMenu field label="Last visit" {...list.visit} />
           </FilterField>
           <FilterField label="Sort by">
-            <OptionMenu field multi label="Sort by" align="end" {...list.sort} />
+            <OptionMenu field label="Sort by" align="end" {...list.sort} />
           </FilterField>
         </div>
 
@@ -110,7 +114,7 @@ export function PatientRecordsPage() {
           <p className="text-[13px] text-subtle">
             {'Showing '}
             <b className="font-semibold text-ink">{list.total}</b>
-            {` of ${plural(patients.length, 'patient')}`}
+            {count !== undefined && ` of ${plural(count, 'patient')}`}
           </p>
           {filtering && (
             <button
@@ -128,7 +132,11 @@ export function PatientRecordsPage() {
       </section>
 
       {asCards ? (
-        list.shown.length === 0 ? (
+        list.isLoading ? (
+          <p className="px-1 text-sm text-subtle">Loading patients…</p>
+        ) : list.error && list.shown.length === 0 ? (
+          <ErrorState error={list.error} onRetry={list.retry} />
+        ) : list.shown.length === 0 ? (
           <EmptyState title={emptyTitle} description={emptyDescription} />
         ) : (
           <>
@@ -141,6 +149,9 @@ export function PatientRecordsPage() {
           patients={list.shown}
           today={today}
           isStaff={isStaff}
+          isLoading={list.isLoading}
+          error={list.error}
+          onRetry={list.retry}
           footer={footer}
           emptyTitle={emptyTitle}
           emptyDescription={emptyDescription}

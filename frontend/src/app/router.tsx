@@ -112,7 +112,6 @@ export const router = createBrowserRouter([
           { path: 'records', element: <MyRecordsPage /> },
           { path: 'frame-finder', element: <FrameFinderPage /> },
           { path: 'appointments', element: <MyAppointmentsPage /> },
-          { path: 'prescriptions', element: <Placeholder title="My prescriptions" /> },
           ...shared,
         ],
       },
