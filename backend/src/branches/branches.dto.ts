@@ -5,6 +5,7 @@ import {
   IsNotEmpty,
   IsOptional,
   IsString,
+  Matches,
   MaxLength,
 } from 'class-validator';
 
@@ -41,4 +42,14 @@ export class UpdateBranchDto {
   @IsOptional()
   @IsBoolean()
   onlineBookingEnabled?: boolean;
+
+  @ApiPropertyOptional({
+    type: String,
+    example: '17:00',
+    description:
+      'Closing time (HH:mm, Manila). After it, pending/confirmed appointments that never checked in become no-shows.',
+  })
+  @IsOptional()
+  @Matches(/^([01]\d|2[0-3]):[0-5]\d$/, { message: 'Use a time like 17:00.' })
+  closingTime?: string;
 }

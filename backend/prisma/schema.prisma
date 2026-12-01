@@ -126,6 +126,7 @@ model Branch {
   address              String?
   phone                String?
   onlineBookingEnabled Boolean  @default(true) @map("online_booking_enabled") // patients can book this branch in the app
+  closingTime          String   @default("17:00") @map("closing_time") // HH:mm Manila; the no-show job runs after this
   createdAt            DateTime @default(now()) @map("created_at")
   updatedAt            DateTime @updatedAt @map("updated_at")
 

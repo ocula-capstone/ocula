@@ -11,6 +11,7 @@ import {
 } from '@nestjs/common';
 import {
   ApiBearerAuth,
+  ApiOperation,
   ApiConflictResponse,
   ApiCreatedResponse,
   ApiForbiddenResponse,
@@ -141,6 +142,17 @@ export class AppointmentsController {
     @CurrentUser() user: AuthUser,
   ) {
     return this.appointments.noShow(id, user);
+  }
+
+  @Post('mark-no-shows')
+  @Roles('admin')
+  @HttpCode(200)
+  @ApiOperation({
+    summary:
+      'Run the daily no-show job now (it also runs every night by itself). Marks pending/confirmed appointments after each branch closes.',
+  })
+  markNoShows(@CurrentUser() user: AuthUser) {
+    return this.appointments.markNoShows(new Date(), user.id);
   }
 }
 

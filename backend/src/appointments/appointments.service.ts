@@ -12,6 +12,8 @@ import {
   clinicDateOf,
   clinicDayRange,
   clinicInstant,
+  clinicMinutesOf,
+  clockToMinutes,
   dayOfWeek,
   isValidDate,
   overlaps,
@@ -19,6 +21,10 @@ import {
 } from '../common/clinic-time.js';
 import { Page, pageArgs } from '../common/pagination.js';
 import { patientCode } from '../patients/patients.service.js';
+import {
+  clinicWhen,
+  NotificationsService,
+} from '../notifications/notifications.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { scheduleSelect, ScheduleRow } from '../schedules/schedules.service.js';
 import {
@@ -175,6 +181,7 @@ export class AppointmentsService {
     private readonly prisma: PrismaService,
     private readonly access: BranchAccessService,
     private readonly audit: AuditService,
+    private readonly notifications: NotificationsService,
   ) {}
 
   // ── Free time slots ─────────────────────────────────────────
@@ -568,6 +575,14 @@ export class AppointmentsService {
         to: times.startsAt.toISOString(),
       },
     });
+    if (user.role !== 'patient') {
+      await this.notifications.notify(current.patient.userId, {
+        type: 'appointment_rescheduled',
+        title: 'Appointment moved',
+        body: `Your appointment at ${current.branch.name} was moved from ${clinicWhen(current.startsAt)} to ${clinicWhen(times.startsAt)}.`,
+        data: { appointmentId: id, branchId: current.branchId },
+      });
+    }
     return toView(row, user.role === 'patient');
   }
 
@@ -598,6 +613,17 @@ export class AppointmentsService {
       entityId: id,
       data: { by: user.role, reason: dto.reason ?? null },
     });
+    if (user.role !== 'patient') {
+      await this.notifications.notify(current.patient.userId, {
+        type: 'appointment_cancelled',
+        title: 'Appointment cancelled',
+        body:
+          `Your appointment on ${clinicWhen(current.startsAt)} at ${current.branch.name} was cancelled by the clinic` +
+          (dto.reason ? ` (${dto.reason}).` : '.') +
+          ' You can book another time in the app or call the clinic.',
+        data: { appointmentId: id, branchId: current.branchId },
+      });
+    }
     return toView(row, user.role === 'patient');
   }
 
@@ -605,7 +631,14 @@ export class AppointmentsService {
     const current = await this.findFor(id, user);
     if (current.status !== 'pending')
       throw invalidStatus('Only pending appointments can be confirmed.');
-    return toView(await this.setStatus(current, 'confirmed'));
+    const row = await this.setStatus(current, 'confirmed');
+    await this.notifications.notify(current.patient.userId, {
+      type: 'appointment_confirmed',
+      title: 'Appointment confirmed',
+      body: `Your appointment on ${clinicWhen(current.startsAt)} at ${current.branch.name} is confirmed. See you!`,
+      data: { appointmentId: id, branchId: current.branchId },
+    });
+    return toView(row);
   }
 
   async checkIn(id: string, user: AuthUser): Promise<AppointmentView> {
@@ -651,6 +684,58 @@ export class AppointmentsService {
       entityId: id,
     });
     return toView(row);
+  }
+
+  /**
+   * The daily no-show job: at every branch whose closing time has passed, pending or
+   * confirmed appointments that never checked in become no_show. Earlier days that were
+   * missed are caught too.
+   */
+  async markNoShows(
+    now = new Date(),
+    actorId: string | null = null,
+  ): Promise<{ marked: number; branches: { code: string; marked: number }[] }> {
+    const branches = (await this.prisma.branch.findMany({
+      select: { id: true, code: true, closingTime: true },
+      orderBy: { code: 'asc' },
+    })) as { id: string; code: string; closingTime: string }[];
+    const today = clinicDateOf(now);
+    const result: { code: string; marked: number }[] = [];
+
+    for (const branch of branches) {
+      const closed = clinicMinutesOf(now) >= clockToMinutes(branch.closingTime);
+      const day = clinicDayRange(today);
+      const cutoff = closed ? day.end : day.start;
+      const stale = (await this.prisma.appointment.findMany({
+        where: {
+          branchId: branch.id,
+          status: { in: ['pending', 'confirmed'] },
+          startsAt: { lt: cutoff },
+        },
+        select: { id: true },
+      })) as { id: string }[];
+      if (stale.length) {
+        await this.prisma.appointment.updateMany({
+          where: {
+            id: { in: stale.map((a) => a.id) },
+            status: { in: ['pending', 'confirmed'] },
+          },
+          data: { status: 'no_show' },
+        });
+        await this.audit.log({
+          userId: actorId,
+          action: 'appointment.no_show_auto',
+          entity: 'branch',
+          entityId: branch.id,
+          data: { count: stale.length, appointmentIds: stale.map((a) => a.id) },
+        });
+      }
+      result.push({ code: branch.code, marked: stale.length });
+    }
+    return {
+      marked: result.reduce((n, b) => n + b.marked, 0),
+      branches: result,
+    };
   }
 
   // ── Helpers ─────────────────────────────────────────────────

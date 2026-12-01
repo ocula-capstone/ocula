@@ -552,11 +552,22 @@ describe('Orders, payments and job orders (e2e)', () => {
         .send({ status: 'at_lab' })
         .expect(409);
       expect(back.body.error.code).toBe('invalid_status');
+      expect(db.notifications).toHaveLength(0);
       await http()
         .post(`/api/job-orders/${jobId}/status`)
         .set(staff)
         .send({ status: 'ready' })
         .expect(200);
+      const note = await http()
+        .get('/api/me/notifications')
+        .set(patient)
+        .expect(200);
+      expect(note.body.items[0]).toMatchObject({
+        type: 'job_order_ready',
+        title: 'Your glasses are ready',
+        data: { orderId, jobOrderId: jobId },
+      });
+      expect(note.body.items[0].body).toContain('balance of ₱4500.50');
       await http()
         .post(`/api/job-orders/${jobId}/status`)
         .set(staff)
