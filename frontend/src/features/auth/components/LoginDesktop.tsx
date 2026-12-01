@@ -21,7 +21,7 @@ export function LoginDesktop({ form }: { form: LoginForm }) {
     <div className="flex min-h-screen font-sans">
       <BrandPanel description="Sign in to view your records, book visits, and stay connected with MRB Optical Clinic." />
       <main className="flex flex-1 flex-col justify-center bg-page px-10 py-8">
-        <div className="mx-auto w-full max-w-[480px] rounded-2xl border border-line bg-white p-8 shadow-[0_6px_20px_-12px_rgba(15,27,69,0.18)]">
+        <div className="mx-auto w-full max-w-[480px] rounded-2xl border border-line bg-surface p-8 shadow-[0_6px_20px_-12px_rgba(15,27,69,0.18)]">
           <header className="mb-6">
             <h1 className="text-[28px] leading-[1.2] font-bold text-balance text-ink">
               Welcome back

@@ -40,7 +40,7 @@ export function BrandPanel({ description = REGISTER_TEXT }: { description?: stri
         <img src={LOGO_SRC} alt="" className="h-[56px] w-[58px] object-contain" />
         <div>
           <p className="text-[28px] leading-none font-bold text-white">Ocula</p>
-          <p className="mt-1.5 text-[10px] font-normal tracking-[0.22em] text-[#8C99B8] uppercase">
+          <p className="mt-1.5 text-[10px] font-normal tracking-[0.22em] text-navy-dim uppercase">
             Optical Clinic Management
           </p>
         </div>
@@ -68,7 +68,7 @@ export function BrandPanel({ description = REGISTER_TEXT }: { description?: stri
           ))}
         </ul>
       </div>
-      <p className="relative text-xs text-[#8190AF]">
+      <p className="relative text-xs text-navy-dim">
         © 2026 MRB Optical Clinic. All rights reserved.
       </p>
     </aside>

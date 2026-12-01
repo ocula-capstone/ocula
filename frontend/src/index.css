@@ -7,30 +7,31 @@
 @theme {
   --font-inter: 'Inter', system-ui, sans-serif;
 
-  /* Brand tokens: values come from the register page (see docs/design-system.md) */
-  --color-navy-900: #0d182e;
-  --color-navy-800: #111e41;
-  --color-navy-700: #14234f;
+  /* Brand tokens: the Clinical Vision colour guide (see docs/design-system.md). Navy fills the
+     actions and the sidebar, teal carries links and accents; dark mode overrides below. */
+  --color-navy-900: #102b46;
+  --color-navy-800: #17385a;
+  --color-navy-700: #1f4a6e;
   --color-navy-muted: #a5b0c9;
   --color-navy-dim: #8c99b8;
-  --color-brand: #24407e;
-  --color-brand-hover: #1b3366;
-  --color-brand-link: #24407e;
-  --color-brand-on-dark: #3f74f2;
-  --color-ink: #0f1b45;
+  --color-brand: #102b46;
+  --color-brand-hover: #1c4166;
+  --color-brand-link: #087e8b;
+  --color-brand-on-dark: #39bfc5;
+  --color-ink: #102b46;
   --color-subtle: #566073;
   --color-placeholder: #636b7a;
-  --color-line: #dce2ea;
+  --color-line: #e5edf3;
   --color-field-border: #7b8499;
   --color-icon: #7b8499;
-  --color-page: #eef1f6;
-  /* Cards, the top bar and menus. A soft off-white in light mode (pure white is hard on the eyes next
-     to the page), a deep navy in dark mode (see .dark). */
-  --color-surface: #fdfdfe;
-  /* Blue used as text; lighter in dark mode so it stays readable. */
-  --color-brand-text: #24407e;
+  --color-page: #f3f7fa;
+  /* Cards, the top bar and menus: pure white in light mode, a deep navy in dark mode (see .dark). */
+  --color-surface: #ffffff;
+  /* Teal used as text: the guide's #087E8B, a hair darker so it stays above 4.5:1 on Soft Ice;
+     lighter in dark mode so it stays readable. */
+  --color-brand-text: #077a86;
   --color-error: #dc2626;
-  --color-teal: #0891b2;
+  --color-teal: #087e8b;
   --color-gold: #b8860b;
 
   --radius-field: 0.75rem;
@@ -113,28 +114,6 @@
   --sidebar-accent-foreground: oklch(0.205 0 0);
   --sidebar-border: oklch(0.922 0 0);
   --sidebar-ring: oklch(0.708 0 0);
-}
-
-/* Ocula - Clinical Vision colour guide. Only the colours change, never the layout. Set on <html>
-   (index.html), so it covers every page, login and register included. Navy fills the actions and
-   the sidebar, teal carries links and accents, Soft Ice / Pure White / Cool Border are the page,
-   cards and lines. Dark mode still wins below. */
-.clinical-vision {
-  --color-navy-900: #102b46;
-  --color-navy-800: #17385a;
-  --color-navy-700: #1f4a6e;
-  --color-brand: #102b46;
-  --color-brand-hover: #1c4166;
-  --color-brand-link: #087e8b;
-  /* The guide's teal, a hair darker as text so it stays above 4.5:1 on Soft Ice. */
-  --color-brand-text: #077a86;
-  /* Accent on navy (login headline, sidebar icons): the guide's Vision Cyan. */
-  --color-brand-on-dark: #39bfc5;
-  --color-ink: #102b46;
-  --color-page: #f3f7fa;
-  --color-surface: #ffffff;
-  --color-line: #e5edf3;
-  --color-teal: #087e8b;
 }
 
 .dark {

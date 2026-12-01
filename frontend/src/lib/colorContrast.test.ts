@@ -17,8 +17,7 @@ const tokens = (text: string) =>
     [...text.matchAll(/--color-([\w-]+):\s*(#[0-9a-f]{6})/gi)].map((m) => [m[1], m[2]]),
   );
 const light = tokens(block(/@theme inline|@theme/));
-const clinical = { ...light, ...tokens(block(/^\.clinical-vision \{/m)) };
-const dark = { ...clinical, ...tokens(block(/^\.dark \{/m)) };
+const dark = { ...light, ...tokens(block(/^\.dark \{/m)) };
 
 const channel = (c: number) => ((c /= 255) <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
 const luminance = (hex: string) => {
@@ -48,17 +47,12 @@ describe('text colours stay readable (4.5:1) on the backgrounds they sit on', ()
     it(`light: ${where}`, () => expect(contrast(light[fg], light[bg])).toBeGreaterThanOrEqual(4.5));
   }
   for (const [fg, bg, where] of pairs) {
-    it(`clinical vision: ${where}`, () =>
-      expect(contrast(clinical[fg], clinical[bg])).toBeGreaterThanOrEqual(4.5));
-  }
-  for (const [fg, bg, where] of pairs) {
     it(`dark: ${where}`, () => expect(contrast(dark[fg], dark[bg])).toBeGreaterThanOrEqual(4.5));
   }
 
   it('white text on the solid buttons: brand blue, its hover, and the sidebar navy', () => {
     for (const bg of ['brand', 'brand-hover', 'navy-900', 'navy-800']) {
       expect(contrast(white, light[bg]), bg).toBeGreaterThanOrEqual(4.5);
-      expect(contrast(white, clinical[bg]), `clinical ${bg}`).toBeGreaterThanOrEqual(4.5);
     }
   });
 });

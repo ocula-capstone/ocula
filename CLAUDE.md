@@ -37,7 +37,7 @@ Four roles only: admin, staff, optometrist, patient. Routes: `/admin/*`, `/staff
 
 ## Design
 
-Navy `#0D182E` (also the main create button), teal `#0891B2`, gold `#B8860B`, page `#EEF3F6`. Font: Inter (headings and body). Full tokens, states and rules: `docs/design-system.md`.
+Clinical Vision: navy `#102B46` (also the main create button), teal `#087E8B` (text `#077A86`), Vision Cyan `#39BFC5` on navy, gold `#B8860B`, page Soft Ice `#F3F7FA`, cards white, borders `#E5EDF3`. Font: Inter (headings and body). Full tokens, states and rules: `docs/design-system.md`.
 
 ## Git
 
