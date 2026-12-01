@@ -56,18 +56,19 @@ export function buildDemo(now: Date = new Date()) {
   };
   const fromToday = (n: number) => shift(today, n);
 
-  const patients: PatientSummary[] = PEOPLE.map(
-    ([name, branch, ago, recall, balance, visits], i) => ({
-      id: formatDocNo('P', 1001 + i),
-      name,
-      phone: `0917 555 ${String(101 + i).padStart(4, '0')}`,
-      lastVisit: fromToday(-ago),
-      nextRecall: recall === null ? null : fromToday(recall),
-      branch,
-      balance,
-      visits,
-    }),
-  );
+  // Demo patients always have a phone, a last visit and a home branch.
+  type DemoPatient = PatientSummary & { phone: string; lastVisit: string; branch: string };
+  const patients: DemoPatient[] = PEOPLE.map(([name, branch, ago, recall, balance, visits], i) => ({
+    id: formatDocNo('P', 1001 + i),
+    code: formatDocNo('P', 1001 + i),
+    name,
+    phone: `0917 555 ${String(101 + i).padStart(4, '0')}`,
+    lastVisit: fromToday(-ago),
+    nextRecall: recall === null ? null : fromToday(recall),
+    branch,
+    balance,
+    visits,
+  }));
   const who = (i: number) => patients[i];
 
   // [patient index, time, service, doctor, status, extra] for today, then the days after.

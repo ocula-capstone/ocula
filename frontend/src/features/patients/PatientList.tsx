@@ -28,12 +28,16 @@ function patientColumns(today: string, isStaff: boolean): Column<PatientSummary>
           <Avatar name={p.name} />
           <span>
             <span className="block text-sm font-semibold text-ink">{p.name}</span>
-            <span className="block text-[13px] font-normal text-subtle">{p.id}</span>
+            <span className="block text-[13px] font-normal text-subtle">{p.code}</span>
           </span>
         </span>
       ),
     },
-    { key: 'phone', header: 'Phone', cell: (p) => <span className="tabular-nums">{p.phone}</span> },
+    {
+      key: 'phone',
+      header: 'Phone',
+      cell: (p) => <span className="tabular-nums">{p.phone ?? '—'}</span>,
+    },
     { key: 'last', header: 'Last visit', cell: (p) => formatLastVisit(p.lastVisit, today) },
     {
       key: 'recall',
@@ -43,7 +47,7 @@ function patientColumns(today: string, isStaff: boolean): Column<PatientSummary>
         return <span className={recallClass(tone) || 'text-ink'}>{text}</span>;
       },
     },
-    { key: 'branch', header: 'Branch', cell: (p) => p.branch },
+    { key: 'branch', header: 'Branch', cell: (p) => p.branch ?? '—' },
     {
       key: 'balance',
       header: 'Balance',
@@ -124,14 +128,14 @@ export function PatientCards({
               <Avatar name={p.name} className="size-11" />
               <div className="min-w-0 flex-1">
                 <p className="truncate text-base font-semibold text-ink">{p.name}</p>
-                <p className="text-[13px] text-subtle tabular-nums">{p.id}</p>
+                <p className="text-[13px] text-subtle tabular-nums">{p.code}</p>
               </div>
               <StatusBadge tone={badge.tone}>{badge.text}</StatusBadge>
             </div>
             <div className="grid grid-cols-1 gap-x-4 gap-y-2 min-[360px]:grid-cols-2">
-              <Detail label="Branch">{p.branch}</Detail>
+              <Detail label="Branch">{p.branch ?? '—'}</Detail>
               <Detail label="Phone">
-                <span className="tabular-nums">{p.phone}</span>
+                <span className="tabular-nums">{p.phone ?? '—'}</span>
               </Detail>
               <Detail label="Last visit">{formatLastVisit(p.lastVisit, today)}</Detail>
               <Detail label="Visits">{p.visits}</Detail>
@@ -168,6 +172,9 @@ export function PatientTable({
   patients,
   today,
   isStaff,
+  isLoading,
+  error,
+  onRetry,
   footer,
   emptyTitle,
   emptyDescription,
@@ -175,6 +182,9 @@ export function PatientTable({
   patients: PatientSummary[];
   today: string;
   isStaff: boolean;
+  isLoading: boolean;
+  error: unknown;
+  onRetry: () => void;
   footer?: ReactNode;
   emptyTitle: string;
   emptyDescription?: string;
@@ -184,8 +194,9 @@ export function PatientTable({
       columns={patientColumns(today, isStaff)}
       rows={patients}
       getRowId={(p) => p.id}
-      isLoading={false}
-      error={null}
+      isLoading={isLoading}
+      error={error}
+      onRetry={onRetry}
       rowClassName="h-[60px]"
       footer={footer}
       emptyTitle={emptyTitle}

@@ -21,7 +21,6 @@ describe('pageTitle', () => {
 
   it('names pages that are not in the menu', () => {
     expect(pageTitle('staff', '/staff/change-password')).toBe('Change password');
-    expect(pageTitle('patient', '/me/appointments')).toBe('My appointments');
-    expect(pageTitle('patient', '/me/prescriptions')).toBe('My prescriptions');
+    expect(pageTitle('patient', '/me/appointments')).toBe('My Appointments');
   });
 });

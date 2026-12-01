@@ -260,13 +260,14 @@ describe('AppShell on a phone', () => {
     expect(screen.getByText('Patients', { selector: 'p' })).toBeInTheDocument();
   });
 
-  it('patient: a bottom bar with four tabs and no branch picker', () => {
+  it('patient: a bottom bar with five tabs and no branch picker', () => {
     usePhoneScreen();
     renderShell(fakeUser({ role: 'patient', branches: [] }), '/me/records');
     const nav = mainNav();
     const links = within(nav).getAllByRole('link');
     expect(links.map((l) => l.textContent)).toEqual([
       'Dashboard',
+      'My Appointments',
       'My Records',
       'Frame Finder',
       'Settings',

@@ -1,6 +1,7 @@
 import {
   BarChart3,
   Building2,
+  CalendarDays,
   Camera,
   Eye,
   Glasses,
@@ -60,6 +61,7 @@ export const NAV: Record<Role, NavItem[]> = {
   ],
   patient: [
     { to: '/me', label: 'Dashboard', icon: LayoutDashboard, end: true },
+    { to: '/me/appointments', label: 'My Appointments', icon: CalendarDays },
     { to: '/me/records', label: 'My Records', icon: Eye },
     { to: '/me/frame-finder', label: 'Frame Finder', icon: Glasses },
     { to: '/me/settings', label: 'Settings', icon: Settings, bottom: true },
@@ -79,9 +81,6 @@ const EXTRA_PAGES: Record<string, string> = {
   // Staff open Settings from the account menu, not the sidebar.
   settings: 'Settings',
   'change-password': 'Change password',
-  // Patient pages linked from their dashboard, not from the menu.
-  appointments: 'My appointments',
-  prescriptions: 'My prescriptions',
 };
 
 // The page name for the top bar: the most specific menu item that matches, else an extra page.

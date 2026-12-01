@@ -1,13 +1,15 @@
 import { delay, HttpResponse, http } from 'msw';
 import { users, addRegisteredUser, saveUsers, toApiUser, type MockUser } from '@/mocks/users';
-import { isBirthDate } from '@/lib/dates';
+import { isBirthDate, manilaToday } from '@/lib/dates';
+import { matchesSearch } from '@/lib/search';
+import { daysSince } from '@/features/patients/format';
+import { patients } from '@/mocks/samples';
 import { normalizePhone } from '@/lib/phone';
 import { readSavedList, writeSavedList } from '@/mocks/storage';
 import { branches } from '@/mocks/branches';
 
 // Helpers shared by every mock handler file.
 
-// A short pause so loading states are visible, like a real network.
 // A short fake network delay in the browser; none in tests, so they stay fast.
 export const wait = () =>
   import.meta.env.MODE === 'test' ? Promise.resolve() : delay(300 + Math.random() * 300);
@@ -210,5 +212,56 @@ export const branchHandlers = [
   }),
 ];
 
-// Every mock endpoint. Later phases add their own file and list it here.
-export const handlers = [...authHandlers, ...branchHandlers];
+// GET /patients as the real server answers it: search, home branch, last visit, balance, one sort
+// and pages of { items, total, page, pageSize }.
+const VISIT_DAYS: Record<string, number> = { today: 0, '7d': 7, '30d': 30 };
+export const patientHandlers = [
+  http.get('*/api/patients', async ({ request }) => {
+    await wait();
+    if (!authedUser(request)) return unauthorized();
+    const q = new URL(request.url).searchParams;
+    const today = manilaToday();
+    // Searched on the demo rows, so a phone typed with spaces is found as the desk types it.
+    const search = q.get('search');
+    const found = search
+      ? patients.filter((p) => matchesSearch(search, p.name, p.code, p.phone ?? ''))
+      : patients;
+    let rows = found.map((p) => {
+      const home = branches.find((b) => p.branch && b.name.endsWith(p.branch));
+      return {
+        id: p.id,
+        code: p.code,
+        fullName: p.name,
+        phone: p.phone ? normalizePhone(p.phone) : null,
+        homeBranch: home ? { id: home.id, code: home.code, name: home.name } : null,
+        lastVisit: p.lastVisit ? `${p.lastVisit}T09:00:00+08:00` : null,
+        visitCount: p.visits,
+        balance: p.balance,
+        nextRecall: p.nextRecall,
+      };
+    });
+    const homeBranchId = q.get('homeBranchId');
+    if (homeBranchId) rows = rows.filter((r) => r.homeBranch?.id === homeBranchId);
+    const within = VISIT_DAYS[q.get('lastVisit') ?? ''];
+    if (within !== undefined)
+      rows = rows.filter(
+        (r) => r.lastVisit && daysSince(r.lastVisit.slice(0, 10), today) <= within,
+      );
+    if (q.get('status') === 'has_balance') rows = rows.filter((r) => r.balance > 0);
+    const sort = q.get('sort') ?? 'name';
+    rows.sort((a, b) =>
+      sort === 'balance'
+        ? b.balance - a.balance
+        : sort === 'recent'
+          ? (b.lastVisit ?? '').localeCompare(a.lastVisit ?? '')
+          : a.fullName.localeCompare(b.fullName),
+    );
+    const page = Math.max(1, Number(q.get('page') ?? 1));
+    const pageSize = Math.min(100, Math.max(1, Number(q.get('pageSize') ?? 20)));
+    const items = rows.slice((page - 1) * pageSize, page * pageSize);
+    return HttpResponse.json({ items, total: rows.length, page, pageSize });
+  }),
+];
+
+// Every mock endpoint. Later phases add their own handlers and list them here.
+export const handlers = [...authHandlers, ...branchHandlers, ...patientHandlers];
