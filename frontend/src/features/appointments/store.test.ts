@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('@/mocks/data/samples', () => ({
+vi.mock('@/mocks/samples', () => ({
   agenda: [
     {
       id: 'a1',
@@ -20,7 +20,7 @@ vi.mock('@/mocks/data/samples', () => ({
       time: '8:00 AM',
       service: 'Eye exam',
       doctor: null,
-      status: 'Done',
+      status: 'Completed',
     },
   ],
   openSlots: [{ id: 's1', branch: 'PASAY', day: '2026-11-26', time: '7:45 PM', minutes: 30 }],
@@ -51,6 +51,21 @@ describe('appointments store', () => {
     act(() => store.completeVisit('a1'));
     expect(status()).toBe('Completed');
     expect(toast.currentToast()!.message).toBe("Ana Reyes's visit completed");
+  });
+
+  it('cannot cancel a visit that is further along or finished', async () => {
+    const { store } = await load();
+    const { renderHook, act } = await import('@testing-library/react');
+    const { result } = renderHook(() => store.useAppointments());
+    act(() => store.checkIn('a1'));
+    act(() => store.startExam('a1'));
+    act(() => store.cancelVisit('a1', 'clinic')); // in the exam: too late
+    expect(result.current.visits[0].status).toBe('In exam');
+    act(() => store.finishExam('a1'));
+    act(() => store.completeVisit('a1'));
+    act(() => store.cancelVisit('a1', 'clinic')); // closed: stays closed
+    expect(result.current.visits[0].status).toBe('Completed');
+    expect(result.current.slots.some((s) => s.time === '6:30 PM')).toBe(false);
   });
 
   it('only moves forward, and only from the expected earlier status', async () => {

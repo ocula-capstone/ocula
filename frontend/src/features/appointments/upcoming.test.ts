@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { upcomingFor } from '@/features/appointments/store';
+import { upcomingFor } from '@/features/appointments/rules';
 import type { Appointment } from '@/types/clinic';
 
 const visit = (over: Partial<Appointment>): Appointment => ({

@@ -30,10 +30,14 @@ export function setTheme(theme: Theme) {
   listeners.forEach((listener) => listener());
 }
 
+// Also follows the computer's light/dark setting while nothing is saved.
 const subscribe = (listener: () => void) => {
   listeners.add(listener);
+  const system = window.matchMedia?.('(prefers-color-scheme: dark)');
+  system?.addEventListener?.('change', listener);
   return () => {
     listeners.delete(listener);
+    system?.removeEventListener?.('change', listener);
   };
 };
 

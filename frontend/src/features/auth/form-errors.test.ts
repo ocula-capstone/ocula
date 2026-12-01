@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { ApiError } from '@/api/client';
-import { handleSubmitError, NETWORK_ERROR } from '@/features/auth/form-errors';
+import { ApiError, NETWORK_ERROR } from '@/api/client';
+import { handleSubmitError } from '@/features/auth/forms';
 
 type Field = 'email' | 'password';
 const setError = vi.fn();

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { greeting, greetingName } from '@/features/dashboard/greeting';
+import { greeting, greetingName } from '@/features/dashboard/summary';
 
 describe('greeting', () => {
   // Manila is UTC+8, so 01:00Z is 9 AM there and 06:00Z is 2 PM.

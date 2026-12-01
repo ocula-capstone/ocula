@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import type { MenuOption } from '@/components/common/OptionMenu';
+import type { MenuOption } from '@/components/OptionMenu';
 import { daysSince, formatDayRange, recallStatus } from '@/features/patients/format';
 import { matchesSearch } from '@/lib/search';
 import type { PatientSummary } from '@/types/clinic';
@@ -33,7 +33,7 @@ const STATUSES: {
 ];
 
 // Quick choices for Last visit: how many days ago the last visit may be.
-export const VISIT_PRESETS: { value: string; label: string; test: (days: number) => boolean }[] = [
+const VISIT_PRESETS: { value: string; label: string; test: (days: number) => boolean }[] = [
   { value: ANY_TIME, label: 'Any time', test: () => true },
   { value: 'today', label: 'Today', test: (d) => d === 0 },
   { value: '7', label: 'Last 7 days', test: (d) => d <= 7 },
@@ -114,17 +114,16 @@ export function usePatientList(patients: PatientSummary[], q: string, today: str
     [found, today],
   );
 
-  const hasRange = range.from !== '';
-  // A quick choice or the calendar range that fits keeps the patient. "Any time", or nothing
-  // picked, keeps everyone.
-  const visitOk = (day: string) =>
-    (visitPicks.length === 0 && !hasRange) ||
-    visitPicks.includes(ANY_TIME) ||
-    (hasRange && day >= range.from && (!range.to || day <= range.to)) ||
-    visitPicks.some((v) => VISIT_PRESETS.find((w) => w.value === v)?.test(daysSince(day, today)));
-
-  const rows = useMemo(
-    () =>
+  const rows = useMemo(() => {
+    const hasRange = range.from !== '';
+    // A quick choice or the calendar range that fits keeps the patient. "Any time", or nothing
+    // picked, keeps everyone.
+    const visitOk = (day: string) =>
+      (visitPicks.length === 0 && !hasRange) ||
+      visitPicks.includes(ANY_TIME) ||
+      (hasRange && day >= range.from && (!range.to || day <= range.to)) ||
+      visitPicks.some((v) => VISIT_PRESETS.find((w) => w.value === v)?.test(daysSince(day, today)));
+    return (
       found
         .filter(
           (p) =>
@@ -144,11 +143,10 @@ export function usePatientList(patients: PatientSummary[], q: string, today: str
             if (order) return order;
           }
           return 0;
-        }),
-    // visitOk reads visitPicks and range, both listed.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [found, branches, statuses, visitPicks, range, sorts, today],
-  );
+        })
+    );
+  }, [found, branches, statuses, visitPicks, range, sorts, today]);
+  const hasRange = range.from !== '';
 
   const pageCount = Math.max(1, Math.ceil(rows.length / pageSize));
   const current = Math.min(page, pageCount - 1);

@@ -34,7 +34,7 @@ export function rangeFor(tab: Tab, anchor: string): Range {
 
 // The quick choices of the Date filter. Any number can be ticked at once; a visit shows if its day
 // falls in any of them (or in the calendar range).
-export interface DatePreset {
+interface DatePreset {
   id: string;
   label: string;
   range: Range;
@@ -57,7 +57,7 @@ export function daysInAll(ranges: Range[]): string[] {
 }
 
 // Every day from `from` to `to`, both included.
-export function daysIn({ from, to }: Range): string[] {
+function daysIn({ from, to }: Range): string[] {
   const days: string[] = [];
   for (let d = from; d <= to && days.length < 400; d = addDays(d, 1)) days.push(d);
   return days;

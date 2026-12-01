@@ -1,4 +1,5 @@
 import { formatDay, minutesOf } from '@/features/appointments/days';
+import { isInactive } from '@/features/appointments/rules';
 import { dayToDate, manilaMinutes, manilaToday } from '@/lib/dates';
 import { plural } from '@/lib/format';
 import type { Appointment } from '@/types/clinic';
@@ -10,7 +11,6 @@ export interface VisitGroup {
 }
 
 const byTime = (a: Appointment, b: Appointment) => minutesOf(a.time) - minutesOf(b.time);
-const didNotHappen = (v: Appointment) => v.status === 'Cancelled' || v.status === 'No-show';
 
 // One day's visits in six groups, each in its own order: who needs attention now (patients who
 // are waiting, by appointment time), who is ready to complete (exam done, staff close the visit),
@@ -47,7 +47,7 @@ export function groupVisits(
       title: 'Completed',
       visits: visits.filter((v) => v.status === 'Completed').sort(byTime),
     },
-    { key: 'away', title: 'Not attending', visits: visits.filter(didNotHappen).sort(byTime) },
+    { key: 'away', title: 'Not attending', visits: visits.filter(isInactive).sort(byTime) },
   ];
   return groups.filter((g) => g.visits.length > 0 || (keepLater && g.key === 'later'));
 }
@@ -60,8 +60,8 @@ export const summaryLine = (shown: number, away: number, when: string): string =
     : `Showing all ${plural(shown, 'visit')} ${when}${away > 0 ? `, plus ${away} that did not happen` : ''}.`;
 
 export const countThatHappened = (visits: Appointment[]) =>
-  visits.filter((v) => !didNotHappen(v)).length;
-export const countThatDidNot = (visits: Appointment[]) => visits.filter(didNotHappen).length;
+  visits.filter((v) => !isInactive(v)).length;
+export const countThatDidNot = (visits: Appointment[]) => visits.filter(isInactive).length;
 
 // How many times this patient has missed a visit, over every day: by record id, or by name when a
 // visit has none.

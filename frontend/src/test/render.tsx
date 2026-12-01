@@ -44,6 +44,8 @@ export function renderWithProviders(
         value={{
           user,
           isLoading: false,
+          unavailable: false,
+          retry: () => undefined,
           login: notInTests,
           register: notInTests,
           logout: notInTests,

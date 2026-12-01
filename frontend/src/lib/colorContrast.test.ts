@@ -42,6 +42,17 @@ describe('text colours stay readable (4.5:1) on the backgrounds they sit on', ()
     ['brand-text', 'page', 'blue text on the page'],
     ['brand-link', 'surface', 'a link on a card'],
     ['error', 'surface', 'red text on a card'],
+    // Status colours: the ink of each meaning on its own soft fill.
+    ['success-ink', 'success-soft', 'green status text on its fill'],
+    ['warning-ink', 'warning-soft', 'gold status text on its fill'],
+    ['danger-ink', 'danger-soft', 'red status text on its fill'],
+    ['info-ink', 'info-soft', 'teal status text on its fill'],
+    ['subtle', 'neutral-soft', 'grey text on the neutral fill'],
+    ['ink', 'neutral-soft', 'dark text on the neutral fill'],
+    ['warning-ink', 'surface', 'gold status text on a card'],
+    ['success-ink', 'surface', 'green status text on a card'],
+    ['info-ink', 'surface', 'teal status text on a card'],
+    ['danger-ink', 'surface', 'red status text on a card'],
   ];
   for (const [fg, bg, where] of pairs) {
     it(`light: ${where}`, () => expect(contrast(light[fg], light[bg])).toBeGreaterThanOrEqual(4.5));
@@ -51,7 +62,7 @@ describe('text colours stay readable (4.5:1) on the backgrounds they sit on', ()
   }
 
   it('white text on the solid buttons: brand blue, its hover, and the sidebar navy', () => {
-    for (const bg of ['brand', 'brand-hover', 'navy-900', 'navy-800']) {
+    for (const bg of ['brand', 'brand-hover', 'navy-900', 'navy-800', 'danger', 'danger-hover']) {
       expect(contrast(white, light[bg]), bg).toBeGreaterThanOrEqual(4.5);
     }
   });

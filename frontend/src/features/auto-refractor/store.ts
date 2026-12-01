@@ -1,7 +1,8 @@
 import { useSyncExternalStore } from 'react';
 import { finishExam, startExam } from '@/features/appointments/store';
+import { formatManilaTime } from '@/lib/dates';
 import { showUndo } from '@/lib/undoToast';
-import { scans as seeded } from '@/mocks/data/samples';
+import { scans as seeded } from '@/mocks/samples';
 import type { Appointment, Reading, Scan } from '@/types/clinic';
 
 // Demo only: stands in for the slip photo, OCR and the final prescription until the real
@@ -24,12 +25,7 @@ const SAMPLE: { od: Reading; os: Reading } = {
   os: ['-2.00', '-0.75', '175'],
 };
 
-const timeNow = () =>
-  new Intl.DateTimeFormat('en-US', {
-    hour: 'numeric',
-    minute: '2-digit',
-    timeZone: 'Asia/Manila',
-  }).format(new Date());
+const timeNow = () => formatManilaTime(new Date().toISOString());
 
 // Adds the first reading to a visit. That moves the visit from Waiting to In exam (and only from
 // Waiting: a visit already further along stays where it is).

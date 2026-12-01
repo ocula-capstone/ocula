@@ -4,15 +4,7 @@
 export type Branch = 'Pasay' | 'Taguig';
 
 export type VisitStatus =
-  'Booked' | 'Waiting' | 'In exam' | 'Exam done' | 'Completed' | 'No-show' | 'Cancelled' | 'In progress' | 'Upcoming';
-
-export interface Visit {
-  id: string;
-  time: string;
-  patient: string;
-  service: string;
-  status: VisitStatus;
-}
+  'Booked' | 'Waiting' | 'In exam' | 'Exam done' | 'Completed' | 'No-show' | 'Cancelled';
 
 export interface Appointment {
   id: string;

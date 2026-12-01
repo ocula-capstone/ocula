@@ -30,12 +30,31 @@
   /* Teal used as text: the guide's #087E8B, a hair darker so it stays above 4.5:1 on Soft Ice;
      lighter in dark mode so it stays readable. */
   --color-brand-text: #077a86;
-  --color-error: #dc2626;
-  --color-teal: #087e8b;
-  --color-gold: #b8860b;
+  --color-error: #b42318;
 
-  --radius-field: 0.75rem;
-  --radius-card: 1rem;
+  /* Status colours: one soft fill, one ink for text on it, one line for its border and one solid for
+     dots and filled buttons, per meaning. Success is green, warning is the brand gold, danger is
+     red, info is a teal that sits in the brand family. Neutral is the quiet grey for anything
+     closed or inactive. Components use these, never raw Tailwind colours. */
+  --color-success: #1f7a4d;
+  --color-success-soft: #e7f4ec;
+  --color-success-ink: #145c39;
+  --color-success-line: #b9dec9;
+  --color-warning: #b8860b;
+  --color-warning-soft: #fbf3df;
+  --color-warning-ink: #6f4a00;
+  --color-warning-line: #e6cf9a;
+  --color-danger: #b42318;
+  --color-danger-hover: #912018;
+  --color-danger-soft: #fdecea;
+  --color-danger-ink: #8e1b12;
+  --color-danger-line: #f1bdb8;
+  --color-info: #087e8b;
+  --color-info-soft: #e3f3f5;
+  --color-info-ink: #0b5f6b;
+  --color-info-line: #b3dae0;
+  --color-neutral-soft: #edf2f6;
+  --color-neutral-line: #d5dfe8;
 }
 
 @theme inline {
@@ -132,6 +151,25 @@
   --color-brand-link: #b4c3e3;
   --color-brand-text: #b4c3e3;
   --color-error: #fca5a5;
+  --color-success: #3fb67f;
+  --color-success-soft: #2a4a45;
+  --color-success-ink: #a7e3c2;
+  --color-success-line: #3f6d62;
+  --color-warning: #e0a82e;
+  --color-warning-soft: #4a4231;
+  --color-warning-ink: #f3d98b;
+  --color-warning-line: #6b5c3a;
+  --color-danger: #c4372a;
+  --color-danger-hover: #a82d21;
+  --color-danger-soft: #4f3342;
+  --color-danger-ink: #ffb4ac;
+  --color-danger-line: #7a4553;
+  --color-info: #4fc0cc;
+  --color-info-soft: #2a4c5c;
+  --color-info-ink: #9fe0ea;
+  --color-info-line: #3f6f80;
+  --color-neutral-soft: #394868;
+  --color-neutral-line: #4a5b7e;
   /* The generated components read these. */
   --background: #232f4b;
   --foreground: #e7ecf6;
@@ -192,14 +230,15 @@
   table {
     font-variant-numeric: tabular-nums;
   }
-  /* One placeholder color for every input; #767676 is the lightest grey that passes AA on white. */
+  /* One placeholder colour for every input (the placeholder token passes AA on the page and cards). */
   input::placeholder {
     color: var(--color-placeholder);
     opacity: 1;
   }
   /* Browser surfaces: theme the parts the browser would otherwise draw in its own colors. */
   ::selection {
-    background: color-mix(in oklab, var(--color-brand) 22%, white);
+    /* Mixed with the surface, not white, so selected text stays readable in dark mode too. */
+    background: color-mix(in oklab, var(--color-brand) 22%, var(--color-surface));
     color: var(--color-ink);
   }
   input,

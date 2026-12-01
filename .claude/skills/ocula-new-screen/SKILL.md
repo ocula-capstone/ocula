@@ -5,9 +5,9 @@ description: Use when building or changing a screen, form or route in the fronte
 
 # New screen (frontend/ only)
 
-- Screens: `src/features/<feature>/pages/`; feature-only parts in `components/`; shared parts in `src/components/common/`.
+- Screens and their parts go straight in `src/features/<feature>/` (one level, no sub-folders); a screen's phone and desktop layouts share its file. Shared parts in `src/components/`.
 - Never hand-edit `src/components/ui/` (shadcn). Add with `npx shadcn@latest add <name>`.
-- API calls in `src/api/`, query hooks in `src/hooks/`, types in `src/types/`, fake data in `src/mocks/`. Use `@/` imports.
+- API calls in `src/api/`, shared hooks in `src/lib/`, types in `src/types/`, fake data in `src/mocks/`. Use `@/` imports.
 - Replace the matching `<Placeholder>` in `src/app/router.tsx`; do not add a duplicate route.
 - Roles: staff, optometrist, patient. Routes: `/staff/*`, `/doctor/*`, `/me/*`.
 - Use the exact field names from the API contract. Errors look like `{ error: { code, message, fields? } }`; switch on `code`.

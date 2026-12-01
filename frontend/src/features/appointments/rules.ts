@@ -1,0 +1,81 @@
+import { minutesOf, from24 } from '@/features/appointments/days';
+import type { Appointment, VisitStatus } from '@/types/clinic';
+
+// The booking rules, as pure functions of a list of visits: no state, no I/O. The store applies
+// them to the live list, the screens use them to show what is free, and the tests call them directly.
+
+// A patient booking online can hold this many upcoming visits at once; it limits what a fake
+// account can tie up. Staff booking at the desk are not limited.
+export const MAX_UPCOMING = 2;
+
+// shortcut: every visit lasts this long until services carry their own length.
+export const VISIT_MINUTES = 30;
+
+// A visit that still holds a patient's place: not finished, cancelled or missed.
+const OPEN_STATUSES: VisitStatus[] = ['Booked', 'Waiting', 'In exam', 'Exam done'];
+
+// Cancelled and no-show visits free their time.
+export const isInactive = (v: Appointment): boolean =>
+  v.status === 'Cancelled' || v.status === 'No-show';
+
+// The visits a patient still has ahead: today or later, and not finished, cancelled or missed.
+export const upcomingFor = (
+  visits: Appointment[],
+  patientId: string,
+  today: string,
+): Appointment[] =>
+  visits.filter(
+    (v) => v.patientId === patientId && v.day >= today && OPEN_STATUSES.includes(v.status),
+  );
+
+const overlaps = (a: string, b: string) => Math.abs(minutesOf(a) - minutesOf(b)) < VISIT_MINUTES;
+
+// The booked visits on `day` that overlap a visit starting at `time`.
+const overlapping = (visits: Appointment[], day: string, time: string): Appointment[] =>
+  visits.filter((v) => v.day === day && !isInactive(v) && overlaps(v.time, time));
+
+// Does `v` block `doctor`? The same time is fine with a different doctor; "Any doctor" (null)
+// clashes with everyone, since it could land on any of them.
+const blocks = (v: Appointment, doctor: string | null): boolean =>
+  v.doctor === null || doctor === null || v.doctor === doctor;
+
+// The visit that makes `time` on `day` unavailable for `doctor` at `branch`, if any. Only visits at
+// the same branch can clash: Pasay's 10:00 does not block Taguig's.
+export const findConflict = (
+  visits: Appointment[],
+  branch: string,
+  day: string,
+  time: string,
+  doctor: string | null,
+): Appointment | undefined =>
+  overlapping(visits, day, time).find((v) => v.branch === branch && blocks(v, doctor));
+
+// shortcut: the clinic day shown in the picker, until branch opening hours exist.
+const FIRST = '9:00 AM';
+const LAST = '7:30 PM';
+
+// The half-hour times of the clinic day, plus `extra` when a time off the grid was prefilled (an
+// open slot at 7:45 PM, or a visit being moved).
+export function slotTimes(extra = ''): string[] {
+  const out: string[] = [];
+  for (let m = minutesOf(FIRST); m <= minutesOf(LAST); m += VISIT_MINUTES) {
+    out.push(
+      from24(`${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`),
+    );
+  }
+  if (extra && !out.includes(extra)) out.push(extra);
+  return out.sort((a, b) => minutesOf(a) - minutesOf(b));
+}
+
+// How many half-hour times are still free on `day` for `doctor` (null = any doctor). Times before
+// `earliest` (minutes since midnight; today's past, for a patient booking online) are not counted.
+export const freeCount = (
+  visits: Appointment[],
+  branch: string,
+  day: string,
+  doctor: string | null,
+  earliest = 0,
+): number =>
+  slotTimes().filter(
+    (t) => minutesOf(t) >= earliest && !findConflict(visits, branch, day, t, doctor),
+  ).length;
