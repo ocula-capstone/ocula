@@ -12,6 +12,8 @@ import {
   phoneTaken,
   rethrowUserConflict,
 } from '../common/conflicts.js';
+import { clinicDateOf, clinicDayRange } from '../common/clinic-time.js';
+import { decimalToNumber } from '../common/decimal.js';
 import { Page, pageArgs } from '../common/pagination.js';
 import { hashPassword } from '../common/password.js';
 import { temporaryPassword } from '../common/temporary-password.js';
@@ -51,6 +53,28 @@ export interface PatientView {
   updatedAt: Date;
 }
 
+/** The patient list adds visit and money figures to each file. */
+export interface PatientListItem extends PatientView {
+  /** Start of the latest visit they checked in for, or null. */
+  lastVisit: Date | null;
+  visitCount: number;
+  /** Still owed on confirmed orders (PHP). */
+  balance: number;
+  /** Comes with recalls (CRM). Always null for now. */
+  nextRecall: string | null;
+}
+
+interface PatientStats {
+  lastVisit: Date | null;
+  visitCount: number;
+  balance: number;
+}
+
+/** A visit counts once the patient checked in. */
+const VISITED = ['checked_in', 'in_exam', 'exam_done', 'completed'] as const;
+const DAY_MS = 24 * 60 * 60 * 1000;
+const cents = (v: unknown) => Math.round((decimalToNumber(v) ?? 0) * 100);
+
 const patientSelect = {
   id: true,
   patientNo: true,
@@ -78,6 +102,15 @@ type PatientRow = Omit<
 };
 
 export const patientCode = (n: number) => `P-${String(n).padStart(6, '0')}`;
+
+const withStats = (
+  view: PatientView,
+  stats: Map<string, PatientStats>,
+): PatientListItem => ({
+  ...view,
+  ...(stats.get(view.id) ?? { lastVisit: null, visitCount: 0, balance: 0 }),
+  nextRecall: null,
+});
 
 const toView = (p: PatientRow): PatientView => ({
   id: p.id,
@@ -135,7 +168,7 @@ export class PatientsService {
     private readonly audit: AuditService,
   ) {}
 
-  async list(query: ListPatientsQueryDto): Promise<Page<PatientView>> {
+  async list(query: ListPatientsQueryDto): Promise<Page<PatientListItem>> {
     const where: Prisma.PatientWhereInput = {
       ...(query.homeBranchId ? { homeBranchId: query.homeBranchId } : {}),
       ...(query.hasAccount === true ? { userId: { not: null } } : {}),
@@ -145,21 +178,105 @@ export class PatientsService {
         : {}),
       ...(query.search ? { OR: searchConditions(query.search) } : {}),
     };
-    const [rows, total] = await Promise.all([
-      this.prisma.patient.findMany({
-        where,
-        select: patientSelect,
-        orderBy: { fullName: 'asc' },
-        ...pageArgs(query),
-      }),
-      this.prisma.patient.count({ where }),
-    ]);
-    return {
-      items: (rows as PatientRow[]).map(toView),
+    const page = (items: PatientListItem[], total: number) => ({
+      items,
       total,
       page: query.page,
       pageSize: query.pageSize,
-    };
+    });
+
+    const needsStats =
+      query.lastVisit !== undefined ||
+      query.status !== undefined ||
+      query.sort === 'recent' ||
+      query.sort === 'balance';
+    if (!needsStats) {
+      const [rows, total] = await Promise.all([
+        this.prisma.patient.findMany({
+          where,
+          select: patientSelect,
+          orderBy: { fullName: 'asc' },
+          ...pageArgs(query),
+        }),
+        this.prisma.patient.count({ where }),
+      ]);
+      const views = (rows as PatientRow[]).map(toView);
+      const stats = await this.stats(views.map((v) => v.id));
+      return page(
+        views.map((v) => withStats(v, stats)),
+        total,
+      );
+    }
+
+    // Filtering or sorting by visits or balance: work it out over all matching files, then page.
+    const rows = (await this.prisma.patient.findMany({
+      where,
+      select: patientSelect,
+      orderBy: { fullName: 'asc' },
+    })) as PatientRow[];
+    const stats = await this.stats(rows.map((r) => r.id));
+    let items = rows.map(toView).map((v) => withStats(v, stats));
+    if (query.lastVisit) {
+      const daysBack = { today: 0, '7d': 6, '30d': 29 }[query.lastVisit];
+      const since = clinicDayRange(
+        clinicDateOf(new Date(Date.now() - daysBack * DAY_MS)),
+      ).start;
+      items = items.filter((p) => p.lastVisit !== null && p.lastVisit >= since);
+    }
+    if (query.status === 'has_balance')
+      items = items.filter((p) => p.balance > 0);
+    if (query.sort === 'recent') {
+      items.sort(
+        (a, b) =>
+          (b.lastVisit?.getTime() ?? -Infinity) -
+            (a.lastVisit?.getTime() ?? -Infinity) ||
+          a.fullName.localeCompare(b.fullName),
+      );
+    } else if (query.sort === 'balance') {
+      items.sort(
+        (a, b) => b.balance - a.balance || a.fullName.localeCompare(b.fullName),
+      );
+    }
+    const { skip, take } = pageArgs(query);
+    return page(items.slice(skip, skip + take), items.length);
+  }
+
+  /** Last visit, visit count and balance for each patient. */
+  private async stats(ids: string[]): Promise<Map<string, PatientStats>> {
+    const map = new Map<string, PatientStats>(
+      ids.map((id) => [id, { lastVisit: null, visitCount: 0, balance: 0 }]),
+    );
+    if (ids.length === 0) return map;
+    const [visits, orders] = await Promise.all([
+      this.prisma.appointment.findMany({
+        where: { patientId: { in: ids }, status: { in: [...VISITED] } },
+        select: { patientId: true, startsAt: true },
+      }) as Promise<{ patientId: string; startsAt: Date }[]>,
+      this.prisma.order.findMany({
+        where: { patientId: { in: ids }, status: 'confirmed' },
+        select: {
+          patientId: true,
+          total: true,
+          payments: { select: { amount: true } },
+        },
+      }) as Promise<
+        { patientId: string; total: unknown; payments: { amount: unknown }[] }[]
+      >,
+    ]);
+    for (const v of visits) {
+      const s = map.get(v.patientId)!;
+      s.visitCount += 1;
+      if (!s.lastVisit || v.startsAt > s.lastVisit) s.lastVisit = v.startsAt;
+    }
+    const owed = new Map<string, number>();
+    for (const o of orders) {
+      const left =
+        cents(o.total) -
+        o.payments.reduce((sum, p) => sum + cents(p.amount), 0);
+      owed.set(o.patientId, (owed.get(o.patientId) ?? 0) + Math.max(left, 0));
+    }
+    for (const [id, c] of owed) map.get(id)!.balance = c / 100;
+    return map;
   }
 
   async get(id: string): Promise<PatientView> {
