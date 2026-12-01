@@ -24,9 +24,9 @@ export const formatDay = (day: string, today: string): string => {
   return y === parts(today).y ? label : `${label}, ${y}`;
 };
 
-// "Today", or the day as above.
-export const formatLastVisit = (day: string, today: string): string =>
-  day === today ? 'Today' : formatDay(day, today);
+// "Today", the day as above, or "No visit yet".
+export const formatLastVisit = (day: string | null, today: string): string =>
+  !day ? 'No visit yet' : day === today ? 'Today' : formatDay(day, today);
 
 // What the Last visit button says for a calendar range ("to" is empty while only the first day
 // is picked): "Nov 18", "Nov 18 – Nov 20", or "From Nov 18" for a day with an open end.

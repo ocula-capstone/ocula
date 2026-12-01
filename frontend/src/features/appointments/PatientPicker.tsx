@@ -39,7 +39,7 @@ export function PatientPicker({
     onChange(choice);
   };
   const matches = query.trim()
-    ? patients.filter((p) => matchesSearch(query, p.name, p.phone, p.id)).slice(0, 5)
+    ? patients.filter((p) => matchesSearch(query, p.name, p.phone ?? '', p.code)).slice(0, 5)
     : [];
 
   if (value) {
@@ -130,7 +130,7 @@ export function PatientPicker({
                   <li key={p.id}>
                     <button
                       type="button"
-                      onClick={() => pick({ id: p.id, name: p.name, phone: p.phone })}
+                      onClick={() => pick({ id: p.id, name: p.name, phone: p.phone ?? undefined })}
                       className="flex min-h-14 w-full items-center gap-3 px-4 py-2.5 text-left outline-none hover:bg-page focus-visible:bg-page"
                     >
                       <Avatar name={p.name} />
