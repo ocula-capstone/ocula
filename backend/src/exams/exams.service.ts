@@ -14,6 +14,7 @@ import { clinicDayRange, isValidDate } from '../common/clinic-time.js';
 import { Page, pageArgs } from '../common/pagination.js';
 import { axisErrors } from '../common/refraction.js';
 import { patientCode } from '../patients/patients.service.js';
+import type { Prisma } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import {
   fieldError,
@@ -40,6 +41,13 @@ import {
   SetExamImageDto,
   UpdateExamDto,
 } from './exams.dto.js';
+import {
+  assertOptometrist,
+  doctorFor,
+  hasReading,
+  markExamDone,
+  markInExam,
+} from './visit-flow.js';
 
 /** Upload URLs from Supabase last 2 hours; view URLs are kept short. */
 const UPLOAD_URL_SECONDS = 2 * 60 * 60;
@@ -57,6 +65,8 @@ const VALUE_FIELDS = [...RX_FIELDS, ...TEXT_FIELDS] as const;
 
 /** Visits an exam may be attached to. */
 const EXAMINABLE = ['checked_in', 'completed'];
+
+type PersonRef = { id: string; fullName: string };
 
 const examSelect = {
   id: true,
@@ -89,6 +99,8 @@ const examSelect = {
   branch: { select: { id: true, code: true, name: true } },
   optometrist: { select: { id: true, fullName: true } },
   verifiedBy: { select: { id: true, fullName: true } },
+  createdBy: { select: { id: true, fullName: true } },
+  updatedBy: { select: { id: true, fullName: true } },
 } as const;
 
 const examDetailSelect = {
@@ -123,6 +135,8 @@ interface ExamRow extends Partial<Record<RxField, unknown>> {
   branch: { id: string; code: string; name: string };
   optometrist: { id: string; fullName: string };
   verifiedBy: { id: string; fullName: string } | null;
+  createdBy: PersonRef | null;
+  updatedBy: PersonRef | null;
   prescriptions?: PrescriptionRow[];
 }
 
@@ -143,6 +157,9 @@ export interface ExamView extends RxValues {
   ocrImagePath: string | null;
   verifiedBy: { id: string; fullName: string } | null;
   verifiedAt: Date | null;
+  /** Who typed it in, and who last edited it (with createdAt / updatedAt). */
+  createdBy: PersonRef | null;
+  updatedBy: PersonRef | null;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -187,6 +204,8 @@ const toView = (e: ExamRow): ExamView => ({
   ocrImagePath: e.ocrImagePath,
   verifiedBy: e.verifiedBy,
   verifiedAt: e.verifiedAt,
+  createdBy: e.createdBy,
+  updatedBy: e.updatedBy,
   createdAt: e.createdAt,
   updatedAt: e.updatedAt,
 });
@@ -220,9 +239,13 @@ const noImage = () =>
     error: { code: 'no_image', message: 'This exam has no photo.' },
   });
 
-/** Final exams are shared; a draft is seen only by its optometrist and the admin. */
-const canSee = (e: { status: string; optometristId: string }, user: AuthUser) =>
-  e.status === 'final' || user.role === 'admin' || e.optometristId === user.id;
+const branchForbidden = () =>
+  new ForbiddenException({
+    error: {
+      code: 'branch_forbidden',
+      message: 'You can only change exams at your own branches.',
+    },
+  });
 
 /** The DTO's clinical fields that were sent (undefined = unchanged), with '' stored as null. */
 function sentValues(dto: ExamValuesDto): Record<string, unknown> {
@@ -247,8 +270,27 @@ export class ExamsService {
 
   private readonly logger = new Logger('Exams');
 
+  /** Final exams are shared; a draft is seen by the admin and the staff and optometrists of its branch. */
+  private async canSee(
+    e: { status: string; branchId: string },
+    user: AuthUser,
+  ) {
+    return (
+      e.status === 'final' ||
+      user.role === 'admin' ||
+      (await this.access.canAccess(user, e.branchId))
+    );
+  }
+
   async create(dto: CreateExamDto, user: AuthUser): Promise<ExamDetailView> {
     await this.access.assertAccess(user, dto.branchId);
+    const optometristId = doctorFor(user, dto.optometristId, 'optometristId');
+    await assertOptometrist(
+      this.prisma,
+      'optometristId',
+      optometristId,
+      dto.branchId,
+    );
     const values = sentValues(dto);
     const axis = axisErrors(values);
     if (Object.keys(axis).length) throw fieldError(axis);
@@ -266,13 +308,16 @@ export class ExamsService {
         patientId: dto.patientId,
         branchId: dto.branchId,
         appointmentId: dto.appointmentId ?? null,
-        optometristId: user.id,
+        optometristId,
+        createdById: user.id,
+        updatedById: user.id,
         status: 'draft',
         source: 'manual',
         ...values,
       },
       select: examDetailSelect,
     })) as ExamRow;
+    if (hasReading(row)) await markInExam(this.prisma, row.appointmentId);
     await this.audit.log({
       userId: user.id,
       action: 'exam.create',
@@ -324,16 +369,17 @@ export class ExamsService {
     dto: UpdateExamDto,
     user: AuthUser,
   ): Promise<ExamDetailView> {
-    const current = await this.ownDraft(id, user);
+    const current = await this.editableDraft(id, user);
     const changes = sentValues(dto);
     const axis = axisErrors({ ...rxValuesOf(current), ...changes });
     if (Object.keys(axis).length) throw fieldError(axis);
 
     const row = (await this.prisma.eyeExam.update({
       where: { id },
-      data: changes,
+      data: { ...changes, updatedById: user.id },
       select: examDetailSelect,
     })) as ExamRow;
+    if (hasReading(row)) await markInExam(this.prisma, row.appointmentId);
     await this.audit.log({
       userId: user.id,
       action: 'exam.update',
@@ -345,7 +391,7 @@ export class ExamsService {
   }
 
   async remove(id: string, user: AuthUser): Promise<void> {
-    const current = await this.ownDraft(id, user);
+    const current = await this.editableDraft(id, user);
     await this.prisma.eyeExam.delete({ where: { id } });
     if (current.ocrImagePath) await this.removeFile(current.ocrImagePath);
     await this.audit.log({
@@ -361,7 +407,7 @@ export class ExamsService {
 
   /** Step 1: a one-time URL the app PUTs the photo to. */
   async imageUploadUrl(id: string, dto: ExamImageUploadDto, user: AuthUser) {
-    await this.ownDraft(id, user);
+    await this.editableDraft(id, user);
     const path = `exams/${id}/${randomUUID()}.${EXAM_IMAGE_TYPES[dto.contentType]}`;
     const signed = await this.storage.createUploadUrl(path);
     return {
@@ -380,7 +426,7 @@ export class ExamsService {
     dto: SetExamImageDto,
     user: AuthUser,
   ): Promise<ExamDetailView> {
-    const current = await this.ownDraft(id, user);
+    const current = await this.editableDraft(id, user);
     const pattern = new RegExp(
       `^exams/${id}/[0-9a-f-]{36}\\.(${Object.values(EXAM_IMAGE_TYPES).join('|')})$`,
     );
@@ -403,9 +449,10 @@ export class ExamsService {
 
     const row = (await this.prisma.eyeExam.update({
       where: { id },
-      data: { ocrImagePath: dto.path },
+      data: { ocrImagePath: dto.path, updatedById: user.id },
       select: examDetailSelect,
     })) as ExamRow;
+    await markInExam(this.prisma, row.appointmentId);
     if (current.ocrImagePath && current.ocrImagePath !== dto.path) {
       await this.removeFile(current.ocrImagePath);
     }
@@ -420,11 +467,11 @@ export class ExamsService {
   }
 
   async removeImage(id: string, user: AuthUser): Promise<void> {
-    const current = await this.ownDraft(id, user);
+    const current = await this.editableDraft(id, user);
     if (!current.ocrImagePath) throw noImage();
     await this.prisma.eyeExam.update({
       where: { id },
-      data: { ocrImagePath: null },
+      data: { ocrImagePath: null, updatedById: user.id },
       select: { id: true },
     });
     await this.removeFile(current.ocrImagePath);
@@ -464,30 +511,46 @@ export class ExamsService {
     dto: FinalizeExamDto,
     user: AuthUser,
   ): Promise<ExamDetailView> {
-    const current = await this.ownDraft(id, user);
+    const current = await this.editableDraft(id, user);
     const values = rxValuesOf(current);
     const fields = { ...sphereErrors(values), ...axisErrors(values) };
     if (Object.keys(fields).length) throw fieldError(fields);
 
-    const sign = this.prisma.eyeExam.update({
-      where: { id },
-      data: { status: 'final', verifiedById: user.id, verifiedAt: new Date() },
-      select: { id: true },
-    });
-    let rx: { id: string; examId: string | null } | undefined;
-    if (dto.createPrescription) {
-      const data = this.prescriptions.dataFromExam(current, dto, user.id);
-      const [, created] = await this.prisma.$transaction([
-        sign,
-        this.prisma.prescription.create({
-          data,
-          select: { id: true, examId: true },
-        }),
-      ]);
-      rx = created;
-    } else {
-      await sign;
-    }
+    // The optometrist who signs it: the one named, else the optometrist doing it, else the exam's.
+    const signer =
+      dto.prescribedById ??
+      (user.role === 'optometrist' ? user.id : current.optometristId);
+    await assertOptometrist(
+      this.prisma,
+      'prescribedById',
+      signer,
+      current.branchId,
+    );
+    const rxData = dto.createPrescription
+      ? this.prescriptions.dataFromExam(current, dto, user.id, signer)
+      : undefined;
+
+    const rx = await this.prisma.$transaction(
+      async (tx: Prisma.TransactionClient) => {
+        await tx.eyeExam.update({
+          where: { id },
+          data: {
+            status: 'final',
+            verifiedById: signer,
+            verifiedAt: new Date(),
+            updatedById: user.id,
+          },
+          select: { id: true },
+        });
+        await markExamDone(tx, current.appointmentId);
+        return rxData
+          ? ((await tx.prescription.create({
+              data: rxData,
+              select: { id: true, examId: true },
+            })) as { id: string; examId: string | null })
+          : undefined;
+      },
+    );
 
     await this.audit.log({
       userId: user.id,
@@ -511,14 +574,7 @@ export class ExamsService {
       ...(query.optometristId ? { optometristId: query.optometristId } : {}),
       ...(query.status ? { status: query.status } : {}),
       ...(range ? { examinedAt: range } : {}),
-      ...(user.role === 'admin'
-        ? {}
-        : {
-            OR: [
-              { status: 'final' as const },
-              { status: 'draft' as const, optometristId: user.id },
-            ],
-          }),
+      ...(await this.visibleDrafts(user)),
     };
     const [rows, total] = await Promise.all([
       this.prisma.eyeExam.findMany({
@@ -542,7 +598,7 @@ export class ExamsService {
       where: { id },
       select: examDetailSelect,
     })) as ExamRow | null;
-    if (!row || !canSee(row, user)) throw notFound();
+    if (!row || !(await this.canSee(row, user))) throw notFound();
     return toDetailView(row);
   }
 
@@ -561,21 +617,25 @@ export class ExamsService {
     return rows.map(toMyView);
   }
 
-  /** The exam, if it is a draft of this optometrist. */
-  private async ownDraft(id: string, user: AuthUser): Promise<ExamRow> {
+  /** Non-admins see every final exam, and drafts from their own branches. */
+  private async visibleDrafts(user: AuthUser) {
+    const allowed = await this.access.allowedBranchIds(user);
+    if (allowed === null) return {};
+    return {
+      OR: [
+        { status: 'final' as const },
+        { status: 'draft' as const, branchId: { in: allowed } },
+      ],
+    };
+  }
+
+  /** A draft that this staff member or optometrist may change (it is at one of their branches). */
+  private async editableDraft(id: string, user: AuthUser): Promise<ExamRow> {
     const row = (await this.prisma.eyeExam.findUnique({
       where: { id },
       select: examSelect,
     })) as ExamRow | null;
-    if (!row) throw notFound();
-    if (row.optometristId !== user.id) {
-      throw new ForbiddenException({
-        error: {
-          code: 'not_your_exam',
-          message: 'Only the optometrist who started this exam can change it.',
-        },
-      });
-    }
+    if (!row || !(await this.canSee(row, user))) throw notFound();
     if (row.status !== 'draft') {
       throw new ConflictException({
         error: {
@@ -585,6 +645,8 @@ export class ExamsService {
         },
       });
     }
+    if (!(await this.access.canAccess(user, row.branchId)))
+      throw branchForbidden();
     return row;
   }
 

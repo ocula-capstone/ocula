@@ -34,8 +34,10 @@ import {
 import { ExamsService } from './exams.service.js';
 
 /**
- * Eye exams: a draft is filled in by its optometrist, then finalized (signed) and never edited.
- * Final exams are shared across branches; a draft is seen only by its optometrist and the admin.
+ * Eye exams: staff and optometrists at the branch fill in a draft, then it is finalized
+ * (signed by an optometrist) and never edited. Final exams are shared across branches;
+ * a draft is seen by the admin and by the staff and optometrists of its branch.
+ * The visit moves to in_exam with the first reading and to exam_done when finalized.
  */
 @ApiTags('exams')
 @ApiBearerAuth()
@@ -44,7 +46,7 @@ export class ExamsController {
   constructor(private readonly exams: ExamsService) {}
 
   @Post()
-  @Roles('optometrist')
+  @Roles('staff', 'optometrist')
   @ApiCreatedResponse({ description: 'A new draft exam (source manual).' })
   @ApiForbiddenResponse({ description: 'branch_forbidden' })
   @ApiConflictResponse({
@@ -69,8 +71,8 @@ export class ExamsController {
   }
 
   @Patch(':id')
-  @Roles('optometrist')
-  @ApiForbiddenResponse({ description: 'not_your_exam' })
+  @Roles('staff', 'optometrist')
+  @ApiForbiddenResponse({ description: 'branch_forbidden' })
   @ApiConflictResponse({ description: 'exam_final' })
   update(
     @Param('id', ParseUUIDPipe) id: string,
@@ -81,10 +83,10 @@ export class ExamsController {
   }
 
   @Delete(':id')
-  @Roles('optometrist')
+  @Roles('staff', 'optometrist')
   @HttpCode(204)
   @ApiNoContentResponse({ description: 'Draft deleted.' })
-  @ApiForbiddenResponse({ description: 'not_your_exam' })
+  @ApiForbiddenResponse({ description: 'branch_forbidden' })
   @ApiConflictResponse({ description: 'exam_final' })
   remove(
     @Param('id', ParseUUIDPipe) id: string,
@@ -94,13 +96,13 @@ export class ExamsController {
   }
 
   @Post(':id/image/upload-url')
-  @Roles('optometrist')
+  @Roles('staff', 'optometrist')
   @HttpCode(200)
   @ApiOkResponse({
     description:
       'Step 1 of 2. PUT the photo to uploadUrl (Content-Type = contentType), then call PUT /exams/:id/image with path.',
   })
-  @ApiForbiddenResponse({ description: 'not_your_exam' })
+  @ApiForbiddenResponse({ description: 'branch_forbidden' })
   @ApiConflictResponse({ description: 'exam_final' })
   imageUploadUrl(
     @Param('id', ParseUUIDPipe) id: string,
@@ -111,7 +113,7 @@ export class ExamsController {
   }
 
   @Put(':id/image')
-  @Roles('optometrist')
+  @Roles('staff', 'optometrist')
   @ApiOkResponse({
     description:
       'Step 2 of 2. Attaches the uploaded photo (replaces any old one).',
@@ -125,7 +127,7 @@ export class ExamsController {
   }
 
   @Delete(':id/image')
-  @Roles('optometrist')
+  @Roles('staff', 'optometrist')
   @HttpCode(204)
   removeImage(
     @Param('id', ParseUUIDPipe) id: string,
@@ -147,13 +149,13 @@ export class ExamsController {
   }
 
   @Post(':id/finalize')
-  @Roles('optometrist')
+  @Roles('staff', 'optometrist')
   @HttpCode(200)
   @ApiOkResponse({
     description:
       'Final exam. With createPrescription: true it also has the new prescription.',
   })
-  @ApiForbiddenResponse({ description: 'not_your_exam' })
+  @ApiForbiddenResponse({ description: 'branch_forbidden' })
   @ApiConflictResponse({ description: 'exam_final' })
   finalize(
     @Param('id', ParseUUIDPipe) id: string,

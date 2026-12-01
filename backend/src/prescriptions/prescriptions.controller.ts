@@ -9,7 +9,6 @@ import {
 } from '@nestjs/common';
 import {
   ApiBearerAuth,
-  ApiConflictResponse,
   ApiCreatedResponse,
   ApiOkResponse,
   ApiTags,
@@ -34,12 +33,11 @@ export class PrescriptionsController {
   constructor(private readonly prescriptions: PrescriptionsService) {}
 
   @Post()
-  @Roles('optometrist')
+  @Roles('staff', 'optometrist')
   @ApiCreatedResponse({
     description:
-      'From a final exam { examId } or an outside prescription { patientId, type, values }.',
+      'The final prescription for an exam { examId, prescribedById?, final numbers? } (finalizes a draft exam and moves the visit to exam_done), or an outside prescription { patientId, type, values }.',
   })
-  @ApiConflictResponse({ description: 'exam_not_final' })
   create(@Body() dto: CreatePrescriptionDto, @CurrentUser() user: AuthUser) {
     return this.prescriptions.create(dto, user);
   }

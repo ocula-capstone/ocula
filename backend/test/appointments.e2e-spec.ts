@@ -499,7 +499,7 @@ describe('Schedules and appointments (e2e)', () => {
       await addSchedule({ optometristId: doctorId }).expect(201);
     });
 
-    it('walk-in now → check in → complete', async () => {
+    it('walk-in now → check in → (exam done) → complete', async () => {
       const walkIn = await http()
         .post('/api/appointments')
         .set(staff)
@@ -520,6 +520,14 @@ describe('Schedules and appointments (e2e)', () => {
         .set(staff)
         .expect(200);
       expect(checkedIn.body.status).toBe('checked_in');
+      // Complete only after the exam is done (the exam moves the visit; see exams tests).
+      const notYet = await http()
+        .post(`/api/appointments/${walkIn.body.id}/complete`)
+        .set(staff)
+        .expect(409);
+      expect(notYet.body.error.code).toBe('invalid_status');
+      db.appointments.find((a) => a.id === walkIn.body.id)!.status =
+        'exam_done';
       const done = await http()
         .post(`/api/appointments/${walkIn.body.id}/complete`)
         .set(staff)

@@ -106,16 +106,27 @@ export class RxOptionsDto {
   @IsString()
   @MaxLength(1000)
   notes?: string;
+
+  @ApiPropertyOptional({
+    type: String,
+    description:
+      'The optometrist named on it ("Prescribed by Dr. _"). Optometrists default to themselves; staff must choose one.',
+  })
+  @IsOptional()
+  @IsUUID()
+  prescribedById?: string;
 }
 
 /**
- * Either { examId } (values copied from a final exam) or an outside prescription
- * { patientId, type, values } that the patient brought in.
+ * Either { examId } (the final prescription for an exam: send the final numbers, or leave
+ * them out to copy the exam's reading; a draft exam is finalized by this) or an outside
+ * prescription { patientId, type, values } that the patient brought in.
  */
 export class CreatePrescriptionDto extends RxValuesDto {
   @ApiPropertyOptional({
     type: String,
-    description: 'A final exam. Values and patient are taken from it.',
+    description:
+      'The exam this prescription finishes. The patient comes from it; numbers you leave out are copied from the exam.',
   })
   @IsOptional()
   @IsUUID()
@@ -149,6 +160,15 @@ export class CreatePrescriptionDto extends RxValuesDto {
   @IsString()
   @MaxLength(1000)
   notes?: string;
+
+  @ApiPropertyOptional({
+    type: String,
+    description:
+      'The optometrist named on it ("Prescribed by Dr. _"). Optometrists default to themselves; staff must choose one.',
+  })
+  @IsOptional()
+  @IsUUID()
+  prescribedById?: string;
 }
 
 export class ListPrescriptionsQueryDto extends PageQueryDto {
