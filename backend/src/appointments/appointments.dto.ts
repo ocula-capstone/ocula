@@ -1,6 +1,7 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
 import {
+  IsBoolean,
   IsIn,
   IsISO8601,
   IsNotEmpty,
@@ -170,8 +171,32 @@ export class ListAppointmentsQueryDto extends PageQueryDto {
   @IsUUID()
   patientId?: string;
 
-  @ApiPropertyOptional({ type: String, enum: APPOINTMENT_STATUSES })
+  @ApiPropertyOptional({
+    type: String,
+    example: 'pending,confirmed',
+    description: `One or more of ${APPOINTMENT_STATUSES.join(', ')}, comma-separated.`,
+  })
   @IsOptional()
-  @IsIn(APPOINTMENT_STATUSES)
-  status?: AppointmentStatusName;
+  @Transform(({ value }: { value: unknown }) =>
+    (Array.isArray(value) ? value : String(value).split(','))
+      .map((v) => String(v).trim())
+      .filter(Boolean),
+  )
+  @IsIn(APPOINTMENT_STATUSES, {
+    each: true,
+    message: `Use ${APPOINTMENT_STATUSES.join(', ')}.`,
+  })
+  status?: AppointmentStatusName[];
+
+  @ApiPropertyOptional({
+    type: Boolean,
+    description:
+      'Only appointments still open (not completed, cancelled or no-show).',
+  })
+  @IsOptional()
+  @Transform(({ value }: { value: unknown }) =>
+    value === 'true' ? true : value === 'false' ? false : value,
+  )
+  @IsBoolean()
+  open?: boolean;
 }

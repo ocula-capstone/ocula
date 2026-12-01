@@ -26,7 +26,7 @@ import {
 } from './products.dto.js';
 import { ProductsService } from './products.service.js';
 
-/** The product list. Everyone in the clinic reads it; only the admin changes it. */
+/** The product list. Everyone in the clinic reads it; the admin and optometrists change it. */
 @ApiTags('products')
 @ApiBearerAuth()
 @Roles('admin', 'staff', 'optometrist')
@@ -36,7 +36,8 @@ export class ProductsController {
 
   @Get()
   @ApiOperation({
-    summary: 'Products with stock at your branches (cost is admin only).',
+    summary:
+      'Products with stock at your branches (cost: admin and optometrists only).',
   })
   list(@Query() query: ListProductsQueryDto, @CurrentUser() user: AuthUser) {
     return this.products.list(query, user);
@@ -48,14 +49,14 @@ export class ProductsController {
   }
 
   @Post()
-  @Roles('admin')
+  @Roles('admin', 'optometrist')
   @ApiConflictResponse({ description: 'sku_taken' })
   create(@Body() dto: CreateProductDto, @CurrentUser() user: AuthUser) {
     return this.products.create(dto, user);
   }
 
   @Patch(':id')
-  @Roles('admin')
+  @Roles('admin', 'optometrist')
   @ApiOperation({
     summary:
       'Edit a product. The category is fixed; set isActive false to retire it.',

@@ -410,6 +410,43 @@ describe('Schedules and appointments (e2e)', () => {
         .expect(200);
     });
 
+    it('online patients can hold at most 2 upcoming appointments; staff are exempt', async () => {
+      const book = (clock: string, as = patient) =>
+        http()
+          .post('/api/appointments')
+          .set(as)
+          .send({
+            branchId: PASAY,
+            startsAt: at(clock),
+            optometristId: doctorId,
+          });
+      const first = await book('09:00').expect(201);
+      await book('09:30').expect(201);
+      const third = await book('10:00').expect(409);
+      expect(third.body.error.code).toBe('too_many_upcoming');
+
+      // Staff can still book for the patient.
+      await http()
+        .post('/api/appointments')
+        .set(staff)
+        .send({
+          patientId: patientFileId,
+          branchId: PASAY,
+          startsAt: at('10:00'),
+          optometristId: doctorId,
+        })
+        .expect(201);
+
+      // Cancelling one frees a place... but the staff booking also counts now.
+      await http()
+        .post(`/api/appointments/${first.body.id}/cancel`)
+        .set(patient)
+        .send({ reason: 'Busy' })
+        .expect(200);
+      const stillFull = await book('10:30').expect(409);
+      expect(stillFull.body.error.code).toBe('too_many_upcoming');
+    });
+
     it('patients see only their own appointments, without staff notes', async () => {
       const staffMade = await http()
         .post('/api/appointments')
@@ -592,6 +629,76 @@ describe('Schedules and appointments (e2e)', () => {
             .expect(200)
         ).body.status,
       ).toBe('no_show');
+    });
+
+    it('filters by several statuses, or open=true', async () => {
+      const walkIn = await http()
+        .post('/api/appointments')
+        .set(staff)
+        .send({ patientId: patientFileId, branchId: PASAY, source: 'walk_in' })
+        .expect(201);
+      const online = await http()
+        .post('/api/appointments')
+        .set(patient)
+        .send({
+          branchId: PASAY,
+          startsAt: at('09:00'),
+          optometristId: doctorId,
+        })
+        .expect(201);
+      const later = await http()
+        .post('/api/appointments')
+        .set(staff)
+        .send({
+          patientId: patientFileId,
+          branchId: PASAY,
+          startsAt: at('10:00'),
+          optometristId: doctor2Id,
+        })
+        .expect(201);
+      await http()
+        .post(`/api/appointments/${later.body.id}/cancel`)
+        .set(staff)
+        .send({ reason: 'Clinic had to' })
+        .expect(200);
+
+      const ids = (res: request.Response) =>
+        res.body.items
+          .map((a: { id: string }) => a.id)
+          .sort((a: string, b: string) => a.localeCompare(b));
+      const both = await http()
+        .get('/api/appointments?status=pending,confirmed')
+        .set(staff)
+        .expect(200);
+      expect(ids(both)).toEqual(
+        [walkIn.body.id as string, online.body.id as string].sort((a, b) =>
+          a.localeCompare(b),
+        ),
+      );
+      const open = await http()
+        .get('/api/appointments?open=true')
+        .set(staff)
+        .expect(200);
+      expect(ids(open)).toEqual(
+        [walkIn.body.id as string, online.body.id as string].sort((a, b) =>
+          a.localeCompare(b),
+        ),
+      );
+      const one = await http()
+        .get('/api/appointments?status=cancelled')
+        .set(staff)
+        .expect(200);
+      expect(ids(one)).toEqual([later.body.id]);
+      const none = await http()
+        .get('/api/appointments?status=cancelled&open=true')
+        .set(staff)
+        .expect(200);
+      expect(none.body.total).toBe(0);
+      const bad = await http()
+        .get('/api/appointments?status=pending,lost')
+        .set(staff)
+        .expect(422);
+      expect(bad.body.error.fields).toHaveProperty('status');
     });
 
     it('staff cannot double-book an optometrist', async () => {

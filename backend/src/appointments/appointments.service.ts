@@ -22,6 +22,7 @@ import { patientCode } from '../patients/patients.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { scheduleSelect, ScheduleRow } from '../schedules/schedules.service.js';
 import {
+  APPOINTMENT_STATUSES,
   AppointmentStatusName,
   CancelAppointmentDto,
   CreateAppointmentDto,
@@ -31,6 +32,11 @@ import {
 } from './appointments.dto.js';
 
 /** Statuses that keep the time taken. Cancelled and no-show free it again. */
+/** Closed visits: the open=true filter leaves these out. */
+const CLOSED: AppointmentStatusName[] = ['completed', 'cancelled', 'no_show'];
+/** How many upcoming (pending or confirmed) visits a patient may book online. */
+export const ONLINE_UPCOMING_CAP = 2;
+
 const HOLDS_SLOT: AppointmentStatusName[] = [
   'pending',
   'confirmed',
@@ -296,6 +302,7 @@ export class AppointmentsService {
       dto.optometristId,
     );
     await this.assertPatientFree(patient.id, slot.startsAt, slot.endsAt);
+    await this.assertUnderCap(patient.id);
     const row = (await this.prisma.appointment.create({
       data: {
         patientId: patient.id,
@@ -446,7 +453,7 @@ export class AppointmentsService {
       ...(range ? { startsAt: range } : {}),
       ...(query.optometristId ? { optometristId: query.optometristId } : {}),
       ...(query.patientId ? { patientId: query.patientId } : {}),
-      ...(query.status ? { status: query.status } : {}),
+      ...this.statusFilter(query.status, query.open),
     };
     const [rows, total] = await Promise.all([
       this.prisma.appointment.findMany({
@@ -768,6 +775,39 @@ export class AppointmentsService {
         error: {
           code: 'patient_busy',
           message: 'This patient already has an appointment at that time.',
+        },
+      });
+    }
+  }
+
+  /** status=pending,confirmed and/or open=true → one "in" list. */
+  private statusFilter(
+    statuses: AppointmentStatusName[] | undefined,
+    open: boolean | undefined,
+  ) {
+    let list = statuses?.length ? statuses : undefined;
+    if (open) {
+      list = (list ?? [...APPOINTMENT_STATUSES]).filter(
+        (s) => !CLOSED.includes(s),
+      );
+    }
+    return list ? { status: { in: list } } : {};
+  }
+
+  /** Online bookings only: at most 2 pending or confirmed visits from today on. */
+  private async assertUnderCap(patientId: string) {
+    const upcoming = await this.prisma.appointment.count({
+      where: {
+        patientId,
+        status: { in: ['pending', 'confirmed'] },
+        startsAt: { gte: clinicDayRange(clinicDateOf(new Date())).start },
+      },
+    });
+    if (upcoming >= ONLINE_UPCOMING_CAP) {
+      throw new ConflictException({
+        error: {
+          code: 'too_many_upcoming',
+          message: `You already have ${upcoming} upcoming appointments. Cancel or finish one before booking another, or call the clinic.`,
         },
       });
     }
