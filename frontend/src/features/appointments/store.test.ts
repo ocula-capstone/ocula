@@ -93,6 +93,42 @@ describe('appointments store', () => {
     expect(status()).toBe('Completed');
   });
 
+  it('Undo on a cancel puts the visit back at its time and takes the slot again', async () => {
+    const { store, toast } = await load();
+    const { renderHook, act } = await import('@testing-library/react');
+    const { result } = renderHook(() => store.useAppointments());
+    act(() => store.cancelVisit('a1', 'patient'));
+    expect(toast.currentToast()?.undo).toBeTypeOf('function');
+    act(() => toast.currentToast()!.undo!());
+    const visit = result.current.visits.find((v) => v.id === 'a1')!;
+    expect(visit.status).toBe('Booked');
+    expect(visit.cancelledBy).toBeUndefined();
+    expect(result.current.slots.some((s) => s.day === '2026-11-26' && s.time === '6:30 PM')).toBe(
+      false,
+    );
+  });
+
+  it('Undo on a cancel refuses when someone booked that time meanwhile', async () => {
+    const { store, toast } = await load();
+    const { renderHook, act } = await import('@testing-library/react');
+    const { result } = renderHook(() => store.useAppointments());
+    act(() => store.cancelVisit('a1', 'patient'));
+    const undo = toast.currentToast()!.undo!;
+    act(() => {
+      store.saveBooking({
+        patient: 'Paolo',
+        branch: 'PASAY',
+        service: 'Eye exam',
+        doctor: null,
+        day: '2026-11-26',
+        time: '6:30 PM',
+      });
+    });
+    act(() => undo());
+    expect(result.current.visits.find((v) => v.id === 'a1')!.status).toBe('Cancelled');
+    expect(toast.currentToast()?.message).toMatch(/booked in the meantime/);
+  });
+
   it('frees the slot on cancel and refuses a double booking', async () => {
     const { store } = await load();
     const { renderHook, act } = await import('@testing-library/react');

@@ -1,13 +1,16 @@
 import {
-  BarChart3,
+  Boxes,
   Building2,
-  Camera,
-  Eye,
+  CalendarDays,
+  ChartColumn,
+  ClipboardList,
+  FileText,
   Glasses,
   LayoutDashboard,
-  Package,
+  PhoneCall,
+  ReceiptText,
+  ScanEye,
   ScrollText,
-  Settings,
   UserCog,
   Users,
   type LucideIcon,
@@ -17,52 +20,54 @@ import type { Role } from '@/types/auth';
 export interface NavItem {
   to: string;
   label: string;
-  // Staff menu items under a group have no icon, as in the design.
-  icon?: LucideIcon;
+  icon: LucideIcon;
   // Group name shown above this item and the ones after it ("Clinic"); the sidebar prints it
   // whenever it changes from the previous item.
   group?: string;
   // Only marked current on its exact address (the dashboard), not on pages below it.
   end?: boolean;
-  // Pinned to the bottom of the sidebar (Settings).
-  bottom?: boolean;
 }
 
-// Each role's menu, in order. Settings is last and marked `bottom`: the sidebar pins it there.
-// Notifications has no item: the bell in the top bar opens it.
+// Each role's menu, in order. Settings and Sign out are in the account menu, and Notifications
+// has no item: the bell in the top bar opens it.
 export const NAV: Record<Role, NavItem[]> = {
   staff: [
     { to: '/staff', label: 'Dashboard', icon: LayoutDashboard, end: true },
-    { to: '/staff/patients', label: 'Patients', group: 'Clinic' },
-    { to: '/staff/appointments', label: 'Appointments', group: 'Clinic' },
-    { to: '/staff/recalls', label: 'Recalls', group: 'Clinic' },
-    { to: '/staff/billing', label: 'Billing', group: 'Operations' },
-    { to: '/staff/job-orders', label: 'Job orders', group: 'Operations' },
-    { to: '/staff/inventory', label: 'Inventory', group: 'Operations' },
-    { to: '/staff/auto-refractor', label: 'Auto-refractor', group: 'Tools' },
+    { to: '/staff/patients', label: 'Patients', icon: Users, group: 'Clinic' },
+    { to: '/staff/appointments', label: 'Appointments', icon: CalendarDays, group: 'Clinic' },
+    { to: '/staff/recalls', label: 'Recalls', icon: PhoneCall, group: 'Clinic' },
+    { to: '/staff/billing', label: 'Billing', icon: ReceiptText, group: 'Operations' },
+    { to: '/staff/job-orders', label: 'Job orders', icon: ClipboardList, group: 'Operations' },
+    { to: '/staff/inventory', label: 'Inventory', icon: Boxes, group: 'Operations' },
+    {
+      to: '/staff/auto-refractor',
+      label: 'Auto-refractor',
+      icon: ScanEye,
+      group: 'Tools',
+    },
+    { to: '/staff/frame-finder', label: 'Frame finder', icon: Glasses, group: 'Tools' },
+    { to: '/staff/reports', label: 'EOD report', icon: ChartColumn, group: 'Tools' },
   ],
   optometrist: [
     { to: '/doctor', label: 'Dashboard', icon: LayoutDashboard, end: true },
-    { to: '/doctor/patients', label: 'Patient Records', icon: Users },
-    { to: '/doctor/auto-refractor', label: 'Auto-Refractor', icon: Camera },
-    { to: '/doctor/inventory', label: 'Inventory', icon: Package },
-    { to: '/doctor/reports', label: 'EOD Report', icon: BarChart3 },
-    { to: '/doctor/settings', label: 'Settings', icon: Settings, bottom: true },
+    { to: '/doctor/patients', label: 'Patient records', icon: Users },
+    { to: '/doctor/auto-refractor', label: 'Auto-refractor', icon: ScanEye },
+    { to: '/doctor/inventory', label: 'Inventory', icon: Boxes },
+    { to: '/doctor/reports', label: 'EOD report', icon: ChartColumn },
   ],
   admin: [
     { to: '/admin', label: 'Dashboard', icon: LayoutDashboard, end: true },
     { to: '/admin/users', label: 'Users', icon: UserCog },
     { to: '/admin/branches', label: 'Branches', icon: Building2 },
-    { to: '/admin/inventory', label: 'Inventory', icon: Package },
-    { to: '/admin/reports', label: 'Reports', icon: BarChart3 },
-    { to: '/admin/audit-log', label: 'Audit Log', icon: ScrollText },
-    { to: '/admin/settings', label: 'Settings', icon: Settings, bottom: true },
+    { to: '/admin/inventory', label: 'Inventory', icon: Boxes },
+    { to: '/admin/reports', label: 'Reports', icon: ChartColumn },
+    { to: '/admin/audit-log', label: 'Audit log', icon: ScrollText },
   ],
   patient: [
     { to: '/me', label: 'Dashboard', icon: LayoutDashboard, end: true },
-    { to: '/me/records', label: 'My Records', icon: Eye },
-    { to: '/me/frame-finder', label: 'Frame Finder', icon: Glasses },
-    { to: '/me/settings', label: 'Settings', icon: Settings, bottom: true },
+    { to: '/me/appointments', label: 'My appointments', icon: CalendarDays },
+    { to: '/me/records', label: 'My records', icon: FileText },
+    { to: '/me/frame-finder', label: 'Frame finder', icon: Glasses },
   ],
 };
 
@@ -76,12 +81,9 @@ export const ROLE_LABEL: Record<Role, string> = {
 // Pages that live in every area but are not in the menu.
 const EXTRA_PAGES: Record<string, string> = {
   notifications: 'Notifications',
-  // Staff open Settings from the account menu, not the sidebar.
+  // Everyone opens Settings from the account menu, not the sidebar.
   settings: 'Settings',
   'change-password': 'Change password',
-  // Patient pages linked from their dashboard, not from the menu.
-  appointments: 'My appointments',
-  prescriptions: 'My prescriptions',
 };
 
 // The page name for the top bar: the most specific menu item that matches, else an extra page.

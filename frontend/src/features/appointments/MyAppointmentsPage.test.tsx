@@ -94,10 +94,24 @@ describe('My appointments', () => {
     expect(screen.queryByRole('button', { name: 'Change' })).not.toBeInTheDocument();
   });
 
+  it('an upcoming visit shows a green Confirmed badge and keeps its actions in a ⋯ menu', async () => {
+    renderWithProviders(<MyAppointmentsPage />, { user: patient('Move Patient') });
+    const badge = screen.getByText('Confirmed');
+    expect(badge.className).toMatch(/bg-success-soft/);
+    expect(screen.queryByRole('button', { name: /^Reschedule/ })).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: 'More actions for Eye exam' }));
+    expect(await screen.findByRole('menuitem', { name: 'Reschedule' })).toBeInTheDocument();
+    expect(screen.getByRole('menuitem', { name: 'Cancel visit' })).toHaveAttribute(
+      'data-variant',
+      'destructive',
+    );
+  });
+
   it('cancelling a visit frees a place, so the patient can book again', async () => {
     renderWithProviders(<MyAppointmentsPage />, { user: patient('Cancel Patient') });
     expect(screen.getByRole('status')).toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: /Cancel Frame fitting/ }));
+    await userEvent.click(screen.getByRole('button', { name: 'More actions for Frame fitting' }));
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Cancel visit' }));
     expect(screen.queryByText('Frame fitting', { selector: 'p' })).not.toBeInTheDocument();
     expect(screen.queryByRole('status')).not.toBeInTheDocument();
     await open();
@@ -106,7 +120,8 @@ describe('My appointments', () => {
 
   it('rescheduling moves the visit to the new time instead of adding another', async () => {
     renderWithProviders(<MyAppointmentsPage />, { user: patient('Move Patient') });
-    await userEvent.click(screen.getByRole('button', { name: /Reschedule Eye exam/ }));
+    await userEvent.click(screen.getByRole('button', { name: 'More actions for Eye exam' }));
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Reschedule' }));
     const dialog = screen.getByRole('dialog');
     expect(within(dialog).getByText('Reschedule appointment')).toBeInTheDocument();
     await userEvent.click(within(dialog).getByRole('button', { name: '11:00 AM' }));

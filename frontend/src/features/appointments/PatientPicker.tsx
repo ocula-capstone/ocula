@@ -1,4 +1,4 @@
-import { Plus, Search } from 'lucide-react';
+import { Search } from 'lucide-react';
 import { useState } from 'react';
 import { Avatar } from '@/components/Avatar';
 import { outlineButton, textLink } from '@/components/buttons';
@@ -157,10 +157,9 @@ export function PatientPicker({
       </span>
       <button
         type="button"
-        className={`${outlineButton} min-h-12 shrink-0 gap-1.5 whitespace-nowrap`}
+        className={`${outlineButton} min-h-12 shrink-0 whitespace-nowrap`}
         onClick={() => setAdding(true)}
       >
-        <Plus aria-hidden className="size-4" />
         New patient
       </button>
     </div>

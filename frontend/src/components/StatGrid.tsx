@@ -18,7 +18,7 @@ export function StatGrid({ items }: { items: Stat[] }) {
         >
           <span
             aria-hidden
-            className="grid size-10 shrink-0 place-items-center rounded-xl bg-page text-ink"
+            className="grid size-10 shrink-0 place-items-center rounded-xl bg-neutral-soft text-ink"
           >
             <Icon className="size-5" strokeWidth={1.7} />
           </span>

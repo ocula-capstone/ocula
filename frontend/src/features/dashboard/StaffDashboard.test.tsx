@@ -182,6 +182,18 @@ describe('StaffDashboard header', () => {
 });
 
 describe('StaffDashboard stat cards', () => {
+  it('each card carries an icon beside its label', () => {
+    renderPage();
+    for (const name of [
+      "Today's visits",
+      'Overdue recalls',
+      'Ready for pickup',
+      'Unpaid balances',
+    ]) {
+      expect(screen.getByRole('group', { name }).querySelector('svg')).not.toBeNull();
+    }
+  });
+
   it("today's visits: total, done and left, and who is next", () => {
     renderPage();
     const card = screen.getByRole('group', { name: "Today's visits" });

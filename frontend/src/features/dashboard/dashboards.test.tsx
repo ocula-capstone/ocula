@@ -13,10 +13,20 @@ describe('dashboards', () => {
     expect(document.body.textContent).not.toMatch(/revenue/i);
   });
 
-  it('patient dashboard says hello with no emoji', () => {
+  it('patient dashboard greets like staff, then shows the visit, summary, records and frames', () => {
     renderWithProviders(<PatientDashboard />, {
       user: fakeUser({ role: 'patient', fullName: 'Pat Patient' }),
     });
-    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Hello, Pat');
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(/^Good \w+, Pat$/);
+    for (const name of ['Latest prescription', 'Visit history', 'Find frames that suit you']) {
+      expect(screen.getByRole('heading', { level: 2, name })).toBeInTheDocument();
+    }
+    for (const label of ['Total visits', 'Last examination', 'Patient ID']) {
+      expect(screen.getByText(label)).toBeInTheDocument();
+    }
+    expect(screen.getByRole('link', { name: 'Find my frames' })).toHaveAttribute(
+      'href',
+      '/me/frame-finder',
+    );
   });
 });

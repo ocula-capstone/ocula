@@ -54,7 +54,7 @@ export function LastVisitPicker({
       <Popover.Portal>
         <Popover.Positioner
           side="bottom"
-          align={isDesktop ? 'start' : 'center'}
+          align="center"
           anchor={isDesktop ? undefined : underBar}
           collisionPadding={16}
           sideOffset={6}

@@ -1,16 +1,15 @@
-import { LogOut } from 'lucide-react';
 import { Fragment, useRef } from 'react';
 import { NavLink, useLocation } from 'react-router';
 import { NAV } from '@/app/nav';
 import { BranchSwitcher } from '@/components/BranchSwitcher';
 import { useSlideTo } from '@/lib/useSlideTo';
-import { useSignOut } from '@/features/auth/auth-context';
 import { useBranch } from '@/features/branches/branch-context';
 import { branchCardText } from '@/lib/branchName';
 import { cn } from '@/lib/utils';
 import type { Role } from '@/types/auth';
 
-// The navy column: logo, menu, Settings at the bottom, then Sign Out.
+// The navy column: logo, menu, then the clinic and branch being worked in. Settings and Sign out
+// are in the account menu at the top right.
 // Used as the fixed sidebar on desktop and inside the drawer on phones.
 export function SidebarBody({
   role,
@@ -25,8 +24,6 @@ export function SidebarBody({
   badges?: Record<string, number>;
 }) {
   const { branches, current } = useBranch();
-  const signOut = useSignOut();
-  const isStaff = role === 'staff';
   const navRef = useRef<HTMLElement>(null);
   const { pathname } = useLocation();
   const slide = useSlideTo(navRef, '[aria-current="page"]', [pathname, role]);
@@ -58,7 +55,7 @@ export function SidebarBody({
               'transition-[transform,width,height,opacity] duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] motion-reduce:transition-none',
           )}
         />
-        {NAV[role].map(({ to, label, icon: Icon, end, bottom, group }, index) => (
+        {NAV[role].map(({ to, label, icon: Icon, end, group }, index) => (
           <Fragment key={to}>
             {/* The group name appears once, above the first item of the group. */}
             {group && group !== NAV[role][index - 1]?.group && (
@@ -75,14 +72,13 @@ export function SidebarBody({
               className={({ isActive }) =>
                 cn(
                   'relative flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm font-medium outline-none transition-colors duration-200 focus-visible:ring-2 focus-visible:ring-brand-on-dark lg:min-h-10',
-                  bottom && 'mt-auto',
                   isActive
                     ? 'font-semibold text-white [&>svg]:text-brand-on-dark'
                     : 'text-navy-muted hover:bg-white/5 hover:text-white',
                 )
               }
             >
-              {Icon && <Icon aria-hidden className="size-5" strokeWidth={1.7} />}
+              <Icon aria-hidden className="size-5" strokeWidth={1.7} />
               {label}
               {badges[to] > 0 && (
                 <span
@@ -104,25 +100,14 @@ export function SidebarBody({
             <BranchSwitcher dark />
           </div>
         )}
-        {isStaff ? (
-          // Staff: the branch they are working in. Settings and Sign Out are in the account menu.
-          current && <BranchCard name={current.name} />
-        ) : (
-          <button
-            type="button"
-            onClick={signOut}
-            className="flex min-h-11 w-full items-center gap-3 rounded-xl px-3 text-sm font-medium text-navy-muted outline-none hover:bg-white/5 hover:text-white focus-visible:ring-2 focus-visible:ring-brand-on-dark"
-          >
-            <LogOut aria-hidden className="size-5" strokeWidth={1.7} />
-            Sign Out
-          </button>
-        )}
+        {/* Patients belong to no branch, so theirs is the clinic itself. */}
+        <BranchCard name={current?.name ?? 'MRB Optical Clinic'} />
       </div>
     </div>
   );
 }
 
-// The staff sidebar's last block: the clinic and branch being worked in, e.g. "MRB Optical Clinic".
+// The sidebar's last block: the clinic and branch being worked in, e.g. "MRB Optical Clinic".
 function BranchCard({ name }: { name: string }) {
   const { mark, title, sub } = branchCardText(name);
   return (

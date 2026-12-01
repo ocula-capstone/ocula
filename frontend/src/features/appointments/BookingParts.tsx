@@ -153,7 +153,8 @@ export function PatientStep({
         <PatientPicker value={patient} onChange={onPatient} locked={locked} />
       </div>
       {branchChoices && showBranch && (
-        <div className="flex flex-col gap-2">
+        <div className="flex flex-col gap-2 sm:max-w-72">
+          {/* As wide as the longest branch name, not the whole window. */}
           <Label>Branch</Label>
           <OptionMenu
             bare

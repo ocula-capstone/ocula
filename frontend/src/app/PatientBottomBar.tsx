@@ -32,13 +32,13 @@ export function PatientBottomBar() {
           end={end}
           className={({ isActive }) =>
             cn(
-              'flex min-h-14 flex-1 flex-col items-center justify-center gap-0.5 text-xs font-medium outline-none focus-visible:ring-2 focus-visible:ring-brand-link focus-visible:ring-inset',
+              'flex min-h-14 flex-1 flex-col items-center justify-center gap-0.5 px-1 text-center text-xs leading-tight font-medium outline-none focus-visible:ring-2 focus-visible:ring-brand-link focus-visible:ring-inset',
               'transition-colors duration-200',
               isActive ? 'font-semibold text-brand-text' : 'text-subtle',
             )
           }
         >
-          {Icon && <Icon aria-hidden className="size-5" strokeWidth={1.7} />}
+          <Icon aria-hidden className="size-5" strokeWidth={1.7} />
           {label}
         </NavLink>
       ))}

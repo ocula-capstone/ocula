@@ -12,9 +12,12 @@ import { longDay, SERVICES, STEPS, type BookingStart } from '@/features/appointm
 import type { PatientChoice } from '@/features/appointments/PatientPicker';
 import { formatDay, from24, to24 } from '@/features/appointments/days';
 import { findConflict } from '@/features/appointments/rules';
-import { saveBooking } from '@/features/appointments/store';
+import { saveBooking, useAppointments } from '@/features/appointments/store';
+import { useAuth } from '@/features/auth/auth-context';
 import { useBranch } from '@/features/branches/branch-context';
+import { manilaToday } from '@/lib/dates';
 import { cn } from '@/lib/utils';
+import { branches } from '@/mocks/branches';
 import type { Appointment } from '@/types/clinic';
 
 // Books a visit, or moves one (`start.rescheduleId`), in three steps: who and what, which day and
@@ -40,6 +43,8 @@ export function BookingModal({
   onClose: () => void;
 }) {
   const moving = Boolean(start.rescheduleId);
+  // Staff can go straight on to the next booking; a patient, or a visit being moved, is done.
+  const bookAnother = !moving && !self;
   const [patient, setPatient] = useState<PatientChoice | null>(
     start.patient ? { id: start.patientId, name: start.patient } : null,
   );
@@ -131,16 +136,21 @@ export function BookingModal({
             when={when}
             rows={rows}
           >
-            <div className={cn('grid w-full gap-2', !moving && 'sm:grid-cols-2')}>
-              {!moving && !self && (
+            {/* Staff get two buttons sharing the row; Done alone is a compact button in the middle. */}
+            {bookAnother ? (
+              <div className="grid w-full gap-2 sm:grid-cols-2">
                 <button type="button" onClick={another} className={cn(outlineButton, 'w-full')}>
                   Book another
                 </button>
-              )}
-              <button type="button" onClick={onClose} className={cn(actionButton, 'w-full')}>
+                <button type="button" onClick={onClose} className={cn(actionButton, 'w-full')}>
+                  Done
+                </button>
+              </div>
+            ) : (
+              <button type="button" onClick={onClose} className={cn(actionButton, 'min-w-40')}>
                 Done
               </button>
-            </div>
+            )}
           </AppointmentCard>
         </div>
       ) : (
@@ -277,5 +287,38 @@ export function BookingModal({
         </div>
       )}
     </Modal>
+  );
+}
+
+// A patient booking a new visit for themselves, or moving one of theirs (`visit`), from any of
+// their pages. It fills in who is booking, today and the branches to choose from.
+export function SelfBookingModal({ visit, onClose }: { visit?: Appointment; onClose: () => void }) {
+  const { user } = useAuth();
+  const { visits } = useAppointments();
+  const today = manilaToday();
+  const patient = user?.fullName ?? '';
+  // Visits are matched on the record id, never the name: two patients can share a name.
+  const patientId = user?.patientId ?? user?.id ?? '';
+  const start: BookingStart = visit
+    ? {
+        day: visit.day,
+        time: visit.time,
+        patient,
+        patientId,
+        branch: visit.branch,
+        service: visit.service,
+        doctor: visit.doctor,
+        rescheduleId: visit.id,
+      }
+    : { patient, patientId, day: today };
+  return (
+    <BookingModal
+      self
+      start={start}
+      today={today}
+      visits={visits}
+      branchChoices={branches}
+      onClose={onClose}
+    />
   );
 }
