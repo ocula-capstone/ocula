@@ -21,24 +21,21 @@ react-hook-form + zod, MSW. Added in Phase 0: TanStack Query, Vitest + Testing L
 **Source:** brainstorm and review of 23–24 Nov 2026 (decisions recorded under "Decisions" below),
 `CLAUDE.md`, `PRODUCT.md`, `docs/design-system.md`.
 
-## Where things stand (24 Nov 2026)
+## Where things stand (1 Dec 2026)
 
-- **Done (frontend):** login, register, forgot/reset password, change password, logout button, role
-  guards for admin/staff/optometrist/patient, remembered-page redirect, `VITE_API_URL` base URL
-  (PR #39), mock sessions that survive a reload, design tokens.
-- **Not done (frontend):** every other route is a `<Placeholder>` in `src/app/router.tsx`; feature
-  folders under `src/features/` are empty; layouts have no sidebar or nav; no TanStack Query; no tests;
-  no frontend CI.
-- **Backend (develop):** `/api/auth/*` (login, register, refresh, logout, me, change-password,
-  forgot-password, reset-password), `/api/users` (list, get, create, update, reset-password),
-  `/api/branches` (list, update), `/api/audit-logs`, `/api/settings`, `/api/health`. Not yet:
-  patients, appointments, exams, prescriptions, products and inventory, orders and payments, job
-  orders, OCR, recalls, notifications, reports, and the identity changes under "Decisions". Renz has
-  committed to the domain endpoints by 29 November 2026.
+- **Frontend:** auth screens, role guards, the staff, doctor, patient and admin shells, and mock-backed
+  screens for Patients, Appointments (staff and patient), Recalls, Billing, Job orders, Inventory,
+  Auto-refractor, Settings and the dashboards. Vitest and frontend CI exist (397 tests). Public pages
+  and the admin pages are still placeholders. Real API calls: auth and branches only.
+- **Backend (testing, checked 1 Dec):** auth, users, branches, audit logs, settings, patients,
+  schedules and free slots, appointments, eye exams and prescriptions (with photo upload), products,
+  per-branch inventory, stock movements, and the public catalog. Not deployed: orders, payments, job
+  orders, recalls, notifications, reports, OCR. Renz's target for those is about 10 Dec.
+- **Switching:** field and status differences are listed in `docs/plans/api-switch-mapping.md`
+  (Patients and Appointments); several need a decision with Renz first.
 - **Deploys:** frontend testing `ocula-testing.vercel.app`, production `ocula-system.vercel.app`;
-  testing backend `ocula-mu.vercel.app` (working as of 24 Nov per the user; CORS for
-  `ocula-testing` and `VITE_API_URL` on its Vercel project still to confirm). No production backend or
-  production database yet (Phase 15).
+  testing backend `ocula-mu.vercel.app`. Backend notes say local dev and staging share one database.
+  No production backend or database yet (Phase 15).
 
 ## Decisions (from the brainstorm and review)
 
@@ -114,7 +111,7 @@ register/login first (every appointment needs a `Patient`, which needs a `User`)
   `src/components/ui/` (add with `npx shadcn@latest add <name>`); `import type`; no enums.
 - Field names exactly as the schema (camelCase): e.g. `patientNo`, `startsAt`, `odSphere`, `orderNo`.
 - Display numbers as the schema comments say: `P-000123`, `OR-000123`, `JO-000123`.
-- Money arrives as Prisma `Decimal` (JSON string). Never add money with JS floats; display `₱1,234.00`.
+- Money arrives as plain JSON numbers (the backend converts `Decimal` first). Round to centavos before adding; display `₱1,234.00`.
 - Phones are Philippine mobiles stored as `+639XXXXXXXXX`. A login's phone is unique; a patient file's
   phone is a contact number and is not. The app accepts `09171234567`, `9171234567` and
   `+639171234567`, ignoring spaces and dashes.
