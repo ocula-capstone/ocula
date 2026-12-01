@@ -108,7 +108,7 @@ export function AppointmentCard({
         {rows.map(([name, value]) => (
           <div key={name} className="flex items-baseline justify-between gap-6 py-3 text-sm">
             <dt className="shrink-0 text-subtle">{name}</dt>
-            <dd className="text-right font-semibold break-words text-ink">{value}</dd>
+            <dd className="text-right font-semibold wrap-break-word text-ink">{value}</dd>
           </div>
         ))}
       </dl>

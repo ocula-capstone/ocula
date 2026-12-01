@@ -71,7 +71,7 @@ export function AppShell() {
 
       <header className="sticky top-0 z-20 border-b border-line bg-surface pt-[env(safe-area-inset-top)]">
         {/* Same column and side gutter as <main>, so the bar lines up with the page below it. */}
-        <div className="mx-auto flex min-h-16 max-w-[1600px] items-center gap-3 px-4 lg:min-h-[4.5rem] lg:gap-4 lg:px-6 xl:px-8">
+        <div className="mx-auto flex min-h-16 max-w-[1600px] items-center gap-3 px-4 lg:min-h-18 lg:gap-4 lg:px-6 xl:px-8">
           {!isDesktop && role !== 'patient' && (
             <Sheet open={menuOpen} onOpenChange={setMenuOpen}>
               <SheetTrigger

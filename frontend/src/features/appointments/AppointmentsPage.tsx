@@ -117,7 +117,7 @@ export function AppointmentsPage() {
             placeholder="Search appointments…"
             value={query}
             onChange={setQuery}
-            className="basis-full lg:basis-[26rem]"
+            className="basis-full lg:basis-104"
           />
           <div className="flex basis-full flex-wrap items-center gap-x-3 gap-y-2 lg:basis-auto lg:flex-nowrap">
             <FilterTabs

@@ -51,7 +51,7 @@ export function ListRow({
       aria-current={current ? 'step' : undefined}
       style={{ '--row-columns': columns } as React.CSSProperties}
       className={cn(
-        'relative flex flex-wrap items-center gap-x-4 gap-y-3 border-b border-line px-3 py-3.5 last:border-0 sm:grid sm:grid-cols-[var(--row-columns)] sm:gap-y-1.5',
+        'relative flex flex-wrap items-center gap-x-4 gap-y-3 border-b border-line px-3 py-3.5 last:border-0 sm:grid sm:grid-cols-(--row-columns) sm:gap-y-1.5',
         current && 'rounded-xl border-transparent bg-brand/5 ring-1 ring-brand/40',
       )}
     >

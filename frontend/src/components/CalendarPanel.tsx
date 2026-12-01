@@ -125,7 +125,7 @@ export function CalendarPanel({
     <div
       className={cn(
         'mx-auto flex flex-col gap-2',
-        dayNote ? 'w-full max-w-[22rem] md:w-[19.25rem]' : 'w-full lg:w-[14rem]',
+        dayNote ? 'w-full max-w-88 md:w-77' : 'w-full lg:w-56',
       )}
     >
       <div className="flex items-center justify-between">
@@ -177,10 +177,7 @@ export function CalendarPanel({
       </div>
       {panel ? (
         <div
-          className={cn(
-            'grid flex-1 auto-rows-fr grid-cols-3 gap-1.5 pt-1',
-            dayNote && 'min-h-[16rem]',
-          )}
+          className={cn('grid flex-1 auto-rows-fr grid-cols-3 gap-1.5 pt-1', dayNote && 'min-h-64')}
         >
           {Array.from({ length: 12 }, (_, i) => {
             const later = !future && new Date(year, i) > todayDate;

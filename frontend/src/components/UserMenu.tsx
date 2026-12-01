@@ -62,7 +62,7 @@ export function UserMenu() {
           </DropdownMenuItem>
           {/* A switch row: the menu stays open so the change can be seen. */}
           <DropdownMenuCheckboxItem
-            className={`${menuItemClass} group/switch text-ink [&>[data-slot$=indicator]]:hidden`}
+            className={`${menuItemClass} group/switch text-ink *:data-[slot$=indicator]:hidden`}
             checked={theme === 'dark'}
             onCheckedChange={(on) => setTheme(on ? 'dark' : 'light')}
           >

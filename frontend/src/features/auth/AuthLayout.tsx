@@ -97,11 +97,11 @@ export function AuthMobileShell({
         {/* decorative circles */}
         <div
           aria-hidden
-          className="absolute -top-[190px] -right-[170px] size-[400px] rounded-full bg-navy-800"
+          className="absolute top-[-190px] right-[-170px] size-[400px] rounded-full bg-navy-800"
         />
         <div
           aria-hidden
-          className="absolute -top-[210px] -right-[200px] size-[360px] rounded-full bg-navy-700"
+          className="absolute top-[-210px] right-[-200px] size-[360px] rounded-full bg-navy-700"
         />
 
         <header className="relative flex flex-col gap-5 px-6 pt-6 pb-5 sm:px-9">

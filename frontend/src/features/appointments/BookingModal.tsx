@@ -121,7 +121,7 @@ export function BookingModal({
       title={moving ? 'Reschedule appointment' : 'Book an appointment'}
       description={self ? 'Your visit is confirmed as soon as you book.' : current?.name}
       compact={booked}
-      className={booked ? 'max-w-[30rem]' : 'max-w-[68rem]'}
+      className={booked ? 'max-w-120' : 'max-w-272'}
     >
       {booked ? (
         <div aria-live="polite" className="px-6 pt-10 pb-6 md:px-8 md:pb-8">
@@ -162,7 +162,7 @@ export function BookingModal({
           <form
             onSubmit={submit}
             noValidate
-            className="flex min-h-[32rem] min-w-0 flex-col gap-6 p-5 md:p-8"
+            className="flex min-h-128 min-w-0 flex-col gap-6 p-5 md:p-8"
           >
             <div className="flex gap-1.5 md:hidden" aria-hidden>
               {STEPS.map((st, i) => (

@@ -51,13 +51,13 @@ export function VisitRow({
     <div role="row" className={cn(ROW, away && 'bg-page/70')}>
       <div
         role="cell"
-        className="order-1 flex-1 text-sm font-semibold text-ink tabular-nums md:order-none md:flex-none"
+        className="order-1 flex-1 text-sm font-semibold text-ink tabular-nums md:order-0 md:flex-none"
       >
         {v.time}
       </div>
       <div
         role="cell"
-        className="order-3 flex min-w-0 basis-full items-center gap-3 md:order-none md:basis-auto"
+        className="order-3 flex min-w-0 basis-full items-center gap-3 md:order-0 md:basis-auto"
       >
         <Avatar
           name={v.patient}
@@ -75,19 +75,16 @@ export function VisitRow({
           <p className="truncate text-[13px] text-subtle">{detail}</p>
         </div>
       </div>
-      <div
-        role="cell"
-        className="order-4 basis-full text-sm text-subtle md:order-none md:basis-auto"
-      >
+      <div role="cell" className="order-4 basis-full text-sm text-subtle md:order-0 md:basis-auto">
         {v.doctor ?? '—'}
       </div>
-      <div role="cell" className="order-2 md:order-none">
+      <div role="cell" className="order-2 md:order-0">
         <VisitStatusPill status={v.status} />
       </div>
-      <div role="cell" className="order-5 flex-1 md:order-none md:flex-none">
+      <div role="cell" className="order-5 flex-1 md:order-0 md:flex-none">
         <MainAction visit={v} onRebook={onRebook} />
       </div>
-      <div role="cell" className="order-6 md:order-none">
+      <div role="cell" className="order-6 md:order-0">
         <MoreMenu
           visit={v}
           now={now}

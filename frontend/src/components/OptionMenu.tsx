@@ -22,7 +22,7 @@ export interface MenuOption {
 // tint, blue semibold text and a check icon at the right (so it is not shown by colour alone).
 // The generated item draws its own mark at the right; it is hidden here in favour of ours.
 const itemClass =
-  'group/opt mb-1 min-h-11 gap-3 rounded-lg px-3 last:mb-0 text-sm font-medium text-ink focus:bg-page focus:text-ink focus:**:text-ink data-checked:bg-brand/10 data-checked:font-semibold data-checked:text-brand-text data-checked:focus:bg-brand/15 data-checked:focus:text-brand-text data-checked:focus:**:text-brand-text lg:min-h-10 [&>[data-slot$=indicator]]:hidden';
+  'group/opt mb-1 min-h-11 gap-3 rounded-lg px-3 last:mb-0 text-sm font-medium text-ink focus:bg-page focus:text-ink focus:**:text-ink data-checked:bg-brand/10 data-checked:font-semibold data-checked:text-brand-text data-checked:focus:bg-brand/15 data-checked:focus:text-brand-text data-checked:focus:**:text-brand-text lg:min-h-10 *:data-[slot$=indicator]:hidden';
 
 function OptionBody({ option }: { option: MenuOption }) {
   return (
