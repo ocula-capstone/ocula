@@ -31,6 +31,8 @@ describe('groupVisits', () => {
   const visits = [
     v('booked-late', '3:00 PM', 'Booked'),
     v('booked-early', '1:00 PM', 'Booked'),
+    v('ready', '10:00 AM', 'Exam done'),
+    v('exam', '10:30 AM', 'In exam'),
     v('wait-late', '11:30 AM', 'Waiting'),
     v('wait-early', '11:00 AM', 'Waiting'),
     v('done-b', '9:30 AM', 'Completed'),
@@ -40,9 +42,11 @@ describe('groupVisits', () => {
   ];
   const groups = groupVisits(visits, TODAY, TODAY);
 
-  it('has four groups in order: needs attention, later today, completed, not attending', () => {
+  it('has six groups in order: needs attention, ready to complete, in exam, later today, completed, not attending', () => {
     expect(groups.map((g) => g.title)).toEqual([
       'Needs attention now',
+      'Ready to complete',
+      'In exam',
       'Later today',
       'Completed',
       'Not attending',
@@ -54,14 +58,19 @@ describe('groupVisits', () => {
     expect(groups[0].visits.every((x) => x.status === 'Waiting')).toBe(true);
   });
 
+  it('ready to complete has only Exam done visits, and in exam only visits in the exam', () => {
+    expect(ids(groups[1].visits)).toEqual(['ready']);
+    expect(ids(groups[2].visits)).toEqual(['exam']);
+  });
+
   it('completed is for completed visits only', () => {
-    expect(groups[2].visits.every((x) => x.status === 'Completed')).toBe(true);
+    expect(groups[4].visits.every((x) => x.status === 'Completed')).toBe(true);
   });
 
   it('lists the others by time: booked, completed, then cancelled and no-show together', () => {
-    expect(ids(groups[1].visits)).toEqual(['booked-early', 'booked-late']);
-    expect(ids(groups[2].visits)).toEqual(['done-a', 'done-b']);
-    expect(ids(groups[3].visits)).toEqual(['gone-a', 'gone-b']);
+    expect(ids(groups[3].visits)).toEqual(['booked-early', 'booked-late']);
+    expect(ids(groups[4].visits)).toEqual(['done-a', 'done-b']);
+    expect(ids(groups[5].visits)).toEqual(['gone-a', 'gone-b']);
   });
 
   it('leaves out a group with nothing in it', () => {

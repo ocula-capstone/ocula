@@ -36,16 +36,46 @@ const load = async () => {
 describe('appointments store', () => {
   beforeEach(() => vi.useFakeTimers());
 
-  it('checks in, then completes the visit, with no Undo offered', async () => {
+  it('walks Booked, Waiting, In exam, Exam done, Completed, with no Undo offered', async () => {
     const { store, toast } = await load();
     const { renderHook, act } = await import('@testing-library/react');
     const { result } = renderHook(() => store.useAppointments());
+    const status = () => result.current.visits[0].status;
     act(() => store.checkIn('a1'));
-    expect(result.current.visits[0].status).toBe('Waiting');
+    expect(status()).toBe('Waiting');
     expect(toast.currentToast()!.undo).toBeUndefined();
+    act(() => store.startExam('a1'));
+    expect(status()).toBe('In exam');
+    act(() => store.finishExam('a1'));
+    expect(status()).toBe('Exam done');
     act(() => store.completeVisit('a1'));
-    expect(result.current.visits[0].status).toBe('Completed');
+    expect(status()).toBe('Completed');
     expect(toast.currentToast()!.message).toBe("Ana Reyes's visit completed");
+  });
+
+  it('only moves forward, and only from the expected earlier status', async () => {
+    const { store } = await load();
+    const { renderHook, act } = await import('@testing-library/react');
+    const { result } = renderHook(() => store.useAppointments());
+    const status = () => result.current.visits[0].status;
+    // Booked cannot jump ahead.
+    act(() => store.startExam('a1'));
+    act(() => store.finishExam('a1'));
+    act(() => store.completeVisit('a1'));
+    expect(status()).toBe('Booked');
+    act(() => store.checkIn('a1'));
+    act(() => store.completeVisit('a1')); // not Exam done yet
+    expect(status()).toBe('Waiting');
+    act(() => store.startExam('a1'));
+    act(() => store.startExam('a1'));
+    act(() => store.checkIn('a1')); // never back to Waiting
+    expect(status()).toBe('In exam');
+    act(() => store.finishExam('a1'));
+    act(() => store.startExam('a1')); // never back to In exam
+    expect(status()).toBe('Exam done');
+    act(() => store.completeVisit('a1'));
+    act(() => store.finishExam('a1'));
+    expect(status()).toBe('Completed');
   });
 
   it('frees the slot on cancel and refuses a double booking', async () => {

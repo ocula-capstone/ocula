@@ -4,7 +4,7 @@
 export type Branch = 'Pasay' | 'Taguig';
 
 export type VisitStatus =
-  'Booked' | 'Waiting' | 'Completed' | 'No-show' | 'Cancelled' | 'In progress' | 'Upcoming';
+  'Booked' | 'Waiting' | 'In exam' | 'Exam done' | 'Completed' | 'No-show' | 'Cancelled' | 'In progress' | 'Upcoming';
 
 export interface Visit {
   id: string;
@@ -103,6 +103,8 @@ export type Reading = [sphere: string, cylinder: string, axis: string];
 
 export interface Scan {
   id: string;
+  // The visit this reading belongs to, once a reading was added to one.
+  visitId?: string;
   patient: string;
   time: string;
   od: Reading;

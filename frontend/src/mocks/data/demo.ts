@@ -76,8 +76,8 @@ export function buildDemo(now: Date = new Date()) {
   const todayRows: Row[] = [
     [0, '9:00 AM', 'Annual eye exam', JUN, 'Completed'],
     [1, '9:30 AM', 'Contact lens follow-up', DAISIE, 'Completed'],
-    [2, '10:00 AM', 'Eye exam', JUN, 'Completed'],
-    [3, '10:30 AM', 'Eye exam', DAISIE, 'Waiting'],
+    [2, '10:00 AM', 'Eye exam', JUN, 'Exam done'],
+    [3, '10:30 AM', 'Eye exam', DAISIE, 'In exam'],
     [4, '11:00 AM', 'Frame fitting', null, 'Waiting'],
     [5, '11:30 AM', 'Glasses pickup', null, 'Waiting', { note: 'JO #1038' }],
     [6, '1:00 PM', 'Annual eye exam', JUN, 'Booked'],

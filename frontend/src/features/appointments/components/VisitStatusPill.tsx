@@ -7,6 +7,8 @@ import { cn } from '@/lib/utils';
 const LOOK: Partial<Record<VisitStatus, string>> = {
   Booked: 'bg-slate-100 text-slate-600 dark:bg-white/10 dark:text-slate-300',
   Waiting: 'bg-amber-100 text-amber-800 dark:bg-amber-400/15 dark:text-amber-200',
+  'In exam': 'bg-indigo-100 text-indigo-800 dark:bg-indigo-400/15 dark:text-indigo-200',
+  'Exam done': 'bg-sky-100 text-sky-800 dark:bg-sky-400/15 dark:text-sky-200',
   Completed: 'bg-green-100 text-green-800 dark:bg-green-400/15 dark:text-green-200',
   Cancelled:
     'border border-slate-300 bg-slate-100 text-slate-600 dark:border-white/20 dark:bg-white/10 dark:text-slate-300',

@@ -64,6 +64,9 @@ vi.mock('@/mocks/data/samples', () => {
       v('b7', 'Repeat Patient', '12:00 PM', '2026-11-26', { status: 'No-show', patientId: 'P-88' }),
       v('b8', 'Repeat Patient', '9:00 AM', '2026-11-20', { status: 'No-show', patientId: 'P-88' }),
       v('c7', 'Keepshow Patient', '2:30 PM'),
+      v('c8', 'Ready Patient', '9:00 AM', '2026-11-26', { status: 'Exam done' }),
+      v('c10', 'Closing Patient', '8:30 AM', '2026-11-26', { status: 'Exam done' }),
+      v('c9', 'Exam Room Patient', '9:30 AM', '2026-11-26', { status: 'In exam' }),
       v('c4', 'Restore Seed', '7:00 AM', '2026-11-26', {
         status: 'Cancelled',
         cancelledBy: 'clinic',
@@ -107,28 +110,29 @@ beforeEach(() => {
 afterEach(() => vi.useRealTimers());
 
 describe('Appointments (staff)', () => {
-  it('checking in marks the visit Waiting and offers Mark completed, with no Undo', async () => {
+  it('checking in marks the visit Waiting, with no Undo and no step for staff after it', async () => {
     renderPage();
     await click(/Check in/, row('Checkin Patient'));
     const r = row('Checkin Patient');
     expect(within(r).getByText('Waiting')).toBeInTheDocument();
-    expect(within(r).getByRole('button', { name: /Mark completed/ })).toBeInTheDocument();
+    expect(within(r).getByRole('link', { name: /Open records/ })).toBeInTheDocument();
+    expect(within(r).queryByRole('button', { name: /Complete/ })).toBeNull();
     expect(screen.getByRole('status')).toHaveTextContent('Checkin Patient checked in');
     expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull();
   });
 
-  it('Mark completed closes the visit: it stays on the page and offers Open records', async () => {
+  it('Complete closes an Exam done visit: it stays on the page and offers Open records', async () => {
     renderPage();
-    await click(/Check in/, row('Exam Patient'));
-    await click(/Mark completed/, row('Exam Patient'));
+    const ready = row('Closing Patient');
+    expect(within(ready).getByText('Exam done')).toBeInTheDocument();
+    await click(/^Complete/, ready);
     await click('Show');
-    const r = row('Exam Patient');
+    const r = row('Closing Patient');
     expect(within(r).getByText('Completed')).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Appointments' })).toBeInTheDocument();
-    expect(screen.queryByText('Patients screen')).not.toBeInTheDocument();
     expect(within(r).getByRole('link', { name: /Open records/ })).toHaveAttribute(
       'href',
-      '/staff/patients?q=Exam%20Patient',
+      '/staff/patients?q=Closing%20Patient',
     );
   });
 
@@ -202,10 +206,12 @@ describe('Appointments table', () => {
     ).toEqual(expect.arrayContaining(['Time', 'Patient', 'Doctor', 'Status']));
   });
 
-  it('groups today’s visits: needs attention now, later today, completed, not attending', () => {
+  it('groups today’s visits: needs attention now, ready to complete, in exam, later today, completed, not attending', () => {
     renderPage();
     for (const title of [
       /^Needs attention now · \d+$/,
+      /^Ready to complete · \d+$/,
+      /^In exam · \d+$/,
       /^Later today · \d+$/,
       /^Completed · \d+$/,
       /^Not attending · \d+$/,
@@ -256,7 +262,13 @@ describe('Appointments table', () => {
       within(row('Menu Booked')).getByRole('button', { name: /Check in/ }),
     ).toBeInTheDocument();
     expect(
-      within(row('Menu Waiting')).getByRole('button', { name: /Mark completed/ }),
+      within(row('Menu Waiting')).getByRole('link', { name: /Open records/ }),
+    ).toBeInTheDocument();
+    expect(
+      within(row('Exam Room Patient')).getByRole('link', { name: /Open records/ }),
+    ).toBeInTheDocument();
+    expect(
+      within(row('Ready Patient')).getByRole('button', { name: /^Complete/ }),
     ).toBeInTheDocument();
     await click('Show');
     expect(

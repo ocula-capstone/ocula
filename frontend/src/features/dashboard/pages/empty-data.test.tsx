@@ -16,6 +16,7 @@ vi.mock('@/mocks/data/samples', () => ({
   patients: [],
   recentPatients: [],
   agenda: [],
+  openSlots: [],
   receipts: [],
   jobStages: ['Ordered', 'In lab', 'Ready', 'Picked up'],
   jobOrders: [],

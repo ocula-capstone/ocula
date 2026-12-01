@@ -3,7 +3,7 @@ import { minutesOf } from '@/features/appointments/days';
 import { manilaToday } from '@/lib/dates';
 import { showUndo } from '@/lib/undoToast';
 import { agenda, openSlots } from '@/mocks/data/samples';
-import type { Appointment, OpenSlot } from '@/types/clinic';
+import type { Appointment, OpenSlot, VisitStatus } from '@/types/clinic';
 
 // shortcut: the day's visits live in memory (module state) until the appointments API exists, so
 // a status change and its Undo survive leaving the page. Replace with a query + mutations then.
@@ -33,7 +33,10 @@ export const upcomingFor = (
   today: string,
 ): Appointment[] =>
   visits.filter(
-    (v) => v.patientId === patientId && v.day >= today && ['Booked', 'Waiting'].includes(v.status),
+    (v) =>
+      v.patientId === patientId &&
+      v.day >= today &&
+      ['Booked', 'Waiting', 'In exam', 'Exam done'].includes(v.status),
   );
 
 const SLOT_MINUTES = 30;
@@ -81,23 +84,39 @@ const change = (id: string, patch: Partial<Appointment>) =>
   set({ ...state, visits: state.visits.map((v) => (v.id === id ? { ...v, ...patch } : v)) });
 const find = (id: string) => state.visits.find((v) => v.id === id);
 
-// Every action below shows a message and no Undo: the real API cannot move a visit backward.
-function step(id: string, patch: Partial<Appointment>, message: (v: Appointment) => string) {
+// Every action below shows a message and no Undo: the real API cannot move a visit backward. A
+// step only applies when the visit is in one of the `from` statuses, so a status never moves
+// backward and a late or repeated trigger does nothing.
+function step(
+  id: string,
+  from: VisitStatus[],
+  to: VisitStatus,
+  message: (v: Appointment) => string,
+) {
   const before = find(id);
-  if (!before) return;
-  change(id, patch);
+  if (!before || !from.includes(before.status)) return;
+  change(id, { status: to });
   showUndo(message(before));
 }
 
+// The front desk taps Check in: the patient is waiting.
 export const checkIn = (id: string) =>
-  step(id, { status: 'Waiting' }, (v) => `${v.patient} checked in`);
+  step(id, ['Booked'], 'Waiting', (v) => `${v.patient} checked in`);
 
-// Closes the visit once the exam is done.
+// Automatic: the first auto-refractor reading was added (slip photo or typed numbers).
+export const startExam = (id: string) =>
+  step(id, ['Waiting'], 'In exam', (v) => `${v.patient}'s exam started`);
+
+// Automatic: the final prescription was saved.
+export const finishExam = (id: string) =>
+  step(id, ['In exam'], 'Exam done', (v) => `${v.patient}'s exam is done`);
+
+// Staff close the visit by hand, once the exam is done. Payment never does it.
 export const completeVisit = (id: string) =>
-  step(id, { status: 'Completed' }, (v) => `${v.patient}'s visit completed`);
+  step(id, ['Exam done'], 'Completed', (v) => `${v.patient}'s visit completed`);
 
 export const markNoShow = (id: string) =>
-  step(id, { status: 'No-show' }, (v) => `${v.patient} marked as no-show`);
+  step(id, ['Booked'], 'No-show', (v) => `${v.patient} marked as no-show`);
 
 // Cancels a visit, frees its time, and remembers who cancelled and when (today, in Manila).
 export function cancelVisit(id: string, by: 'patient' | 'clinic' | 'other') {

@@ -37,12 +37,14 @@ export function MainAction({
           Check in {hidden}
         </button>
       );
-    case 'Waiting':
+    case 'Exam done':
       return (
         <button type="button" className={solid} onClick={() => completeVisit(v.id)}>
-          Mark completed {hidden}
+          Complete {hidden}
         </button>
       );
+    case 'Waiting':
+    case 'In exam':
     case 'Completed':
       return (
         <Link to={recordsLink(v.patient)} className={outlineGrey}>
@@ -109,6 +111,8 @@ export function MoreMenu({
       safe.push(record);
       risky.push(choose('Cancel visit', () => onCancel(v), true));
       break;
+    case 'In exam':
+    case 'Exam done':
     case 'Completed':
       safe.push(record);
       break;

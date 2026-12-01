@@ -15,7 +15,7 @@ vi.mock('@/mocks/data/samples', () => ({
       time: '5:45 PM',
       patient: 'Jose Dela Cruz',
       service: 'Eye exam · new patient',
-      status: 'Waiting',
+      status: 'Exam done',
     },
     {
       id: 'v4',
@@ -201,17 +201,20 @@ describe('StaffDashboard stat cards', () => {
 describe("StaffDashboard today's queue", () => {
   it('counts the people who have arrived and are waiting', () => {
     renderPage();
-    expect(screen.getByRole('heading', { name: /Today's queue/ })).toHaveTextContent('2 waiting');
+    expect(screen.getByRole('heading', { name: /Today's queue/ })).toHaveTextContent('1 waiting');
   });
 
   it('gives each status its own next step', () => {
     renderPage();
     const queue = screen.getByRole('region', { name: /Today's queue/ });
     const rowFor = (name: string) => within(queue).getByText(name).closest('li') as HTMLElement;
-    expect(within(rowFor('Maria Bautista')).getByText('Waiting')).toBeInTheDocument();
+    expect(within(rowFor('Jose Dela Cruz')).getByText('Exam done')).toBeInTheDocument();
     expect(
-      within(rowFor('Maria Bautista')).getByRole('button', { name: /Mark completed/ }),
+      within(rowFor('Jose Dela Cruz')).getByRole('button', { name: /Complete/ }),
     ).toBeInTheDocument();
+    // Waiting visits move on by themselves, so they have no button.
+    expect(within(rowFor('Maria Bautista')).getByText('Waiting')).toBeInTheDocument();
+    expect(within(rowFor('Maria Bautista')).queryByRole('button')).toBeNull();
     expect(within(rowFor('Ana Reyes')).getByText('Booked')).toBeInTheDocument();
     expect(
       within(rowFor('Ana Reyes')).getByRole('button', { name: /Check in/ }),

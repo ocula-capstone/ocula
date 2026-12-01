@@ -13,6 +13,7 @@ const TONES: Record<string, StatusTone> = {
   Unpaid: 'warning',
   'Needs review': 'warning',
   Low: 'warning',
+  'In exam': 'info',
   Booked: 'neutral',
   Cancelled: 'neutral',
   'No-show': 'warning',

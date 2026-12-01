@@ -8,10 +8,10 @@ import { Panel, PanelEmpty } from '@/components/common/Panel';
 import { cn } from '@/lib/utils';
 import type { Visit, VisitStatus } from '@/types/clinic';
 
-// What the desk does next for each person: complete who is checked in, or check in who is booked.
-// Completed visits have nothing left to do.
+// What the desk does next for each person: complete who has finished the exam, or check in who is
+// booked. Waiting and in-exam visits move on by themselves; completed ones have nothing left.
 const NEXT_STEP: Partial<Record<VisitStatus, { label: string; primary?: boolean }>> = {
-  Waiting: { label: 'Mark completed', primary: true },
+  'Exam done': { label: 'Complete', primary: true },
   Booked: { label: 'Check in' },
 };
 
