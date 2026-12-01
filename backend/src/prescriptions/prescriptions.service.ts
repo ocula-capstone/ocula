@@ -1,10 +1,10 @@
 import {
-  ConflictException,
   Injectable,
   NotFoundException,
   UnprocessableEntityException,
 } from '@nestjs/common';
 import { AuditService } from '../audit/audit.service.js';
+import { BranchAccessService } from '../branches/branch-access.service.js';
 import type { AuthUser } from '../auth/auth.types.js';
 import { clinicDateOf, isValidDate } from '../common/clinic-time.js';
 import { decimalToNumber } from '../common/decimal.js';
@@ -13,6 +13,11 @@ import { axisErrors } from '../common/refraction.js';
 import type { Prisma } from '../generated/prisma/client.js';
 import { patientCode } from '../patients/patients.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import {
+  assertOptometrist,
+  doctorFor,
+  markExamDone,
+} from '../exams/visit-flow.js';
 import {
   CreatePrescriptionDto,
   ListPrescriptionsQueryDto,
@@ -85,7 +90,10 @@ export interface PrescriptionView extends RxValues {
   type: PrescriptionTypeName;
   examId: string | null;
   patient: { id: string; code: string; fullName: string };
+  /** Who typed it in (issuedAt is when). */
   issuedBy: { id: string; fullName: string } | null;
+  /** The optometrist named on it. Null for some outside prescriptions. */
+  prescribedBy: { id: string; fullName: string } | null;
   notes: string | null;
   issuedAt: Date;
   expiresAt: string | null;
@@ -111,6 +119,7 @@ export const prescriptionSelect = {
   expiresAt: true,
   patient: { select: { id: true, patientNo: true, fullName: true } },
   issuedBy: { select: { id: true, fullName: true } },
+  prescribedBy: { select: { id: true, fullName: true } },
 } as const;
 
 export interface PrescriptionRow extends Partial<Record<RxField, unknown>> {
@@ -123,6 +132,7 @@ export interface PrescriptionRow extends Partial<Record<RxField, unknown>> {
   expiresAt: Date | null;
   patient: { id: string; patientNo: number; fullName: string };
   issuedBy: { id: string; fullName: string } | null;
+  prescribedBy: { id: string; fullName: string } | null;
 }
 
 export function toPrescriptionView(row: PrescriptionRow): PrescriptionView {
@@ -137,6 +147,7 @@ export function toPrescriptionView(row: PrescriptionRow): PrescriptionView {
       fullName: row.patient.fullName,
     },
     issuedBy: row.issuedBy,
+    prescribedBy: row.prescribedBy,
     ...rxValuesOf(row),
     notes: row.notes,
     issuedAt: row.issuedAt,
@@ -148,17 +159,25 @@ export function toPrescriptionView(row: PrescriptionRow): PrescriptionView {
 /** What a patient sees: notes are instructions for them; no staff ids. */
 export type MyPrescriptionView = Omit<
   PrescriptionView,
-  'patient' | 'issuedBy'
-> & { issuedBy: string | null };
+  'patient' | 'issuedBy' | 'prescribedBy'
+> & { prescribedBy: string | null };
 
 const toMyView = (row: PrescriptionRow): MyPrescriptionView => {
-  const { patient: _patient, issuedBy, ...rest } = toPrescriptionView(row);
-  return { ...rest, issuedBy: issuedBy?.fullName ?? null };
+  const {
+    patient: _patient,
+    issuedBy: _issuedBy,
+    prescribedBy,
+    ...rest
+  } = toPrescriptionView(row);
+  return { ...rest, prescribedBy: prescribedBy?.fullName ?? null };
 };
 
 export interface ExamForRx extends Partial<Record<RxField, unknown>> {
   id: string;
   patientId: string;
+  branchId: string;
+  status: string;
+  appointmentId: string | null;
   examinedAt: Date;
 }
 
@@ -172,21 +191,25 @@ export class PrescriptionsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
+    private readonly access: BranchAccessService,
   ) {}
 
-  /** Create data for a prescription copied from an exam. Also used by exam finalize. */
+  /** Create data for an exam's prescription. Numbers default to the exam's reading. */
   dataFromExam(
     exam: ExamForRx,
     options: RxOptionsDto,
     userId: string,
+    prescribedById: string,
+    values: RxValues = rxValuesOf(exam),
   ): Prisma.PrescriptionUncheckedCreateInput {
     checkExpiry(options.expiresAt);
     return {
       patientId: exam.patientId,
       examId: exam.id,
       issuedById: userId,
+      prescribedById,
       type: options.type ?? 'spectacles',
-      ...rxValuesOf(exam),
+      ...values,
       notes: options.notes ?? null,
       expiresAt: toDateColumn(
         options.expiresAt ?? defaultExpiry(exam.examinedAt),
@@ -208,49 +231,91 @@ export class PrescriptionsService {
     dto: CreatePrescriptionDto,
     user: AuthUser,
   ): Promise<PrescriptionView> {
-    const data = dto.examId
+    const row = dto.examId
       ? await this.fromExam(dto, user)
       : await this.outside(dto, user);
-    const row = (await this.prisma.prescription.create({
-      data,
-      select: prescriptionSelect,
-    })) as PrescriptionRow;
     await this.logCreate(row, user);
     return toPrescriptionView(row);
   }
 
+  /**
+   * The final prescription for an exam. Saving it finalizes a draft exam and moves the
+   * visit to exam_done, in one transaction.
+   */
   private async fromExam(dto: CreatePrescriptionDto, user: AuthUser) {
-    const exam = await this.prisma.eyeExam.findUnique({
+    const exam = (await this.prisma.eyeExam.findUnique({
       where: { id: dto.examId },
-    });
-    // Someone else's draft stays hidden, like on GET /exams/:id.
-    if (
-      !exam ||
-      (exam.status === 'draft' &&
-        exam.optometristId !== user.id &&
-        user.role !== 'admin')
-    ) {
-      throw notFound('Exam');
-    }
-    if (exam.status !== 'final') {
-      throw new ConflictException({
-        error: {
-          code: 'exam_not_final',
-          message: 'Finalize the exam before issuing a prescription.',
-        },
-      });
-    }
+    })) as (ExamForRx & { status: string }) | null;
+    // A draft from another branch stays hidden, like on GET /exams/:id.
+    const visible =
+      exam &&
+      (exam.status === 'final' ||
+        user.role === 'admin' ||
+        (await this.access.canAccess(user, exam.branchId)));
+    if (!exam || !visible) throw notFound('Exam');
     if (dto.patientId && dto.patientId !== exam.patientId) {
       throw fieldError({ patientId: 'This exam is for another patient.' });
     }
-    return this.dataFromExam(exam as ExamForRx, dto, user.id);
+    await this.access.assertAccess(user, exam.branchId);
+
+    // Final numbers sent with the request win; otherwise copy the exam's reading.
+    const sent = RX_FIELDS.some((f) => dto[f] !== undefined && dto[f] !== null);
+    const values: RxValues = sent
+      ? (Object.fromEntries(
+          RX_FIELDS.map((f) => [f, dto[f] ?? null]),
+        ) as RxValues)
+      : rxValuesOf(exam);
+    const fields = { ...sphereErrors(values), ...axisErrors(values) };
+    if (Object.keys(fields).length) throw fieldError(fields);
+
+    const doctor = doctorFor(user, dto.prescribedById, 'prescribedById');
+    await assertOptometrist(
+      this.prisma,
+      'prescribedById',
+      doctor,
+      exam.branchId,
+    );
+    const data = this.dataFromExam(exam, dto, user.id, doctor, values);
+    const wasDraft = exam.status === 'draft';
+
+    const row = await this.prisma.$transaction(
+      async (tx: Prisma.TransactionClient) => {
+        if (wasDraft) {
+          await tx.eyeExam.update({
+            where: { id: exam.id },
+            data: {
+              status: 'final',
+              verifiedById: doctor,
+              verifiedAt: new Date(),
+              updatedById: user.id,
+            },
+            select: { id: true },
+          });
+        }
+        await markExamDone(tx, exam.appointmentId);
+        return (await tx.prescription.create({
+          data,
+          select: prescriptionSelect,
+        })) as PrescriptionRow;
+      },
+    );
+    if (wasDraft) {
+      await this.audit.log({
+        userId: user.id,
+        action: 'exam.finalize',
+        entity: 'eye_exam',
+        entityId: exam.id,
+        data: { prescriptionId: row.id },
+      });
+    }
+    return row;
   }
 
   /** A prescription the patient brought in from another clinic. */
   private async outside(
     dto: CreatePrescriptionDto,
     user: AuthUser,
-  ): Promise<Prisma.PrescriptionUncheckedCreateInput> {
+  ): Promise<PrescriptionRow> {
     const required: Record<string, string> = {};
     if (!dto.patientId)
       required.patientId = 'Choose the patient, or give an examId.';
@@ -258,6 +323,13 @@ export class PrescriptionsService {
     const fields = { ...required, ...sphereErrors(dto), ...axisErrors(dto) };
     if (Object.keys(fields).length) throw fieldError(fields);
     checkExpiry(dto.expiresAt);
+    if (dto.prescribedById) {
+      await assertOptometrist(
+        this.prisma,
+        'prescribedById',
+        dto.prescribedById,
+      );
+    }
 
     const patient = await this.prisma.patient.findUnique({
       where: { id: dto.patientId },
@@ -266,15 +338,19 @@ export class PrescriptionsService {
     if (!patient)
       throw fieldError({ patientId: 'This patient does not exist.' });
 
-    return {
-      patientId: patient.id,
-      examId: null,
-      issuedById: user.id,
-      type: dto.type,
-      ...Object.fromEntries(RX_FIELDS.map((f) => [f, dto[f] ?? null])),
-      notes: dto.notes ?? null,
-      expiresAt: dto.expiresAt ? toDateColumn(dto.expiresAt) : null,
-    };
+    return (await this.prisma.prescription.create({
+      data: {
+        patientId: patient.id,
+        examId: null,
+        issuedById: user.id,
+        prescribedById: dto.prescribedById ?? null,
+        type: dto.type,
+        ...Object.fromEntries(RX_FIELDS.map((f) => [f, dto[f] ?? null])),
+        notes: dto.notes ?? null,
+        expiresAt: dto.expiresAt ? toDateColumn(dto.expiresAt) : null,
+      },
+      select: prescriptionSelect,
+    })) as PrescriptionRow;
   }
 
   async list(

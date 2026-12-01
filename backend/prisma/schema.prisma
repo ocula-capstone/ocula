@@ -55,7 +55,10 @@ model User {
   appointmentsCreated   Appointment[]         @relation("AppointmentCreatedBy")
   examsPerformed        EyeExam[]             @relation("ExamOptometrist")
   examsVerified         EyeExam[]             @relation("ExamVerifiedBy")
-  prescriptionsIssued   Prescription[]
+  examsCreated          EyeExam[]             @relation("ExamCreatedBy")
+  examsUpdated          EyeExam[]             @relation("ExamUpdatedBy")
+  prescriptionsIssued   Prescription[]        @relation("PrescriptionIssuedBy")
+  prescriptionsSigned   Prescription[]        @relation("PrescriptionPrescribedBy")
   ordersCreated         Order[]
   paymentsReceived      Payment[]
   stockMovementsCreated StockMovement[]
@@ -208,6 +211,8 @@ enum AppointmentStatus {
   pending
   confirmed
   checked_in
+  in_exam // first exam reading (typed numbers or slip photo) was added
+  exam_done // final prescription saved / exam finalized
   completed
   cancelled
   no_show
@@ -292,19 +297,23 @@ model EyeExam {
   recommendations String?
 
   // OCR (TBD, decision 6)
-  ocrImagePath String?   @map("ocr_image_path") // Supabase Storage path
+  ocrImagePath String?   @map("ocr_image_path") // exam photo (Supabase Storage path)
   ocrRaw       Json?     @map("ocr_raw")
   verifiedById String?   @map("verified_by_id") @db.Uuid
   verifiedAt   DateTime? @map("verified_at")
 
-  createdAt DateTime @default(now()) @map("created_at")
-  updatedAt DateTime @updatedAt @map("updated_at")
+  createdById String?  @map("created_by_id") @db.Uuid // who typed it in (staff or optometrist)
+  updatedById String?  @map("updated_by_id") @db.Uuid // who last edited it
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
 
   patient       Patient        @relation(fields: [patientId], references: [id], onDelete: Restrict)
   branch        Branch         @relation(fields: [branchId], references: [id], onDelete: Restrict)
   appointment   Appointment?   @relation(fields: [appointmentId], references: [id], onDelete: SetNull)
   optometrist   User           @relation("ExamOptometrist", fields: [optometristId], references: [id], onDelete: Restrict)
   verifiedBy    User?          @relation("ExamVerifiedBy", fields: [verifiedById], references: [id], onDelete: SetNull)
+  createdBy     User?          @relation("ExamCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  updatedBy     User?          @relation("ExamUpdatedBy", fields: [updatedById], references: [id], onDelete: SetNull)
   prescriptions Prescription[]
 
   @@index([patientId, examinedAt])
@@ -321,7 +330,8 @@ model Prescription {
   id         String           @id @default(uuid()) @db.Uuid
   patientId  String           @map("patient_id") @db.Uuid
   examId     String?          @map("exam_id") @db.Uuid // null for an outside prescription the patient brought in
-  issuedById String?          @map("issued_by_id") @db.Uuid
+  issuedById String?          @map("issued_by_id") @db.Uuid // who typed it in
+  prescribedById String?      @map("prescribed_by_id") @db.Uuid // the optometrist named on it
   type       PrescriptionType @default(spectacles)
 
   odSphere   Decimal? @map("od_sphere") @db.Decimal(5, 2)
@@ -341,7 +351,8 @@ model Prescription {
 
   patient   Patient    @relation(fields: [patientId], references: [id], onDelete: Restrict)
   exam      EyeExam?   @relation(fields: [examId], references: [id], onDelete: SetNull)
-  issuedBy  User?      @relation(fields: [issuedById], references: [id], onDelete: SetNull)
+  issuedBy  User?      @relation("PrescriptionIssuedBy", fields: [issuedById], references: [id], onDelete: SetNull)
+  prescribedBy User?   @relation("PrescriptionPrescribedBy", fields: [prescribedById], references: [id], onDelete: SetNull)
   orders    Order[]
   jobOrders JobOrder[]
 

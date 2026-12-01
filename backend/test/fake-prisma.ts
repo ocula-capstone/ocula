@@ -311,6 +311,9 @@ export function createFakePrisma() {
     ...r,
     patient: patientRef(r.patientId),
     issuedBy: userRef(r.issuedById),
+    prescribedBy: userRef(
+      (r as { prescribedById?: string | null }).prescribedById ?? null,
+    ),
   });
 
   const withExamRelations = (e: (typeof eyeExams)[number]) => {
@@ -321,6 +324,12 @@ export function createFakePrisma() {
       branch: { id: b.id, code: b.code, name: b.name },
       optometrist: userRef(e.optometristId),
       verifiedBy: userRef(e.verifiedById),
+      createdBy: userRef(
+        (e as { createdById?: string | null }).createdById ?? null,
+      ),
+      updatedBy: userRef(
+        (e as { updatedById?: string | null }).updatedById ?? null,
+      ),
       prescriptions: newestFirst(
         prescriptions.filter((r) => r.examId === e.id),
         'issuedAt',
@@ -841,6 +850,17 @@ export function createFakePrisma() {
         if (!r) throw new Error('not found');
         Object.assign(r, data);
         return withAppointmentRelations(r);
+      },
+      updateMany: async ({
+        where,
+        data,
+      }: {
+        where: Where;
+        data: Record<string, unknown>;
+      }) => {
+        const rows = appointments.filter((x) => plain(x, where));
+        for (const r of rows) Object.assign(r, data);
+        return { count: rows.length };
       },
     },
 

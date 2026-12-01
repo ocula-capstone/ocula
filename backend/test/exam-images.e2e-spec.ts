@@ -194,15 +194,28 @@ describe('Exam photos via Supabase Storage (e2e)', () => {
       );
     });
 
-    it('only the exam optometrist changes the photo; drafts stay hidden', async () => {
-      const notMine = await uploadUrl(examId, doctor2).expect(403);
-      expect(notMine.body.error.code).toBe('not_your_exam');
-      await uploadUrl(examId, staff).expect(403);
+    it('anyone at the branch changes the photo; other branches and patients cannot see drafts', async () => {
+      await uploadUrl(examId, doctor2).expect(200);
+      await uploadUrl(examId, staff).expect(200);
 
       await attach(await uploaded()).expect(200);
-      await http().get(`/api/exams/${examId}/image`).set(doctor2).expect(404);
-      await http().get(`/api/exams/${examId}/image`).set(staff).expect(404);
+      await http().get(`/api/exams/${examId}/image`).set(doctor2).expect(200);
+      await http().get(`/api/exams/${examId}/image`).set(staff).expect(200);
       await http().get(`/api/exams/${examId}/image`).set(patient).expect(403);
+
+      const TAGUIG = '22222222-2222-4222-8222-222222222222';
+      db.addBranch({ id: TAGUIG, code: 'TAGUIG', name: 'MRB Taguig' });
+      db.addUser(
+        {
+          email: 'tg@mrb.test',
+          passwordHash: await hashPassword('password-1'),
+          role: 'staff',
+        },
+        [TAGUIG],
+      );
+      const taguig = await bearer(app, 'tg@mrb.test', 'password-1');
+      await uploadUrl(examId, taguig).expect(404);
+      await http().get(`/api/exams/${examId}/image`).set(taguig).expect(404);
 
       const me = await http().get('/api/me/exams').set(patient).expect(200);
       expect(me.body).toEqual([]);

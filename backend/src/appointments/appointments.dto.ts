@@ -21,6 +21,8 @@ export const APPOINTMENT_STATUSES = [
   'pending',
   'confirmed',
   'checked_in',
+  'in_exam',
+  'exam_done',
   'completed',
   'cancelled',
   'no_show',

@@ -81,6 +81,15 @@ export class CreateExamDto extends ExamValuesDto {
   @IsOptional()
   @IsUUID()
   appointmentId?: string;
+
+  @ApiPropertyOptional({
+    type: String,
+    description:
+      'The optometrist responsible for this exam (active, at this branch). Optometrists default to themselves; staff must choose one.',
+  })
+  @IsOptional()
+  @IsUUID()
+  optometristId?: string;
 }
 
 export class UpdateExamDto extends ExamValuesDto {}

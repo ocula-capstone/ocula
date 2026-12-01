@@ -176,6 +176,11 @@ describe('Eye exams and prescriptions (e2e)', () => {
       expiresAt: nextYear,
       isExpired: false,
       issuedBy: { fullName: 'Dr. Cruz' },
+      prescribedBy: { fullName: 'Dr. Cruz' },
+    });
+    expect(final.body).toMatchObject({
+      createdBy: { fullName: 'Dr. Cruz' },
+      updatedBy: { fullName: 'Dr. Cruz' },
     });
 
     const rxList = await http()
@@ -215,7 +220,8 @@ describe('Eye exams and prescriptions (e2e)', () => {
     // Notes are instructions for the patient, so they are shown.
     expect(mine.body[0].notes).toBeNull();
     expect(mine.body[1].notes).toBe('Wear full time');
-    expect(mine.body[1].issuedBy).toBe('Dr. Cruz');
+    expect(mine.body[1].prescribedBy).toBe('Dr. Cruz');
+    expect(mine.body[1]).not.toHaveProperty('issuedBy');
     expect(mine.body[1]).not.toHaveProperty('patient');
     await http()
       .delete(`/api/prescriptions/${mine.body[0].id as string}`)
@@ -245,16 +251,45 @@ describe('Eye exams and prescriptions (e2e)', () => {
   });
 
   describe('error codes', () => {
-    it('not_your_exam and exam_final', async () => {
+    it('anyone at the branch edits a draft; other branches cannot see it; exam_final', async () => {
       const draft = await newExam({ odSphere: -1, osSphere: -1 }).expect(201);
       const id = draft.body.id as string;
+      const edited = await http()
+        .patch(`/api/exams/${id}`)
+        .set(staff)
+        .send({ diagnosis: 'Myopia' })
+        .expect(200);
+      expect(edited.body).toMatchObject({
+        createdBy: { fullName: 'Dr. Cruz' },
+        updatedBy: { fullName: 'Ana' },
+      });
+      await http()
+        .patch(`/api/exams/${id}`)
+        .set(doctor2)
+        .send({ recommendations: 'Recheck in 1 year' })
+        .expect(200);
+
+      const pw = await hashPassword('password-1');
+      db.addUser(
+        {
+          email: 'tg@mrb.test',
+          passwordHash: pw,
+          role: 'staff',
+          fullName: 'Tina',
+        },
+        [TAGUIG],
+      );
+      const taguigStaff = await bearer(app, 'tg@mrb.test', 'password-1');
       for (const call of [
-        http().patch(`/api/exams/${id}`).set(doctor2).send({ diagnosis: 'x' }),
-        http().delete(`/api/exams/${id}`).set(doctor2),
-        http().post(`/api/exams/${id}/finalize`).set(doctor2).send({}),
+        http().get(`/api/exams/${id}`).set(taguigStaff),
+        http()
+          .patch(`/api/exams/${id}`)
+          .set(taguigStaff)
+          .send({ diagnosis: 'x' }),
+        http().delete(`/api/exams/${id}`).set(taguigStaff),
+        http().post(`/api/exams/${id}/finalize`).set(taguigStaff).send({}),
       ]) {
-        const res = await call.expect(403);
-        expect(res.body.error.code).toBe('not_your_exam');
+        await call.expect(404);
       }
 
       await http()
@@ -270,6 +305,8 @@ describe('Eye exams and prescriptions (e2e)', () => {
         const res = await call.expect(409);
         expect(res.body.error.code).toBe('exam_final');
       }
+      // Final exams are shared, so Taguig can read it now.
+      await http().get(`/api/exams/${id}`).set(taguigStaff).expect(200);
     });
 
     it('links an exam to a checked-in visit only once', async () => {
@@ -291,20 +328,90 @@ describe('Eye exams and prescriptions (e2e)', () => {
       expect(elsewhere.body.error.fields).toHaveProperty('appointmentId');
     });
 
-    it('exam_not_final for a prescription from a draft', async () => {
+    it('visit flow: checked_in → in_exam (first reading) → exam_done (prescription) → completed', async () => {
+      const status = (id: string) =>
+        db.appointments.find((a) => a.id === id)!.status;
+      const visit = addAppointment('checked_in');
+      const exam = await newExam({
+        appointmentId: visit,
+        chiefComplaint: 'Headache',
+      }).expect(201);
+      // A complaint alone is not a reading.
+      expect(status(visit)).toBe('checked_in');
+
+      await http()
+        .patch(`/api/exams/${exam.body.id as string}`)
+        .set(staff)
+        .send({ odSphere: -1 })
+        .expect(200);
+      expect(status(visit)).toBe('in_exam');
+
+      const early = await http()
+        .post(`/api/appointments/${visit}/complete`)
+        .set(staff)
+        .expect(409);
+      expect(early.body.error.code).toBe('invalid_status');
+
+      await http()
+        .post('/api/prescriptions')
+        .set(doctor)
+        .send({ examId: exam.body.id, odSphere: -1, osSphere: -0.75 })
+        .expect(201);
+      expect(status(visit)).toBe('exam_done');
+
+      const done = await http()
+        .post(`/api/appointments/${visit}/complete`)
+        .set(staff)
+        .expect(200);
+      expect(done.body.status).toBe('completed');
+
+      // Typed numbers at create start the exam; finalize without a prescription ends it.
+      const visit2 = addAppointment('checked_in');
+      const exam2 = await newExam({
+        appointmentId: visit2,
+        odSphere: 0,
+        osSphere: 0,
+      }).expect(201);
+      expect(status(visit2)).toBe('in_exam');
+      await http()
+        .post(`/api/exams/${exam2.body.id as string}/finalize`)
+        .set(doctor)
+        .send({})
+        .expect(200);
+      expect(status(visit2)).toBe('exam_done');
+    });
+
+    it('saving the prescription for a draft finalizes the exam, with its own final numbers', async () => {
       const draft = await newExam({ odSphere: -1, osSphere: -1 }).expect(201);
       const res = await http()
         .post('/api/prescriptions')
         .set(doctor)
-        .send({ examId: draft.body.id })
-        .expect(409);
-      expect(res.body.error.code).toBe('exam_not_final');
-      // Someone else's draft stays hidden.
-      await http()
-        .post('/api/prescriptions')
-        .set(doctor2)
-        .send({ examId: draft.body.id })
-        .expect(404);
+        .send({
+          examId: draft.body.id,
+          odSphere: -1.25,
+          osSphere: -1.5,
+          pd: 63,
+        })
+        .expect(201);
+      expect(res.body).toMatchObject({
+        examId: draft.body.id,
+        odSphere: -1.25,
+        osSphere: -1.5,
+        odCylinder: null,
+        pd: 63,
+        prescribedBy: { fullName: 'Dr. Cruz' },
+      });
+      const exam = await http()
+        .get(`/api/exams/${draft.body.id as string}`)
+        .set(staff)
+        .expect(200);
+      // The exam keeps the machine reading; the prescription holds the final numbers.
+      expect(exam.body).toMatchObject({
+        status: 'final',
+        odSphere: -1,
+        verifiedBy: { fullName: 'Dr. Cruz' },
+      });
+      expect(db.auditLogs.some((a) => a.action === 'exam.finalize')).toBe(true);
     });
 
     it('finalize needs both spheres', async () => {
@@ -355,12 +462,45 @@ describe('Eye exams and prescriptions (e2e)', () => {
   });
 
   describe('roles', () => {
-    it('only optometrists write exams and prescriptions', async () => {
-      await newExam({}, staff).expect(403);
+    it('staff and optometrists write exams and prescriptions; the admin does not', async () => {
       await newExam({}, admin).expect(403);
-      await http()
+      // Staff must name the optometrist; it must be an active optometrist at the branch.
+      const noDoctor = await newExam({}, staff).expect(422);
+      expect(noDoctor.body.error.fields).toHaveProperty('optometristId');
+      const staffId = db.users.find((u) => u.email === 'staff@mrb.test')!.id;
+      const notDoctor = await newExam({ optometristId: staffId }, staff).expect(
+        422,
+      );
+      expect(notDoctor.body.error.fields).toHaveProperty('optometristId');
+      const doctorId = db.users.find((u) => u.email === 'doc@mrb.test')!.id;
+      const byStaff = await newExam(
+        { optometristId: doctorId, odSphere: -2, osSphere: -2 },
+        staff,
+      ).expect(201);
+      expect(byStaff.body).toMatchObject({
+        optometrist: { fullName: 'Dr. Cruz' },
+        createdBy: { fullName: 'Ana' },
+      });
+
+      const rxNoDoctor = await http()
         .post('/api/prescriptions')
         .set(staff)
+        .send({ examId: byStaff.body.id })
+        .expect(422);
+      expect(rxNoDoctor.body.error.fields).toHaveProperty('prescribedById');
+      const rx = await http()
+        .post('/api/prescriptions')
+        .set(staff)
+        .send({ examId: byStaff.body.id, prescribedById: doctorId })
+        .expect(201);
+      expect(rx.body).toMatchObject({
+        issuedBy: { fullName: 'Ana' },
+        prescribedBy: { fullName: 'Dr. Cruz' },
+      });
+
+      await http()
+        .post('/api/prescriptions')
+        .set(admin)
         .send({ patientId, type: 'spectacles', odSphere: 0, osSphere: 0 })
         .expect(403);
     });
@@ -381,7 +521,7 @@ describe('Eye exams and prescriptions (e2e)', () => {
     expect(res.body.error.code).toBe('branch_forbidden');
   });
 
-  it('drafts are visible only to their optometrist and the admin', async () => {
+  it('drafts are visible to the admin and to staff and optometrists of their branch', async () => {
     const draft = await newExam({ odSphere: -1, osSphere: -1 }).expect(201);
     const id = draft.body.id as string;
     // A final exam from Taguig is visible to Pasay staff (exams are shared).
@@ -400,17 +540,17 @@ describe('Eye exams and prescriptions (e2e)', () => {
         .total as number;
     expect(await total(doctor)).toBe(2);
     expect(await total(admin)).toBe(2);
-    expect(await total(staff)).toBe(1);
-    expect(await total(doctor2)).toBe(1);
-    expect(await total(doctor2, '?status=draft')).toBe(0);
+    expect(await total(staff)).toBe(2);
+    expect(await total(doctor2)).toBe(2);
+    expect(await total(doctor2, '?status=draft')).toBe(1);
     expect(await total(admin, `?status=draft&patientId=${patientId}`)).toBe(1);
     expect(await total(staff, `?branchId=${TAGUIG}`)).toBe(1);
     const today = clinicDateOf(new Date());
     expect(await total(admin, `?from=${today}&to=${today}`)).toBe(2);
     expect(await total(admin, '?from=2020-01-01&to=2020-01-31')).toBe(0);
 
-    await http().get(`/api/exams/${id}`).set(staff).expect(404);
-    await http().get(`/api/exams/${id}`).set(doctor2).expect(404);
+    await http().get(`/api/exams/${id}`).set(staff).expect(200);
+    await http().get(`/api/exams/${id}`).set(doctor2).expect(200);
     await http().get(`/api/exams/${id}`).set(admin).expect(200);
     await http()
       .get(`/api/exams/${taguig.body.id as string}`)

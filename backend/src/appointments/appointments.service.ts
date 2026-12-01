@@ -41,6 +41,8 @@ const HOLDS_SLOT: AppointmentStatusName[] = [
   'pending',
   'confirmed',
   'checked_in',
+  'in_exam',
+  'exam_done',
   'completed',
 ];
 const WALK_IN_MINUTES = 30;
@@ -490,9 +492,9 @@ export class AppointmentsService {
     const now = new Date();
     const isUpcoming = (r: AppointmentRow) =>
       r.endsAt > now &&
-      (r.status === 'pending' ||
-        r.status === 'confirmed' ||
-        r.status === 'checked_in');
+      ['pending', 'confirmed', 'checked_in', 'in_exam', 'exam_done'].includes(
+        r.status,
+      );
     return {
       upcoming: rows.filter(isUpcoming).map((r) => toView(r, true)),
       past: rows
@@ -623,8 +625,11 @@ export class AppointmentsService {
 
   async complete(id: string, user: AuthUser): Promise<AppointmentView> {
     const current = await this.findFor(id, user);
-    if (current.status !== 'checked_in') {
-      throw invalidStatus('Check the patient in before completing the visit.');
+    // in_exam and exam_done are set by the exam itself (see exams/visit-flow.ts).
+    if (current.status !== 'exam_done') {
+      throw invalidStatus(
+        'Finish the exam first: the appointment completes after the final prescription is saved.',
+      );
     }
     return toView(await this.setStatus(current, 'completed'));
   }
