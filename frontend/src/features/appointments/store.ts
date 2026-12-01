@@ -47,7 +47,7 @@ const change = (id: string, patch: Partial<Appointment>) =>
   set({ ...state, visits: state.visits.map((v) => (v.id === id ? { ...v, ...patch } : v)) });
 const find = (id: string) => state.visits.find((v) => v.id === id);
 
-// Every action below shows a message and no Undo: the real API cannot move a visit backward. A
+// The steps below show a message and no Undo: the real API cannot move a visit backward. A
 // step only applies when the visit is in one of the `from` statuses, so a status never moves
 // backward and a late or repeated trigger does nothing.
 function step(
@@ -92,7 +92,30 @@ export function cancelVisit(id: string, by: 'patient' | 'clinic' | 'other') {
     ),
     slots: [...withoutSlot(state.slots, before.branch, before.day, before.time), freedSlot(before)],
   });
-  showUndo(`${before.patient}'s visit cancelled`);
+  showUndo(`${before.patient}'s visit cancelled`, () => restoreVisit(before));
+}
+
+// Undo of a cancel: the visit comes back exactly as it was and takes its time again, unless someone
+// booked that time in the meantime (never a double booking).
+// shortcut: restores the visit in memory; once appointments use the real API, Undo must re-book
+// the same time through the server.
+function restoreVisit(before: Appointment) {
+  const taken = state.visits.some(
+    (v) =>
+      v.id !== before.id &&
+      v.status !== 'Cancelled' &&
+      v.branch === before.branch &&
+      v.day === before.day &&
+      v.time === before.time,
+  );
+  if (taken) {
+    showUndo('That time was booked in the meantime. Please book again.');
+    return;
+  }
+  set({
+    visits: state.visits.map((v) => (v.id === before.id ? before : v)),
+    slots: withoutSlot(state.slots, before.branch, before.day, before.time),
+  });
 }
 
 interface BookingInput {

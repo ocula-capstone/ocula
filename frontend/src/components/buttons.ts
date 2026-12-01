@@ -46,3 +46,6 @@ export const filterTrigger = (active?: boolean) =>
     'flex min-h-11 items-center gap-2 rounded-lg px-3 text-left outline-none hover:bg-page focus-visible:ring-2 focus-visible:ring-brand-link lg:min-h-12',
     active && 'bg-brand/10 hover:bg-brand/10',
   );
+
+// The link at the foot of a stat card, with a tall tap area that does not push the card taller.
+export const statLink = '-my-3.5 inline-block py-3.5 font-medium text-brand-link hover:underline';

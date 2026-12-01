@@ -10,11 +10,10 @@ import { BookingModal } from '@/features/appointments/BookingModal';
 import { DateRangePicker, type DateChoice } from '@/features/appointments/DateRangePicker';
 import { VisitTable } from '@/features/appointments/VisitTable';
 import {
-  DEFAULT_PICKS,
-  datePresets,
   daysInAll,
   formatDay,
   formatRange,
+  nextSevenDays,
   rangeFor,
   type Tab,
 } from '@/features/appointments/days';
@@ -29,7 +28,7 @@ import type { VisitStatus } from '@/types/clinic';
 
 const TABS: Tab[] = ['Day', 'Week', 'Month'];
 // Nothing picked in the Date filter: its button says "Select", and the list shows the next 7 days.
-const NO_DATE: DateChoice = { picks: [], custom: null, tab: null };
+const NO_DATE: DateChoice = { custom: null, tab: null };
 const STATUSES: VisitStatus[] = [
   'Booked',
   'Waiting',
@@ -43,9 +42,8 @@ const STATUSES: VisitStatus[] = [
 const summaryOf = (picked: string[], noun: string) =>
   picked.length === 0 ? null : picked.length <= 2 ? picked.join(', ') : `${picked.length} ${noun}`;
 
-// The desk's schedule. It opens as a list of the next 7 days. The Date filter takes any number of
-// quick choices and a calendar range at once (a visit shows if its day is in any of them); Day,
-// Week and Month are one-tap shortcuts. Doctor and Status narrow the list. Cancelled and missed
+// The desk's schedule. It opens as a list of the next 7 days. Day, Week and Month are one-tap
+// ranges, and the Date filter picks any range on the calendar. Doctor and Status narrow the list. Cancelled and missed
 // visits are listed too, in their own group under the others.
 export function AppointmentsPage() {
   const { current } = useBranch();
@@ -57,22 +55,13 @@ export function AppointmentsPage() {
   const [query, setQuery] = useState('');
   const [booking, setBooking] = useState<BookingStart | null>(null);
 
-  const presets = datePresets(today);
-  const ticked = presets.filter((p) => date.picks.includes(p.id));
-  // Nothing picked falls back to what the screen opens with.
-  const ranges = [...ticked.map((p) => p.range), ...(date.custom ? [date.custom] : [])];
-  const effective = ranges.length
-    ? ranges
-    : presets.filter((p) => DEFAULT_PICKS.includes(p.id)).map((p) => p.range);
+  // Nothing picked falls back to what the screen opens with: the next 7 days.
+  const effective = [date.custom ?? nextSevenDays(today)];
   const days = daysInAll(effective);
   const single = days.length === 1;
   const inDates = (day: string) => effective.some((r) => day >= r.from && day <= r.to);
-  const dateParts = [
-    ...ticked.map((p) => p.label),
-    ...(date.custom ? [formatRange(date.custom)] : []),
-  ];
-  const dateSummary = summaryOf(dateParts, 'selected');
-  const dateChanged = date.tab !== null || date.custom !== null || date.picks.length > 0;
+  const dateSummary = date.custom ? formatRange(date.custom) : null;
+  const dateChanged = date.tab !== null || date.custom !== null;
 
   const doctorNames = [...new Set([...knownDoctors, ...visits.flatMap((v) => v.doctor ?? [])])];
   const inRange = visits.filter((v) => inDates(v.day));
@@ -91,7 +80,6 @@ export function AppointmentsPage() {
     } else {
       const first = days[0];
       setDate({
-        picks: [],
         custom: rangeFor(t as Tab, first && first >= today ? first : today),
         tab: t as Tab,
       });

@@ -391,67 +391,48 @@ describe('Booking from the staff Appointments page', () => {
 describe('Date filter on the staff Appointments page', () => {
   const openDate = () => userEvent.click(screen.getByRole('button', { name: /^Date/ }));
   const inPicker = () => within(screen.getByRole('dialog'));
-  const quick = (name: string) => userEvent.click(inPicker().getByRole('button', { name }));
 
-  it('opens with nothing picked, listing the next 7 days', async () => {
+  it('opens with nothing picked, listing the next 7 days, and offers only the calendar', async () => {
     renderPage();
     expect(screen.getByText('Later Patient')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /^Date\s*Select/ })).toBeInTheDocument();
     await openDate();
-    expect(inPicker().getByRole('button', { name: 'Next 7 days' })).toHaveAttribute(
-      'aria-pressed',
-      'false',
-    );
+    // Day, Week and Month already cover today, this week and this month: no quick choices here.
+    expect(inPicker().queryByRole('group', { name: 'Quick choices' })).toBeNull();
+    for (const name of ['Today', 'Tomorrow', 'This week', 'Next 7 days', 'This month']) {
+      expect(inPicker().queryByRole('button', { name })).toBeNull();
+    }
   });
 
-  it('lets several quick choices be ticked together, and lists the visits from all of them', async () => {
+  it('a day picked on the calendar lists just that day', async () => {
     renderPage();
     await openDate();
-    await quick('Today');
-    await quick('Tomorrow');
-    expect(screen.getByText('Checkin Patient')).toBeInTheDocument();
-    expect(screen.getByText('Tomorrow Patient')).toBeInTheDocument();
-    expect(screen.queryByText('Later Patient')).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /^Date\s*Today, Tomorrow/ })).toBeInTheDocument();
-  });
-
-  it('unticking a quick choice takes its days off the list', async () => {
-    renderPage();
-    await openDate();
-    await quick('Today');
-    await quick('Tomorrow');
-    await quick('Tomorrow');
-    expect(screen.queryByText('Tomorrow Patient')).not.toBeInTheDocument();
-    expect(screen.getByText('Checkin Patient')).toBeInTheDocument();
-  });
-
-  it('combines a quick choice with a day picked on the calendar', async () => {
-    renderPage();
-    await openDate();
-    await quick('Today');
     await userEvent.click(inPicker().getByRole('button', { name: /November 30/ }));
-    expect(screen.getByText('Checkin Patient')).toBeInTheDocument();
     expect(screen.getByText('Later Patient')).toBeInTheDocument();
+    expect(screen.queryByText('Checkin Patient')).not.toBeInTheDocument();
     expect(screen.queryByText('Tomorrow Patient')).not.toBeInTheDocument();
+  });
+
+  it('Go to today shows today on the Day view', async () => {
+    renderPage();
+    await openDate();
+    await userEvent.click(inPicker().getByRole('button', { name: 'Go to today' }));
+    expect(screen.getByText('Checkin Patient')).toBeInTheDocument();
+    expect(screen.queryByText('Tomorrow Patient')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Day' })).toHaveAttribute('aria-pressed', 'true');
   });
 
   it('Clear all appears once the date is changed, and empties the Date filter', async () => {
     renderPage();
     expect(screen.queryByRole('button', { name: 'Clear all' })).toBeNull();
     await openDate();
-    await quick('Today');
+    await userEvent.click(inPicker().getByRole('button', { name: /November 30/ }));
     await userEvent.keyboard('{Escape}');
-    expect(screen.queryByText('Later Patient')).not.toBeInTheDocument();
+    expect(screen.queryByText('Checkin Patient')).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Clear all' }));
-    expect(screen.getByText('Later Patient')).toBeInTheDocument();
+    expect(screen.getByText('Checkin Patient')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Clear all' })).toBeNull();
-    // The date filter is empty again, not still on some choice.
     expect(screen.getByRole('button', { name: /^Date\s*Select/ })).toBeInTheDocument();
-    await openDate();
-    expect(inPicker().getByRole('button', { name: 'Today' })).toHaveAttribute(
-      'aria-pressed',
-      'false',
-    );
   });
 });
 
@@ -491,13 +472,8 @@ describe('Appointments search and filter card', () => {
 });
 
 describe('Open slots', () => {
-  const pickToday = async () => {
-    await userEvent.click(screen.getByRole('button', { name: /^Date/ }));
-    await userEvent.click(
-      within(screen.getByRole('dialog')).getByRole('button', { name: /^Today$/ }),
-    );
-    await userEvent.keyboard('{Escape}');
-  };
+  // Today alone is the Day tab.
+  const pickToday = () => userEvent.click(screen.getByRole('button', { name: 'Day' }));
 
   it('are not in a long list, only when one day is on screen', async () => {
     renderPage();

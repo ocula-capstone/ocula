@@ -1,17 +1,24 @@
+import { MoreHorizontal } from 'lucide-react';
 import { useState } from 'react';
 import { EmptyState } from '@/components/EmptyState';
 import { ListRow } from '@/components/ListRow';
-import { PageHeader, PrimaryAction } from '@/components/PageHeader';
+import { actionButton } from '@/components/buttons';
+import { PageHeader } from '@/components/PageHeader';
 import { Panel } from '@/components/Panel';
-import { rowAction, rowGhost } from '@/components/buttons';
-import type { BookingStart } from '@/features/appointments/booking';
-import { BookingModal } from '@/features/appointments/BookingModal';
+import { StatusBadge } from '@/components/Status';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
+import { SelfBookingModal } from '@/features/appointments/BookingModal';
 import { formatDay, minutesOf } from '@/features/appointments/days';
 import { MAX_UPCOMING, upcomingFor } from '@/features/appointments/rules';
 import { cancelVisit, useAppointments } from '@/features/appointments/store';
 import { useAuth } from '@/features/auth/auth-context';
 import { manilaToday } from '@/lib/dates';
-import { branches } from '@/mocks/branches';
 import type { Appointment } from '@/types/clinic';
 
 // The patient's own visits, and where they book online. A visit is confirmed the moment it is
@@ -21,8 +28,8 @@ export function MyAppointmentsPage() {
   const { user } = useAuth();
   const { visits } = useAppointments();
   const today = manilaToday();
-  const [booking, setBooking] = useState<BookingStart | null>(null);
-  const name = user?.fullName ?? '';
+  // A visit being moved, or 'new' for a new booking.
+  const [booking, setBooking] = useState<Appointment | 'new' | null>(null);
   // Visits are matched on the record id, never the name: two patients can share a name.
   const patientId = user?.patientId ?? user?.id ?? '';
 
@@ -33,43 +40,32 @@ export function MyAppointmentsPage() {
   const past = mine.filter((v) => !upcoming.includes(v)).sort((a, b) => b.day.localeCompare(a.day));
   const full = upcoming.length >= MAX_UPCOMING;
 
-  const row = (v: Appointment, actions: boolean) => (
-    <ListRow
-      key={v.id}
-      avatar={false}
-      name={v.service}
-      detail={`${formatDay(v.day)} · ${v.time} · ${v.doctor ?? 'Any doctor'}`}
-      status={v.status === 'Booked' ? 'Confirmed' : v.status}
-      action={
-        actions &&
-        v.status === 'Booked' && (
-          <>
-            <button
-              type="button"
-              className={rowAction}
-              onClick={() =>
-                setBooking({
-                  day: v.day,
-                  time: v.time,
-                  patient: name,
-                  patientId,
-                  branch: v.branch,
-                  service: v.service,
-                  doctor: v.doctor,
-                  rescheduleId: v.id,
-                })
-              }
-            >
-              Reschedule <span className="sr-only">{v.service}</span>
-            </button>
-            <button type="button" className={rowGhost} onClick={() => cancelVisit(v.id, 'patient')}>
-              Cancel <span className="sr-only">{v.service}</span>
-            </button>
-          </>
-        )
-      }
-    />
-  );
+  // An upcoming visit shows a green Confirmed badge with its actions in a ⋯ menu; a past one just
+  // says what happened.
+  const row = (v: Appointment, upcoming: boolean) => {
+    const open = upcoming && v.status === 'Booked';
+    return (
+      <ListRow
+        key={v.id}
+        avatar={false}
+        name={v.service}
+        detail={`${formatDay(v.day)} · ${v.time} · ${v.doctor ?? 'Any doctor'}`}
+        status={open ? undefined : v.status}
+        action={
+          open && (
+            <>
+              <StatusBadge tone="success">Confirmed</StatusBadge>
+              <VisitMenu
+                visit={v}
+                onReschedule={() => setBooking(v)}
+                onCancel={() => cancelVisit(v.id, 'patient')}
+              />
+            </>
+          )
+        }
+      />
+    );
+  };
 
   return (
     <>
@@ -77,10 +73,9 @@ export function MyAppointmentsPage() {
         title="My appointments"
         description="Your booked visits at MRB Optical Clinic"
         actions={
-          <PrimaryAction
-            label="Book an appointment"
-            onClick={() => !full && setBooking({ patient: name, patientId, day: today })}
-          />
+          <button type="button" onClick={() => !full && setBooking('new')} className={actionButton}>
+            Book an appointment
+          </button>
         }
       />
       {full && (
@@ -109,15 +104,46 @@ export function MyAppointmentsPage() {
         </Panel>
       )}
       {booking && (
-        <BookingModal
-          self
-          start={booking}
-          today={today}
-          visits={visits}
-          branchChoices={branches}
+        <SelfBookingModal
+          visit={booking === 'new' ? undefined : booking}
           onClose={() => setBooking(null)}
         />
       )}
     </>
+  );
+}
+
+// Reschedule, then Cancel set apart in red, as on the staff appointment rows.
+function VisitMenu({
+  visit,
+  onReschedule,
+  onCancel,
+}: {
+  visit: Appointment;
+  onReschedule: () => void;
+  onCancel: () => void;
+}) {
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger
+        aria-label={`More actions for ${visit.service}`}
+        className="grid size-11 place-items-center rounded-[10px] text-subtle outline-none hover:bg-page hover:text-ink focus-visible:ring-2 focus-visible:ring-brand-link"
+      >
+        <MoreHorizontal aria-hidden className="size-5" />
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="min-w-44 p-1.5">
+        <DropdownMenuItem className="min-h-11 px-3 text-sm" onClick={onReschedule}>
+          Reschedule
+        </DropdownMenuItem>
+        <DropdownMenuSeparator />
+        <DropdownMenuItem
+          className="min-h-11 px-3 text-sm"
+          variant="destructive"
+          onClick={onCancel}
+        >
+          Cancel visit
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }

@@ -1,3 +1,4 @@
+import userEvent from '@testing-library/user-event';
 import { screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { DoctorDashboard } from '@/features/dashboard/DoctorDashboard';
@@ -45,6 +46,13 @@ describe('screens with no data yet', () => {
     expect(screen.getByText('No appointment booked')).toBeInTheDocument();
     expect(screen.getByText('No prescription yet')).toBeInTheDocument();
     expect(screen.getByText('No visits yet')).toBeInTheDocument();
+    expect(screen.getByText('Pending')).toBeInTheDocument();
+  });
+
+  it('patient dashboard opens the booking window in place, without leaving the page', async () => {
+    renderWithProviders(<PatientDashboard />, { user: fakeUser({ role: 'patient' }) });
+    await userEvent.click(screen.getByRole('button', { name: 'Book an appointment' }));
+    expect(await screen.findByRole('dialog')).toBeInTheDocument();
   });
 
   it('EOD report renders with an empty day', () => {

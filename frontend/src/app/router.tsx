@@ -61,6 +61,8 @@ export const router = createBrowserRouter([
           { path: 'auto-refractor', element: <AutoRefractorPage /> },
           { path: 'recalls', element: <RecallsPage /> },
           { path: 'inventory', element: <InventoryPage /> },
+          { path: 'frame-finder', element: <FrameFinderPage /> },
+          { path: 'reports', element: <EodReportPage /> },
           ...shared,
         ],
       },

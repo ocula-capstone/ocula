@@ -1,26 +1,31 @@
 import type { ReactNode } from 'react';
-import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
 
 export type StatusTone = 'neutral' | 'info' | 'success' | 'warning' | 'danger' | 'brand';
 
-// Every tone is a soft fill, a border of its own line colour and dark ink (light on the dark theme),
+// A status chip: a quiet tinted fill (no border), a small dot of the tone's colour and dark ink,
 // all from the status tokens in index.css. Brand is the navy tint for what is closed and done.
 const TONES: Record<StatusTone, string> = {
-  neutral: 'border-neutral-line bg-neutral-soft text-ink',
-  info: 'border-info-line bg-info-soft text-info-ink',
-  success: 'border-success-line bg-success-soft text-success-ink',
-  warning: 'border-warning-line bg-warning-soft text-warning-ink',
-  danger: 'border-danger-line bg-danger-soft text-danger-ink',
-  brand: 'border-brand/20 bg-brand/10 text-ink',
+  neutral: 'bg-neutral-soft text-ink',
+  info: 'bg-info-soft text-info-ink',
+  success: 'bg-success-soft text-success-ink',
+  warning: 'bg-warning-soft text-warning-ink',
+  danger: 'bg-danger-soft text-danger-ink',
+  brand: 'bg-brand/10 text-ink',
 };
 
-// A small coloured label for a status such as "pending" or "paid".
+// A coloured label for a status such as "Confirmed" or "Paid": 30px tall, 13px text.
 export function StatusBadge({ tone, children }: { tone: StatusTone; children: ReactNode }) {
   return (
-    <Badge variant="outline" className={TONES[tone]}>
+    <span
+      className={cn(
+        'inline-flex h-[30px] shrink-0 items-center gap-2 rounded-lg px-3 text-[13px] font-medium whitespace-nowrap',
+        TONES[tone],
+      )}
+    >
+      <span aria-hidden className={cn('size-2 rounded-full', DOT[tone])} />
       {children}
-    </Badge>
+    </span>
   );
 }
 

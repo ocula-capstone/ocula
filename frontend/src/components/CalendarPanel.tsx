@@ -17,24 +17,19 @@ const MONTHS_LONG = monthNames('long');
 const MONTHS_SHORT = monthNames('short');
 
 const arrow =
-  'grid size-10 place-items-center rounded-lg text-subtle outline-none hover:bg-page hover:text-ink focus-visible:ring-2 focus-visible:ring-brand-link disabled:pointer-events-none disabled:opacity-40 lg:size-8';
+  'grid size-10 place-items-center rounded-lg text-subtle outline-none hover:bg-page hover:text-ink focus-visible:ring-2 focus-visible:ring-brand-link disabled:pointer-events-none disabled:opacity-40 lg:size-9';
 
 // Every part of the calendar, styled here (the library's own stylesheet is not used). Cells are
-// 40px on phones for touch and 28px on desktop. Range ends are solid, the days between are a tint.
 // Days are 36px on the smallest phones (a 320px screen has no room for more), 40px from 360px and
 // 44px from 380px, a comfortable tap. 32px on desktop.
-const cell = 'size-9 min-[360px]:size-10 min-[380px]:size-11 lg:size-8';
-const rangeStart =
-  'rounded-l-full bg-brand/10 [&>button]:bg-brand [&>button]:text-white! [&>button]:hover:bg-brand';
-const rangeEnd =
-  'rounded-r-full bg-brand/10 [&>button]:bg-brand [&>button]:text-white! [&>button]:hover:bg-brand';
-const rangeMiddle = 'bg-brand/10 [&>button]:rounded-none [&>button]:hover:bg-brand/20';
-// One picked day (not a range) is a solid circle.
-const singleSelected = '[&>button]:bg-brand [&>button]:text-white! [&>button]:hover:bg-brand';
-// The booking calendar (the one with notes under the days) marks the picked day lightly: a teal tint
-// and a soft ring, with the number in bold.
-const softSelected =
-  '[&>button]:bg-brand-link/10 [&>button]:font-bold [&>button]:text-brand-text! [&>button]:ring-1 [&>button]:ring-brand-link/40 [&>button]:ring-inset [&>button]:hover:bg-brand-link/15';
+const cell = 'size-9 min-[360px]:size-10 min-[380px]:size-11 lg:size-10';
+// A picked day, in every calendar: a soft teal tile with a thin teal ring and the number in bold.
+// A range has that tile at both ends and a light teal band between them.
+const picked =
+  '[&>button]:rounded-xl [&>button]:bg-brand-link/10 [&>button]:font-bold [&>button]:text-brand-text! [&>button]:ring-1 [&>button]:ring-brand-link/40 [&>button]:ring-inset [&>button]:hover:bg-brand-link/15';
+const rangeStart = `rounded-l-xl bg-brand-link/5 ${picked}`;
+const rangeEnd = `rounded-r-xl bg-brand-link/5 ${picked}`;
+const rangeMiddle = 'bg-brand-link/5 [&>button]:rounded-none [&>button]:hover:bg-brand-link/10';
 const calendarClasses = {
   // On phones the popup has a set width and the days spread across it; from laptop width the
   // calendar keeps its own width.
@@ -45,7 +40,7 @@ const calendarClasses = {
   month_caption: 'hidden',
   month_grid: 'w-full border-collapse',
   weekday: 'h-8 text-center text-xs font-medium text-subtle',
-  day: 'p-0 text-center text-sm',
+  day: 'p-0 text-center text-sm lg:text-[14px]',
   day_button: `${cell} mx-auto grid place-items-center rounded-full font-medium text-ink outline-none hover:bg-page focus-visible:ring-2 focus-visible:ring-brand-link`,
   today: '[&>button]:font-bold [&>button]:text-brand-text',
   outside: 'opacity-40',
@@ -102,6 +97,7 @@ export function CalendarPanel({
   focus,
   dayNote,
   isDisabled,
+  fill,
   ...pick
 }: {
   today: string;
@@ -110,6 +106,8 @@ export function CalendarPanel({
   // Optional extras for a booking calendar: a note under each day, and days that cannot be picked.
   dayNote?: (day: string) => DayNote | null;
   isDisabled?: (day: string) => boolean;
+  // Stretch to the box it is in (a dropdown as wide as its field) instead of its own width.
+  fill?: boolean;
 } & Selection) {
   const todayDate = dayToDate(today);
   const [month, setMonth] = useState(() => dayToDate(focus));
@@ -125,7 +123,7 @@ export function CalendarPanel({
     <div
       className={cn(
         'mx-auto flex flex-col gap-2',
-        dayNote ? 'w-full max-w-88 md:w-77' : 'w-full lg:w-56',
+        dayNote ? 'w-full max-w-88 md:w-77' : fill ? 'w-full' : 'w-full lg:w-72',
       )}
     >
       <div className="flex items-center justify-between">
@@ -150,7 +148,7 @@ export function CalendarPanel({
             setYear(month.getFullYear());
             setPanel(!panel);
           }}
-          className="flex min-h-10 items-center gap-1 rounded-lg px-2 text-sm font-semibold text-ink outline-none hover:bg-page focus-visible:ring-2 focus-visible:ring-brand-link lg:min-h-8"
+          className="flex min-h-10 items-center gap-1 rounded-lg px-2 text-sm font-semibold text-ink outline-none hover:bg-page focus-visible:ring-2 focus-visible:ring-brand-link lg:min-h-9 lg:text-[15px]"
         >
           {panel ? year : `${MONTHS_LONG[month.getMonth()]} ${month.getFullYear()}`}
           <ChevronDown
@@ -236,7 +234,7 @@ export function CalendarPanel({
             endMonth={end}
             classNames={{
               ...calendarClasses,
-              ...(pick.mode === 'day' ? { selected: dayNote ? softSelected : singleSelected } : {}),
+              ...(pick.mode === 'day' ? { selected: picked } : {}),
               // With notes the button is a rounded block: number over note.
               ...(dayNote
                 ? {
@@ -244,7 +242,10 @@ export function CalendarPanel({
                     root: 'w-full',
                     day_button: `${calendarClasses.day_button} h-12! w-full! max-w-11! flex-col gap-1 rounded-xl!`,
                   }
-                : {}),
+                : fill
+                  ? // As wide as its field: the grid fills the box so the days spread evenly.
+                    { root: 'w-full' }
+                  : {}),
             }}
           />
         </DayNoteContext.Provider>

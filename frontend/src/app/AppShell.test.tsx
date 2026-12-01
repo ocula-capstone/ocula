@@ -47,30 +47,47 @@ describe('AppShell menus', () => {
       'page',
     );
     expect(within(nav).getByRole('link', { name: 'Job orders' })).toBeInTheDocument();
-    expect(within(nav).queryByRole('link', { name: 'EOD Report' })).toBeNull();
+    expect(within(nav).getByRole('link', { name: 'EOD report' })).toHaveAttribute(
+      'href',
+      '/staff/reports',
+    );
+    expect(within(nav).getByRole('link', { name: 'Frame finder' })).toHaveAttribute(
+      'href',
+      '/staff/frame-finder',
+    );
     expect(within(nav).queryByRole('link', { name: 'Users' })).toBeNull();
     // Staff reach Settings and Sign Out from the account menu, not the sidebar.
     expect(within(nav).queryByRole('link', { name: 'Settings' })).toBeNull();
   });
 
-  it('staff: the sidebar ends with a branch card instead of Settings and Sign Out', () => {
-    renderShell(fakeUser({ role: 'staff', branches: [PASAY] }), '/staff');
-    expect(screen.getByText('MRB Optical Clinic')).toBeInTheDocument();
-    expect(screen.getByText('Pasay branch')).toBeInTheDocument();
+  it.each([
+    ['staff', '/staff'],
+    ['optometrist', '/doctor'],
+  ] as const)(
+    '%s: the sidebar ends with a branch card instead of Settings and Sign Out',
+    (role, path) => {
+      renderShell(fakeUser({ role, branches: [PASAY] }), path);
+      expect(screen.getByText('Pasay branch')).toBeInTheDocument();
+      expect(within(mainNav()).queryByRole('link', { name: 'Settings' })).toBeNull();
+      expect(screen.queryByRole('button', { name: 'Sign Out' })).toBeNull();
+    },
+  );
+
+  it('patient: the sidebar ends with the clinic card, with no Settings or Sign Out', () => {
+    renderShell(fakeUser({ role: 'patient', branches: [] }), '/me');
+    expect(screen.getAllByText('MRB Optical Clinic').length).toBeGreaterThanOrEqual(1);
+    expect(within(mainNav()).queryByRole('link', { name: 'Settings' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Sign Out' })).toBeNull();
   });
 
-  it('staff: the menu is grouped as Clinic, Operations and Tools, with an icon only on Dashboard', () => {
+  it('staff: the menu is grouped as Clinic, Operations and Tools, with an icon on every item', () => {
     renderShell(fakeUser({ role: 'staff', branches: [PASAY] }), '/staff');
     const nav = mainNav();
     ['Clinic', 'Operations', 'Tools'].forEach((group) => {
       expect(within(nav).getByText(group)).toBeInTheDocument();
     });
-    expect(nav.querySelectorAll('a svg')).toHaveLength(1); // only Dashboard has an icon
-    expect(
-      within(nav).getByRole('link', { name: 'Dashboard' }).querySelector('svg'),
-    ).not.toBeNull();
-    expect(within(nav).getByRole('link', { name: 'Patients' }).querySelector('svg')).toBeNull();
+    const links = within(nav).getAllByRole('link');
+    expect(links.every((link) => link.querySelector('svg'))).toBe(true);
   });
 
   it('other roles keep a flat menu with no group names', () => {
@@ -80,14 +97,14 @@ describe('AppShell menus', () => {
     expect(within(nav).getAllByRole('link').length).toBeGreaterThan(4);
   });
 
-  it('doctor: has EOD Report and Inventory, not Billing; Dashboard is current at /doctor', () => {
+  it('doctor: has EOD report and Inventory, not Billing; Dashboard is current at /doctor', () => {
     renderShell(fakeUser({ role: 'optometrist', branches: [PASAY] }), '/doctor');
     const nav = mainNav();
     expect(within(nav).getByRole('link', { name: 'Dashboard' })).toHaveAttribute(
       'aria-current',
       'page',
     );
-    expect(within(nav).getByRole('link', { name: 'EOD Report' })).toBeInTheDocument();
+    expect(within(nav).getByRole('link', { name: 'EOD report' })).toBeInTheDocument();
     expect(within(nav).getByRole('link', { name: 'Inventory' })).toBeInTheDocument();
     expect(within(nav).queryByRole('link', { name: 'Billing' })).toBeNull();
   });
@@ -115,7 +132,7 @@ describe('AppShell branches', () => {
   it('offers a branch picker only to people with several branches', async () => {
     renderShell(fakeUser({ role: 'optometrist', branches: [PASAY, TAGUIG] }), '/doctor');
     const picker = screen.getByRole('combobox', { name: 'Branch' });
-    await userEvent.setup().selectOptions(picker, 'MRB Optical Clinic Taguig');
+    await userEvent.setup().selectOptions(picker, 'MRB Optical · Taguig');
     expect(picker).toHaveValue('b-taguig');
   });
 
@@ -125,10 +142,44 @@ describe('AppShell branches', () => {
     expect(screen.getByText('MRB Optical · Pasay')).toBeInTheDocument();
   });
 
-  it('shows a doctor with a single branch nothing in the top bar', () => {
+  it('shows a doctor their single branch as a pill too, like staff', () => {
     renderShell(fakeUser({ role: 'optometrist', branches: [PASAY] }), '/doctor');
     expect(screen.queryByRole('combobox', { name: 'Branch' })).toBeNull();
-    expect(screen.queryByText('MRB Optical · Pasay')).toBeNull();
+    expect(screen.getByText('MRB Optical · Pasay')).toBeInTheDocument();
+    expect(screen.queryByText('MRB OCULA')).toBeNull();
+  });
+
+  it('shows patients a breadcrumb on the dashboard too, with no branch or greeting', () => {
+    renderShell(fakeUser({ role: 'patient', fullName: 'Pat Patient', branches: [] }), '/me');
+    const bar = screen.getByRole('banner');
+    const crumbs = within(bar).getByRole('navigation', { name: 'Breadcrumb' });
+    expect(within(crumbs).getByText('Dashboard')).toHaveAttribute('aria-current', 'page');
+    expect(bar).not.toHaveTextContent(/Good \w+, Pat/);
+    expect(bar).not.toHaveTextContent('MRB');
+  });
+
+  it('their other pages get the same breadcrumb, leading home', () => {
+    renderShell(
+      fakeUser({ role: 'patient', fullName: 'Pat Patient', branches: [] }),
+      '/me/records',
+    );
+    const bar = screen.getByRole('banner');
+    expect(bar).not.toHaveTextContent(/Good \w+, Pat/);
+    const crumbs = within(bar).getByRole('navigation', { name: 'Breadcrumb' });
+    expect(within(crumbs).getByRole('link', { name: 'Ocula' })).toHaveAttribute('href', '/me');
+    expect(within(crumbs).getByText('My records')).toHaveAttribute('aria-current', 'page');
+  });
+
+  it('on a phone, other patient pages show their name in the top bar', () => {
+    usePhoneScreen();
+    renderShell(
+      fakeUser({ role: 'patient', fullName: 'Pat Patient', branches: [] }),
+      '/me/records',
+    );
+    const bar = screen.getByRole('banner');
+    expect(bar).toHaveTextContent('My records');
+    expect(bar).not.toHaveTextContent(/Good \w+, Pat/);
+    vi.unstubAllGlobals();
   });
 });
 
@@ -228,14 +279,6 @@ describe('AppShell account', () => {
     expect(logout).toHaveBeenCalledOnce();
     expect(await screen.findByText('Login page')).toBeInTheDocument();
   });
-
-  it('the sidebar Sign Out (doctors) logs out and goes to the login page', async () => {
-    const logout = vi.fn(async () => undefined);
-    renderShell(fakeUser({ role: 'optometrist', branches: [PASAY] }), '/doctor', { logout });
-    await userEvent.setup().click(screen.getByRole('button', { name: 'Sign Out' }));
-    expect(logout).toHaveBeenCalledOnce();
-    expect(await screen.findByText('Login page')).toBeInTheDocument();
-  });
 });
 
 describe('AppShell on a phone', () => {
@@ -260,19 +303,26 @@ describe('AppShell on a phone', () => {
     expect(screen.getByText('Patients', { selector: 'p' })).toBeInTheDocument();
   });
 
-  it('patient: a bottom bar with five tabs and no branch picker', () => {
+  it('patient: on a phone the top bar names the page, as for staff', () => {
+    usePhoneScreen();
+    renderShell(fakeUser({ role: 'patient', fullName: 'Pat Patient', branches: [] }), '/me');
+    const bar = screen.getByRole('banner');
+    expect(bar).toHaveTextContent('Dashboard');
+    expect(bar).not.toHaveTextContent(/Good \w+, Pat/);
+  });
+
+  it('patient: a bottom bar with four tabs (Settings is in the account menu) and no branch picker', () => {
     usePhoneScreen();
     renderShell(fakeUser({ role: 'patient', branches: [] }), '/me/records');
     const nav = mainNav();
     const links = within(nav).getAllByRole('link');
     expect(links.map((l) => l.textContent)).toEqual([
       'Dashboard',
-      'My Appointments',
-      'My Records',
-      'Frame Finder',
-      'Settings',
+      'My appointments',
+      'My records',
+      'Frame finder',
     ]);
-    expect(within(nav).getByRole('link', { name: 'My Records' })).toHaveAttribute(
+    expect(within(nav).getByRole('link', { name: 'My records' })).toHaveAttribute(
       'aria-current',
       'page',
     );

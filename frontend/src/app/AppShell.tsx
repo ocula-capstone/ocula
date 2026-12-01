@@ -23,7 +23,7 @@ const iconButton =
 export function AppShell() {
   useApplyTheme();
   const { user } = useAuth();
-  const { branches, current } = useBranch();
+  const { current } = useBranch();
   const { pathname } = useLocation();
   const isDesktop = useIsDesktop();
   const [menuOpen, setMenuOpen] = useState(false);
@@ -106,32 +106,37 @@ export function AppShell() {
             </Sheet>
           )}
 
-          {isStaff && isDesktop ? (
-            // Staff on a laptop: the branch they are working in. Searching patients is on the
-            // Patient records page, so there is no search box up here.
+          {isDesktop && role === 'patient' ? (
+            // Patients belong to no branch: on a laptop their bar shows where they are, and the way home.
+            <nav aria-label="Breadcrumb">
+              <ol className="flex items-center gap-2 text-sm">
+                <li>
+                  <Link
+                    to={ROLE_HOME.patient}
+                    className="rounded text-subtle outline-none hover:text-ink focus-visible:ring-2 focus-visible:ring-brand-link"
+                  >
+                    Ocula
+                  </Link>
+                </li>
+                <li aria-hidden className="text-subtle">
+                  /
+                </li>
+                <li aria-current="page" className="font-semibold text-ink">
+                  {title}
+                </li>
+              </ol>
+            </nav>
+          ) : isDesktop ? (
+            // On a laptop staff and doctors see the branch they work in (a picker when they have
+            // several); on a phone, the page name beside the menu button.
             <div className="shrink-0">
               <BranchSwitcher pill />
             </div>
-          ) : isDesktop ? (
-            <p className="text-sm">
-              <span className="text-subtle">MRB OCULA</span>
-              <span aria-hidden className="mx-2 text-subtle">
-                /
-              </span>
-              <span className="font-semibold text-ink">{title}</span>
-            </p>
           ) : (
-            <p className={cn('truncate font-semibold text-ink', role === 'patient' && 'pl-1')}>
-              {title}
-            </p>
+            <p className="truncate font-semibold text-ink">{title}</p>
           )}
 
           <div className="ml-auto flex items-center gap-2 lg:gap-3">
-            {isDesktop && !isStaff && branches.length > 1 && (
-              <div className="w-60">
-                <BranchSwitcher />
-              </div>
-            )}
             <Link
               to={`${ROLE_HOME[role]}/notifications`}
               aria-label={

@@ -1,4 +1,11 @@
-import { ArrowRight, ChevronDown, Plus } from 'lucide-react';
+import {
+  ArrowRight,
+  CalendarDays,
+  ChevronDown,
+  PackageCheck,
+  PhoneCall,
+  Wallet,
+} from 'lucide-react';
 import { Link } from 'react-router';
 import {
   outlineButton,
@@ -6,8 +13,10 @@ import {
   rowActionSolid,
   textLink,
   primaryButton,
+  statLink,
 } from '@/components/buttons';
 import { PageHeader } from '@/components/PageHeader';
+import { StatCard } from '@/components/StatCard';
 import { useTodayVisits, checkIn, completeVisit } from '@/features/appointments/store';
 import { useAuth } from '@/features/auth/auth-context';
 import { greetingFor, needsAttention } from '@/features/dashboard/summary';
@@ -16,7 +25,7 @@ import { plural } from '@/lib/format';
 import { formatPesoShort, sumCentavos } from '@/lib/money';
 import { cn } from '@/lib/utils';
 import { clinicClosesAt, jobOrders, receipts, recalls, stock } from '@/mocks/samples';
-import { useState, type ReactNode } from 'react';
+import { useState } from 'react';
 import { FilterTabs } from '@/components/FilterTabs';
 import { ListRow } from '@/components/ListRow';
 import { Panel, PanelEmpty } from '@/components/Panel';
@@ -29,8 +38,9 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { CallLink } from '@/components/CallLink';
 
-// The link at the foot of a stat card, with a tall tap area that does not push the card taller.
-const footerLink = '-my-3.5 inline-block py-3.5 font-medium text-brand-link hover:underline';
+// The header's two buttons share one size: smaller than a form button, so they sit beside the
+// greeting without crowding it.
+const headerButton = 'min-h-10 px-3.5 text-[13px]';
 
 // The front desk's day, as designed: four numbers that point at the next job, today's queue,
 // and what needs attention. Staff see balances owed but no revenue, by decision.
@@ -60,10 +70,7 @@ export function StaffDashboard() {
         actions={
           <div className="flex items-center gap-3">
             {/* shortcut: opens the patient list until the walk-in form exists (button round 1). */}
-            <Link
-              to="/staff/patients"
-              className={cn(outlineButton, 'border-line bg-surface lg:min-h-10')}
-            >
+            <Link to="/staff/patients" className={cn(outlineButton, headerButton, 'bg-surface')}>
               Add walk-in
             </Link>
             <NewMenu />
@@ -72,13 +79,14 @@ export function StaffDashboard() {
       />
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4">
-        <StaffStat
+        <StatCard
           label="Today's visits"
+          icon={CalendarDays}
           value={String(todayQueue.length)}
           inlineNote={`${done} done · ${todayQueue.length - done} left`}
           footer={
             next ? (
-              <Link to="/staff/appointments" className={footerLink}>
+              <Link to="/staff/appointments" className={statLink}>
                 Next: {next.time} · {next.patient}
               </Link>
             ) : (
@@ -86,9 +94,10 @@ export function StaffDashboard() {
             )
           }
         />
-        <StaffStat
+        <StatCard
           warm={overdue > 0}
           label="Overdue recalls"
+          icon={PhoneCall}
           value={String(overdue)}
           inlineNote={`+${recallCount('Due today')} due today`}
           footer={
@@ -101,19 +110,21 @@ export function StaffDashboard() {
             </Link>
           }
         />
-        <StaffStat
+        <StatCard
           label="Ready for pickup"
+          icon={PackageCheck}
           value={String(ready)}
           inlineNote="job orders"
           footer={
             // shortcut: opens the job orders board, where the Ready column is, until texting exists.
-            <Link to="/staff/job-orders" className={footerLink}>
+            <Link to="/staff/job-orders" className={statLink}>
               Send pickup texts
             </Link>
           }
         />
-        <StaffStat
+        <StatCard
           label="Unpaid balances"
+          icon={Wallet}
           value={formatPesoShort(owedTotal)}
           footer={
             <span className="text-subtle">
@@ -214,9 +225,8 @@ function NewMenu() {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
-        render={<button type="button" className={cn(primaryButton, 'gap-2 lg:min-h-10')} />}
+        render={<button type="button" className={cn(primaryButton, headerButton, 'gap-1.5')} />}
       >
-        <Plus aria-hidden className="size-4" strokeWidth={2} />
         New
         <ChevronDown aria-hidden className="size-4" />
       </DropdownMenuTrigger>
@@ -232,50 +242,6 @@ function NewMenu() {
         ))}
       </DropdownMenuContent>
     </DropdownMenu>
-  );
-}
-
-// One of the four cards on the staff dashboard: a label, a big number with a small note beside
-// it, and a line underneath (usually a link to the screen that deals with it).
-// `warm` is the amber card, used while something is overdue.
-function StaffStat({
-  label,
-  value,
-  inlineNote,
-  footer,
-  warm,
-}: {
-  label: string;
-  value: string;
-  // Small text beside the number, e.g. "5 done · 3 left".
-  inlineNote?: string;
-  footer?: ReactNode;
-  warm?: boolean;
-}) {
-  return (
-    <div
-      role="group"
-      aria-label={label}
-      className={cn(
-        'rounded-2xl border p-3.5 lg:p-5',
-        warm ? 'border-warning-line bg-warning-soft' : 'border-line bg-surface',
-      )}
-    >
-      <p className={cn('text-[13px] font-medium', warm ? 'text-warning-ink' : 'text-subtle')}>
-        {label}
-      </p>
-      <p className="mt-2 flex flex-wrap items-baseline gap-x-2">
-        <span className="text-3xl leading-none font-bold tracking-tight text-ink tabular-nums">
-          {value}
-        </span>
-        {inlineNote && (
-          <span className={cn('text-[13px]', warm ? 'text-warning-ink' : 'text-subtle')}>
-            {inlineNote}
-          </span>
-        )}
-      </p>
-      {footer && <div className="mt-3 text-[13px]">{footer}</div>}
-    </div>
   );
 }
 

@@ -38,7 +38,7 @@ export function PatientBottomBar() {
             )
           }
         >
-          {Icon && <Icon aria-hidden className="size-5" strokeWidth={1.7} />}
+          <Icon aria-hidden className="size-5" strokeWidth={1.7} />
           {label}
         </NavLink>
       ))}
