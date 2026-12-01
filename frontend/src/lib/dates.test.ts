@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
   formatDateInput,
-  formatManilaDate,
   formatManilaTime,
   isBirthDate,
   manilaDayKey,
@@ -16,10 +15,6 @@ describe('Manila time', () => {
     expect(formatManilaTime('2026-11-23T08:45:00Z')).toBe('4:45 PM');
   });
 
-  it('shows the date in Manila', () => {
-    expect(formatManilaDate('2026-11-23T01:00:00Z')).toBe('Nov 23, 2026');
-  });
-
   it('manilaDayKey uses the Manila date, not the UTC date', () => {
     // 16:30 UTC on the 23rd is 00:30 on the 24th in Manila.
     expect(manilaDayKey('2026-11-23T16:30:00Z')).toBe('2026-11-24');
@@ -27,7 +22,7 @@ describe('Manila time', () => {
   });
 
   it('throws on an invalid timestamp instead of showing garbage', () => {
-    expect(() => formatManilaDate('not a date')).toThrow();
+    expect(() => formatManilaTime('not a date')).toThrow();
   });
 });
 

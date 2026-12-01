@@ -1,20 +1,21 @@
 import { formatDay, minutesOf } from '@/features/appointments/days';
+import { isInactive } from '@/features/appointments/rules';
 import { dayToDate, manilaMinutes, manilaToday } from '@/lib/dates';
 import { plural } from '@/lib/format';
 import type { Appointment } from '@/types/clinic';
 
 export interface VisitGroup {
-  key: 'attention' | 'exam' | 'later' | 'done' | 'away';
+  key: 'attention' | 'ready' | 'exam' | 'later' | 'done' | 'away';
   title: string;
   visits: Appointment[];
 }
 
 const byTime = (a: Appointment, b: Appointment) => minutesOf(a.time) - minutesOf(b.time);
-const didNotHappen = (v: Appointment) => v.status === 'Cancelled' || v.status === 'No-show';
 
-// One day's visits in five groups, each in its own order: who needs attention now (patients who
-// are waiting, longest first), who is in the exam room, who is still to come, who is done, and who
-// is not attending (cancelled and missed). Each group holds one kind of visit, and a group with
+// One day's visits in six groups, each in its own order: who needs attention now (patients who
+// are waiting, by appointment time), who is ready to complete (exam done, staff close the visit),
+// who is in the exam, who is still to come, who is completed, and who is not attending (cancelled
+// and missed). Each group holds one kind of visit, and a group with
 // nothing in it is left out.
 // `keepLater` keeps the "later" group even when empty, so open slots (shown inside it) still have a place.
 export function groupVisits(
@@ -23,11 +24,14 @@ export function groupVisits(
   today: string,
   keepLater = false,
 ): VisitGroup[] {
-  const waiting = visits
-    .filter((v) => v.status === 'Waiting')
-    .sort((a, b) => (a.waitingSince ?? '').localeCompare(b.waitingSince ?? '') || byTime(a, b));
+  const waiting = visits.filter((v) => v.status === 'Waiting').sort(byTime);
   const groups: VisitGroup[] = [
     { key: 'attention', title: 'Needs attention now', visits: waiting },
+    {
+      key: 'ready',
+      title: 'Ready to complete',
+      visits: visits.filter((v) => v.status === 'Exam done').sort(byTime),
+    },
     {
       key: 'exam',
       title: 'In exam',
@@ -38,8 +42,12 @@ export function groupVisits(
       title: day === today ? 'Later today' : 'Scheduled',
       visits: visits.filter((v) => v.status === 'Booked').sort(byTime),
     },
-    { key: 'done', title: 'Done', visits: visits.filter((v) => v.status === 'Done').sort(byTime) },
-    { key: 'away', title: 'Not attending', visits: visits.filter(didNotHappen).sort(byTime) },
+    {
+      key: 'done',
+      title: 'Completed',
+      visits: visits.filter((v) => v.status === 'Completed').sort(byTime),
+    },
+    { key: 'away', title: 'Not attending', visits: visits.filter(isInactive).sort(byTime) },
   ];
   return groups.filter((g) => g.visits.length > 0 || (keepLater && g.key === 'later'));
 }
@@ -47,11 +55,13 @@ export function groupVisits(
 // "Showing all 11 visits today, plus 2 that did not happen." The second part only when some did not.
 // `when` finishes the sentence: "today", or "on Fri, Nov 27".
 export const summaryLine = (shown: number, away: number, when: string): string =>
-  `Showing all ${plural(shown, 'visit')} ${when}${away > 0 ? `, plus ${away} that did not happen` : ''}.`;
+  shown === 0
+    ? `${plural(away, 'visit')} did not happen ${when}.`
+    : `Showing all ${plural(shown, 'visit')} ${when}${away > 0 ? `, plus ${away} that did not happen` : ''}.`;
 
 export const countThatHappened = (visits: Appointment[]) =>
-  visits.filter((v) => !didNotHappen(v)).length;
-export const countThatDidNot = (visits: Appointment[]) => visits.filter(didNotHappen).length;
+  visits.filter((v) => !isInactive(v)).length;
+export const countThatDidNot = (visits: Appointment[]) => visits.filter(isInactive).length;
 
 // How many times this patient has missed a visit, over every day: by record id, or by name when a
 // visit has none.

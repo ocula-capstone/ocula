@@ -17,6 +17,7 @@ const v = (
 ): Appointment => ({
   id,
   patient: `Patient ${id}`,
+  branch: 'PASAY',
   day: TODAY,
   time,
   service: 'Eye exam',
@@ -30,40 +31,46 @@ describe('groupVisits', () => {
   const visits = [
     v('booked-late', '3:00 PM', 'Booked'),
     v('booked-early', '1:00 PM', 'Booked'),
+    v('ready', '10:00 AM', 'Exam done'),
     v('exam', '10:30 AM', 'In exam'),
-    v('wait-new', '11:00 AM', 'Waiting', { waitingSince: '2026-11-26T03:10:00Z' }),
-    v('wait-old', '11:30 AM', 'Waiting', { waitingSince: '2026-11-26T02:50:00Z' }),
-    v('done-b', '9:30 AM', 'Done'),
-    v('done-a', '9:00 AM', 'Done'),
+    v('wait-late', '11:30 AM', 'Waiting'),
+    v('wait-early', '11:00 AM', 'Waiting'),
+    v('done-b', '9:30 AM', 'Completed'),
+    v('done-a', '9:00 AM', 'Completed'),
     v('gone-b', '12:30 PM', 'Cancelled'),
     v('gone-a', '9:30 AM', 'No-show'),
   ];
   const groups = groupVisits(visits, TODAY, TODAY);
 
-  it('has five groups in order: needs attention, in exam, later today, done, not attending', () => {
+  it('has six groups in order: needs attention, ready to complete, in exam, later today, completed, not attending', () => {
     expect(groups.map((g) => g.title)).toEqual([
       'Needs attention now',
+      'Ready to complete',
       'In exam',
       'Later today',
-      'Done',
+      'Completed',
       'Not attending',
     ]);
   });
 
-  it('needs attention is for waiting patients only, whoever has waited longest first', () => {
-    expect(ids(groups[0].visits)).toEqual(['wait-old', 'wait-new']);
+  it('needs attention is for waiting patients only, earliest appointment first', () => {
+    expect(ids(groups[0].visits)).toEqual(['wait-early', 'wait-late']);
     expect(groups[0].visits.every((x) => x.status === 'Waiting')).toBe(true);
   });
 
-  it('done is for done patients only; in exam has only those in the exam room', () => {
-    expect(ids(groups[1].visits)).toEqual(['exam']);
-    expect(groups[3].visits.every((x) => x.status === 'Done')).toBe(true);
+  it('ready to complete has only Exam done visits, and in exam only visits in the exam', () => {
+    expect(ids(groups[1].visits)).toEqual(['ready']);
+    expect(ids(groups[2].visits)).toEqual(['exam']);
   });
 
-  it('lists the others by time: booked, done, then cancelled and no-show together', () => {
-    expect(ids(groups[2].visits)).toEqual(['booked-early', 'booked-late']);
-    expect(ids(groups[3].visits)).toEqual(['done-a', 'done-b']);
-    expect(ids(groups[4].visits)).toEqual(['gone-a', 'gone-b']);
+  it('completed is for completed visits only', () => {
+    expect(groups[4].visits.every((x) => x.status === 'Completed')).toBe(true);
+  });
+
+  it('lists the others by time: booked, completed, then cancelled and no-show together', () => {
+    expect(ids(groups[3].visits)).toEqual(['booked-early', 'booked-late']);
+    expect(ids(groups[4].visits)).toEqual(['done-a', 'done-b']);
+    expect(ids(groups[5].visits)).toEqual(['gone-a', 'gone-b']);
   });
 
   it('leaves out a group with nothing in it', () => {
@@ -90,6 +97,10 @@ describe('summaryLine', () => {
     expect(summaryLine(11, 0, 'today')).toBe('Showing all 11 visits today.');
     expect(summaryLine(1, 0, 'on Fri, Nov 27')).toBe('Showing all 1 visit on Fri, Nov 27.');
   });
+  it('does not say "all 0 visits" when only no-shows or cancellations are left', () => {
+    expect(summaryLine(0, 1, 'on Tue, Nov 24')).toBe('1 visit did not happen on Tue, Nov 24.');
+    expect(summaryLine(0, 2, 'today')).toBe('2 visits did not happen today.');
+  });
 });
 
 describe('countNoShows', () => {
@@ -98,7 +109,7 @@ describe('countNoShows', () => {
       v('1', '9:00 AM', 'No-show', { patientId: 'P-1', day: '2026-11-20' }),
       v('2', '9:00 AM', 'No-show', { patientId: 'P-1' }),
       v('3', '9:00 AM', 'No-show', { patientId: 'P-2' }),
-      v('4', '9:00 AM', 'Done', { patientId: 'P-1' }),
+      v('4', '9:00 AM', 'Completed', { patientId: 'P-1' }),
     ];
     expect(countNoShows(all, all[1])).toBe(2);
     expect(countNoShows(all, all[2])).toBe(1);

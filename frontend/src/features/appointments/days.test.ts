@@ -1,13 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import {
-  addDays,
-  from24,
-  minutesOf,
-  rangeFor,
-  to24,
-  waitText,
-  weekOf,
-} from '@/features/appointments/days';
+import { addDays, from24, minutesOf, rangeFor, to24, weekOf } from '@/features/appointments/days';
 
 describe('appointment days', () => {
   it('steps across a month end', () => {
@@ -28,11 +20,5 @@ describe('appointment days', () => {
     expect(from24('16:30')).toBe('4:30 PM');
     expect(from24('00:05')).toBe('12:05 AM');
     expect(minutesOf('5:45 PM')).toBe(17 * 60 + 45);
-  });
-  it('says how long someone has waited', () => {
-    const t = Date.parse('2026-11-26T10:00:00Z');
-    expect(waitText('2026-11-26T10:00:00Z', t + 20_000)).toBe('Just checked in');
-    expect(waitText('2026-11-26T10:00:00Z', t + 12 * 60_000)).toBe('Waiting 12 min');
-    expect(waitText('2026-11-26T10:00:00Z', t + 65 * 60_000)).toBe('Waiting 1 h 5 min');
   });
 });

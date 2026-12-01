@@ -17,17 +17,17 @@ State at the end: PR #53 merged into `develop` (merge `ac63024`); Frontend CI gr
 ## 1. Problems that need fixing
 
 ### Bugs and gaps found in code review (known, NOT fixed)
-- [ ] **Same-name patients.** `MyAppointmentsPage` matches visits by display name (`v.patient === name`); `upcomingFor` counts the 2-visit cap by name. Two "Maria Santos" see and can cancel each other's visits. Needs a patient-record id on the login user, then match on `patientId`.
-- [ ] **No branch on appointments.** `Appointment` and `OpenSlot` have no `branch`; the list says "Booked visits at {branch}" but shows every branch, and `findConflict` ignores branch (a Pasay 10:00 "Any doctor" blocks Taguig). Add `branch` to both, filter and conflict-check by the current branch.
+- [x] **Same-name patients.** *(fixed on fix/appointments-known-bugs, 1 Dec)* `MyAppointmentsPage` matches visits by display name (`v.patient === name`); `upcomingFor` counts the 2-visit cap by name. Two "Maria Santos" see and can cancel each other's visits. Needs a patient-record id on the login user, then match on `patientId`.
+- [x] **No branch on appointments.** *(fixed on fix/appointments-known-bugs, 1 Dec)* `Appointment` and `OpenSlot` have no `branch`; the list says "Booked visits at {branch}" but shows every branch, and `findConflict` ignores branch (a Pasay 10:00 "Any doctor" blocks Taguig). Add `branch` to both, filter and conflict-check by the current branch.
 - [ ] **Dashboard buttons do nothing.** Staff dashboard `NextStepButton` ("Check in" / "Start exam") has no `onClick`; the dashboard reads static `todayQueue`, so check-ins on Appointments never update its counts or "Next:" line. Wire to `checkIn` / `startExam` and derive from `useAppointments`.
-- [ ] **Odd footer wording.** A day with only a no-show reads "Showing all 0 visits on Tue, Nov 24, plus 1 that did not happen." Reword when nothing happened.
+- [x] **Odd footer wording.** *(fixed on fix/appointments-known-bugs, 1 Dec)* A day with only a no-show reads "Showing all 0 visits on Tue, Nov 24, plus 1 that did not happen." Reword when nothing happened.
 
 ### Stale or inconsistent after the colour work
-- [ ] **Docs are wrong.** `docs/design-system.md` and `CLAUDE.md` still list palettes written mid-session (teal `#0E7490`, page `#EEF3F6`, "navy `#0D182E` also the create button"). Live palette is Clinical Vision: navy `#102B46`, teal `#087E8B` (text `#077A86`), Soft Ice `#F3F7FA`, Pure White, Cool Border `#E5EDF3`, Vision Cyan `#39BFC5` on navy.
-- [ ] **Two palettes in `index.css`.** The `@theme` base values (older) plus the `.clinical-vision` override on `<html>`. Once every screen is checked, fold the override into `@theme` and delete the class (and its comment).
+- [x] **Docs are wrong.** *(done 1 Dec)* `docs/design-system.md` and `CLAUDE.md` still list palettes written mid-session (teal `#0E7490`, page `#EEF3F6`, "navy `#0D182E` also the create button"). Live palette is Clinical Vision: navy `#102B46`, teal `#087E8B` (text `#077A86`), Soft Ice `#F3F7FA`, Pure White, Cool Border `#E5EDF3`, Vision Cyan `#39BFC5` on navy.
+- [x] **Two palettes in `index.css`.** *(done 1 Dec: folded into `@theme`, class removed)* The `@theme` base values (older) plus the `.clinical-vision` override on `<html>`. Once every screen is checked, fold the override into `@theme` and delete the class (and its comment).
 - [ ] **Status pill colours not matched to the guide.** The guide showed Waiting / In exam / Completed / Cancelled swatches without hex codes; pills are unchanged and "In exam" is still indigo. Need exact hex codes.
 - [ ] **Dark mode** is lighter (page `#232F4B`) but not re-themed to the guide and not checked on every page. Dashboard `StatusLabel` / `StatusBadge` "info" still use cyan.
-- [ ] **Hard-coded hex on auth pages** (login/register panels) instead of tokens.
+- [x] **Hard-coded hex on auth pages** *(done 1 Dec; shadows still use rgba)* (login/register panels) instead of tokens.
 - [ ] **Deviations to confirm:** teal text darkened to `#077A86` (guide's `#087E8B` is ~4.46:1 on Soft Ice); selected Day tab is a navy fill (guide shows a pale cyan tint); Vision Cyan used only as the accent on navy.
 
 ### Deviations from the pasted Appointments spec
@@ -39,7 +39,7 @@ State at the end: PR #53 merged into `develop` (merge `ac63024`); Frontend CI gr
 
 ### Environment and process
 - [ ] **Mock accounts do not exist on the testing backend.** Mock logins (`staff@ocula.test` etc., password `password123`) only work on local dev. Testing backend has one seeded admin (from backend `.env`: `ADMIN_EMAIL`, `ADMIN_PHONE`, `ADMIN_INITIAL_PASSWORD`, forced password change). Admin screens are placeholders, so staff cannot be created in the UI.
-- [ ] **Possible production/testing mix-up.** Supabase header showed `main · PRODUCTION` while testing. Confirm testing and production use separate databases (conflicts with "production = real data").
+- [x] **Possible production/testing mix-up.** *(1 Dec: not a mix-up. The database is staging; Supabase just labels its default branch `main · PRODUCTION`. A real production database and backend still need to be created before launch, roadmap Phase 15.)* Supabase header showed `main · PRODUCTION` while testing. Confirm testing and production use separate databases (conflicts with "production = real data").
 - [ ] `.env.development.local` has `VITE_API_URL` pointing at the real backend with mocks on: login works through MSW but the setup is confusing. `/auth/me` 401 on reload is by design (triggers refresh).
 - [ ] CI warns "Node 20 actions forced to Node 24" (bump `actions/checkout`, `setup-node`).
 - [ ] Build warns about a chunk over 500 kB (code-split routes).

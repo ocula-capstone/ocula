@@ -1,4 +1,8 @@
-export interface ApiErrorBody {
+// Shown when a request never reached the server, on any screen.
+export const NETWORK_ERROR =
+  "You're offline or the server can't be reached. Check your connection and try again.";
+
+interface ApiErrorBody {
   error: { code: string; message: string; fields?: Record<string, string> };
 }
 
@@ -36,7 +40,7 @@ export const configureClient = (next: AuthHooks) => {
 };
 
 interface RequestOptions {
-  method?: 'GET' | 'POST';
+  method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
   body?: unknown;
   // false for endpoints that must not send a token or trigger a refresh (login, refresh, ...)
   auth?: boolean;

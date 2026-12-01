@@ -5,7 +5,7 @@ import {
   loginSchema,
   registerSchema,
   resetPasswordSchema,
-} from '@/features/auth/schemas';
+} from '@/features/auth/forms';
 
 // The paths of the fields that failed, e.g. ['phone', 'birthDate'].
 const failedFields = (result: { error?: { issues: { path: PropertyKey[] }[] } }) =>
@@ -88,5 +88,16 @@ describe('password schemas', () => {
     expect(
       failedFields(changePasswordSchema.safeParse({ ...change, currentPassword: '' })),
     ).toEqual(['currentPassword']);
+  });
+});
+
+describe('email fields', () => {
+  it('accept an address with a trailing space from a phone keyboard, and send it trimmed', () => {
+    const r = forgotPasswordSchema.safeParse({ email: 'ana@example.com ' });
+    expect(r.success && r.data.email).toBe('ana@example.com');
+  });
+
+  it('still reject something that is not an address', () => {
+    expect(forgotPasswordSchema.safeParse({ email: 'ana@' }).success).toBe(false);
   });
 });

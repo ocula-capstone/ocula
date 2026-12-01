@@ -1,29 +1,28 @@
+import { Placeholder } from '@/components/PageHeader';
 import { createBrowserRouter } from 'react-router';
-import { AppShell } from '@/app/layouts/AppShell';
-import { PublicLayout } from '@/app/layouts/PublicLayout';
-import { Placeholder } from '@/components/common/Placeholder';
-import { AppointmentsPage } from '@/features/appointments/pages/AppointmentsPage';
-import { BookRedirect } from '@/features/appointments/pages/BookRedirect';
-import { MyAppointmentsPage } from '@/features/appointments/pages/MyAppointmentsPage';
-import { RequireRole } from '@/features/auth/components/RequireRole';
-import { ChangePasswordPage } from '@/features/auth/pages/ChangePasswordPage';
-import { ForgotPasswordPage } from '@/features/auth/pages/ForgotPasswordPage';
-import { LoginPage } from '@/features/auth/pages/LoginPage';
-import { RegisterPage } from '@/features/auth/pages/RegisterPage';
-import { ResetPasswordPage } from '@/features/auth/pages/ResetPasswordPage';
-import { AutoRefractorPage } from '@/features/auto-refractor/pages/AutoRefractorPage';
-import { BillingPage } from '@/features/billing/pages/BillingPage';
-import { DoctorDashboard } from '@/features/dashboard/pages/DoctorDashboard';
-import { PatientDashboard } from '@/features/dashboard/pages/PatientDashboard';
-import { StaffDashboard } from '@/features/dashboard/pages/StaffDashboard';
-import { FrameFinderPage } from '@/features/frame-finder/pages/FrameFinderPage';
-import { InventoryPage } from '@/features/inventory/pages/InventoryPage';
-import { JobOrdersPage } from '@/features/job-orders/pages/JobOrdersPage';
-import { PatientRecordsPage } from '@/features/patients/pages/PatientRecordsPage';
-import { RecallsPage } from '@/features/recalls/pages/RecallsPage';
-import { MyRecordsPage } from '@/features/records/pages/MyRecordsPage';
-import { EodReportPage } from '@/features/reports/pages/EodReportPage';
-import { SettingsPage } from '@/features/settings/pages/SettingsPage';
+import { AppShell } from '@/app/AppShell';
+import { AppointmentsPage } from '@/features/appointments/AppointmentsPage';
+import { BookRedirect } from '@/features/appointments/BookRedirect';
+import { MyAppointmentsPage } from '@/features/appointments/MyAppointmentsPage';
+import { RequireRole } from '@/features/auth/RequireRole';
+import { ChangePasswordPage } from '@/features/auth/ChangePasswordPage';
+import { ForgotPasswordPage } from '@/features/auth/ForgotPasswordPage';
+import { LoginPage } from '@/features/auth/LoginPage';
+import { RegisterPage } from '@/features/auth/RegisterPage';
+import { ResetPasswordPage } from '@/features/auth/ResetPasswordPage';
+import { AutoRefractorPage } from '@/features/auto-refractor/AutoRefractorPage';
+import { BillingPage } from '@/features/billing/BillingPage';
+import { DoctorDashboard } from '@/features/dashboard/DoctorDashboard';
+import { PatientDashboard } from '@/features/dashboard/PatientDashboard';
+import { StaffDashboard } from '@/features/dashboard/StaffDashboard';
+import { FrameFinderPage } from '@/features/frame-finder/FrameFinderPage';
+import { InventoryPage } from '@/features/inventory/InventoryPage';
+import { JobOrdersPage } from '@/features/job-orders/JobOrdersPage';
+import { PatientRecordsPage } from '@/features/patients/PatientRecordsPage';
+import { RecallsPage } from '@/features/recalls/RecallsPage';
+import { MyRecordsPage } from '@/features/records/MyRecordsPage';
+import { EodReportPage } from '@/features/reports/EodReportPage';
+import { SettingsPage } from '@/features/settings/SettingsPage';
 
 // Pages every signed-in area has. The menu (src/app/nav.ts) links to settings; the bell to notifications.
 const shared = [
@@ -34,7 +33,6 @@ const shared = [
 
 export const router = createBrowserRouter([
   {
-    element: <PublicLayout />,
     children: [
       { path: '/', element: <Placeholder title="Home" /> },
       { path: '/services', element: <Placeholder title="Services" /> },

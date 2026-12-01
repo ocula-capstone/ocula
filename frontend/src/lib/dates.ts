@@ -1,13 +1,6 @@
 // Every date and time in the app is shown in Manila time, whatever the browser's time zone.
 
-export const MANILA_TZ = 'Asia/Manila';
-
-const dateFormat = new Intl.DateTimeFormat('en-US', {
-  timeZone: MANILA_TZ,
-  year: 'numeric',
-  month: 'short',
-  day: 'numeric',
-});
+const MANILA_TZ = 'Asia/Manila';
 
 const timeFormat = new Intl.DateTimeFormat('en-US', {
   timeZone: MANILA_TZ,
@@ -23,9 +16,6 @@ const dayKeyFormat = new Intl.DateTimeFormat('en-CA', {
   month: '2-digit',
   day: '2-digit',
 });
-
-// "2026-11-23T01:00:00Z" -> "Nov 23, 2026". Throws RangeError on an invalid timestamp.
-export const formatManilaDate = (iso: string): string => dateFormat.format(new Date(iso));
 
 // "2026-11-23T01:00:00Z" -> "9:00 AM". Newer ICU puts a narrow no-break space before AM/PM;
 // \s matches it, so it becomes a normal space.
@@ -54,7 +44,7 @@ const hourFormat = new Intl.DateTimeFormat('en-US', {
 });
 
 // Today's Manila calendar day as "YYYY-MM-DD".
-export const manilaToday = (now: Date = new Date()): string => manilaDayKey(now.toISOString());
+export const manilaToday = (now: Date = new Date()): string => dayKeyFormat.format(now);
 
 const todayShortFormat = new Intl.DateTimeFormat('en-US', {
   timeZone: MANILA_TZ,
@@ -86,7 +76,7 @@ export function isBirthDate(value: string, now: Date = new Date()): boolean {
   // Rejects days that do not exist: 2001-02-30 rolls over to March, 2001-13-01 is invalid.
   const day = new Date(`${value}T00:00:00Z`);
   if (Number.isNaN(day.getTime()) || day.toISOString().slice(0, 10) !== value) return false;
-  return value >= '1900-01-01' && value < manilaDayKey(now.toISOString());
+  return value >= '1900-01-01' && value < manilaToday(now);
 }
 
 // What a person types into the date of birth box -> "YYYY-MM-DD", or null if it is not in that shape.

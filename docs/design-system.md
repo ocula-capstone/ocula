@@ -1,7 +1,7 @@
 # OCULA Design System
 
-Source of truth for every screen. Starting point: the register page (kept as is). Extended with the
-ui-ux-pro-max search (style: Minimalism & Swiss, healthcare palette) for the screens not built yet.
+Source of truth for every screen. Colours follow the Clinical Vision guide (updated 1 Dec 2026);
+layout and type started from the register page and the ui-ux-pro-max search (Minimalism & Swiss).
 
 ## Context
 
@@ -12,32 +12,32 @@ Optical clinic management for MRB Clinic (Pasay, Taguig). Trustworthy, calm, cle
 
 ## Colors
 
-Hex values below are the register page's own. New screens use these, never new blues.
+Live values are the `@theme` tokens in `src/index.css`; `.dark` overrides them for dark mode. New screens use these tokens, never raw hex.
 
 | Token | Hex | Use |
 |---|---|---|
-| `navy-900` | `#0D182E` | Brand panel, staff/doctor sidebar |
-| `navy-800` | `#111E41` | Panel decoration circle |
-| `navy-700` | `#14234F` | Panel decoration, icon boxes |
+| `navy-900` | `#102B46` | Brand panel, staff/doctor sidebar |
+| `navy-800` | `#17385A` | Panel decoration circle |
+| `navy-700` | `#1F4A6E` | Panel decoration, icon boxes |
 | `navy-muted` | `#A5B0C9` | Secondary text on navy (8.1:1) |
-| `primary` | `#0E7490` | Solid accent buttons (Start exam, selected states), hover `#155E75`. Teal, from the healthcare palette, so Ocula is not another navy-and-blue app. White text on it is 5.4:1 |
-| `action` | `#0D182E` (`navy-900`) | The main "create" button of a screen (Book a visit, New patient): the sidebar's navy. Brand blue in dark mode, where navy would vanish |
-| `primary-link` | `#0E7490` | Links and accent text (`brand-text`), focus ring. Lighter `#67D4EA` in dark mode |
-| `primary-on-dark` | `#3F74F2` | Accent text on navy |
-| `ink` | `#0F1B45` | Headings, labels, input text |
+| `brand` | `#102B46` | Solid buttons and the main "create" button of a screen (Book a visit, New patient), hover `#1C4166`. The sidebar's navy; a lighter navy in dark mode, where it would vanish |
+| `brand-link`, `brand-text` | `#087E8B` link, `#077A86` text | Teal links, accent text and focus ring. The text shade is a hair darker so it stays above 4.5:1 on Soft Ice. Lighter `#B4C3E3` in dark mode |
+| `brand-on-dark` | `#39BFC5` | Vision Cyan: accent text and icons on navy |
+| `ink` | `#102B46` | Headings, labels, input text |
 | `muted` | `#566073` | Secondary text (4.5:1 or better on the page and on cards; checked in `src/lib/colorContrast.test.ts`) |
 | `placeholder` | `#636B7A` | Placeholder only, never real content (4.5:1 on the page and on cards, the AA minimum). Set once for all inputs in `index.css`; typed text uses `ink` |
 | `icon` | `#7B8499` | Field icons |
-| `line` | `#DBE3EA` | Card and divider borders (decorative) |
+| `line` | `#E5EDF3` | Cool Border: card and divider borders (decorative) |
 | `field-border` | `#7B8499` | Input borders (3.75:1 on white, passes the 3:1 minimum for UI components) |
-| `page` | `#EEF3F6` | App page background: a light cool grey |
-| `surface` | `#FDFEFE` | Cards, the top bar and menus |
-| `error` | `#DC2626` | Errors (bg `red-50`, text `red-900`) |
+| `page` | `#F3F7FA` | Soft Ice: app page background |
+| `surface` | `#FFFFFF` | Pure White: cards, the top bar and menus |
+| `error` | `#B42318` | Error text and borders (light `#FCA5A5` in dark mode) |
+| `success`, `warning`, `danger`, `info` | `#1F7A4D`, `#B8860B`, `#B42318`, `#087E8B` | Solid status colours: dots, filled danger buttons, icons |
+| `*-soft`, `*-ink`, `*-line` | per tone, see `src/index.css` | A status pill, badge or banner is the soft fill, the ink for its text and the line for its border (`bg-warning-soft text-warning-ink border-warning-line`). Each ink on its soft fill is contrast-tested in both modes |
+| `neutral-soft`, `neutral-line` | `#EDF2F6`, `#D5DFE8` | Quiet grey for anything closed or inactive |
 | `success` | `green-600` | Valid/match state |
-| `teal` | `#0891B2` | Secondary accent: info, charts, staff highlights. Non-text, or large text only |
-| `gold` | `#B8860B` | Warning/attention accents. Icons and borders only; text needs a darker shade |
 
-Text on `primary` is white. Text on `teal` or `gold` is never small white text (fails 4.5:1).
+Text on `brand` is white. Never put small white text on the solid `warning` or `info` colours (it fails 4.5:1); use the `*-ink` text on a `*-soft` fill.
 
 ## Typography
 
@@ -69,7 +69,7 @@ Radius: fields, buttons, alerts `rounded-xl` (12px). Icon boxes `10px`. Cards `r
 
 - **Field (IconField):** 44px box, `rounded-xl`, `1px` border `#DDE3EC`, white bg, 18px lucide icon at stroke 1.7 on the left, optional trailing action (Show/Hide). Visible label above, never placeholder-only.
 - **Primary button:** `#3560E0`, white, 48px, `rounded-xl`, semibold, shadow `0 8px 20px -6px rgba(53,96,224,.5)`. Secondary: white with `#DDE3EC` border, ink text. Destructive: `#DC2626`.
-- **Brand panel:** `#0D182E` with two offset circles, logo + wordmark, headline, feature list. Desktop only (1024px+); mobile shows the form with a compact logo.
+- **Brand panel:** navy (`navy-900`) with two offset circles, logo + wordmark, headline, feature list. Desktop only (1024px+); mobile shows the form with a compact logo.
 - **Alert:** `rounded-xl`, border `#DC2626/40`, `red-50` bg, `role="alert"`.
 - **Icons:** lucide-react only, no emoji.
 
@@ -91,11 +91,10 @@ Subtle only. Hover/focus transitions 150-250ms; no animation on width/height; re
 ## Known conflicts (need a decision)
 
 1. **Fonts:** CLAUDE.md says Fraunces (headings) + Instrument Sans (body). The app now uses Inter (chosen over Poppins, IBM Plex Sans, Figtree and Noto Sans because it is the familiar standard of business apps). Fraunces and Instrument Sans were never adopted.
-2. **Navy and blue:** CLAUDE.md navy is `#0C2D5E` and the register panel is `#0D182E`. This doc follows the register page.
-3. **Tokens:** the register page hard-codes hex values. Tailwind tokens for them are proposed separately and not applied yet.
+2. **Still open:** status pill colours (Waiting / In exam / Completed / Cancelled) have no hex codes from the guide yet, and dark mode is not re-themed to the guide.
 
 ## Rules for new screens
 
-- Reuse these tokens; no new hex values in components.
+- Reuse these tokens; no new hex values in components, and no raw Tailwind palette colours (`amber-*`, `red-*`, `slate-*`). Status colours come from the status tokens above.
 - Patient screens: mobile first, test at 375px; staff screens: test at 1024px and 1440px.
 - Contrast 4.5:1 for text, 3:1 for icons and borders; keyboard reachable; touch targets 44px+ on patient side.

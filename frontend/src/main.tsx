@@ -14,17 +14,20 @@ async function enableMocking() {
   await worker.start({ onUnhandledFrame: 'bypass' });
 }
 
-enableMocking().then(() => {
-  createRoot(document.getElementById('root')!).render(
-    <StrictMode>
-      <QueryClientProvider client={queryClient}>
-        <AuthProvider>
-          {/* Outside the router on purpose: BranchProvider must not use router hooks. */}
-          <BranchProvider>
-            <RouterProvider router={router} />
-          </BranchProvider>
-        </AuthProvider>
-      </QueryClientProvider>
-    </StrictMode>,
-  );
-});
+// The app starts even if the fake server fails to load (it then talks to the real API).
+enableMocking()
+  .catch((error: unknown) => console.error('Mock server did not start:', error))
+  .then(() => {
+    createRoot(document.getElementById('root')!).render(
+      <StrictMode>
+        <QueryClientProvider client={queryClient}>
+          <AuthProvider>
+            {/* Outside the router on purpose: BranchProvider must not use router hooks. */}
+            <BranchProvider>
+              <RouterProvider router={router} />
+            </BranchProvider>
+          </AuthProvider>
+        </QueryClientProvider>
+      </StrictMode>,
+    );
+  });

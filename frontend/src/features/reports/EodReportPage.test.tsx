@@ -1,0 +1,57 @@
+import { screen, within } from '@testing-library/react';
+import { describe, expect, it, vi } from 'vitest';
+import { EodReportPage } from '@/features/reports/EodReportPage';
+import { fakeUser, renderWithProviders } from '@/test/render';
+
+// "Now" is Thursday 26 Nov 2026 in Manila.
+vi.mock('@/mocks/samples', () => {
+  const v = (id: string, patient: string, status: string, day = '2026-11-26') => ({
+    id,
+    patient,
+    branch: 'PASAY',
+    day,
+    time: '10:00 AM',
+    service: 'Eye exam',
+    doctor: null,
+    status,
+  });
+  return {
+    openSlots: [],
+    scans: [],
+    doctorSchedule: [],
+    jobOrders: [],
+    jobStages: ['Ordered', 'In lab', 'Ready', 'Picked up'],
+    stock: [],
+    agenda: [
+      v('1', 'Closed Visit', 'Completed'),
+      v('2', 'Cancelled Visit', 'Cancelled'),
+      v('3', 'Missed Visit', 'No-show'),
+      v('4', 'Booked Visit', 'Booked'),
+      v('5', 'Waiting Visit', 'Waiting'),
+      v('6', 'Exam Visit', 'In exam'),
+      v('7', 'Ready Visit', 'Exam done'),
+      v('8', 'Tomorrow Visit', 'Booked', '2026-11-27'),
+    ],
+  };
+});
+
+vi.useFakeTimers({ toFake: ['Date'] });
+vi.setSystemTime(new Date('2026-11-26T07:00:00Z'));
+
+describe('End-of-day report: needs attention', () => {
+  it('lists every visit today that is not Completed, Cancelled or No-show', () => {
+    renderWithProviders(<EodReportPage />, {
+      user: fakeUser({
+        role: 'staff',
+        branches: [{ id: 'b-pasay', code: 'PASAY', name: 'MRB Optical Clinic Pasay' }],
+      }),
+    });
+    const panel = screen.getByRole('heading', { name: /Needs attention/ }).closest('section')!;
+    for (const name of ['Booked Visit', 'Waiting Visit', 'Exam Visit', 'Ready Visit']) {
+      expect(within(panel).getByText(name)).toBeInTheDocument();
+    }
+    for (const name of ['Closed Visit', 'Cancelled Visit', 'Missed Visit', 'Tomorrow Visit']) {
+      expect(within(panel).queryByText(name)).toBeNull();
+    }
+  });
+});

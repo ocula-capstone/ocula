@@ -55,3 +55,17 @@ export function recallStatus(day: string | null, today: string): RecallStatus {
   const { y, m } = parts(day);
   return { text: `${MONTHS[m - 1]} ${y}`, tone: 'later' };
 }
+
+// A recall that is overdue or due today stands out in gold; the rest read as plain text.
+export const recallClass = (tone: RecallStatus['tone']): string =>
+  tone === 'overdue' || tone === 'today' ? 'font-semibold text-warning-ink' : '';
+
+// A balance still owed, the same in the table and on the cards.
+export const BALANCE_CLASS = 'font-semibold text-error tabular-nums';
+
+// The patients list already opens filtered by name (?q=), which is how a record is reached today.
+export const recordsLink = (patient: string): string =>
+  `/staff/patients?q=${encodeURIComponent(patient)}`;
+
+// shortcut: "Book" opens Appointments until a patient can be booked straight from the list.
+export const BOOK_PATH = '/staff/appointments';

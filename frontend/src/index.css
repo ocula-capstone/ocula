@@ -7,34 +7,54 @@
 @theme {
   --font-inter: 'Inter', system-ui, sans-serif;
 
-  /* Brand tokens: values come from the register page (see docs/design-system.md) */
-  --color-navy-900: #0d182e;
-  --color-navy-800: #111e41;
-  --color-navy-700: #14234f;
+  /* Brand tokens: the Clinical Vision colour guide (see docs/design-system.md). Navy fills the
+     actions and the sidebar, teal carries links and accents; dark mode overrides below. */
+  --color-navy-900: #102b46;
+  --color-navy-800: #17385a;
+  --color-navy-700: #1f4a6e;
   --color-navy-muted: #a5b0c9;
   --color-navy-dim: #8c99b8;
-  --color-brand: #24407e;
-  --color-brand-hover: #1b3366;
-  --color-brand-link: #24407e;
-  --color-brand-on-dark: #3f74f2;
-  --color-ink: #0f1b45;
+  --color-brand: #102b46;
+  --color-brand-hover: #1c4166;
+  --color-brand-link: #087e8b;
+  --color-brand-on-dark: #39bfc5;
+  --color-ink: #102b46;
   --color-subtle: #566073;
   --color-placeholder: #636b7a;
-  --color-line: #dce2ea;
+  --color-line: #e5edf3;
   --color-field-border: #7b8499;
   --color-icon: #7b8499;
-  --color-page: #eef1f6;
-  /* Cards, the top bar and menus. A soft off-white in light mode (pure white is hard on the eyes next
-     to the page), a deep navy in dark mode (see .dark). */
-  --color-surface: #fdfdfe;
-  /* Blue used as text; lighter in dark mode so it stays readable. */
-  --color-brand-text: #24407e;
-  --color-error: #dc2626;
-  --color-teal: #0891b2;
-  --color-gold: #b8860b;
+  --color-page: #f3f7fa;
+  /* Cards, the top bar and menus: pure white in light mode, a deep navy in dark mode (see .dark). */
+  --color-surface: #ffffff;
+  /* Teal used as text: the guide's #087E8B, a hair darker so it stays above 4.5:1 on Soft Ice;
+     lighter in dark mode so it stays readable. */
+  --color-brand-text: #077a86;
+  --color-error: #b42318;
 
-  --radius-field: 0.75rem;
-  --radius-card: 1rem;
+  /* Status colours: one soft fill, one ink for text on it, one line for its border and one solid for
+     dots and filled buttons, per meaning. Success is green, warning is the brand gold, danger is
+     red, info is a teal that sits in the brand family. Neutral is the quiet grey for anything
+     closed or inactive. Components use these, never raw Tailwind colours. */
+  --color-success: #1f7a4d;
+  --color-success-soft: #e7f4ec;
+  --color-success-ink: #145c39;
+  --color-success-line: #b9dec9;
+  --color-warning: #b8860b;
+  --color-warning-soft: #fbf3df;
+  --color-warning-ink: #6f4a00;
+  --color-warning-line: #e6cf9a;
+  --color-danger: #b42318;
+  --color-danger-hover: #912018;
+  --color-danger-soft: #fdecea;
+  --color-danger-ink: #8e1b12;
+  --color-danger-line: #f1bdb8;
+  --color-info: #087e8b;
+  --color-info-soft: #e3f3f5;
+  --color-info-ink: #0b5f6b;
+  --color-info-line: #b3dae0;
+  --color-neutral-soft: #edf2f6;
+  --color-neutral-line: #d5dfe8;
 }
 
 @theme inline {
@@ -115,28 +135,6 @@
   --sidebar-ring: oklch(0.708 0 0);
 }
 
-/* Ocula - Clinical Vision colour guide. Only the colours change, never the layout. Set on <html>
-   (index.html), so it covers every page, login and register included. Navy fills the actions and
-   the sidebar, teal carries links and accents, Soft Ice / Pure White / Cool Border are the page,
-   cards and lines. Dark mode still wins below. */
-.clinical-vision {
-  --color-navy-900: #102b46;
-  --color-navy-800: #17385a;
-  --color-navy-700: #1f4a6e;
-  --color-brand: #102b46;
-  --color-brand-hover: #1c4166;
-  --color-brand-link: #087e8b;
-  /* The guide's teal, a hair darker as text so it stays above 4.5:1 on Soft Ice. */
-  --color-brand-text: #077a86;
-  /* Accent on navy (login headline, sidebar icons): the guide's Vision Cyan. */
-  --color-brand-on-dark: #39bfc5;
-  --color-ink: #102b46;
-  --color-page: #f3f7fa;
-  --color-surface: #ffffff;
-  --color-line: #e5edf3;
-  --color-teal: #087e8b;
-}
-
 .dark {
   color-scheme: dark;
   /* Our tokens. The navy sidebar and the brand blue stay as they are. */
@@ -153,6 +151,25 @@
   --color-brand-link: #b4c3e3;
   --color-brand-text: #b4c3e3;
   --color-error: #fca5a5;
+  --color-success: #3fb67f;
+  --color-success-soft: #2a4a45;
+  --color-success-ink: #a7e3c2;
+  --color-success-line: #3f6d62;
+  --color-warning: #e0a82e;
+  --color-warning-soft: #4a4231;
+  --color-warning-ink: #f3d98b;
+  --color-warning-line: #6b5c3a;
+  --color-danger: #c4372a;
+  --color-danger-hover: #a82d21;
+  --color-danger-soft: #4f3342;
+  --color-danger-ink: #ffb4ac;
+  --color-danger-line: #7a4553;
+  --color-info: #4fc0cc;
+  --color-info-soft: #2a4c5c;
+  --color-info-ink: #9fe0ea;
+  --color-info-line: #3f6f80;
+  --color-neutral-soft: #394868;
+  --color-neutral-line: #4a5b7e;
   /* The generated components read these. */
   --background: #232f4b;
   --foreground: #e7ecf6;
@@ -213,14 +230,15 @@
   table {
     font-variant-numeric: tabular-nums;
   }
-  /* One placeholder color for every input; #767676 is the lightest grey that passes AA on white. */
+  /* One placeholder colour for every input (the placeholder token passes AA on the page and cards). */
   input::placeholder {
     color: var(--color-placeholder);
     opacity: 1;
   }
   /* Browser surfaces: theme the parts the browser would otherwise draw in its own colors. */
   ::selection {
-    background: color-mix(in oklab, var(--color-brand) 22%, white);
+    /* Mixed with the surface, not white, so selected text stays readable in dark mode too. */
+    background: color-mix(in oklab, var(--color-brand) 22%, var(--color-surface));
     color: var(--color-ink);
   }
   input,

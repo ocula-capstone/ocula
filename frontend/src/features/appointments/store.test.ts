@@ -1,10 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('@/mocks/data/samples', () => ({
+vi.mock('@/mocks/samples', () => ({
   agenda: [
     {
       id: 'a1',
       patient: 'Ana Reyes',
+      branch: 'PASAY',
       day: '2026-11-26',
       time: '6:30 PM',
       service: 'Eye exam',
@@ -14,14 +15,15 @@ vi.mock('@/mocks/data/samples', () => ({
     {
       id: 'a2',
       patient: 'Rosa Villanueva',
+      branch: 'PASAY',
       day: '2026-11-26',
       time: '8:00 AM',
       service: 'Eye exam',
       doctor: null,
-      status: 'Done',
+      status: 'Completed',
     },
   ],
-  openSlots: [{ id: 's1', day: '2026-11-26', time: '7:45 PM', minutes: 30 }],
+  openSlots: [{ id: 's1', branch: 'PASAY', day: '2026-11-26', time: '7:45 PM', minutes: 30 }],
 }));
 
 const load = async () => {
@@ -34,16 +36,61 @@ const load = async () => {
 describe('appointments store', () => {
   beforeEach(() => vi.useFakeTimers());
 
-  it('checks in, starts the wait, and Undo puts the visit back', async () => {
+  it('walks Booked, Waiting, In exam, Exam done, Completed, with no Undo offered', async () => {
     const { store, toast } = await load();
     const { renderHook, act } = await import('@testing-library/react');
     const { result } = renderHook(() => store.useAppointments());
+    const status = () => result.current.visits[0].status;
     act(() => store.checkIn('a1'));
-    expect(result.current.visits[0].status).toBe('Waiting');
-    expect(result.current.visits[0].waitingSince).toBeTruthy();
-    act(() => toast.currentToast()!.undo?.());
-    expect(result.current.visits[0].status).toBe('Booked');
-    expect(result.current.visits[0].waitingSince).toBeUndefined();
+    expect(status()).toBe('Waiting');
+    expect(toast.currentToast()!.undo).toBeUndefined();
+    act(() => store.startExam('a1'));
+    expect(status()).toBe('In exam');
+    act(() => store.finishExam('a1'));
+    expect(status()).toBe('Exam done');
+    act(() => store.completeVisit('a1'));
+    expect(status()).toBe('Completed');
+    expect(toast.currentToast()!.message).toBe("Ana Reyes's visit completed");
+  });
+
+  it('cannot cancel a visit that is further along or finished', async () => {
+    const { store } = await load();
+    const { renderHook, act } = await import('@testing-library/react');
+    const { result } = renderHook(() => store.useAppointments());
+    act(() => store.checkIn('a1'));
+    act(() => store.startExam('a1'));
+    act(() => store.cancelVisit('a1', 'clinic')); // in the exam: too late
+    expect(result.current.visits[0].status).toBe('In exam');
+    act(() => store.finishExam('a1'));
+    act(() => store.completeVisit('a1'));
+    act(() => store.cancelVisit('a1', 'clinic')); // closed: stays closed
+    expect(result.current.visits[0].status).toBe('Completed');
+    expect(result.current.slots.some((s) => s.time === '6:30 PM')).toBe(false);
+  });
+
+  it('only moves forward, and only from the expected earlier status', async () => {
+    const { store } = await load();
+    const { renderHook, act } = await import('@testing-library/react');
+    const { result } = renderHook(() => store.useAppointments());
+    const status = () => result.current.visits[0].status;
+    // Booked cannot jump ahead.
+    act(() => store.startExam('a1'));
+    act(() => store.finishExam('a1'));
+    act(() => store.completeVisit('a1'));
+    expect(status()).toBe('Booked');
+    act(() => store.checkIn('a1'));
+    act(() => store.completeVisit('a1')); // not Exam done yet
+    expect(status()).toBe('Waiting');
+    act(() => store.startExam('a1'));
+    act(() => store.startExam('a1'));
+    act(() => store.checkIn('a1')); // never back to Waiting
+    expect(status()).toBe('In exam');
+    act(() => store.finishExam('a1'));
+    act(() => store.startExam('a1')); // never back to In exam
+    expect(status()).toBe('Exam done');
+    act(() => store.completeVisit('a1'));
+    act(() => store.finishExam('a1'));
+    expect(status()).toBe('Completed');
   });
 
   it('frees the slot on cancel and refuses a double booking', async () => {
@@ -55,6 +102,7 @@ describe('appointments store', () => {
     expect(result.current.slots.some((s) => s.time === '6:30 PM')).toBe(true);
     const input = {
       patient: 'Paolo',
+      branch: 'PASAY',
       service: 'Eye exam',
       doctor: null,
       day: '2026-11-26',
@@ -65,33 +113,21 @@ describe('appointments store', () => {
     expect(store.saveBooking({ ...input, patient: 'Rosa' })).toBeNull();
   });
 
-  it('starts an exam after a check-in, and Undo goes back to Waiting', async () => {
-    const { store, toast } = await load();
-    const { renderHook, act } = await import('@testing-library/react');
-    const { result } = renderHook(() => store.useAppointments());
-    act(() => store.checkIn('a1'));
-    act(() => store.startExam('a1'));
-    expect(result.current.visits[0].status).toBe('In exam');
-    act(() => toast.currentToast()!.undo?.());
-    expect(result.current.visits[0].status).toBe('Waiting');
-  });
-
-  it('marks a no-show, and Undo brings the visit back as Booked', async () => {
-    const { store, toast } = await load();
+  it('marks a no-show', async () => {
+    const { store } = await load();
     const { renderHook, act } = await import('@testing-library/react');
     const { result } = renderHook(() => store.useAppointments());
     act(() => store.markNoShow('a1'));
     expect(result.current.visits[0].status).toBe('No-show');
-    act(() => toast.currentToast()!.undo?.());
-    expect(result.current.visits[0].status).toBe('Booked');
   });
 
-  it('moves a visit to a new time, freeing its old one, and Undo puts both back', async () => {
-    const { store, toast } = await load();
+  it('moves a visit to a new time, freeing its old one', async () => {
+    const { store } = await load();
     const { renderHook, act } = await import('@testing-library/react');
     const { result } = renderHook(() => store.useAppointments());
     const move = {
       patient: 'Ana Reyes',
+      branch: 'PASAY',
       service: 'Eye exam',
       doctor: null,
       day: '2026-11-26',
@@ -101,15 +137,13 @@ describe('appointments store', () => {
     expect(result.current.visits).toHaveLength(2);
     expect(result.current.visits[0].time).toBe('7:45 PM');
     expect(result.current.slots.map((x) => x.time)).toEqual(['6:30 PM']);
-    act(() => toast.currentToast()!.undo?.());
-    expect(result.current.visits[0].time).toBe('6:30 PM');
-    expect(result.current.slots.map((x) => x.time)).toEqual(['7:45 PM']);
   });
 
   it('does not let a new booking take a time another visit already has', async () => {
     const { store } = await load();
     const clash = {
       patient: 'Paolo',
+      branch: 'PASAY',
       service: 'Eye exam',
       doctor: null,
       day: '2026-11-26',
@@ -118,8 +152,8 @@ describe('appointments store', () => {
     expect(store.saveBooking(clash)).toBeNull();
   });
 
-  it('records who cancelled and when, and Undo clears it', async () => {
-    const { store, toast } = await load();
+  it('records who cancelled and when', async () => {
+    const { store } = await load();
     const { renderHook, act } = await import('@testing-library/react');
     vi.setSystemTime(new Date('2026-11-25T04:00:00Z'));
     const { result } = renderHook(() => store.useAppointments());
@@ -129,70 +163,6 @@ describe('appointments store', () => {
       cancelledBy: 'clinic',
       cancelledOn: '2026-11-25',
     });
-    act(() => toast.currentToast()!.undo?.());
-    expect(result.current.visits[0].status).toBe('Booked');
-    expect(result.current.visits[0].cancelledBy).toBeUndefined();
-  });
-
-  it('undoes a check-in: back to Booked, wait cleared', async () => {
-    const { store } = await load();
-    const { renderHook, act } = await import('@testing-library/react');
-    const { result } = renderHook(() => store.useAppointments());
-    act(() => store.checkIn('a1'));
-    act(() => store.undoCheckIn('a1'));
-    expect(result.current.visits[0].status).toBe('Booked');
-    expect(result.current.visits[0].waitingSince).toBeUndefined();
-  });
-
-  it('undoes starting an exam: back to Waiting', async () => {
-    const { store } = await load();
-    const { renderHook, act } = await import('@testing-library/react');
-    const { result } = renderHook(() => store.useAppointments());
-    act(() => store.checkIn('a1'));
-    act(() => store.startExam('a1'));
-    act(() => store.undoStart('a1'));
-    expect(result.current.visits[0].status).toBe('Waiting');
-  });
-
-  it('reopens a finished visit: back in the exam room, and Undo finishes it again', async () => {
-    const { store, toast } = await load();
-    const { renderHook, act } = await import('@testing-library/react');
-    const { result } = renderHook(() => store.useAppointments());
-    act(() => store.reopenVisit('a2'));
-    expect(result.current.visits.find((x) => x.id === 'a2')!.status).toBe('In exam');
-    act(() => toast.currentToast()!.undo?.());
-    expect(result.current.visits.find((x) => x.id === 'a2')!.status).toBe('Done');
-  });
-
-  it('restores a cancelled or missed visit to Booked, and takes its time back', async () => {
-    const { store } = await load();
-    const { renderHook, act } = await import('@testing-library/react');
-    const { result } = renderHook(() => store.useAppointments());
-    act(() => store.cancelVisit('a1', 'patient'));
-    expect(result.current.slots.some((x) => x.time === '6:30 PM')).toBe(true);
-    act(() => store.restoreVisit('a1'));
-    expect(result.current.visits[0].status).toBe('Booked');
-    expect(result.current.visits[0].cancelledBy).toBeUndefined();
-    expect(result.current.slots.some((x) => x.time === '6:30 PM')).toBe(false);
-  });
-
-  it('will not restore a visit whose time someone else has taken since', async () => {
-    const { store } = await load();
-    const { renderHook, act } = await import('@testing-library/react');
-    const { result } = renderHook(() => store.useAppointments());
-    act(() => store.cancelVisit('a1', 'patient'));
-    act(
-      () =>
-        void store.saveBooking({
-          patient: 'Paolo',
-          service: 'Eye exam',
-          doctor: null,
-          day: '2026-11-26',
-          time: '6:30 PM',
-        }),
-    );
-    act(() => store.restoreVisit('a1'));
-    expect(result.current.visits.find((x) => x.id === 'a1')!.status).toBe('Cancelled');
   });
 
   it('does not open a slot when a reschedule keeps the same time (only the doctor changes)', async () => {
@@ -205,6 +175,7 @@ describe('appointments store', () => {
         void store.saveBooking(
           {
             patient: 'Ana Reyes',
+            branch: 'PASAY',
             service: 'Eye exam',
             doctor: 'Dr. Jun Bueza',
             day: '2026-11-26',
@@ -226,7 +197,14 @@ describe('appointments store', () => {
       act(
         () =>
           void store.saveBooking(
-            { patient: 'Ana Reyes', service: 'Eye exam', doctor: null, day: '2026-11-26', time },
+            {
+              patient: 'Ana Reyes',
+              branch: 'PASAY',
+              service: 'Eye exam',
+              doctor: null,
+              day: '2026-11-26',
+              time,
+            },
             'a1',
           ),
       );
@@ -251,6 +229,7 @@ describe('appointments store', () => {
         void store.saveBooking(
           {
             patient: 'Ana Reyes',
+            branch: 'PASAY',
             service: 'Eye exam',
             doctor: null,
             day: '2026-11-26',

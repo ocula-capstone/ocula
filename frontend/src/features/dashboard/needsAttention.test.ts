@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { needsAttention } from '@/features/dashboard/needsAttention';
+import { needsAttention } from '@/features/dashboard/summary';
 import type { JobOrder, Receipt, StockItem } from '@/types/clinic';
 
 const job = (over: Partial<JobOrder>): JobOrder => ({

@@ -17,8 +17,7 @@ const tokens = (text: string) =>
     [...text.matchAll(/--color-([\w-]+):\s*(#[0-9a-f]{6})/gi)].map((m) => [m[1], m[2]]),
   );
 const light = tokens(block(/@theme inline|@theme/));
-const clinical = { ...light, ...tokens(block(/^\.clinical-vision \{/m)) };
-const dark = { ...clinical, ...tokens(block(/^\.dark \{/m)) };
+const dark = { ...light, ...tokens(block(/^\.dark \{/m)) };
 
 const channel = (c: number) => ((c /= 255) <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
 const luminance = (hex: string) => {
@@ -43,22 +42,28 @@ describe('text colours stay readable (4.5:1) on the backgrounds they sit on', ()
     ['brand-text', 'page', 'blue text on the page'],
     ['brand-link', 'surface', 'a link on a card'],
     ['error', 'surface', 'red text on a card'],
+    // Status colours: the ink of each meaning on its own soft fill.
+    ['success-ink', 'success-soft', 'green status text on its fill'],
+    ['warning-ink', 'warning-soft', 'gold status text on its fill'],
+    ['danger-ink', 'danger-soft', 'red status text on its fill'],
+    ['info-ink', 'info-soft', 'teal status text on its fill'],
+    ['subtle', 'neutral-soft', 'grey text on the neutral fill'],
+    ['ink', 'neutral-soft', 'dark text on the neutral fill'],
+    ['warning-ink', 'surface', 'gold status text on a card'],
+    ['success-ink', 'surface', 'green status text on a card'],
+    ['info-ink', 'surface', 'teal status text on a card'],
+    ['danger-ink', 'surface', 'red status text on a card'],
   ];
   for (const [fg, bg, where] of pairs) {
     it(`light: ${where}`, () => expect(contrast(light[fg], light[bg])).toBeGreaterThanOrEqual(4.5));
-  }
-  for (const [fg, bg, where] of pairs) {
-    it(`clinical vision: ${where}`, () =>
-      expect(contrast(clinical[fg], clinical[bg])).toBeGreaterThanOrEqual(4.5));
   }
   for (const [fg, bg, where] of pairs) {
     it(`dark: ${where}`, () => expect(contrast(dark[fg], dark[bg])).toBeGreaterThanOrEqual(4.5));
   }
 
   it('white text on the solid buttons: brand blue, its hover, and the sidebar navy', () => {
-    for (const bg of ['brand', 'brand-hover', 'navy-900', 'navy-800']) {
+    for (const bg of ['brand', 'brand-hover', 'navy-900', 'navy-800', 'danger', 'danger-hover']) {
       expect(contrast(white, light[bg]), bg).toBeGreaterThanOrEqual(4.5);
-      expect(contrast(white, clinical[bg]), `clinical ${bg}`).toBeGreaterThanOrEqual(4.5);
     }
   });
 });

@@ -4,21 +4,15 @@
 export type Branch = 'Pasay' | 'Taguig';
 
 export type VisitStatus =
-  'Booked' | 'Waiting' | 'In exam' | 'Done' | 'No-show' | 'Cancelled' | 'In progress' | 'Upcoming';
-
-export interface Visit {
-  id: string;
-  time: string;
-  patient: string;
-  service: string;
-  status: VisitStatus;
-}
+  'Booked' | 'Waiting' | 'In exam' | 'Exam done' | 'Completed' | 'No-show' | 'Cancelled';
 
 export interface Appointment {
   id: string;
   patient: string;
   // The patient record's id ("P-001284"); missing for rows made before the record is saved.
   patientId?: string;
+  // The branch the visit is at, by code ("PASAY"); a time is only taken within its own branch.
+  branch: string;
   // The Manila calendar day, "YYYY-MM-DD", and the time as the desk reads it, "5:45 PM".
   day: string;
   time: string;
@@ -28,8 +22,6 @@ export interface Appointment {
   // Anything extra the desk wants to see under the service, e.g. "JO #1038".
   note?: string;
   status: VisitStatus;
-  // When the patient was checked in (ISO); the wait time counts from here.
-  waitingSince?: string;
   // For a cancelled visit: who cancelled it, and the day it was cancelled ("YYYY-MM-DD").
   cancelledBy?: 'patient' | 'clinic' | 'other';
   cancelledOn?: string;
@@ -38,6 +30,7 @@ export interface Appointment {
 // A free bookable gap in a day's schedule.
 export interface OpenSlot {
   id: string;
+  branch: string;
   day: string;
   time: string;
   minutes: number;
@@ -102,11 +95,13 @@ export type Reading = [sphere: string, cylinder: string, axis: string];
 
 export interface Scan {
   id: string;
+  // The visit this reading belongs to, once a reading was added to one.
+  visitId?: string;
   patient: string;
   time: string;
   od: Reading;
   os: Reading;
-  status: 'Needs review' | 'Verified';
+  status: 'Needs review' | 'Exam done';
 }
 
 export interface StockItem {

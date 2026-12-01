@@ -6,3 +6,13 @@ export const formatDocNo = (prefix: 'P' | 'OR' | 'JO', n: number): string =>
 // "1 day", "3 days", "1,248 patients": the count (with thousands commas) and the singular for one, else the plural (default: add "s").
 export const plural = (n: number, one: string, many = `${one}s`): string =>
   `${n.toLocaleString('en-US')} ${n === 1 ? one : many}`;
+
+// "Dr. Olivia Optometrist" -> "OO". The title is skipped so doctors do not all read "DO".
+export const initials = (fullName: string): string =>
+  fullName
+    .replace(/^dr\.?\s+/i, '')
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((word) => word[0].toUpperCase())
+    .join('');

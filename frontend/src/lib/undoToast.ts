@@ -1,6 +1,5 @@
-// One Undo message at a time, kept for a few seconds so a wrong tap can be taken back. It lives
-// outside any page so it survives a button that also changes the page (Start exam opens the
-// patient's records).
+// One message at a time, kept for a few seconds: a plain note, or one with an Undo when something
+// can be taken back. It lives outside any page so it survives a button that also changes the page.
 export interface Toast {
   id: number;
   message: string;

@@ -1,0 +1,119 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { act, render, waitFor } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { AuthProvider } from '@/features/auth/AuthProvider';
+import { useAuth, type AuthContextValue } from '@/features/auth/auth-context';
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
+
+function mount() {
+  let auth!: AuthContextValue;
+  function Probe() {
+    auth = useAuth();
+    return null;
+  }
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <AuthProvider>
+        <Probe />
+      </AuthProvider>
+    </QueryClientProvider>,
+  );
+  return () => auth;
+}
+
+describe('AuthProvider when the server cannot be reached', () => {
+  it('keeps the saved session and says the server is unavailable, instead of signing out', async () => {
+    // fetch rejects the way it does offline.
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('Failed to fetch')));
+    localStorage.setItem('ocula.refreshToken', 'still-good');
+    const auth = mount();
+    await waitFor(() => expect(auth().isLoading).toBe(false));
+
+    expect(auth().user).toBeNull();
+    expect(auth().unavailable).toBe(true);
+    expect(localStorage.getItem('ocula.refreshToken')).toBe('still-good');
+  });
+
+  it('keeps the saved session on a server error too (not only on being offline)', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => new Response('Bad gateway', { status: 502 })),
+    );
+    localStorage.setItem('ocula.refreshToken', 'still-good');
+    const auth = mount();
+    await waitFor(() => expect(auth().isLoading).toBe(false));
+
+    expect(auth().unavailable).toBe(true);
+    expect(localStorage.getItem('ocula.refreshToken')).toBe('still-good');
+  });
+
+  it('does not hang when the browser blocks storage', async () => {
+    vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
+      throw new DOMException('blocked', 'SecurityError');
+    });
+    const auth = mount();
+    await waitFor(() => expect(auth().isLoading).toBe(false));
+
+    expect(auth().user).toBeNull();
+    expect(auth().unavailable).toBe(false);
+  });
+
+  it('keeps the session when /auth/me says 401 but the refresh hits a server error', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string) =>
+        url.endsWith('/auth/refresh')
+          ? new Response('Service unavailable', { status: 503 })
+          : new Response(JSON.stringify({ error: { code: 'unauthorized', message: 'x' } }), {
+              status: 401,
+            }),
+      ),
+    );
+    localStorage.setItem('ocula.refreshToken', 'still-good');
+    const auth = mount();
+    await waitFor(() => expect(auth().isLoading).toBe(false));
+
+    expect(auth().unavailable).toBe(true);
+    expect(localStorage.getItem('ocula.refreshToken')).toBe('still-good');
+  });
+});
+
+describe('AuthProvider when the user signs out while a refresh is on its way', () => {
+  it('does not bring the session back when the late refresh answers', async () => {
+    let answer!: (r: Response) => void;
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((url: string) => {
+        if (url.endsWith('/auth/refresh'))
+          return new Promise<Response>((resolve) => {
+            answer = resolve;
+          });
+        if (url.endsWith('/auth/logout'))
+          return Promise.resolve(new Response(null, { status: 204 }));
+        return Promise.resolve(
+          new Response(JSON.stringify({ error: { code: 'unauthorized', message: 'x' } }), {
+            status: 401,
+          }),
+        );
+      }),
+    );
+    localStorage.setItem('ocula.refreshToken', 'old');
+    const auth = mount();
+    await waitFor(() => expect(answer).toBeTypeOf('function'));
+
+    await act(() => auth().logout());
+    answer(
+      new Response(JSON.stringify({ accessToken: 'a', refreshToken: 'new', expiresIn: 900 }), {
+        status: 200,
+      }),
+    );
+    await waitFor(() => expect(auth().isLoading).toBe(false));
+
+    expect(localStorage.getItem('ocula.refreshToken')).toBeNull();
+    expect(auth().user).toBeNull();
+  });
+});
