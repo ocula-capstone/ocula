@@ -33,10 +33,7 @@ export const upcomingFor = (
   today: string,
 ): Appointment[] =>
   visits.filter(
-    (v) =>
-      v.patientId === patientId &&
-      v.day >= today &&
-      ['Booked', 'Waiting', 'In exam'].includes(v.status),
+    (v) => v.patientId === patientId && v.day >= today && ['Booked', 'Waiting'].includes(v.status),
   );
 
 const SLOT_MINUTES = 30;
@@ -84,29 +81,20 @@ const change = (id: string, patch: Partial<Appointment>) =>
   set({ ...state, visits: state.visits.map((v) => (v.id === id ? { ...v, ...patch } : v)) });
 const find = (id: string) => state.visits.find((v) => v.id === id);
 
-// Puts a visit back exactly as it was (and its open slot, if its time was freed or taken).
-function restore(before: Appointment, slots: OpenSlot[]) {
-  set({ visits: state.visits.map((v) => (v.id === before.id ? before : v)), slots });
-}
-
-// Every action below shows an Undo message.
+// Every action below shows a message and no Undo: the real API cannot move a visit backward.
 function step(id: string, patch: Partial<Appointment>, message: (v: Appointment) => string) {
   const before = find(id);
   if (!before) return;
-  const slots = state.slots;
   change(id, patch);
-  showUndo(message(before), () => restore(before, slots));
+  showUndo(message(before));
 }
 
 export const checkIn = (id: string) =>
-  step(
-    id,
-    { status: 'Waiting', waitingSince: new Date().toISOString() },
-    (v) => `${v.patient} checked in`,
-  );
+  step(id, { status: 'Waiting' }, (v) => `${v.patient} checked in`);
 
-export const startExam = (id: string) =>
-  step(id, { status: 'In exam' }, (v) => `Exam started for ${v.patient}`);
+// Closes the visit once the exam is done.
+export const completeVisit = (id: string) =>
+  step(id, { status: 'Completed' }, (v) => `${v.patient}'s visit completed`);
 
 export const markNoShow = (id: string) =>
   step(id, { status: 'No-show' }, (v) => `${v.patient} marked as no-show`);
@@ -122,39 +110,7 @@ export function cancelVisit(id: string, by: 'patient' | 'clinic' | 'other') {
     ),
     slots: [...withoutSlot(slots, before.branch, before.day, before.time), freedSlot(before)],
   });
-  showUndo(`${before.patient}'s visit cancelled`, () => restore(before, slots));
-}
-
-// Back one step: Waiting to Booked, In exam to Waiting, Done to In exam.
-export const undoCheckIn = (id: string) =>
-  step(
-    id,
-    { status: 'Booked', waitingSince: undefined },
-    (v) => `${v.patient} moved back to Booked`,
-  );
-export const undoStart = (id: string) =>
-  step(id, { status: 'Waiting' }, (v) => `${v.patient} moved back to Waiting`);
-export const reopenVisit = (id: string) =>
-  step(id, { status: 'In exam' }, (v) => `${v.patient}'s visit reopened`);
-
-// Puts a cancelled or missed visit back to Booked, taking its time back. Refused, with a message,
-// if someone else has booked that time since.
-export function restoreVisit(id: string) {
-  const before = find(id);
-  if (!before) return;
-  const others = state.visits.filter((v) => v.id !== id);
-  if (findConflict(others, before.branch, before.day, before.time, before.doctor)) {
-    showUndo(`${before.time} is taken now, so ${before.patient}'s visit can't be restored.`);
-    return;
-  }
-  const slots = state.slots;
-  set({
-    visits: state.visits.map((v) =>
-      v.id === id ? { ...v, status: 'Booked', cancelledBy: undefined, cancelledOn: undefined } : v,
-    ),
-    slots: withoutSlot(slots, before.branch, before.day, before.time),
-  });
-  showUndo(`${before.patient}'s visit restored`, () => restore(before, slots));
+  showUndo(`${before.patient}'s visit cancelled`);
 }
 
 export interface BookingInput {
@@ -191,9 +147,6 @@ export function saveBooking(input: BookingInput, reschedule?: string): Appointme
       : [...state.visits, visit],
     slots: nextSlots,
   });
-  showUndo(before ? `${visit.patient}'s visit moved` : `Visit booked for ${visit.patient}`, () => {
-    if (before) restore(before, slots);
-    else set({ visits: state.visits.filter((v) => v.id !== visit.id), slots });
-  });
+  showUndo(before ? `${visit.patient}'s visit moved` : `Visit booked for ${visit.patient}`);
   return visit;
 }

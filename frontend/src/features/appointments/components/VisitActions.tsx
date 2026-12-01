@@ -8,15 +8,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { canMarkNoShow } from '@/features/appointments/groups';
-import {
-  checkIn,
-  markNoShow,
-  reopenVisit,
-  restoreVisit,
-  startExam,
-  undoCheckIn,
-  undoStart,
-} from '@/features/appointments/store';
+import { checkIn, completeVisit } from '@/features/appointments/store';
 import { recordsLink } from '@/features/patients/links';
 import { showUndo } from '@/lib/undoToast';
 import { cn } from '@/lib/utils';
@@ -47,12 +39,11 @@ export function MainAction({
       );
     case 'Waiting':
       return (
-        <button type="button" className={solid} onClick={() => startExam(v.id)}>
-          Start exam {hidden}
+        <button type="button" className={solid} onClick={() => completeVisit(v.id)}>
+          Mark completed {hidden}
         </button>
       );
-    case 'In exam':
-    case 'Done':
+    case 'Completed':
       return (
         <Link to={recordsLink(v.patient)} className={outlineGrey}>
           Open records {hidden}
@@ -79,11 +70,13 @@ export function MoreMenu({
   now,
   onReschedule,
   onCancel,
+  onNoShow,
 }: {
   visit: Appointment;
   now: number;
   onReschedule: (v: Appointment) => void;
   onCancel: (v: Appointment) => void;
+  onNoShow: (v: Appointment) => void;
 }) {
   const record = (
     <DropdownMenuItem key="record" className={item} render={<Link to={recordsLink(v.patient)} />}>
@@ -109,34 +102,19 @@ export function MoreMenu({
         record,
       );
       if (canMarkNoShow(v, new Date(now)))
-        risky.push(choose('Mark as no-show', () => markNoShow(v.id), true));
+        risky.push(choose('Mark as no-show', () => onNoShow(v), true));
       risky.push(choose('Cancel visit', () => onCancel(v), true));
       break;
     case 'Waiting':
-      safe.push(
-        record,
-        choose('Undo check-in', () => undoCheckIn(v.id)),
-      );
+      safe.push(record);
       risky.push(choose('Cancel visit', () => onCancel(v), true));
       break;
-    case 'In exam':
-      safe.push(
-        record,
-        choose('Undo start', () => undoStart(v.id)),
-      );
-      break;
-    case 'Done':
-      safe.push(
-        record,
-        choose('Reopen visit', () => reopenVisit(v.id)),
-      );
+    case 'Completed':
+      safe.push(record);
       break;
     case 'Cancelled':
     case 'No-show':
-      safe.push(
-        record,
-        choose('Restore visit', () => restoreVisit(v.id)),
-      );
+      safe.push(record);
       if (v.status === 'No-show') {
         // shortcut: the recalls list is not saved anywhere yet, so this only says it was done.
         safe.push(choose('Add to recalls', () => showUndo(`${v.patient} added to recalls`)));

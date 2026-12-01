@@ -48,15 +48,13 @@ vi.mock('@/mocks/data/samples', () => {
       v('a6', 'Taken Patient', '4:00 PM'),
       v('a7', 'Tomorrow Patient', '11:00 AM', '2026-11-27'),
       v('a8', 'Later Patient', '11:00 AM', '2026-11-30'),
-      v('a9', 'Finished Patient', '8:00 AM', '2026-11-26', { status: 'Done' }),
+      v('a9', 'Finished Patient', '8:00 AM', '2026-11-26', { status: 'Completed' }),
       v('b1', 'Menu Booked', '1:30 PM'),
       v('b2', 'Early Patient', '3:10 PM'),
       v('b3', 'Menu Waiting', '11:30 AM', '2026-11-26', {
         status: 'Waiting',
-        waitingSince: '2026-11-26T06:43:00Z',
         note: 'JO #1038',
       }),
-      v('b4', 'Menu Exam', '10:30 AM', '2026-11-26', { status: 'In exam' }),
       v('b5', 'Menu Cancelled', '12:30 PM', '2026-11-26', {
         status: 'Cancelled',
         cancelledBy: 'patient',
@@ -65,12 +63,7 @@ vi.mock('@/mocks/data/samples', () => {
       v('b6', 'Menu Missed', '9:30 AM', '2026-11-26', { status: 'No-show', patientId: 'P-77' }),
       v('b7', 'Repeat Patient', '12:00 PM', '2026-11-26', { status: 'No-show', patientId: 'P-88' }),
       v('b8', 'Repeat Patient', '9:00 AM', '2026-11-20', { status: 'No-show', patientId: 'P-88' }),
-      v('c1', 'UndoIn Seed', '8:30 AM', '2026-11-26', {
-        status: 'Waiting',
-        waitingSince: '2026-11-26T06:50:00Z',
-      }),
-      v('c2', 'UndoStart Seed', '8:45 AM', '2026-11-26', { status: 'In exam' }),
-      v('c3', 'Reopen Seed', '7:30 AM', '2026-11-26', { status: 'Done' }),
+      v('c7', 'Keepshow Patient', '2:30 PM'),
       v('c4', 'Restore Seed', '7:00 AM', '2026-11-26', {
         status: 'Cancelled',
         cancelledBy: 'clinic',
@@ -114,31 +107,23 @@ beforeEach(() => {
 afterEach(() => vi.useRealTimers());
 
 describe('Appointments (staff)', () => {
-  it('checking in marks the visit Waiting, starts the wait and offers Start exam', async () => {
+  it('checking in marks the visit Waiting and offers Mark completed, with no Undo', async () => {
     renderPage();
     await click(/Check in/, row('Checkin Patient'));
     const r = row('Checkin Patient');
     expect(within(r).getByText('Waiting')).toBeInTheDocument();
-    expect(within(r).getByText(/Just checked in/)).toBeInTheDocument();
-    expect(within(r).getByRole('button', { name: /Start exam/ })).toBeInTheDocument();
+    expect(within(r).getByRole('button', { name: /Mark completed/ })).toBeInTheDocument();
+    expect(screen.getByRole('status')).toHaveTextContent('Checkin Patient checked in');
+    expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull();
   });
 
-  it('Undo takes a check-in back', async () => {
-    renderPage();
-    await click(/Check in/, row('Undo Patient'));
-    expect(screen.getByRole('status')).toHaveTextContent('Undo Patient checked in');
-    await click('Undo');
-    const r = row('Undo Patient');
-    expect(within(r).getByText('Booked')).toBeInTheDocument();
-    expect(within(r).getByRole('button', { name: /Check in/ })).toBeInTheDocument();
-  });
-
-  it('Start exam only changes the status: it stays on the page and offers Open records', async () => {
+  it('Mark completed closes the visit: it stays on the page and offers Open records', async () => {
     renderPage();
     await click(/Check in/, row('Exam Patient'));
-    await click(/Start exam/, row('Exam Patient'));
+    await click(/Mark completed/, row('Exam Patient'));
+    await click('Show');
     const r = row('Exam Patient');
-    expect(within(r).getByText('In exam')).toBeInTheDocument();
+    expect(within(r).getByText('Completed')).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Appointments' })).toBeInTheDocument();
     expect(screen.queryByText('Patients screen')).not.toBeInTheDocument();
     expect(within(r).getByRole('link', { name: /Open records/ })).toHaveAttribute(
@@ -175,13 +160,27 @@ describe('Appointments (staff)', () => {
     expect(within(row('Cancel Patient')).getByText('Booked')).toBeInTheDocument();
   });
 
-  it('marking a no-show is one tap, shows No-show, and can be undone', async () => {
+  it('marking a no-show asks first, then shows No-show', async () => {
     renderPage();
     await click('More actions for Noshow Patient');
     await userEvent.click(await screen.findByRole('menuitem', { name: 'Mark as no-show' }));
+    const dialog = await screen.findByRole('dialog');
+    expect(
+      within(dialog).getByText('This cannot be undone.', { exact: false }),
+    ).toBeInTheDocument();
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Mark as no-show' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
     expect(within(row('Noshow Patient')).getByText('No-show')).toBeInTheDocument();
-    await click('Undo');
-    expect(within(row('Noshow Patient')).getByText('Booked')).toBeInTheDocument();
+  });
+
+  it('backing out of the no-show question leaves the visit Booked', async () => {
+    renderPage();
+    await click('More actions for Keepshow Patient');
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Mark as no-show' }));
+    await userEvent.click(
+      within(await screen.findByRole('dialog')).getByRole('button', { name: 'Keep visit' }),
+    );
+    expect(within(row('Keepshow Patient')).getByText('Booked')).toBeInTheDocument();
   });
 });
 
@@ -203,34 +202,33 @@ describe('Appointments table', () => {
     ).toEqual(expect.arrayContaining(['Time', 'Patient', 'Doctor', 'Status']));
   });
 
-  it('groups today’s visits: needs attention now, in exam, later today, done, not attending', () => {
+  it('groups today’s visits: needs attention now, later today, completed, not attending', () => {
     renderPage();
     for (const title of [
       /^Needs attention now · \d+$/,
-      /^In exam · \d+$/,
       /^Later today · \d+$/,
-      /^Done · \d+$/,
+      /^Completed · \d+$/,
       /^Not attending · \d+$/,
     ]) {
       expect(screen.getByText(title)).toBeInTheDocument();
     }
   });
 
-  it('keeps Done folded away until Show is pressed', async () => {
+  it('keeps Completed folded away until Show is pressed', async () => {
     renderPage();
     expect(screen.queryByText('Finished Patient')).toBeNull();
     await click('Show');
     expect(screen.getByText('Finished Patient')).toBeInTheDocument();
-    expect(within(row('Finished Patient')).getByText('Done')).toBeInTheDocument();
+    expect(within(row('Finished Patient')).getByText('Completed')).toBeInTheDocument();
     await click('Hide');
     expect(screen.queryByText('Finished Patient')).toBeNull();
   });
 
-  it('writes the status as one plain word, with the wait and job order under the name', () => {
+  it('writes the status as one plain word, with the job order under the name', () => {
     renderPage();
     const r = row('Menu Waiting');
     expect(within(r).getByText('Waiting').textContent).toBe('Waiting');
-    expect(within(r).getByText(/Eye exam · JO #1038 · Waiting \d+ min/)).toBeInTheDocument();
+    expect(within(r).getByText(/^Eye exam · JO #1038$/)).toBeInTheDocument();
   });
 
   it('shows who cancelled and when, and offers Rebook for cancelled and missed visits', () => {
@@ -252,28 +250,23 @@ describe('Appointments table', () => {
     expect(within(row('Menu Missed')).queryByText(/no-shows?$/)).toBeNull();
   });
 
-  it('gives each status its own main action', () => {
+  it('gives each status its own main action', async () => {
     renderPage();
     expect(
       within(row('Menu Booked')).getByRole('button', { name: /Check in/ }),
     ).toBeInTheDocument();
     expect(
-      within(row('Menu Waiting')).getByRole('button', { name: /Start exam/ }),
+      within(row('Menu Waiting')).getByRole('button', { name: /Mark completed/ }),
     ).toBeInTheDocument();
+    await click('Show');
     expect(
-      within(row('Menu Exam')).getByRole('link', { name: /Open records/ }),
+      within(row('Finished Patient')).getByRole('link', { name: /Open records/ }),
     ).toBeInTheDocument();
   });
 
   it('every row has a "more actions" menu named for its patient', () => {
     renderPage();
-    for (const name of [
-      'Menu Booked',
-      'Menu Waiting',
-      'Menu Exam',
-      'Menu Cancelled',
-      'Menu Missed',
-    ]) {
+    for (const name of ['Menu Booked', 'Menu Waiting', 'Menu Cancelled', 'Menu Missed']) {
       expect(screen.getByRole('button', { name: `More actions for ${name}` })).toBeInTheDocument();
     }
   });
@@ -291,37 +284,11 @@ describe('Appointments table', () => {
       'Open patient record',
       'Cancel visit',
     ]);
-    expect(await menuItems('Menu Waiting')).toEqual([
-      'Open patient record',
-      'Undo check-in',
-      'Cancel visit',
-    ]);
-    expect(await menuItems('Menu Exam')).toEqual(['Open patient record', 'Undo start']);
-    expect(await menuItems('Menu Cancelled')).toEqual(['Open patient record', 'Restore visit']);
-    expect(await menuItems('Menu Missed')).toEqual([
-      'Open patient record',
-      'Restore visit',
-      'Add to recalls',
-    ]);
+    expect(await menuItems('Menu Waiting')).toEqual(['Open patient record', 'Cancel visit']);
+    expect(await menuItems('Menu Cancelled')).toEqual(['Open patient record']);
+    expect(await menuItems('Menu Missed')).toEqual(['Open patient record', 'Add to recalls']);
     await click('Show');
-    expect(await menuItems('Finished Patient')).toEqual(['Open patient record', 'Reopen visit']);
-  });
-
-  it('Undo check-in, Undo start, Reopen and Restore each move the visit one step back', async () => {
-    renderPage();
-    const pick = async (patient: string, item: string) => {
-      await click(`More actions for ${patient}`);
-      await userEvent.click(await screen.findByRole('menuitem', { name: item }));
-    };
-    await pick('UndoIn Seed', 'Undo check-in');
-    expect(within(row('UndoIn Seed')).getByText('Booked')).toBeInTheDocument();
-    await pick('UndoStart Seed', 'Undo start');
-    expect(within(row('UndoStart Seed')).getByText('Waiting')).toBeInTheDocument();
-    await pick('Restore Seed', 'Restore visit');
-    expect(within(row('Restore Seed')).getByText('Booked')).toBeInTheDocument();
-    await click('Show');
-    await pick('Reopen Seed', 'Reopen visit');
-    expect(within(row('Reopen Seed')).getByText('In exam')).toBeInTheDocument();
+    expect(await menuItems('Finished Patient')).toEqual(['Open patient record']);
   });
 
   it('Add to recalls says so', async () => {

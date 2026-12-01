@@ -4,7 +4,7 @@
 export type Branch = 'Pasay' | 'Taguig';
 
 export type VisitStatus =
-  'Booked' | 'Waiting' | 'In exam' | 'Done' | 'No-show' | 'Cancelled' | 'In progress' | 'Upcoming';
+  'Booked' | 'Waiting' | 'Completed' | 'No-show' | 'Cancelled' | 'In progress' | 'Upcoming';
 
 export interface Visit {
   id: string;
@@ -30,8 +30,6 @@ export interface Appointment {
   // Anything extra the desk wants to see under the service, e.g. "JO #1038".
   note?: string;
   status: VisitStatus;
-  // When the patient was checked in (ISO); the wait time counts from here.
-  waitingSince?: string;
   // For a cancelled visit: who cancelled it, and the day it was cancelled ("YYYY-MM-DD").
   cancelledBy?: 'patient' | 'clinic' | 'other';
   cancelledOn?: string;
@@ -109,7 +107,7 @@ export interface Scan {
   time: string;
   od: Reading;
   os: Reading;
-  status: 'Needs review' | 'Verified';
+  status: 'Needs review' | 'Exam done';
 }
 
 export interface StockItem {

@@ -27,7 +27,7 @@ import {
 export function StaffDashboard() {
   const { user } = useAuth();
 
-  const done = todayQueue.filter((v) => v.status === 'Done').length;
+  const done = todayQueue.filter((v) => v.status === 'Completed').length;
   const next = todayQueue.find((v) => v.status === 'Booked');
   const recallCount = (status: string) => recalls.filter((r) => r.status === status).length;
   const overdue = recallCount('Overdue');

@@ -23,7 +23,7 @@ describe('upcomingFor', () => {
       visit({ id: '3', day: '2026-11-25' }), // yesterday
       visit({ id: '4', status: 'Cancelled' }),
       visit({ id: '5', status: 'No-show' }),
-      visit({ id: '6', status: 'Done' }),
+      visit({ id: '6', status: 'Completed' }),
       visit({ id: '7', patientId: 'P-2' }), // same name, different record
     ];
     expect(upcomingFor(visits, 'P-1', '2026-11-26').map((v) => v.id)).toEqual(['1', '2']);

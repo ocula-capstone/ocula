@@ -5,20 +5,18 @@ import { rowAction, rowActionSolid, textLink } from '@/components/common/buttons
 import { FilterTabs } from '@/components/common/FilterTabs';
 import { ListRow } from '@/components/common/ListRow';
 import { Panel, PanelEmpty } from '@/components/common/Panel';
-import { recordsLink } from '@/features/patients/links';
 import { cn } from '@/lib/utils';
 import type { Visit, VisitStatus } from '@/types/clinic';
 
-// What the desk does next for each person: finish what was started, start who is here, or
-// check in who is booked. Finished visits have nothing left to do.
+// What the desk does next for each person: complete who is checked in, or check in who is booked.
+// Completed visits have nothing left to do.
 const NEXT_STEP: Partial<Record<VisitStatus, { label: string; primary?: boolean }>> = {
-  'In exam': { label: 'Open records' },
-  Waiting: { label: 'Start exam', primary: true },
+  Waiting: { label: 'Mark completed', primary: true },
   Booked: { label: 'Check in' },
 };
 
-// The button for a visit's next step, always in the same place and the same size. "Open records"
-// is a link to the patient's record; the others take `onClick` (the dashboard passes none yet).
+// The button for a visit's next step, always in the same place and the same size. It takes
+// `onClick` (the dashboard passes none yet).
 // A visit with nothing left to do leaves an empty place, so the rows above and below keep their
 // columns.
 export function NextStepButton({
@@ -38,11 +36,7 @@ export function NextStepButton({
       {next.label} <span className="sr-only">for {patient}</span>
     </>
   );
-  return status === 'In exam' ? (
-    <Link to={recordsLink(patient)} className={className}>
-      {label}
-    </Link>
-  ) : (
+  return (
     <button type="button" onClick={onClick} className={className}>
       {label}
     </button>
@@ -53,7 +47,7 @@ export function NextStepButton({
 export function TodayQueue({ visits, className }: { visits: Visit[]; className?: string }) {
   const [tab, setTab] = useState('Upcoming');
   const waiting = visits.filter((v) => v.status === 'Waiting').length;
-  const shown = visits.filter((v) => tab === 'All' || v.status !== 'Done');
+  const shown = visits.filter((v) => tab === 'All' || v.status !== 'Completed');
 
   return (
     <Panel

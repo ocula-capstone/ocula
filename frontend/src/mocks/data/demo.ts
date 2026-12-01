@@ -56,7 +56,6 @@ export function buildDemo(now: Date = new Date()) {
     return dateToDay(d);
   };
   const fromToday = (n: number) => shift(today, n);
-  const minutesAgo = (n: number) => new Date(now.getTime() - n * 60_000).toISOString();
 
   const patients: PatientSummary[] = PEOPLE.map(
     ([name, branch, ago, recall, balance, visits], i) => ({
@@ -75,19 +74,12 @@ export function buildDemo(now: Date = new Date()) {
   // [patient index, time, service, doctor, status, extra] for today, then the days after.
   type Row = [number, string, string, string | null, VisitStatus, Partial<Appointment>?];
   const todayRows: Row[] = [
-    [0, '9:00 AM', 'Annual eye exam', JUN, 'Done'],
-    [1, '9:30 AM', 'Contact lens follow-up', DAISIE, 'Done'],
-    [2, '10:00 AM', 'Eye exam', JUN, 'Done'],
-    [3, '10:30 AM', 'Eye exam', DAISIE, 'In exam'],
-    [4, '11:00 AM', 'Frame fitting', null, 'Waiting', { waitingSince: minutesAgo(18) }],
-    [
-      5,
-      '11:30 AM',
-      'Glasses pickup',
-      null,
-      'Waiting',
-      { waitingSince: minutesAgo(6), note: 'JO #1038' },
-    ],
+    [0, '9:00 AM', 'Annual eye exam', JUN, 'Completed'],
+    [1, '9:30 AM', 'Contact lens follow-up', DAISIE, 'Completed'],
+    [2, '10:00 AM', 'Eye exam', JUN, 'Completed'],
+    [3, '10:30 AM', 'Eye exam', DAISIE, 'Waiting'],
+    [4, '11:00 AM', 'Frame fitting', null, 'Waiting'],
+    [5, '11:30 AM', 'Glasses pickup', null, 'Waiting', { note: 'JO #1038' }],
     [6, '1:00 PM', 'Annual eye exam', JUN, 'Booked'],
     [7, '1:30 PM', 'Contact lens fitting', DAISIE, 'Booked'],
     [8, '2:00 PM', 'Eye exam', JUN, 'Booked'],
@@ -291,7 +283,7 @@ export function buildDemo(now: Date = new Date()) {
     time,
     od: READINGS[i % READINGS.length][0],
     os: READINGS[i % READINGS.length][1],
-    status: i >= 6 ? 'Needs review' : 'Verified',
+    status: i >= 6 ? 'Needs review' : 'Exam done',
   }));
 
   // The test patient's own records: an exam every six months for five years.

@@ -81,13 +81,12 @@ describe('demo data: every filter has something to find', () => {
     expect(new Set(a.map((x) => x.doctor))).toEqual(
       new Set(['Dr. Jun Bueza', 'Dr. Daisie Bueza', null]),
     );
-    for (const status of ['Booked', 'Waiting', 'In exam', 'Done', 'No-show', 'Cancelled']) {
+    for (const status of ['Booked', 'Waiting', 'Completed', 'No-show', 'Cancelled']) {
       expect(
         a.some((x) => x.status === status),
         status,
       ).toBe(true);
     }
-    expect(a.filter((x) => x.status === 'Waiting').every((x) => x.waitingSince)).toBe(true);
     expect(distinct(a, (x) => x.service)).toBeGreaterThanOrEqual(4);
   });
 
@@ -155,7 +154,9 @@ describe('demo data: every filter has something to find', () => {
     expect(demo.stock.some((s) => s.qty > s.min)).toBe(true);
   });
 
-  it('auto-refractor: scans that need review and scans that are verified', () => {
-    expect(new Set(demo.scans.map((s) => s.status))).toEqual(new Set(['Needs review', 'Verified']));
+  it('auto-refractor: scans that need review and scans that are done', () => {
+    expect(new Set(demo.scans.map((s) => s.status))).toEqual(
+      new Set(['Needs review', 'Exam done']),
+    );
   });
 });

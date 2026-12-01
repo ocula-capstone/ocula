@@ -4,7 +4,7 @@ import { plural } from '@/lib/format';
 import type { Appointment } from '@/types/clinic';
 
 export interface VisitGroup {
-  key: 'attention' | 'exam' | 'later' | 'done' | 'away';
+  key: 'attention' | 'later' | 'done' | 'away';
   title: string;
   visits: Appointment[];
 }
@@ -12,8 +12,8 @@ export interface VisitGroup {
 const byTime = (a: Appointment, b: Appointment) => minutesOf(a.time) - minutesOf(b.time);
 const didNotHappen = (v: Appointment) => v.status === 'Cancelled' || v.status === 'No-show';
 
-// One day's visits in five groups, each in its own order: who needs attention now (patients who
-// are waiting, longest first), who is in the exam room, who is still to come, who is done, and who
+// One day's visits in four groups, each in its own order: who needs attention now (patients who
+// are checked in and waiting, by appointment time), who is still to come, who is completed, and who
 // is not attending (cancelled and missed). Each group holds one kind of visit, and a group with
 // nothing in it is left out.
 // `keepLater` keeps the "later" group even when empty, so open slots (shown inside it) still have a place.
@@ -23,22 +23,19 @@ export function groupVisits(
   today: string,
   keepLater = false,
 ): VisitGroup[] {
-  const waiting = visits
-    .filter((v) => v.status === 'Waiting')
-    .sort((a, b) => (a.waitingSince ?? '').localeCompare(b.waitingSince ?? '') || byTime(a, b));
+  const waiting = visits.filter((v) => v.status === 'Waiting').sort(byTime);
   const groups: VisitGroup[] = [
     { key: 'attention', title: 'Needs attention now', visits: waiting },
-    {
-      key: 'exam',
-      title: 'In exam',
-      visits: visits.filter((v) => v.status === 'In exam').sort(byTime),
-    },
     {
       key: 'later',
       title: day === today ? 'Later today' : 'Scheduled',
       visits: visits.filter((v) => v.status === 'Booked').sort(byTime),
     },
-    { key: 'done', title: 'Done', visits: visits.filter((v) => v.status === 'Done').sort(byTime) },
+    {
+      key: 'done',
+      title: 'Completed',
+      visits: visits.filter((v) => v.status === 'Completed').sort(byTime),
+    },
     { key: 'away', title: 'Not attending', visits: visits.filter(didNotHappen).sort(byTime) },
   ];
   return groups.filter((g) => g.visits.length > 0 || (keepLater && g.key === 'later'));

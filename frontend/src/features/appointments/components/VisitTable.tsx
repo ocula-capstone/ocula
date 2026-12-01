@@ -2,9 +2,10 @@ import { useState } from 'react';
 import { Avatar } from '@/components/common/Avatar';
 import { actionButton } from '@/components/common/buttons';
 import { CancelVisitDialog } from '@/features/appointments/components/CancelVisitDialog';
+import { NoShowDialog } from '@/features/appointments/components/NoShowDialog';
 import { MainAction, MoreMenu } from '@/features/appointments/components/VisitActions';
 import { VisitStatusPill } from '@/features/appointments/components/VisitStatusPill';
-import { minutesOf, waitText } from '@/features/appointments/days';
+import { minutesOf } from '@/features/appointments/days';
 import {
   cancelNote,
   countNoShows,
@@ -60,6 +61,7 @@ export function VisitTable({
   const now = useNow();
   const [showDone, setShowDone] = useState(false);
   const [cancelling, setCancelling] = useState<Appointment | null>(null);
+  const [noShowing, setNoShowing] = useState<Appointment | null>(null);
   const groups = groupVisits(visits, day, today, slots.length > 0);
   const empty = visits.length === 0 && slots.length === 0;
   const when = dayWords(day, today);
@@ -165,6 +167,7 @@ export function VisitTable({
                           onReschedule={onReschedule}
                           onRebook={onRebook}
                           onCancel={setCancelling}
+                          onNoShow={setNoShowing}
                         />
                       ),
                     )}
@@ -180,6 +183,7 @@ export function VisitTable({
         </p>
       )}
       {cancelling && <CancelVisitDialog visit={cancelling} onClose={() => setCancelling(null)} />}
+      {noShowing && <NoShowDialog visit={noShowing} onClose={() => setNoShowing(null)} />}
     </section>
   );
 }
@@ -191,6 +195,7 @@ function Row({
   onReschedule,
   onRebook,
   onCancel,
+  onNoShow,
 }: {
   v: Appointment;
   now: number;
@@ -198,15 +203,11 @@ function Row({
   onReschedule: (v: Appointment) => void;
   onRebook: (v: Appointment) => void;
   onCancel: (v: Appointment) => void;
+  onNoShow: (v: Appointment) => void;
 }) {
   const away = v.status === 'Cancelled' || v.status === 'No-show';
-  // Under the name: the service, the job order for a pickup, who cancelled, how long they have waited.
-  const detail = [
-    v.service,
-    v.note,
-    v.status === 'Cancelled' && cancelNote(v),
-    v.status === 'Waiting' && v.waitingSince && waitText(v.waitingSince, now),
-  ]
+  // Under the name: the service, the job order for a pickup, who cancelled.
+  const detail = [v.service, v.note, v.status === 'Cancelled' && cancelNote(v)]
     .filter(Boolean)
     .join(' · ');
   return (
@@ -253,7 +254,13 @@ function Row({
         <MainAction visit={v} onRebook={onRebook} />
       </div>
       <div role="cell" className="order-6 md:order-none">
-        <MoreMenu visit={v} now={now} onReschedule={onReschedule} onCancel={onCancel} />
+        <MoreMenu
+          visit={v}
+          now={now}
+          onReschedule={onReschedule}
+          onCancel={onCancel}
+          onNoShow={onNoShow}
+        />
       </div>
     </div>
   );

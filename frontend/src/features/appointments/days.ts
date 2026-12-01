@@ -94,10 +94,3 @@ export const minutesOf = (time: string): number => {
   const [h, m] = to24(time).split(':').map(Number);
   return h * 60 + m;
 };
-
-// "Waiting 12 min" text for a visit checked in at `since` (ISO).
-export function waitText(since: string, now: number): string {
-  const mins = Math.max(0, Math.floor((now - new Date(since).getTime()) / 60000));
-  if (mins < 1) return 'Just checked in';
-  return mins < 60 ? `Waiting ${mins} min` : `Waiting ${Math.floor(mins / 60)} h ${mins % 60} min`;
-}

@@ -13,7 +13,7 @@ import { doctorSchedule, jobOrders, jobStages, stock } from '@/mocks/data/sample
 // The day in one page, to read or print. No money totals by decision.
 export function EodReportPage() {
   const todayLine = useTodayLine();
-  const seen = doctorSchedule.filter((v) => v.status === 'Done').length;
+  const seen = doctorSchedule.filter((v) => v.status === 'Completed').length;
   const open = jobOrders.filter((j) => j.stage !== 'Picked up');
   const ready = open.filter((j) => j.stage === 'Ready').length;
   const restock = needsRestock(stock);

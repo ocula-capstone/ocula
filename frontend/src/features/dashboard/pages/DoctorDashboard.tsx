@@ -22,7 +22,7 @@ export function DoctorDashboard() {
   const { user } = useAuth();
   const todayLine = useTodayLine();
   const today = manilaToday();
-  const done = doctorSchedule.filter((v) => v.status === 'Done').length;
+  const done = doctorSchedule.filter((v) => v.status === 'Completed').length;
 
   return (
     <>

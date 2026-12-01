@@ -32,7 +32,7 @@ import type { VisitStatus } from '@/types/clinic';
 const TABS: Tab[] = ['Day', 'Week', 'Month'];
 // Nothing picked in the Date filter: its button says "Select", and the list shows the next 7 days.
 const NO_DATE: DateChoice = { picks: [], custom: null, tab: null };
-const STATUSES: VisitStatus[] = ['Booked', 'Waiting', 'In exam', 'Done', 'No-show', 'Cancelled'];
+const STATUSES: VisitStatus[] = ['Booked', 'Waiting', 'Completed', 'No-show', 'Cancelled'];
 // "Dr. Ana" or "2 doctors" for a button that shows several picks; null while nothing is picked.
 const summaryOf = (picked: string[], noun: string) =>
   picked.length === 0 ? null : picked.length <= 2 ? picked.join(', ') : `${picked.length} ${noun}`;

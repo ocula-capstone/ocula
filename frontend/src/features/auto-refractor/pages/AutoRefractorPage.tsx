@@ -11,7 +11,7 @@ import { useBranch } from '@/features/branches/branch-context';
 import { cn } from '@/lib/utils';
 import { scans } from '@/mocks/data/samples';
 
-const TABS = ['All', 'Needs review', 'Verified'];
+const TABS = ['All', 'Needs review', 'Exam done'];
 
 // One card per scan. A scan must be checked before it is saved to the patient's record.
 export function AutoRefractorPage() {
