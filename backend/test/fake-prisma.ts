@@ -470,8 +470,10 @@ export function createFakePrisma() {
         patientNo: p.patientNo,
         fullName: p.fullName,
         phone: p.phone ?? null,
-        email: p.email ?? null,
         userId: p.userId ?? null,
+        user: p.userId
+          ? { email: users.find((u) => u.id === p.userId)?.email ?? null }
+          : null,
       },
       branch: r.branchId ? branchRef(r.branchId) : null,
     };

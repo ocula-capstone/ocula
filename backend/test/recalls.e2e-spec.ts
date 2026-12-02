@@ -258,6 +258,13 @@ describe('Recalls and reminders (e2e)', () => {
     // Taguig staff only see Taguig's recall (the registered patient, notified by run).
     expect(await names('', taguigStaff)).toEqual(['Pat Santos']);
     expect(await names('?status=notified', admin)).toEqual(['Pat Santos']);
+    const pat = (
+      await http().get('/api/recalls?status=notified').set(admin).expect(200)
+    ).body.items[0];
+    expect(pat.patient).toMatchObject({
+      email: 'pat@example.com',
+      hasAccount: true,
+    });
     await http().get('/api/recalls').set(patient).expect(403);
     await http().get('/api/recalls?due=soon').set(staff).expect(422);
   });
