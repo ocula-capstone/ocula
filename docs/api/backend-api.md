@@ -1,7 +1,7 @@
 # OCULA backend API — summary for the frontend
 
 Staging: `https://ocula-mu.vercel.app/api` · Full, always-current reference with request/response shapes: **`/api/docs`** (Swagger).
-This page is the overview: who can call what, the status flows and the error codes. Last updated Dec 1, 2026.
+This page is the overview: who can call what, the status flows and the error codes. Last updated Dec 2, 2026.
 
 ## Basics
 
@@ -50,7 +50,7 @@ This page is the overview: who can call what, the status flows and the error cod
 
 | Method | Path | Who | Notes |
 |---|---|---|---|
-| GET | `/patients` | admin, staff, optometrist | Search name/phone/email/code; `homeBranchId`, `hasAccount`, `companyName`. Each item has **`lastVisit`, `visitCount`, `balance`, `nextRecall`** (null until recalls). Filters `lastVisit=today\|7d\|30d`, `status=has_balance`. Sort `sort=name\|recent\|balance`. |
+| GET | `/patients` | admin, staff, optometrist | Search name/phone/email/code; `homeBranchId`, `hasAccount`, `companyName`. Each item has **`lastVisit`, `visitCount`, `balance`, `nextRecall`** (Manila day of the next open recall, or null). Filters `lastVisit=today\|7d\|30d`, `status=has_balance\|overdue_recall\|due_today`. Sort `sort=name\|recent\|balance\|next_recall`. |
 | POST | `/patients` | admin, staff, optometrist | A file **without** a login (walk-in). |
 | GET/PATCH | `/patients/:id` | admin, staff, optometrist | `""` clears a field. |
 | POST | `/patients/:id/portal-access` | admin, staff | Gives the file a login → one-time `temporaryPassword`. 409 `already_has_account`, `phone_taken`, `email_taken`. |
@@ -62,7 +62,7 @@ This page is the overview: who can call what, the status flows and the error cod
 **Appointment statuses:** `pending → confirmed → checked_in → in_exam → exam_done → completed`, plus `cancelled` and `no_show`.
 - Online bookings start **pending** (staff press Confirm); staff bookings start **confirmed**; walk-ins can start **now**.
 - **in_exam** and **exam_done** are automatic (see Exams). **Complete only from exam_done.**
-- A nightly job (9 PM) marks pending/confirmed visits as **no_show** after each branch's `closingTime`.
+- A nightly job (9 PM) marks pending/confirmed visits as **no_show** after each branch's `closingTime`, updates recalls and sends reminders for **tomorrow's** appointments.
 - Wrong step → **409 `invalid_status`**.
 
 | Method | Path | Who | Notes |
@@ -134,19 +134,32 @@ This page is the overview: who can call what, the status flows and the error cod
 | POST | `/job-orders/:id/release` | admin, staff | 409 `balance_due`. |
 | GET | `/me/orders` | patient | Own non-draft orders, payments, balance, job order stage. |
 
-## Notifications
+## Recalls (CRM)
 
-Created when staff **confirm, cancel or reschedule** an appointment, and when **glasses are ready** (email too if the patient has one). The app polls.
+A patient is due for a checkup **`recallIntervalMonths` (default 12) after their last final exam**. One open recall per patient; a newer exam replaces it. Statuses: `pending → notified → booked | dismissed`.
+- **notified**: the patient got the "Time for your eye checkup" notification (patients with a login, once, when due within `recallWindowDays`), or staff marked that they called.
+- **booked**: set automatically when the patient has an upcoming pending/confirmed appointment, or by staff.
+- The nightly job keeps recalls up to date; the admin can run it now.
 
 | Method | Path | Who | Notes |
 |---|---|---|---|
-| GET | `/me/notifications` | logged in | `?unread=true`, paginated. Item: `{ id, type, title, body, data, readAt, createdAt }`. Types: `appointment_confirmed`, `appointment_cancelled`, `appointment_rescheduled`, `job_order_ready`. `data` has `appointmentId` / `orderId` / `jobOrderId`. |
+| GET | `/recalls` | admin, staff, optometrist | The call list. Default: open (`pending,notified`) and overdue or due within the window. `due=overdue\|today\|upcoming\|all`, `status=pending,notified,…`, `branchId`, `search` (name or phone). Item: `{ id, patient { id, code, fullName, phone, email, hasAccount }, branch, dueDate, daysOverdue, reason, status, lastContactedAt }`. |
+| POST | `/recalls/:id/contacted` · `/booked` · `/dismiss` | admin, staff | Dismiss takes `{ reason? }`. Closed recalls → 409 `invalid_status`. |
+| POST | `/recalls/run` | admin | Update recalls and notify due patients now. |
+
+## Notifications
+
+Created when staff **confirm, cancel or reschedule** an appointment, the day **before an appointment** (reminder), when a **checkup is due**, and when **glasses are ready** (email too if the patient has one). The app polls.
+
+| Method | Path | Who | Notes |
+|---|---|---|---|
+| GET | `/me/notifications` | logged in | `?unread=true`, paginated. Item: `{ id, type, title, body, data, readAt, createdAt }`. Types: `appointment_confirmed`, `appointment_cancelled`, `appointment_rescheduled`, `appointment_reminder`, `recall_due`, `job_order_ready`. `data` has `appointmentId` / `recallId` / `orderId` / `jobOrderId`. |
 | GET | `/me/notifications/unread-count` | logged in | `{ count }` for the bell. |
 | POST | `/me/notifications/:id/read` · `/read-all` | logged in | |
 
 ## Coming next
 
-Additional features: **CRM** (recalls + reminders, patient history view; fills `nextRecall` and adds `status=overdue_recall|due_today`, `sort=next_recall`), **OCR** (reads the exam photo into draft readings), **frame recommendation**, **EOD report**.
+Additional features: **CRM part 2** (patient history view), **OCR** (reads the exam photo into draft readings), **frame recommendation**, **EOD report**.
 
 ## Test accounts (staging)
 

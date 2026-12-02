@@ -449,6 +449,34 @@ export function createFakePrisma() {
     createdAt: Date;
   })[] = [];
 
+  const recalls: (Row & {
+    patientId: string;
+    branchId: string | null;
+    dueDate: Date;
+    status: string;
+  })[] = [];
+  const recallMatches = makeMatcher({
+    patient: (row, cond) => {
+      const p = patients.find((x) => x.id === row.patientId);
+      return Boolean(p && makeMatcher()(p, cond));
+    },
+  });
+  const withRecallRelations = (r: (typeof recalls)[number]) => {
+    const p = patients.find((x) => x.id === r.patientId)!;
+    return {
+      ...r,
+      patient: {
+        id: p.id,
+        patientNo: p.patientNo,
+        fullName: p.fullName,
+        phone: p.phone ?? null,
+        email: p.email ?? null,
+        userId: p.userId ?? null,
+      },
+      branch: r.branchId ? branchRef(r.branchId) : null,
+    };
+  };
+
   type NestedBranches = {
     deleteMany?: object;
     create?: { branchId: string }[];
@@ -1350,6 +1378,56 @@ export function createFakePrisma() {
       }) => {
         const rows = notifications.filter((n) => plain(n, where));
         for (const n of rows) Object.assign(n, data);
+        return { count: rows.length };
+      },
+    },
+
+    recalls,
+    recall: {
+      create: async ({ data }: { data: Record<string, unknown> }) => {
+        const now = new Date();
+        const row = {
+          id: randomUUID(),
+          branchId: null,
+          status: 'pending',
+          riskScore: null,
+          lastContactedAt: null,
+          createdAt: now,
+          updatedAt: now,
+          ...data,
+        } as unknown as (typeof recalls)[number];
+        recalls.push(row);
+        return { ...row };
+      },
+      findMany: async ({
+        where,
+        skip = 0,
+        take,
+      }: {
+        where?: Where;
+        skip?: number;
+        take?: number;
+      } = {}) =>
+        recalls
+          .filter((r) => recallMatches(r, where))
+          .sort((a, b) => a.dueDate.getTime() - b.dueDate.getTime())
+          .slice(skip, take === undefined ? undefined : skip + take)
+          .map(withRecallRelations),
+      count: async ({ where }: { where?: Where } = {}) =>
+        recalls.filter((r) => recallMatches(r, where)).length,
+      findUnique: async ({ where }: { where: Where }) => {
+        const r = recalls.find((x) => plain(x, where));
+        return r ? withRecallRelations(r) : null;
+      },
+      updateMany: async ({
+        where,
+        data,
+      }: {
+        where: Where;
+        data: Record<string, unknown>;
+      }) => {
+        const rows = recalls.filter((r) => recallMatches(r, where));
+        for (const r of rows) Object.assign(r, data, { updatedAt: new Date() });
         return { count: rows.length };
       },
     },

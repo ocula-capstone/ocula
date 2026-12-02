@@ -73,3 +73,25 @@ export function clinicDayRange(date: string): { start: Date; end: Date } {
 
 export const overlaps = (aStart: Date, aEnd: Date, bStart: Date, bEnd: Date) =>
   aStart < bEnd && bStart < aEnd;
+
+/** A Manila day "YYYY-MM-DD" ↔ a Postgres DATE column (stored as UTC midnight). */
+export const toDateColumn = (date: string) => new Date(`${date}T00:00:00.000Z`);
+export const fromDateColumn = (d: Date) => d.toISOString().slice(0, 10);
+
+/** "2026-01-31" + 1 month → "2026-02-28" (the day is kept when it exists, else the month's last day). */
+export function addMonths(date: string, months: number): string {
+  const [y, m, d] = date.split('-').map(Number);
+  const first = new Date(Date.UTC(y, m - 1 + months, 1));
+  const lastDay = new Date(
+    Date.UTC(first.getUTCFullYear(), first.getUTCMonth() + 1, 0),
+  ).getUTCDate();
+  first.setUTCDate(Math.min(d, lastDay));
+  return first.toISOString().slice(0, 10);
+}
+
+/** "2026-12-02" + 3 days → "2026-12-05". */
+export function addDays(date: string, days: number): string {
+  const t = new Date(`${date}T00:00:00.000Z`);
+  t.setUTCDate(t.getUTCDate() + days);
+  return t.toISOString().slice(0, 10);
+}

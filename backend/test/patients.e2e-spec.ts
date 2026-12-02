@@ -159,7 +159,7 @@ describe('Patients (e2e)', () => {
     expect(paged.body.total).toBe(3);
 
     const bad = await http()
-      .get('/api/patients?sort=age&status=overdue_recall&lastVisit=1y')
+      .get('/api/patients?sort=age&status=lost&lastVisit=1y')
       .set(staff)
       .expect(422);
     expect(Object.keys(bad.body.error.fields).sort()).toEqual([

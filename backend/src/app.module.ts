@@ -11,7 +11,9 @@ import { validateEnv } from './config/env.validation.js';
 import { BranchesModule } from './branches/branches.module.js';
 import { ExamsModule } from './exams/exams.module.js';
 import { InventoryModule } from './inventory/inventory.module.js';
+import { CronModule } from './cron/cron.module.js';
 import { NotificationsModule } from './notifications/notifications.module.js';
+import { RecallsModule } from './recalls/recalls.module.js';
 import { OrdersModule } from './orders/orders.module.js';
 import { PrescriptionsModule } from './prescriptions/prescriptions.module.js';
 import { HealthController } from './health/health.controller.js';
@@ -46,6 +48,8 @@ import { UsersModule } from './users/users.module.js';
     InventoryModule,
     OrdersModule,
     NotificationsModule,
+    RecallsModule,
+    CronModule,
   ],
   controllers: [HealthController],
   providers: [{ provide: APP_FILTER, useClass: HttpExceptionFilter }],
