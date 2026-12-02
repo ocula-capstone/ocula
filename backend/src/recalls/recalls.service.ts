@@ -44,8 +44,9 @@ const recallSelect = {
       patientNo: true,
       fullName: true,
       phone: true,
-      email: true,
       userId: true,
+      // Patient files have no email column; a patient's email is on their login.
+      user: { select: { email: true } },
     },
   },
   branch: { select: { id: true, code: true, name: true } },
@@ -65,8 +66,8 @@ interface RecallRow {
     patientNo: number;
     fullName: string;
     phone: string | null;
-    email: string | null;
     userId: string | null;
+    user: { email: string | null } | null;
   };
   branch: { id: string; code: string; name: string } | null;
 }
@@ -107,7 +108,7 @@ const toView = (r: RecallRow, today: string): RecallView => {
       code: patientCode(r.patient.patientNo),
       fullName: r.patient.fullName,
       phone: r.patient.phone,
-      email: r.patient.email,
+      email: r.patient.user?.email ?? null,
       hasAccount: Boolean(r.patient.userId),
     },
     branch: r.branch,
