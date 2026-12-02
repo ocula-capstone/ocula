@@ -12,6 +12,7 @@ import {
   clinicDateOf,
   clinicDayRange,
   clinicInstant,
+  addDays,
   clinicMinutesOf,
   clockToMinutes,
   dayOfWeek,
@@ -736,6 +737,34 @@ export class AppointmentsService {
       marked: result.reduce((n, b) => n + b.marked, 0),
       branches: result,
     };
+  }
+
+  /** Reminds patients (with a login) of tomorrow's pending or confirmed appointments. */
+  async sendReminders(now = new Date()): Promise<{ reminded: number }> {
+    const tomorrow = clinicDayRange(addDays(clinicDateOf(now), 1));
+    const rows = (await this.prisma.appointment.findMany({
+      where: {
+        status: { in: ['pending', 'confirmed'] },
+        startsAt: { gte: tomorrow.start, lt: tomorrow.end },
+      },
+      select: appointmentSelect,
+    })) as AppointmentRow[];
+    let reminded = 0;
+    for (const a of rows) {
+      if (!a.patient.userId) continue;
+      await this.notifications.notify(a.patient.userId, {
+        type: 'appointment_reminder',
+        title: 'Appointment tomorrow',
+        body:
+          `Reminder: your appointment is tomorrow, ${clinicWhen(a.startsAt)}, at ${a.branch.name}.` +
+          (a.status === 'pending'
+            ? ' The clinic still has to confirm it.'
+            : ''),
+        data: { appointmentId: a.id, branchId: a.branchId },
+      });
+      reminded += 1;
+    }
+    return { reminded };
   }
 
   // ── Helpers ─────────────────────────────────────────────────

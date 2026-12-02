@@ -211,23 +211,25 @@ export class ListPatientsQueryDto extends PageQueryDto {
 
   @ApiPropertyOptional({
     type: String,
-    enum: ['has_balance'],
+    enum: ['has_balance', 'overdue_recall', 'due_today'],
     description:
-      'has_balance: money still owed on confirmed orders. (overdue_recall and due_today come with recalls.)',
+      'has_balance: money still owed on confirmed orders. overdue_recall: checkup due before today. due_today: checkup due today.',
   })
   @IsOptional()
-  @IsIn(['has_balance'], { message: 'Use has_balance.' })
-  status?: 'has_balance';
+  @IsIn(['has_balance', 'overdue_recall', 'due_today'], {
+    message: 'Use has_balance, overdue_recall or due_today.',
+  })
+  status?: 'has_balance' | 'overdue_recall' | 'due_today';
 
   @ApiPropertyOptional({
     type: String,
-    enum: ['name', 'recent', 'balance'],
+    enum: ['name', 'recent', 'balance', 'next_recall'],
     description:
-      'name (A–Z, default), recent (last visit first) or balance (highest first).',
+      'name (A–Z, default), recent (last visit first), balance (highest first) or next_recall (soonest checkup first).',
   })
   @IsOptional()
-  @IsIn(['name', 'recent', 'balance'], {
-    message: 'Use name, recent or balance.',
+  @IsIn(['name', 'recent', 'balance', 'next_recall'], {
+    message: 'Use name, recent, balance or next_recall.',
   })
-  sort?: 'name' | 'recent' | 'balance';
+  sort?: 'name' | 'recent' | 'balance' | 'next_recall';
 }

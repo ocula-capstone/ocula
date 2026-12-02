@@ -108,7 +108,7 @@ End with a short summary Renz can paste to his planning chat:
 - **Done (through Dec 1, 2026):** CI, staging, schema, errors and logging, auth (+ sign-up rate limit), admin users/branches/settings/audit, phone login, patients (+ list stats lastVisit/visitCount/balance), schedules, slots, appointments (in_exam/exam_done visit flow, 2-visit online cap, multi-status filter), branch guard, eye exams and prescriptions (staff + optometrists, prescribing doctor), exam photo uploads, products and inventory, orders/payments/job orders, notifications, nightly no-show cron, security headers, staging demo data (`npm run db:seed:demo -- --confirm-staging`).
 - **API overview for the frontend:** `docs/api/backend-api.md` (keep it in step with new endpoints).
 - **Next (additional features, in order):**
-  1. CRM: recalls + reminders (recall list, daily cron, fill `nextRecall`, patient filters `overdue_recall`/`due_today`, sort `next_recall`) and a patient history view
+  1. CRM part 2: patient history view (recalls + reminders done Dec 2: src/recalls, nightly `/api/cron/daily`)
   2. OCR with Gemini (reads the exam photo into draft readings; optometrist verifies)
   3. Frame recommendation
   4. EOD report (staff must not see revenue)

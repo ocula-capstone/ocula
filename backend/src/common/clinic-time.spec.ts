@@ -40,3 +40,14 @@ describe('clinic time (Manila, UTC+8)', () => {
     expect(isValidDate('2026-2-3')).toBe(false);
   });
 });
+
+describe('date helpers for recalls', () => {
+  it('adds months, keeping the day when it exists', async () => {
+    const { addMonths, addDays } = await import('./clinic-time.js');
+    expect(addMonths('2026-03-15', 12)).toBe('2027-03-15');
+    expect(addMonths('2026-01-31', 1)).toBe('2026-02-28');
+    expect(addMonths('2028-02-29', 12)).toBe('2029-02-28');
+    expect(addMonths('2026-11-30', 6)).toBe('2027-05-30');
+    expect(addDays('2026-12-30', 3)).toBe('2027-01-02');
+  });
+});

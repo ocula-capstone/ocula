@@ -10,7 +10,9 @@ export const NOTIFICATION_TYPES = [
   'appointment_confirmed',
   'appointment_cancelled',
   'appointment_rescheduled',
+  'appointment_reminder',
   'job_order_ready',
+  'recall_due',
 ] as const;
 export type NotificationType = (typeof NOTIFICATION_TYPES)[number];
 

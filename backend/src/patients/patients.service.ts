@@ -12,7 +12,11 @@ import {
   phoneTaken,
   rethrowUserConflict,
 } from '../common/conflicts.js';
-import { clinicDateOf, clinicDayRange } from '../common/clinic-time.js';
+import {
+  clinicDateOf,
+  clinicDayRange,
+  fromDateColumn,
+} from '../common/clinic-time.js';
 import { decimalToNumber } from '../common/decimal.js';
 import { Page, pageArgs } from '../common/pagination.js';
 import { hashPassword } from '../common/password.js';
@@ -60,7 +64,7 @@ export interface PatientListItem extends PatientView {
   visitCount: number;
   /** Still owed on confirmed orders (PHP). */
   balance: number;
-  /** Comes with recalls (CRM). Always null for now. */
+  /** Manila day of the next open checkup recall, or null. */
   nextRecall: string | null;
 }
 
@@ -68,7 +72,15 @@ interface PatientStats {
   lastVisit: Date | null;
   visitCount: number;
   balance: number;
+  nextRecall: string | null;
 }
+
+const NO_STATS: PatientStats = {
+  lastVisit: null,
+  visitCount: 0,
+  balance: 0,
+  nextRecall: null,
+};
 
 /** A visit counts once the patient checked in. */
 const VISITED = ['checked_in', 'in_exam', 'exam_done', 'completed'] as const;
@@ -108,8 +120,7 @@ const withStats = (
   stats: Map<string, PatientStats>,
 ): PatientListItem => ({
   ...view,
-  ...(stats.get(view.id) ?? { lastVisit: null, visitCount: 0, balance: 0 }),
-  nextRecall: null,
+  ...(stats.get(view.id) ?? NO_STATS),
 });
 
 const toView = (p: PatientRow): PatientView => ({
@@ -189,7 +200,8 @@ export class PatientsService {
       query.lastVisit !== undefined ||
       query.status !== undefined ||
       query.sort === 'recent' ||
-      query.sort === 'balance';
+      query.sort === 'balance' ||
+      query.sort === 'next_recall';
     if (!needsStats) {
       const [rows, total] = await Promise.all([
         this.prisma.patient.findMany({
@@ -223,8 +235,15 @@ export class PatientsService {
       ).start;
       items = items.filter((p) => p.lastVisit !== null && p.lastVisit >= since);
     }
+    const today = clinicDateOf(new Date());
     if (query.status === 'has_balance')
       items = items.filter((p) => p.balance > 0);
+    if (query.status === 'overdue_recall')
+      items = items.filter(
+        (p) => p.nextRecall !== null && p.nextRecall < today,
+      );
+    if (query.status === 'due_today')
+      items = items.filter((p) => p.nextRecall === today);
     if (query.sort === 'recent') {
       items.sort(
         (a, b) =>
@@ -236,18 +255,25 @@ export class PatientsService {
       items.sort(
         (a, b) => b.balance - a.balance || a.fullName.localeCompare(b.fullName),
       );
+    } else if (query.sort === 'next_recall') {
+      items.sort(
+        (a, b) =>
+          (a.nextRecall ?? '9999-12-31').localeCompare(
+            b.nextRecall ?? '9999-12-31',
+          ) || a.fullName.localeCompare(b.fullName),
+      );
     }
     const { skip, take } = pageArgs(query);
     return page(items.slice(skip, skip + take), items.length);
   }
 
-  /** Last visit, visit count and balance for each patient. */
+  /** Last visit, visit count, balance and next recall for each patient. */
   private async stats(ids: string[]): Promise<Map<string, PatientStats>> {
     const map = new Map<string, PatientStats>(
-      ids.map((id) => [id, { lastVisit: null, visitCount: 0, balance: 0 }]),
+      ids.map((id) => [id, { ...NO_STATS }]),
     );
     if (ids.length === 0) return map;
-    const [visits, orders] = await Promise.all([
+    const [visits, orders, recalls] = await Promise.all([
       this.prisma.appointment.findMany({
         where: { patientId: { in: ids }, status: { in: [...VISITED] } },
         select: { patientId: true, startsAt: true },
@@ -262,7 +288,19 @@ export class PatientsService {
       }) as Promise<
         { patientId: string; total: unknown; payments: { amount: unknown }[] }[]
       >,
+      this.prisma.recall.findMany({
+        where: {
+          patientId: { in: ids },
+          status: { in: ['pending', 'notified'] },
+        },
+        select: { patientId: true, dueDate: true },
+      }) as Promise<{ patientId: string; dueDate: Date }[]>,
     ]);
+    for (const r of recalls) {
+      const s = map.get(r.patientId)!;
+      const due = fromDateColumn(r.dueDate);
+      if (!s.nextRecall || due < s.nextRecall) s.nextRecall = due;
+    }
     for (const v of visits) {
       const s = map.get(v.patientId)!;
       s.visitCount += 1;
