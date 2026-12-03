@@ -74,7 +74,7 @@ This page is the overview: who can call what, the status flows and the error cod
 | GET | `/appointments/:id` | clinic | |
 | POST | `/appointments` | patient, staff, admin | Patient: `{ branchId, startsAt, optometristId?, reason? }` into an open slot. Staff: add `patientId`; `source: "walk_in"` may leave out `startsAt`. Errors: `slot_taken`, `patient_busy`, `booking_disabled`, **`too_many_upcoming`** (online patients max 2 upcoming pending/confirmed). |
 | PATCH | `/appointments/:id/reschedule` | patient (own), staff, admin | `{ startsAt, optometristId? }`. |
-| POST | `/appointments/:id/cancel` | patient (own), staff, admin | `{ reason? }` → `cancelReason`. |
+| POST | `/appointments/:id/cancel` | patient (own), staff, admin | `{ reason?, cancelledBy? }` → `cancelReason`, `cancelledBy`. `cancelledBy` = `patient` \| `clinic` \| `other`; staff default `clinic`; a patient cancelling in the app is always `patient`. Older cancels have `cancelledBy: null`. |
 | POST | `/appointments/:id/confirm` | staff, admin | pending → confirmed. |
 | POST | `/appointments/:id/check-in` | staff, admin | Same Manila day only. |
 | POST | `/appointments/:id/complete` | staff, admin, optometrist | Only from `exam_done`. |

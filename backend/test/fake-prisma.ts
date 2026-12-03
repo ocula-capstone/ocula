@@ -870,6 +870,7 @@ export function createFakePrisma() {
           reason: null,
           notes: null,
           cancelReason: null,
+          cancelledBy: null,
           cancelledAt: null,
           createdAt: new Date(),
           ...data,

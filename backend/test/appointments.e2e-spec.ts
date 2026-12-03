@@ -589,6 +589,7 @@ describe('Schedules and appointments (e2e)', () => {
       expect(cancelled.body).toMatchObject({
         status: 'cancelled',
         cancelReason: 'Fever',
+        cancelledBy: 'patient',
       });
       expect(db.auditLogs.map((a) => a.action)).toEqual(
         expect.arrayContaining([
@@ -664,11 +665,12 @@ describe('Schedules and appointments (e2e)', () => {
           optometristId: doctor2Id,
         })
         .expect(201);
-      await http()
+      const byClinic = await http()
         .post(`/api/appointments/${later.body.id}/cancel`)
         .set(staff)
         .send({ reason: 'Clinic had to' })
         .expect(200);
+      expect(byClinic.body.cancelledBy).toBe('clinic');
 
       const ids = (res: request.Response) =>
         res.body.items
@@ -707,6 +709,60 @@ describe('Schedules and appointments (e2e)', () => {
         .set(staff)
         .expect(422);
       expect(bad.body.error.fields).toHaveProperty('status');
+    });
+
+    it('records who cancelled; patients are always patient', async () => {
+      const book = (clock: string) =>
+        http()
+          .post('/api/appointments')
+          .set(staff)
+          .send({
+            patientId: patientFileId,
+            branchId: PASAY,
+            startsAt: at(clock),
+            optometristId: doctorId,
+          })
+          .expect(201);
+      const a = await book('09:00');
+      const b = await book('09:30');
+      const c = await book('10:00');
+
+      const bad = await http()
+        .post(`/api/appointments/${a.body.id}/cancel`)
+        .set(staff)
+        .send({ cancelledBy: 'doctor' })
+        .expect(422);
+      expect(bad.body.error.code).toBe('validation_failed');
+
+      // Staff record that the patient called to cancel.
+      const asked = await http()
+        .post(`/api/appointments/${a.body.id}/cancel`)
+        .set(staff)
+        .send({ cancelledBy: 'patient', reason: 'Out of town' })
+        .expect(200);
+      expect(asked.body).toMatchObject({
+        cancelledBy: 'patient',
+        cancelReason: 'Out of town',
+      });
+      const note = db.notifications.find(
+        (n) => n.type === 'appointment_cancelled',
+      );
+      expect(note?.body).toContain('was cancelled as you asked');
+
+      const other = await http()
+        .post(`/api/appointments/${b.body.id}/cancel`)
+        .set(staff)
+        .send({ cancelledBy: 'other' })
+        .expect(200);
+      expect(other.body.cancelledBy).toBe('other');
+
+      // A patient cannot claim the clinic cancelled.
+      const own = await http()
+        .post(`/api/appointments/${c.body.id}/cancel`)
+        .set(patient)
+        .send({ cancelledBy: 'clinic' })
+        .expect(200);
+      expect(own.body.cancelledBy).toBe('patient');
     });
 
     it('staff cannot double-book an optometrist', async () => {
