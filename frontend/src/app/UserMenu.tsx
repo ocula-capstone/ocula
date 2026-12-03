@@ -1,4 +1,4 @@
-import { ChevronDown, LogOut, Moon, Settings } from 'lucide-react';
+import { ChevronDown, LogOut, Moon, Settings, UserPlus } from 'lucide-react';
 import { Link } from 'react-router';
 import { Avatar } from '@/components/Avatar';
 import {
@@ -9,17 +9,19 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import { ROLE_HOME, useAuth, useSignOut } from '@/features/auth/auth-context';
+import { ROLE_HOME, useAuth, useSignOut, useSwitchAccount } from '@/features/auth/auth-context';
 import { useTheme } from '@/lib/theme';
 
 const menuItemClass =
   'min-h-12 gap-3 rounded-lg px-4 text-sm font-medium focus:bg-page lg:min-h-11';
 
-// The account button at the top right. Its menu says who is signed in, then Settings and Sign out.
+// The account button at the top right. Its menu says who is signed in, then Settings, Dark mode,
+// Sign in with another account (this tab only) and Sign out.
 // Changing the password lives on Settings.
 export function UserMenu() {
   const { user } = useAuth();
   const signOut = useSignOut();
+  const switchAccount = useSwitchAccount();
   const [theme, setTheme] = useTheme();
   if (!user) return null;
   const home = ROLE_HOME[user.role];
@@ -77,6 +79,9 @@ export function UserMenu() {
         </div>
         <DropdownMenuSeparator className="m-0" />
         <div className="p-2">
+          <DropdownMenuItem className={menuItemClass} onClick={switchAccount}>
+            <UserPlus aria-hidden /> Sign in with another account
+          </DropdownMenuItem>
           <DropdownMenuItem
             className={`${menuItemClass} text-error focus:text-error`}
             onClick={signOut}

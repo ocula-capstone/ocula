@@ -29,6 +29,8 @@ export interface AuthContextValue {
   login: (data: LoginRequest) => Promise<AuthUser>;
   register: (data: RegisterRequest) => Promise<AuthUser>;
   logout: () => Promise<void>;
+  // Signs out of this tab only, so another account can sign in here; other tabs stay signed in.
+  switchAccount: () => void;
   // Call after the server accepted a password change: the temporary-password flag is now off.
   passwordChanged: () => void;
 }
@@ -43,6 +45,15 @@ export function useAuth() {
 
 // logout() clears the session synchronously; going to /login in the same tick stops
 // RequireRole from redirecting there first with a "remembered" page.
+export function useSwitchAccount() {
+  const { switchAccount } = useAuth();
+  const navigate = useNavigate();
+  return () => {
+    switchAccount();
+    navigate('/login', { replace: true });
+  };
+}
+
 export function useSignOut() {
   const { logout } = useAuth();
   const navigate = useNavigate();

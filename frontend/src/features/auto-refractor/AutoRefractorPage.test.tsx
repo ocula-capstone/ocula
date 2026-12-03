@@ -20,7 +20,19 @@ vi.mock('@/mocks/samples', () => {
   return {
     openSlots: [],
     doctors: ['Dr. Jun Bueza', 'Dr. Daisie Bueza'],
-    scans: [],
+    // Taken at the other branch: never listed while working in Pasay.
+    scans: [
+      {
+        id: 't1',
+        patient: 'Taguig Scan',
+        branch: 'TAGUIG',
+        time: '9:00 AM',
+        od: ['-1.00', '0.00', '0'],
+        os: ['-1.00', '0.00', '0'],
+        status: 'Exam done',
+      },
+    ],
+    sampleReading: { od: ['-1.75', '-0.50', '180'], os: ['-2.00', '-0.75', '175'] },
     agenda: [
       v('w1', 'Waiting One', 'Waiting'),
       v('w2', 'Waiting Two', 'Waiting'),
@@ -51,6 +63,11 @@ describe('Auto-refractor demo triggers', () => {
     renderPage();
     expect(screen.getByRole('region', { name: /Demo only/ })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Add sample reading' })).toBeDisabled();
+  });
+
+  it("lists only this branch's scans", () => {
+    renderPage();
+    expect(screen.queryByRole('heading', { name: 'Taguig Scan' })).toBeNull();
   });
 
   it('lists only the visits that are waiting', async () => {
@@ -91,5 +108,8 @@ describe('Auto-refractor demo triggers', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(of('w1')).toBe('Exam done');
     expect(within(card).getByText('Exam done')).toBeInTheDocument();
+    // The card keeps the doctor's final numbers, not the machine's.
+    expect(within(card).queryByText('-1.75')).toBeNull();
+    expect(within(card).getAllByText('-2.00')).toHaveLength(2);
   });
 });

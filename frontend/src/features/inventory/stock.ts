@@ -1,6 +1,6 @@
 import type { StockItem } from '@/types/clinic';
 
-export type StockLevel = 'In stock' | 'Low' | 'Out of stock';
+type StockLevel = 'In stock' | 'Low' | 'Out of stock';
 
 export function stockLevel(item: StockItem): StockLevel {
   if (item.qty === 0) return 'Out of stock';

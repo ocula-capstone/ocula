@@ -3,8 +3,7 @@ import type { ReactNode } from 'react';
 import { cn } from '@/lib/utils';
 
 // A dashboard figure: a label with its icon, a big number with a small note beside it, and a line
-// underneath (usually a link to the screen that deals with it). Staff and patients use the same
-// card. `warm` is the amber card, used while something is overdue.
+// underneath (usually a link to the screen that deals with it). `warm` is the amber card, used while something is overdue.
 export function StatCard({
   label,
   icon: Icon,

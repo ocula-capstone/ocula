@@ -2,6 +2,7 @@ import { Search } from 'lucide-react';
 import { useState } from 'react';
 import { Avatar } from '@/components/Avatar';
 import { outlineButton, textLink } from '@/components/buttons';
+import { formatPhone } from '@/lib/phone';
 import { matchesSearch } from '@/lib/search';
 import { patients } from '@/mocks/samples';
 
@@ -39,7 +40,9 @@ export function PatientPicker({
     onChange(choice);
   };
   const matches = query.trim()
-    ? patients.filter((p) => matchesSearch(query, p.name, p.phone ?? '', p.code)).slice(0, 5)
+    ? patients
+        .filter((p) => matchesSearch(query, p.name, p.phone ? formatPhone(p.phone) : '', p.code))
+        .slice(0, 5)
     : [];
 
   if (value) {
@@ -130,7 +133,13 @@ export function PatientPicker({
                   <li key={p.id}>
                     <button
                       type="button"
-                      onClick={() => pick({ id: p.id, name: p.name, phone: p.phone ?? undefined })}
+                      onClick={() =>
+                        pick({
+                          id: p.id,
+                          name: p.name,
+                          phone: p.phone ? formatPhone(p.phone) : undefined,
+                        })
+                      }
                       className="flex min-h-14 w-full items-center gap-3 px-4 py-2.5 text-left outline-none hover:bg-page focus-visible:bg-page"
                     >
                       <Avatar name={p.name} />
@@ -142,7 +151,7 @@ export function PatientPicker({
                           {p.id}
                         </span>
                         <span className="block text-[13px] whitespace-nowrap text-subtle">
-                          {p.phone}
+                          {p.phone && formatPhone(p.phone)}
                         </span>
                       </span>
                     </button>

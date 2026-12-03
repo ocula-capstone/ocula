@@ -76,8 +76,6 @@ export function BrandPanel({ description = REGISTER_TEXT }: { description?: stri
   );
 }
 
-// The Ocula logo: the same image as the browser-tab icon.
-
 // Phone-width frame shared by login and register: a navy header and a white sheet with rounded top
 // corners. Under 640px it fills the screen; from 640px up it is a centered 475px card.
 export function AuthMobileShell({

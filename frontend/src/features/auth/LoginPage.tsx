@@ -1,5 +1,5 @@
 import { useLoginForm, type LoginForm } from '@/features/auth/forms';
-import { Navigate, Link } from 'react-router';
+import { Navigate, Link, useLocation } from 'react-router';
 import { landingFor, useAuth, useFromState } from '@/features/auth/auth-context';
 import { useIsDesktop } from '@/lib/useMediaQuery';
 import { useState } from 'react';
@@ -27,6 +27,8 @@ export function LoginPage() {
 
 // Web view (1024px and wider): same brand panel as register, sign-in card on the right.
 function LoginDesktop({ form }: { form: LoginForm }) {
+  // "Create an account" keeps the page that sent the visitor here, so they return to it after.
+  const { state } = useLocation();
   const {
     register,
     formState: { errors, isSubmitting },
@@ -101,6 +103,7 @@ function LoginDesktop({ form }: { form: LoginForm }) {
             New patient?{' '}
             <Link
               to="/register"
+              state={state}
               className="inline-block rounded-md px-1 py-1.5 font-semibold text-brand-link hover:underline focus-visible:ring-2 focus-visible:ring-brand-link focus-visible:outline-none"
             >
               Create an account
@@ -114,6 +117,7 @@ function LoginDesktop({ form }: { form: LoginForm }) {
 
 // Phone-width view: same navy header and white sheet as the mobile register page.
 function LoginMobile({ form }: { form: LoginForm }) {
+  const { state } = useLocation();
   const {
     register,
     formState: { errors, isSubmitting },
@@ -176,6 +180,7 @@ function LoginMobile({ form }: { form: LoginForm }) {
         New patient?{' '}
         <Link
           to="/register"
+          state={state}
           className="inline-flex min-h-11 items-center rounded-lg px-1 font-semibold text-brand-link hover:underline focus-visible:ring-2 focus-visible:ring-brand-link focus-visible:outline-none"
         >
           Create an account

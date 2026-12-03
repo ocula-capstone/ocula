@@ -35,15 +35,8 @@ export function rangeFor(tab: Tab, anchor: string): Range {
 // What the staff list shows while no date is picked: today and the six days after it.
 export const nextSevenDays = (today: string): Range => ({ from: today, to: addDays(today, 6) });
 
-// Every distinct day the ranges cover, oldest first.
-export function daysInAll(ranges: Range[]): string[] {
-  const days = new Set<string>();
-  for (const r of ranges) for (const d of daysIn(r)) days.add(d);
-  return [...days].sort();
-}
-
-// Every day from `from` to `to`, both included.
-function daysIn({ from, to }: Range): string[] {
+// Every day from `from` to `to`, both included, oldest first.
+export function daysIn({ from, to }: Range): string[] {
   const days: string[] = [];
   for (let d = from; d <= to && days.length < 400; d = addDays(d, 1)) days.push(d);
   return days;

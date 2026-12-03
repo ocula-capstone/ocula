@@ -1,11 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import {
-  daysSince,
-  formatDay,
-  formatDayRange,
-  formatLastVisit,
-  recallStatus,
-} from '@/features/patients/format';
+import { daysSince, formatDay, formatLastVisit, recallStatus } from '@/features/patients/format';
 
 const TODAY = '2026-11-25';
 
@@ -63,13 +57,5 @@ describe('formatDay', () => {
     expect(formatDay('2026-11-25', TODAY)).toBe('Nov 25');
     expect(formatDay('2026-11-18', TODAY)).toBe('Nov 18');
     expect(formatDay('2025-10-14', TODAY)).toBe('Oct 14, 2025');
-  });
-});
-
-describe('formatDayRange', () => {
-  it('prints both ends, a single day, or an open end', () => {
-    expect(formatDayRange('2026-11-18', '2026-11-20', TODAY)).toBe('Nov 18 – Nov 20');
-    expect(formatDayRange('2026-11-18', '2026-11-18', TODAY)).toBe('Nov 18');
-    expect(formatDayRange('2026-11-20', '', TODAY)).toBe('From Nov 20');
   });
 });

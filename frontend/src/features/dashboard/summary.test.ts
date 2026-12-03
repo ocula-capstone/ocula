@@ -1,6 +1,24 @@
 import { describe, expect, it } from 'vitest';
-import { needsAttention } from '@/features/dashboard/summary';
+import { greeting, greetingFor, greetingName, needsAttention } from '@/features/dashboard/summary';
 import type { JobOrder, Receipt, StockItem } from '@/types/clinic';
+
+describe('greeting', () => {
+  // Manila is UTC+8, so 01:00Z is 9 AM there and 06:00Z is 2 PM.
+  it('follows the time of day in Manila', () => {
+    expect(greeting(new Date('2026-11-25T01:00:00Z'))).toBe('Good morning');
+    expect(greeting(new Date('2026-11-25T06:00:00Z'))).toBe('Good afternoon');
+    expect(greeting(new Date('2026-11-25T11:00:00Z'))).toBe('Good evening');
+  });
+
+  it('uses the first name, or title and surname for doctors', () => {
+    expect(greetingName('Sam Staff')).toBe('Sam');
+    expect(greetingName('Dr. Olivia Optometrist')).toBe('Dr. Optometrist');
+  });
+
+  it('greets without a dangling comma when the name is missing', () => {
+    expect(greetingFor('', new Date('2026-11-25T01:00:00Z'))).toBe('Good morning');
+  });
+});
 
 const job = (over: Partial<JobOrder>): JobOrder => ({
   id: 'JO-1042',

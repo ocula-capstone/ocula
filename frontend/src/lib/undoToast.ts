@@ -1,6 +1,6 @@
 // One message at a time, kept for a few seconds: a plain note, or one with an Undo when something
 // can be taken back. It lives outside any page so it survives a button that also changes the page.
-export interface Toast {
+interface Toast {
   id: number;
   message: string;
   // Missing for a plain message (nothing to take back).

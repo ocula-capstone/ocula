@@ -49,6 +49,7 @@ export function renderWithProviders(
           login: notInTests,
           register: notInTests,
           logout: notInTests,
+          switchAccount: () => undefined,
           passwordChanged: () => undefined,
           ...auth, // lets a test watch or replace one action
         }}

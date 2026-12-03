@@ -1,5 +1,5 @@
 import { Inbox, CircleAlert } from 'lucide-react';
-import { ApiError, NETWORK_ERROR, UNEXPECTED_ERROR } from '@/api/client';
+import { ApiError, NETWORK_ERROR, NO_ACCESS, UNEXPECTED_ERROR } from '@/api/client';
 import { outlineButton } from '@/components/buttons';
 
 // "Nothing here yet", with a line on what to do next.
@@ -16,6 +16,7 @@ export function EmptyState({ title, description }: { title: string; description?
 // A failed load: the server's message (or the offline one) for an API error; no error at all means the
 // server could not be reached while restoring the session; anything else is a bug, not the network.
 export function ErrorState({ error, onRetry }: { error: unknown; onRetry?: () => void }) {
+  const forbidden = error instanceof ApiError && error.status === 403;
   return (
     <div
       role="alert"
@@ -23,13 +24,15 @@ export function ErrorState({ error, onRetry }: { error: unknown; onRetry?: () =>
     >
       <p className="flex items-start gap-2 text-sm font-medium">
         <CircleAlert aria-hidden className="mt-0.5 size-4 shrink-0" />
-        {error instanceof ApiError
-          ? error.message
-          : error == null
-            ? NETWORK_ERROR
-            : UNEXPECTED_ERROR}
+        {forbidden
+          ? NO_ACCESS
+          : error instanceof ApiError
+            ? error.message
+            : error == null
+              ? NETWORK_ERROR
+              : UNEXPECTED_ERROR}
       </p>
-      {onRetry && (
+      {onRetry && !forbidden && (
         <button type="button" onClick={onRetry} className={outlineButton}>
           Try again
         </button>

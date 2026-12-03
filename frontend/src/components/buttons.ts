@@ -4,10 +4,9 @@ import { cn } from '@/lib/utils';
 const base =
   'inline-flex min-h-11 items-center justify-center rounded-xl text-sm font-semibold outline-none focus-visible:ring-2';
 
+// The main button, also a screen's "create" action (Book an appointment, New patient, ...): navy
+// in light mode, a lighter navy in dark mode.
 export const primaryButton = `${base} bg-brand px-5 text-white hover:bg-brand-hover focus-visible:ring-brand-link focus-visible:ring-offset-2`;
-// The main "create" action of a screen (Book an appointment, New patient, ...). Same look as the
-// primary button: the brand token is navy in light mode and a lighter navy in dark mode.
-export const actionButton = primaryButton;
 export const outlineButton = `${base} border border-field-border px-4 text-ink hover:bg-page focus-visible:ring-brand-link`;
 // The confirm button of a destructive question (cancel, mark as no-show).
 export const dangerButton = `${base} bg-danger px-5 text-white hover:bg-danger-hover focus-visible:ring-danger focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50`;
@@ -22,8 +21,6 @@ const rowBase =
   'relative inline-flex h-8 items-center justify-center rounded-lg text-[13px] font-semibold outline-none after:absolute after:inset-x-0 after:-inset-y-1.5 focus-visible:ring-2 focus-visible:ring-brand-link';
 export const rowAction = `${rowBase} w-28 shrink-0 gap-1.5 bg-brand/10 text-brand-text hover:bg-brand/15`;
 export const rowActionSolid = `${rowBase} w-28 shrink-0 gap-1.5 bg-brand text-white hover:bg-brand-hover focus-visible:ring-offset-2`;
-// A quiet text button for the lesser choice beside an action (Cancel): no fill until hovered.
-export const rowGhost = `${rowBase} px-3 text-subtle hover:bg-page hover:text-ink`;
 
 // A square outline button holding one icon (call, book a visit): 44px on phones, 40px on desktop.
 export const iconOutlineButton = cn(

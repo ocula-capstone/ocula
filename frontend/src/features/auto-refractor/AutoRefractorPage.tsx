@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { outlineButton, primaryButton, actionButton } from '@/components/buttons';
+import { outlineButton, primaryButton } from '@/components/buttons';
 import { EmptyState } from '@/components/EmptyState';
 import { EyeReading } from '@/components/EyeReading';
 import { FilterTabs } from '@/components/FilterTabs';
@@ -28,7 +28,9 @@ export function AutoRefractorPage() {
   const [tab, setTab] = useState('All');
   const [visitId, setVisitId] = useState('');
   const [finishing, setFinishing] = useState<Scan | null>(null);
-  const shown = scans.filter((scan) => tab === 'All' || scan.status === tab);
+  const shown = scans.filter(
+    (scan) => (!current || scan.branch === current.code) && (tab === 'All' || scan.status === tab),
+  );
 
   const today = manilaToday();
   const waiting = visits.filter((v) => v.status === 'Waiting' && v.day === today);
@@ -229,7 +231,7 @@ function FinalPrescriptionModal({
             saveFinalPrescription({ ...scan, od, os }, doctor);
             onClose();
           }}
-          className={cn(actionButton, 'disabled:pointer-events-none disabled:opacity-50')}
+          className={cn(primaryButton, 'disabled:pointer-events-none disabled:opacity-50')}
         >
           Save final prescription
         </button>

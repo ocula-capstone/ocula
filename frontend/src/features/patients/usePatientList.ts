@@ -9,6 +9,7 @@ import {
   type PatientStatus,
 } from '@/api/patients';
 import type { MenuOption } from '@/components/OptionMenu';
+import { branchPlace } from '@/lib/branchName';
 import { useDebounced } from '@/lib/useDebounced';
 
 export const PAGE_SIZES = [10, 25, 50, 100];
@@ -21,29 +22,33 @@ const ALL_BRANCHES = 'all';
 const ANY_STATUS = 'any';
 const ANY_TIME = 'any';
 
-const STATUS_OPTIONS: MenuOption[] = [
-  { value: ANY_STATUS, label: 'Any status' },
-  { value: 'has_balance', label: 'Has balance' },
-  { value: 'overdue_recall', label: 'Overdue recall' },
-  { value: 'due_today', label: 'Due today' },
-];
-const VISIT_OPTIONS: MenuOption[] = [
-  { value: ANY_TIME, label: 'Any time' },
-  { value: 'today', label: 'Today' },
-  { value: '7d', label: 'Last 7 days' },
-  { value: '30d', label: 'Last 30 days' },
-];
-const SORT_OPTIONS: { value: PatientSort; label: string }[] = [
-  { value: 'recent', label: 'Recently visited' },
-  { value: 'name', label: 'Name A–Z' },
-  { value: 'balance', label: 'Highest balance' },
-  { value: 'next_recall', label: 'Next recall' },
-];
+const STATUS_LABELS: Record<PatientStatus, string> = {
+  has_balance: 'Has balance',
+  overdue_recall: 'Overdue recall',
+  due_today: 'Due today',
+};
+const VISIT_LABELS: Record<LastVisitWithin, string> = {
+  today: 'Today',
+  '7d': 'Last 7 days',
+  '30d': 'Last 30 days',
+};
+const SORT_LABELS: Record<PatientSort, string> = {
+  recent: 'Recently visited',
+  name: 'Name A–Z',
+  balance: 'Highest balance',
+  next_recall: 'Next recall',
+};
+// The menus hand back plain strings; this narrows one to a value the API knows.
+const isOneOf = <K extends string>(labels: Record<K, string>, v: string | null): v is K =>
+  v !== null && Object.hasOwn(labels, v);
+const toOptions = (labels: Record<string, string>): MenuOption[] =>
+  Object.entries(labels).map(([value, label]) => ({ value, label }));
+
+const STATUS_OPTIONS = [{ value: ANY_STATUS, label: 'Any status' }, ...toOptions(STATUS_LABELS)];
+const VISIT_OPTIONS = [{ value: ANY_TIME, label: 'Any time' }, ...toOptions(VISIT_LABELS)];
+const SORT_OPTIONS = toOptions(SORT_LABELS);
 const labelOf = (options: MenuOption[], value: string) =>
   options.find((o) => o.value === value)?.label ?? value;
-
-// "MRB Optical Clinic Pasay" -> "Pasay".
-const place = (name: string) => /(\S+)$/.exec(name)?.[1] ?? name;
 
 // Everything the patient list does: search, filters, sorting and paging, all done by the server
 // (GET /patients). The page only draws it. Filters start empty; within one filter the picks are
@@ -52,7 +57,7 @@ export function usePatientList(q: string) {
   const [branches, setBranches] = useState<string[]>([]);
   const [statuses, setStatuses] = useState<string[]>([]);
   const [visit, setVisit] = useState<string | null>(null);
-  const [sort, setSort] = useState<PatientSort | null>(null);
+  const [sort, setSort] = useState<string | null>(null);
   const [pageSize, setPageSize] = useState(50);
   const [page, setPage] = useState(0);
 
@@ -76,17 +81,18 @@ export function usePatientList(q: string) {
   // Patients belong to both branches, so every branch is offered whoever is signed in.
   const { data: allBranches = [] } = useQuery({ queryKey: ['branches'], queryFn: listBranches });
   const picked = branches.filter((b) => b !== ALL_BRANCHES);
-  const pickedStatuses = statuses.filter((s) => s !== ANY_STATUS);
-  // The API filters by one home branch; picking every branch is the same as no filter.
+  const pickedStatuses = statuses.filter((s) => isOneOf(STATUS_LABELS, s));
+  // shortcut: the API takes one homeBranchId, so both branches sends none and patients with no home
+  // branch show too; send both once GET /patients accepts several.
   const homeBranchId = picked.length === 1 ? picked[0] : undefined;
 
   const query: PatientQuery = {
     search: searched || undefined,
     homeBranchId,
-    lastVisit: visit && visit !== ANY_TIME ? (visit as LastVisitWithin) : undefined,
-    status: pickedStatuses.length ? (pickedStatuses as PatientStatus[]) : undefined,
+    lastVisit: isOneOf(VISIT_LABELS, visit) ? visit : undefined,
+    status: pickedStatuses.length ? pickedStatuses : undefined,
     // Newest visit first until a sort is picked.
-    sort: sort ?? 'recent',
+    sort: isOneOf(SORT_LABELS, sort) ? sort : 'recent',
     page: page + 1,
     pageSize,
   };
@@ -99,6 +105,9 @@ export function usePatientList(q: string) {
 
   const total = result.data?.total ?? 0;
   const pageCount = Math.max(1, Math.ceil(total / pageSize));
+  // The list can shrink under the page being viewed (patients removed elsewhere): move to the new
+  // last page instead of showing an empty one.
+  if (result.data && !result.isPlaceholderData && page > pageCount - 1) setPage(pageCount - 1);
 
   // Ticking the "all" choice clears the specific picks; ticking a specific one drops "all".
   const withAll =
@@ -134,12 +143,12 @@ export function usePatientList(q: string) {
         ? 'All branches'
         : allBranches
             .filter((b) => branches.includes(b.id))
-            .map((b) => place(b.name))
+            .map((b) => branchPlace(b.name))
             .join(', ') || null,
       active: picked.length > 0,
       options: [
         { value: ALL_BRANCHES, label: 'All branches' },
-        ...allBranches.map((b) => ({ value: b.id, label: place(b.name) })),
+        ...allBranches.map((b) => ({ value: b.id, label: branchPlace(b.name) })),
       ],
       selected: branches,
       onChange: withAll(branches, ALL_BRANCHES, setBranches),
@@ -155,7 +164,7 @@ export function usePatientList(q: string) {
     },
     visit: {
       summary: visit ? labelOf(VISIT_OPTIONS, visit) : null,
-      active: visit !== null && visit !== ANY_TIME,
+      active: isOneOf(VISIT_LABELS, visit),
       options: VISIT_OPTIONS,
       selected: visit ? [visit] : [],
       onChange: ([v]: string[]) => change(setVisit)(v ?? null),
@@ -165,7 +174,7 @@ export function usePatientList(q: string) {
       active: sort !== null,
       options: SORT_OPTIONS,
       selected: sort ? [sort] : [],
-      onChange: ([v]: string[]) => change(setSort)((v as PatientSort | undefined) ?? null),
+      onChange: ([v]: string[]) => change(setSort)(v ?? null),
     },
   };
 }

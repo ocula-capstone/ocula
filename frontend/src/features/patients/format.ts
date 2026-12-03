@@ -28,15 +28,6 @@ export const formatDay = (day: string, today: string): string => {
 export const formatLastVisit = (day: string | null, today: string): string =>
   !day ? 'No visit yet' : day === today ? 'Today' : formatDay(day, today);
 
-// What the Last visit button says for a calendar range ("to" is empty while only the first day
-// is picked): "Nov 18", "Nov 18 – Nov 20", or "From Nov 18" for a day with an open end.
-export function formatDayRange(from: string, to: string, today: string): string {
-  if (!to) return `From ${formatDay(from, today)}`;
-  return from === to
-    ? formatDay(from, today)
-    : `${formatDay(from, today)} – ${formatDay(to, today)}`;
-}
-
 export interface RecallStatus {
   text: string;
   // overdue and today are shown in bold amber; later is plain; none is a dash.

@@ -4,13 +4,13 @@ import { textLink } from '@/components/buttons';
 import { ListRow } from '@/components/ListRow';
 import { PageHeader } from '@/components/PageHeader';
 import { Panel, PanelEmpty } from '@/components/Panel';
-import { StatGrid } from '@/components/StatGrid';
+import { StatCard } from '@/components/StatCard';
 import { useTodayVisits } from '@/features/appointments/store';
 import { useAuth } from '@/features/auth/auth-context';
 import { greetingFor } from '@/features/dashboard/summary';
 import { formatLastVisit } from '@/features/patients/format';
 import { manilaToday } from '@/lib/dates';
-import { useTodayLine } from '@/lib/useTodayLine';
+import { useTodayLine } from '@/features/branches/useTodayLine';
 import { examinationsThisWeek, patients, recentPatients } from '@/mocks/samples';
 
 // The optometrist's day: the schedule, with the patient being seen now outlined.
@@ -25,28 +25,26 @@ export function DoctorDashboard() {
   return (
     <>
       <PageHeader title={greetingFor(user?.fullName ?? '')} description={todayLine} />
-      <StatGrid
-        items={[
-          {
-            label: "Today's patients",
-            value: String(doctorSchedule.length),
-            note: `${done} completed`,
-            icon: Users,
-          },
-          {
-            label: 'Examinations',
-            value: String(examinationsThisWeek),
-            note: 'This week',
-            icon: Eye,
-          },
-          {
-            label: 'Total records',
-            value: String(patients.length),
-            note: 'Across both branches',
-            icon: Activity,
-          },
-        ]}
-      />
+      <div className="grid gap-3 sm:grid-cols-3 lg:gap-4">
+        <StatCard
+          label="Today's patients"
+          icon={Users}
+          value={String(doctorSchedule.length)}
+          inlineNote={`${done} completed`}
+        />
+        <StatCard
+          label="Examinations"
+          icon={Eye}
+          value={String(examinationsThisWeek)}
+          inlineNote="This week"
+        />
+        <StatCard
+          label="Total records"
+          icon={Activity}
+          value={String(patients.length)}
+          inlineNote="Across both branches"
+        />
+      </div>
       <div className="grid items-start gap-4 lg:grid-cols-5">
         <Panel
           title="Schedule"

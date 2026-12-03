@@ -1,7 +1,5 @@
 // The clinic's day-to-day records as the screens use them. The API phases will align these
-// with the backend contract; until then the sample rows in src/mocks/data/samples.ts fill them.
-
-export type Branch = 'Pasay' | 'Taguig';
+// with the backend contract; until then the demo rows in src/mocks/demo.ts fill them.
 
 export type VisitStatus =
   'Booked' | 'Waiting' | 'In exam' | 'Exam done' | 'Completed' | 'No-show' | 'Cancelled';
@@ -55,13 +53,13 @@ export interface PatientSummary {
   // "P-001284", the number staff read and say.
   code: string;
   name: string;
-  // The contact number as typed for display ("0917 555 0101"), or null when none is on file.
+  // The contact number as the API stores it ("+639175550101"), or null when none is on file.
   phone: string | null;
   // The Manila day of the last visit they checked in for ("YYYY-MM-DD"), or null before any.
   lastVisit: string | null;
-  // The next recall, or null when none is planned.
+  // The Manila day of the next open recall ("YYYY-MM-DD"), or null when none is planned.
   nextRecall: string | null;
-  // The home branch's place ("Pasay"), or null when none is set.
+  // The home branch's full name ("MRB Optical Clinic Pasay"), or null when none is set.
   branch: string | null;
   // Pesos still owed; 0 when nothing is due.
   balance: number;
@@ -69,7 +67,7 @@ export interface PatientSummary {
   visits: number;
 }
 
-export type ReceiptStatus = 'Paid' | 'Unpaid' | 'Partial';
+type ReceiptStatus = 'Paid' | 'Unpaid' | 'Partial';
 
 export interface Receipt {
   id: string;
@@ -103,6 +101,8 @@ export interface Scan {
   // The visit this reading belongs to, once a reading was added to one.
   visitId?: string;
   patient: string;
+  // The branch the scan was taken at, by code ("PASAY").
+  branch: string;
   time: string;
   od: Reading;
   os: Reading;

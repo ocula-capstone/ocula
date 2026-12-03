@@ -1,7 +1,7 @@
 import { Fragment, useRef } from 'react';
 import { NavLink, useLocation } from 'react-router';
 import { NAV } from '@/app/nav';
-import { BranchSwitcher } from '@/components/BranchSwitcher';
+import { BranchSwitcher } from '@/app/BranchSwitcher';
 import { useSlideTo } from '@/lib/useSlideTo';
 import { useBranch } from '@/features/branches/branch-context';
 import { branchCardText } from '@/lib/branchName';

@@ -4,7 +4,8 @@ import type { AuthUser, Role } from '@/types/auth';
 
 export interface MockUser {
   id: string;
-  email: string;
+  // Optional at sign-up, as on the real API.
+  email: string | null;
   // Standard form +639XXXXXXXXX. Seeded accounts and accounts saved before phones existed have none.
   phone: string | null;
   password: string;
@@ -118,7 +119,7 @@ function toMockUser(entry: unknown): MockUser | null {
   if (
     typeof id !== 'string' ||
     seededIds.has(id) ||
-    typeof email !== 'string' ||
+    (typeof email !== 'string' && email !== null) ||
     typeof password !== 'string' ||
     typeof fullName !== 'string' ||
     typeof role !== 'string' ||

@@ -4,7 +4,7 @@ import { cn } from '@/lib/utils';
 import type { Appointment } from '@/types/clinic';
 
 // The chosen day's half-hour times, three to a row. Free times are plain and one tap; the picked
-// one is solid blue; a taken one is muted and crossed out (not colour alone), with who has it in
+// one is tinted blue; a taken one is muted and crossed out (not colour alone), with who has it in
 // its tooltip and screen-reader label. `value` is "HH:MM". A time off the grid that was prefilled
 // gets its own cell.
 export function TimeGrid({

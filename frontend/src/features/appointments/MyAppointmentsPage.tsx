@@ -2,7 +2,7 @@ import { MoreHorizontal } from 'lucide-react';
 import { useState } from 'react';
 import { EmptyState } from '@/components/EmptyState';
 import { ListRow } from '@/components/ListRow';
-import { actionButton } from '@/components/buttons';
+import { primaryButton } from '@/components/buttons';
 import { PageHeader } from '@/components/PageHeader';
 import { Panel } from '@/components/Panel';
 import { StatusBadge } from '@/components/Status';
@@ -73,7 +73,11 @@ export function MyAppointmentsPage() {
         title="My appointments"
         description="Your booked visits at MRB Optical Clinic"
         actions={
-          <button type="button" onClick={() => !full && setBooking('new')} className={actionButton}>
+          <button
+            type="button"
+            onClick={() => !full && setBooking('new')}
+            className={primaryButton}
+          >
             Book an appointment
           </button>
         }

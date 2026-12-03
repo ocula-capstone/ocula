@@ -211,11 +211,15 @@ describe('AppShell staff top bar', () => {
 });
 
 describe('AppShell account', () => {
-  it('the account menu has Settings and Sign Out, and nothing else', async () => {
+  it('the account menu has Settings, Sign in with another account and Sign out, and nothing else', async () => {
     renderShell(fakeUser({ role: 'staff', branches: [PASAY] }), '/staff');
     await userEvent.setup().click(screen.getByRole('button', { name: 'Account menu' }));
     const items = await screen.findAllByRole('menuitem');
-    expect(items.map((i) => i.textContent?.trim())).toEqual(['Settings', 'Sign out']);
+    expect(items.map((i) => i.textContent?.trim())).toEqual([
+      'Settings',
+      'Sign in with another account',
+      'Sign out',
+    ]);
     expect(items[0]).toHaveAttribute('href', '/staff/settings');
   });
 
@@ -225,7 +229,7 @@ describe('AppShell account', () => {
     const dark = await screen.findByRole('menuitemcheckbox', { name: 'Dark mode' });
     const items = screen.getByRole('menu').querySelectorAll('[role^="menuitem"]');
     const order = [...items].map((i) => i.textContent?.trim());
-    expect(order).toEqual(['Settings', 'Dark mode', 'Sign out']);
+    expect(order).toEqual(['Settings', 'Dark mode', 'Sign in with another account', 'Sign out']);
     expect(dark).toHaveAttribute('aria-checked', 'false');
   });
 

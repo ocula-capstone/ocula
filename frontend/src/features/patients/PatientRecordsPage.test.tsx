@@ -45,16 +45,20 @@ const patient = (n: number, name: string, extra: Partial<PatientSummary> = {}): 
   id: `uuid-${n}`,
   code: `P-${String(n).padStart(6, '0')}`,
   name,
-  phone: `0917 555 ${String(n).padStart(4, '0')}`,
+  phone: `+63917555${String(n).padStart(4, '0')}`,
   lastVisit: '2026-11-25',
   nextRecall: null,
-  branch: 'Pasay',
+  branch: 'MRB Optical Clinic Pasay',
   balance: 0,
   visits: n,
   ...extra,
 });
 const ANA = patient(1, 'Ana Reyes');
-const DINA = patient(4, 'Dina Tan', { branch: 'Taguig', lastVisit: '2026-11-20', balance: 3200 });
+const DINA = patient(4, 'Dina Tan', {
+  branch: 'MRB Optical Clinic Taguig',
+  lastVisit: '2026-11-20',
+  balance: 3200,
+});
 const NEW = patient(9, 'New Walkin', { phone: null, lastVisit: null, branch: null });
 
 beforeEach(() => {
@@ -198,6 +202,17 @@ describe('Patient records', () => {
     await screen.findByText('Ana Reyes');
     await userEvent.click(screen.getByRole('button', { name: /next/i }));
     await waitFor(() => expect(last()).toMatchObject({ page: 2, pageSize: 50 }));
+  });
+
+  it('moves back to the last page when the list shrank under the page being asked for', async () => {
+    server.answer = { items: [ANA, DINA], total: 120 };
+    render();
+    await screen.findByText('Ana Reyes');
+    // Patients were removed elsewhere: page 2 no longer exists.
+    server.answer = { items: [], total: 3 };
+    await userEvent.click(screen.getByRole('button', { name: /next/i }));
+    await waitFor(() => expect(server.calls.some((c) => c.page === 2)).toBe(true));
+    await waitFor(() => expect(last().page).toBe(1));
   });
 
   it('says "No patients yet" when there are none, and "No patient matches" when a filter finds none', async () => {

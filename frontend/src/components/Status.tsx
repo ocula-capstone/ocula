@@ -29,9 +29,6 @@ export function StatusBadge({ tone, children }: { tone: StatusTone; children: Re
   );
 }
 
-// A state written out plainly, with a small dot of its colour: no border, no pill. The word carries
-// the meaning and the dot only backs it up, so it still reads without colour. Text colours are dark
-// enough to read on white (and light enough on the dark theme).
 const DOT: Record<StatusTone, string> = {
   neutral: 'bg-icon',
   info: 'bg-info',
@@ -49,6 +46,9 @@ const TEXT: Record<StatusTone, string> = {
   brand: 'text-ink',
 };
 
+// A state written out plainly, with a small dot of its colour: no border, no pill. The word carries
+// the meaning and the dot only backs it up, so it still reads without colour. Text colours are dark
+// enough to read on white (and light enough on the dark theme).
 export function StatusLabel({
   tone,
   children,

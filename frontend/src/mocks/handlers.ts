@@ -4,7 +4,7 @@ import { isBirthDate, manilaToday } from '@/lib/dates';
 import { matchesSearch } from '@/lib/search';
 import { daysSince } from '@/features/patients/format';
 import { patients } from '@/mocks/samples';
-import { normalizePhone } from '@/lib/phone';
+import { formatPhone, normalizePhone } from '@/lib/phone';
 import { readSavedList, writeSavedList } from '@/mocks/storage';
 import { branches } from '@/mocks/branches';
 
@@ -31,8 +31,7 @@ export function validate(checks: Record<string, string | false>) {
   return Object.keys(fields).length ? validation(fields as Record<string, string>) : null;
 }
 
-export const passwordTooShort = (password: string) =>
-  password.length < 8 && 'Use at least 8 characters';
+const passwordTooShort = (password: string) => password.length < 8 && 'Use at least 8 characters';
 
 export const unauthorized = () => error(401, 'unauthorized', 'Missing or invalid access token');
 
@@ -48,7 +47,7 @@ export function authedUser(request: Request) {
 export const body = async (request: Request) =>
   ((await request.json().catch(() => ({}))) ?? {}) as Record<string, unknown>;
 
-export const str = (v: unknown) => (typeof v === 'string' ? v.trim() : '');
+const str = (v: unknown) => (typeof v === 'string' ? v.trim() : '');
 
 // refresh token -> user id; one-time use, rotated on every refresh.
 // Kept in localStorage so a page reload does not forget issued tokens (the real API stores them).
@@ -123,12 +122,13 @@ export const authHandlers = [
   http.post('*/api/auth/register', async ({ request }) => {
     await wait();
     const b = await body(request);
-    const email = str(b.email).toLowerCase();
+    // Email is optional on the real API; null keeps two patients without one from clashing.
+    const email = str(b.email).toLowerCase() || null;
     const password = str(b.password);
     const fullName = str(b.fullName);
     const phone = normalizePhone(b.phone);
     const invalid = validate({
-      email: !/^\S+@\S+\.\S+$/.test(email) && 'Enter a valid email address',
+      email: email !== null && !/^\S+@\S+\.\S+$/.test(email) && 'Enter a valid email address',
       phone: !phone && 'Enter a valid mobile number',
       birthDate: !isBirthDate(str(b.birthDate)) && 'Enter a date in the past',
       password: passwordTooShort(password),
@@ -136,7 +136,7 @@ export const authHandlers = [
     });
     if (invalid) return invalid;
 
-    if (users.some((u) => u.email === email)) {
+    if (email && users.some((u) => u.email === email)) {
       return error(409, 'email_taken', 'Email is already registered');
     }
     if (users.some((u) => u.phone === phone)) {
@@ -204,7 +204,7 @@ export const authHandlers = [
   }),
 ];
 
-export const branchHandlers = [
+const branchHandlers = [
   // Any signed-in user may list the branches, as on the real server.
   http.get('*/api/branches', async ({ request }) => {
     await wait();
@@ -215,16 +215,41 @@ export const branchHandlers = [
 // GET /patients as the real server answers it: search, home branch, last visit, any of several
 // statuses (balance or recall), one sort and pages of { items, total, page, pageSize }.
 const VISIT_DAYS: Record<string, number> = { today: 0, '7d': 7, '30d': 30 };
-export const patientHandlers = [
+const PATIENT_STATUSES = ['has_balance', 'overdue_recall', 'due_today'];
+const PATIENT_SORTS = ['name', 'recent', 'balance', 'next_recall'];
+const patientHandlers = [
   http.get('*/api/patients', async ({ request }) => {
     await wait();
     if (!authedUser(request)) return unauthorized();
     const q = new URL(request.url).searchParams;
+    // An empty status= is no filter; an unknown value is a 422, as on the real server.
+    const statuses = (q.get('status') ?? '').split(',').filter(Boolean);
+    const sort = q.get('sort') ?? 'name';
+    const lastVisit = q.get('lastVisit');
+    const invalid = validate({
+      status:
+        statuses.some((s) => !PATIENT_STATUSES.includes(s)) &&
+        'Use has_balance, overdue_recall or due_today.',
+      sort: !PATIENT_SORTS.includes(sort) && 'Use name, recent, balance or next_recall.',
+      lastVisit:
+        lastVisit !== null && !Object.hasOwn(VISIT_DAYS, lastVisit) && 'Use today, 7d or 30d.',
+    });
+    if (invalid) return invalid;
     const today = manilaToday();
-    // Searched on the demo rows, so a phone typed with spaces is found as the desk types it.
+    // Name, code, phone or email, as on the real server. The phone is also matched the way the desk
+    // types it ("0917 555 0101").
     const search = q.get('search');
     const found = search
-      ? patients.filter((p) => matchesSearch(search, p.name, p.code, p.phone ?? ''))
+      ? patients.filter((p) =>
+          matchesSearch(
+            search,
+            p.name,
+            p.code,
+            p.phone ?? '',
+            p.phone ? formatPhone(p.phone) : '',
+            'email' in p ? String(p.email) : '',
+          ),
+        )
       : patients;
     let rows = found.map((p) => {
       const home = branches.find((b) => p.branch && b.name.endsWith(p.branch));
@@ -242,21 +267,20 @@ export const patientHandlers = [
     });
     const homeBranchId = q.get('homeBranchId');
     if (homeBranchId) rows = rows.filter((r) => r.homeBranch?.id === homeBranchId);
-    const within = VISIT_DAYS[q.get('lastVisit') ?? ''];
-    if (within !== undefined)
+    if (lastVisit !== null) {
+      const within = VISIT_DAYS[lastVisit];
       rows = rows.filter(
         (r) => r.lastVisit && daysSince(r.lastVisit.slice(0, 10), today) <= within,
       );
+    }
     // status=a,b keeps a patient that matches at least one.
-    const statuses = q.get('status')?.split(',');
-    if (statuses)
+    if (statuses.length)
       rows = rows.filter(
         (r) =>
           (statuses.includes('has_balance') && r.balance > 0) ||
           (statuses.includes('overdue_recall') && r.nextRecall && r.nextRecall < today) ||
           (statuses.includes('due_today') && r.nextRecall === today),
       );
-    const sort = q.get('sort') ?? 'name';
     rows.sort((a, b) =>
       sort === 'balance'
         ? b.balance - a.balance

@@ -14,5 +14,8 @@ export function useMediaQuery(query: string) {
   return useSyncExternalStore(subscribe, () => window.matchMedia(query).matches);
 }
 
+// True from 768px up (Tailwind's md): lists show as a table instead of cards.
+export const useIsTablet = () => useMediaQuery('(min-width: 768px)');
+
 // True from 1024px up: the shell shows the sidebar and the auth pages their two-panel layout.
 export const useIsDesktop = () => useMediaQuery('(min-width: 1024px)');

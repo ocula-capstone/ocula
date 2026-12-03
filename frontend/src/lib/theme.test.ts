@@ -49,6 +49,24 @@ describe('useTheme', () => {
   });
 });
 
+describe('setTheme', () => {
+  it('still switches when storage can be read but not written (old Safari private mode)', () => {
+    systemPrefers(false);
+    let saved: string | null = 'light';
+    vi.stubGlobal('localStorage', {
+      getItem: () => saved,
+      setItem: () => {
+        throw new Error('QuotaExceededError');
+      },
+      removeItem: () => {
+        saved = null;
+      },
+    });
+    setTheme('dark');
+    expect(readTheme()).toBe('dark');
+  });
+});
+
 describe('useApplyTheme', () => {
   it('puts the dark class on the page while in use, and takes it off when done', () => {
     systemPrefers(false);

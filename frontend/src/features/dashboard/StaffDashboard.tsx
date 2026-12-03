@@ -114,7 +114,7 @@ export function StaffDashboard() {
           label="Ready for pickup"
           icon={PackageCheck}
           value={String(ready)}
-          inlineNote="job orders"
+          inlineNote={ready === 1 ? 'job order' : 'job orders'}
           footer={
             // shortcut: opens the job orders board, where the Ready column is, until texting exists.
             <Link to="/staff/job-orders" className={statLink}>

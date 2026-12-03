@@ -161,9 +161,9 @@ export const changePasswordSchema = z
     path: ['confirmPassword'],
   });
 
-export type LoginValues = z.infer<typeof loginSchema>;
-export type RegisterInput = z.input<typeof registerSchema>;
-export type RegisterValues = z.output<typeof registerSchema>;
+type LoginValues = z.infer<typeof loginSchema>;
+type RegisterInput = z.input<typeof registerSchema>;
+type RegisterValues = z.output<typeof registerSchema>;
 export type ForgotPasswordValues = z.infer<typeof forgotPasswordSchema>;
 export type ResetPasswordValues = z.infer<typeof resetPasswordSchema>;
 export type ChangePasswordValues = z.infer<typeof changePasswordSchema>;
