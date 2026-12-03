@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { INestApplication } from '@nestjs/common';
 import request from 'supertest';
+import { clinicDateOf } from './../src/common/clinic-time.js';
 import { hashPassword } from './../src/common/password.js';
 import { createFakePrisma, FakePrisma } from './fake-prisma.js';
 import { bearer, createTestApp } from './test-app.js';
@@ -149,6 +150,32 @@ describe('Patients (e2e)', () => {
     expect(await names('lastVisit=7d')).toEqual(['Ana']);
     expect(await names('lastVisit=30d')).toEqual(['Ana', 'Ben']);
     expect(await names('status=has_balance')).toEqual(['Ben']);
+    // Cara's checkup was due yesterday.
+    db.recalls.push({
+      id: randomUUID(),
+      patientId: cara,
+      branchId: PASAY,
+      dueDate: new Date(
+        `${clinicDateOf(new Date(Date.now() - DAY))}T00:00:00Z`,
+      ),
+      reason: '12-month eye checkup',
+      status: 'pending',
+      lastContactedAt: null,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    });
+    expect(await names('status=overdue_recall')).toEqual(['Cara']);
+    // Several at once: any of them.
+    expect(await names('status=has_balance,overdue_recall')).toEqual([
+      'Ben',
+      'Cara',
+    ]);
+    expect(await names('status=due_today,overdue_recall')).toEqual(['Cara']);
+    const mixed = await http()
+      .get('/api/patients?status=has_balance,lost')
+      .set(staff)
+      .expect(422);
+    expect(Object.keys(mixed.body.error.fields)).toEqual(['status']);
     expect(await names('sort=recent')).toEqual(['Ana', 'Ben', 'Cara']);
     expect(await names('sort=balance')).toEqual(['Ben', 'Ana', 'Cara']);
     expect(await names('sort=recent&pageSize=1&page=2')).toEqual(['Ben']);

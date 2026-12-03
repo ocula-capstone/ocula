@@ -98,6 +98,13 @@ class PatientFields {
   notes?: string | null;
 }
 
+export const PATIENT_STATUSES = [
+  'has_balance',
+  'overdue_recall',
+  'due_today',
+] as const;
+export type PatientStatusFilter = (typeof PATIENT_STATUSES)[number];
+
 export class CreatePatientDto extends PatientFields {
   @ApiProperty({ type: String, example: 'Rosa Dela Cruz' })
   @Transform(trim)
@@ -211,15 +218,21 @@ export class ListPatientsQueryDto extends PageQueryDto {
 
   @ApiPropertyOptional({
     type: String,
-    enum: ['has_balance', 'overdue_recall', 'due_today'],
+    example: 'has_balance,overdue_recall',
     description:
-      'has_balance: money still owed on confirmed orders. overdue_recall: checkup due before today. due_today: checkup due today.',
+      'One or more, comma-separated; a patient matching any of them is shown. has_balance: money still owed on confirmed orders. overdue_recall: checkup due before today. due_today: checkup due today.',
   })
   @IsOptional()
-  @IsIn(['has_balance', 'overdue_recall', 'due_today'], {
+  @Transform(({ value }: { value: unknown }) =>
+    (Array.isArray(value) ? value : String(value).split(','))
+      .map((v) => String(v).trim())
+      .filter(Boolean),
+  )
+  @IsIn(PATIENT_STATUSES, {
+    each: true,
     message: 'Use has_balance, overdue_recall or due_today.',
   })
-  status?: 'has_balance' | 'overdue_recall' | 'due_today';
+  status?: PatientStatusFilter[];
 
   @ApiPropertyOptional({
     type: String,

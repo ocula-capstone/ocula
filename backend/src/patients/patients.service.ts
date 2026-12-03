@@ -198,7 +198,7 @@ export class PatientsService {
 
     const needsStats =
       query.lastVisit !== undefined ||
-      query.status !== undefined ||
+      (query.status?.length ?? 0) > 0 ||
       query.sort === 'recent' ||
       query.sort === 'balance' ||
       query.sort === 'next_recall';
@@ -236,14 +236,16 @@ export class PatientsService {
       items = items.filter((p) => p.lastVisit !== null && p.lastVisit >= since);
     }
     const today = clinicDateOf(new Date());
-    if (query.status === 'has_balance')
-      items = items.filter((p) => p.balance > 0);
-    if (query.status === 'overdue_recall')
+    const wanted = new Set(query.status ?? []);
+    if (wanted.size > 0)
       items = items.filter(
-        (p) => p.nextRecall !== null && p.nextRecall < today,
+        (p) =>
+          (wanted.has('has_balance') && p.balance > 0) ||
+          (wanted.has('overdue_recall') &&
+            p.nextRecall !== null &&
+            p.nextRecall < today) ||
+          (wanted.has('due_today') && p.nextRecall === today),
       );
-    if (query.status === 'due_today')
-      items = items.filter((p) => p.nextRecall === today);
     if (query.sort === 'recent') {
       items.sort(
         (a, b) =>

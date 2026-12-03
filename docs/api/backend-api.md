@@ -50,7 +50,7 @@ This page is the overview: who can call what, the status flows and the error cod
 
 | Method | Path | Who | Notes |
 |---|---|---|---|
-| GET | `/patients` | admin, staff, optometrist | Search name/phone/email/code; `homeBranchId`, `hasAccount`, `companyName`. Each item has **`lastVisit`, `visitCount`, `balance`, `nextRecall`** (Manila day of the next open recall, or null). Filters `lastVisit=today\|7d\|30d`, `status=has_balance\|overdue_recall\|due_today`. Sort `sort=name\|recent\|balance\|next_recall`. |
+| GET | `/patients` | admin, staff, optometrist | Search name/phone/email/code; `homeBranchId`, `hasAccount`, `companyName`. Each item has **`lastVisit`, `visitCount`, `balance`, `nextRecall`** (Manila day of the next open recall, or null). Filters `lastVisit=today\|7d\|30d`, `status=has_balance,overdue_recall,due_today` (one or several, comma-separated; **any** of them matches). Sort `sort=name\|recent\|balance\|next_recall`. |
 | POST | `/patients` | admin, staff, optometrist | A file **without** a login (walk-in). |
 | GET/PATCH | `/patients/:id` | admin, staff, optometrist | `""` clears a field. |
 | GET | `/patients/:id/history` | admin, staff, optometrist | **One call for the patient profile page.** `{ patient, summary, visits, exams, prescriptions, orders, recalls }`. `summary` = `{ visitCount, lastVisit, balance, nextRecall, lastExamAt, currentPrescriptionId }`. Each list is newest first, up to 100, and uses the same item shape as its own endpoint (`/appointments`, `/exams`, `/prescriptions`, `/orders` with payments + job order, `/recalls`). Covers **both branches** (each item has `branch`); exam drafts only from your own branches. Optometrists get `orders: null` and `summary.balance: null`. |
