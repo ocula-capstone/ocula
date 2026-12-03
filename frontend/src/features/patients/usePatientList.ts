@@ -14,8 +14,9 @@ import { useDebounced } from '@/lib/useDebounced';
 export const PAGE_SIZES = [10, 25, 50, 100];
 
 // Branch is a multi-select with an explicit "all" choice. It replaces the specific picks, and a
-// specific pick drops it. Picking it and picking nothing both mean no limit. Status, Last visit and
-// Sort take one choice each, as the API does.
+// specific pick drops it. Picking it and picking nothing both mean no limit. Status works the same
+// way (the server matches any of the picked statuses). Last visit and Sort take one choice each:
+// the visit ranges overlap, and a list has only one order.
 const ALL_BRANCHES = 'all';
 const ANY_STATUS = 'any';
 const ANY_TIME = 'any';
@@ -49,7 +50,7 @@ const place = (name: string) => /(\S+)$/.exec(name)?.[1] ?? name;
 // "any of these" and the filters then narrow each other.
 export function usePatientList(q: string) {
   const [branches, setBranches] = useState<string[]>([]);
-  const [status, setStatus] = useState<string | null>(null);
+  const [statuses, setStatuses] = useState<string[]>([]);
   const [visit, setVisit] = useState<string | null>(null);
   const [sort, setSort] = useState<PatientSort | null>(null);
   const [pageSize, setPageSize] = useState(50);
@@ -75,6 +76,7 @@ export function usePatientList(q: string) {
   // Patients belong to both branches, so every branch is offered whoever is signed in.
   const { data: allBranches = [] } = useQuery({ queryKey: ['branches'], queryFn: listBranches });
   const picked = branches.filter((b) => b !== ALL_BRANCHES);
+  const pickedStatuses = statuses.filter((s) => s !== ANY_STATUS);
   // The API filters by one home branch; picking every branch is the same as no filter.
   const homeBranchId = picked.length === 1 ? picked[0] : undefined;
 
@@ -82,7 +84,7 @@ export function usePatientList(q: string) {
     search: searched || undefined,
     homeBranchId,
     lastVisit: visit && visit !== ANY_TIME ? (visit as LastVisitWithin) : undefined,
-    status: status && status !== ANY_STATUS ? (status as PatientStatus) : undefined,
+    status: pickedStatuses.length ? (pickedStatuses as PatientStatus[]) : undefined,
     // Newest visit first until a sort is picked.
     sort: sort ?? 'recent',
     page: page + 1,
@@ -118,10 +120,10 @@ export function usePatientList(q: string) {
     setPageSize: change(setPageSize),
 
     // A Sort by pick counts too: "Clear all" puts the list back the way it opened.
-    filtering: branches.length > 0 || status !== null || visit !== null || sort !== null,
+    filtering: branches.length > 0 || statuses.length > 0 || visit !== null || sort !== null,
     clearAll: () => {
       setBranches([]);
-      setStatus(null);
+      setStatuses([]);
       setVisit(null);
       setSort(null);
       setPage(0);
@@ -143,11 +145,13 @@ export function usePatientList(q: string) {
       onChange: withAll(branches, ALL_BRANCHES, setBranches),
     },
     status: {
-      summary: status ? labelOf(STATUS_OPTIONS, status) : null,
-      active: status !== null && status !== ANY_STATUS,
+      summary: statuses.includes(ANY_STATUS)
+        ? 'Any status'
+        : pickedStatuses.map((s) => labelOf(STATUS_OPTIONS, s)).join(', ') || null,
+      active: pickedStatuses.length > 0,
       options: STATUS_OPTIONS,
-      selected: status ? [status] : [],
-      onChange: ([v]: string[]) => change(setStatus)(v ?? null),
+      selected: statuses,
+      onChange: withAll(statuses, ANY_STATUS, setStatuses),
     },
     visit: {
       summary: visit ? labelOf(VISIT_OPTIONS, visit) : null,

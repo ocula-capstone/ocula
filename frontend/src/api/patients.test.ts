@@ -42,7 +42,7 @@ describe('listPatients', () => {
       search: 'ana',
       homeBranchId: 'b-pasay',
       lastVisit: '7d',
-      status: 'overdue_recall',
+      status: ['overdue_recall', 'has_balance'],
       sort: 'next_recall',
       page: 2,
       pageSize: 25,
@@ -55,7 +55,7 @@ describe('listPatients', () => {
       search: 'ana',
       homeBranchId: 'b-pasay',
       lastVisit: '7d',
-      status: 'overdue_recall',
+      status: 'overdue_recall,has_balance',
       sort: 'next_recall',
     });
     await listPatients({ page: 1, pageSize: 50 });

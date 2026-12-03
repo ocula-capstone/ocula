@@ -13,7 +13,8 @@ export interface PatientQuery {
   search?: string;
   homeBranchId?: string;
   lastVisit?: LastVisitWithin;
-  status?: PatientStatus;
+  // Any of these (the server matches a patient that fits at least one).
+  status?: PatientStatus[];
   sort?: PatientSort;
   // From 1.
   page: number;
@@ -63,7 +64,7 @@ export async function listPatients(query: PatientQuery): Promise<PatientPage> {
   if (query.search) params.set('search', query.search);
   if (query.homeBranchId) params.set('homeBranchId', query.homeBranchId);
   if (query.lastVisit) params.set('lastVisit', query.lastVisit);
-  if (query.status) params.set('status', query.status);
+  if (query.status?.length) params.set('status', query.status.join(','));
   if (query.sort) params.set('sort', query.sort);
   const page = await api<{ items: ApiPatient[]; total: number }>(`/patients?${params}`);
   return { items: page.items.map(toPatientSummary), total: page.total };

@@ -72,8 +72,9 @@ Every screen built or switched also gets its phone layout in the same round (see
         (`GET /appointments?patientId=`);
       - **orders and balance**: orders, payments and job order stage (`GET /orders?patientId=`);
       - recall: next checkup date and status.
-      Can start now with these endpoints; switch to Renz's single patient history endpoint when it
-      lands. Phone layout: the sections stack, prescriptions first.
+      Use Renz's single call `GET /patients/:id/history` (live on staging, 3 Dec): `{ patient, summary,
+      visits, exams, prescriptions, orders, recalls }`, newest first, up to 100 each, both branches;
+      optometrists get `orders: null` and `summary.balance: null`. Phone layout: the sections stack, prescriptions first.
 - [ ] **15. "Book" on the patient list books that patient.** Today it only opens Appointments
       (shortcut in `features/patients/format.ts`); open the booking window with the patient filled in.
 - [ ] **16. Exam photo upload** on Auto-refractor ("New scan"): upload the slip photo
@@ -226,12 +227,20 @@ Patients mostly use phones; staff and doctors sometimes do. Every screen must wo
 along the way, and new backend work (such as Renz's patient history endpoint). Add them here when they
 come up, at the place their priority calls for, and renumber.
 
-## Questions still open with Renz
+## Questions for Renz
 
-1. Who cancelled: write it into `cancelReason`, or add a `cancelledBy` field?
+Answered 3 Dec (live on staging):
+
+1. ~~Who cancelled~~: `cancelledBy` (`patient` | `clinic` | `other`) on cancel and on every appointment;
+   older cancels show `null`. Staff default is `clinic`; a patient cancelling in the app is `patient`.
+5. ~~Several statuses at once~~: `GET /patients?status=has_balance,overdue_recall` matches any of them,
+   so the Patients Status filter can become multi-select now. (Sort stays single: a list has one order;
+   Last visit ranges overlap.)
+- Patient history in one call: `GET /patients/:id/history` (see #14).
+
+Still open:
+
 2. Undo a cancel: remove it, or add an un-cancel while the time is still free?
 3. Services: send the chosen service as `reason`, or add a services list with a length for each?
 4. A public optometrists list for the public Doctors page.
-5. Can `GET /patients` take several statuses at once (`status=has_balance,overdue_recall`), like
-   `/appointments` does? Then the Patients Status filter becomes multi-select. (Last visit and Sort
-   stay single: the ranges overlap, and a list has one order.)
+6. Companies and field visits: sent 3 Dec (see "Company field work" in `frontend-roadmap.md`).
