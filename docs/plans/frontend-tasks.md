@@ -35,10 +35,11 @@ Every screen built or switched also gets its phone layout in the same round (see
 
 - [ ] **5. Patients: finish it.** Bring back the Overdue recall and Due today filters and the Next
       recall sort (`status=overdue_recall|due_today`, `sort=next_recall`); remove the shortcut comment.
-- [ ] **6. Corporate clients:** decide whether the Patients list needs the company filter the API has
-      (`companyName`), for company eye-check drives.
-- [ ] **7. Send Renz the three Appointments questions** (who cancelled, undo a cancel, services list)
-      and settle the answers. See the end of this file.
+- [x] **6. Corporate clients: decided.** A real companies table, a company search field, two register
+      pages, Patients tabs All / Walk-in / Company, and a Field work tab on Appointments. Design is in
+      `frontend-roadmap.md` ("Company field work"). ⏳ Building it waits on Renz's companies endpoints.
+- [x] **7. Send Renz the questions** (sent, including the companies and field-visit asks). Settle his
+      answers as they come. See the end of this file.
 - [ ] **8. Staff Appointments on the real API** (Phase 2): `GET /appointments`, free times from
       `/appointments/slots`, booking, reschedule, cancel, check-in, complete, no-show. Statuses:
       pending → Pending, confirmed → Booked, checked_in → Waiting, in_exam → In exam,
