@@ -150,15 +150,16 @@ describe('Patient records', () => {
     await waitFor(() => expect(last().homeBranchId).toBeUndefined());
   });
 
-  it('Status offers balance and recall choices, one at a time; Any status sends nothing', async () => {
+  it('Status takes several choices at once; Any status clears them and sends nothing', async () => {
     render();
     await screen.findByText('Ana Reyes');
     await userEvent.click(menu(/^Status\s*Select/));
-    const options = (await screen.findAllByRole('menuitemradio')).map((o) => o.textContent);
+    const options = (await screen.findAllByRole('menuitemcheckbox')).map((o) => o.textContent);
     expect(options).toEqual(['Any status', 'Has balance', 'Overdue recall', 'Due today']);
-    await userEvent.click(screen.getByRole('menuitemradio', { name: 'Overdue recall' }));
-    await waitFor(() => expect(last().status).toBe('overdue_recall'));
-    await pick(/^Status\s*Overdue recall/, /Any status/, 'menuitemradio');
+    await userEvent.click(screen.getByRole('menuitemcheckbox', { name: 'Overdue recall' }));
+    await userEvent.click(screen.getByRole('menuitemcheckbox', { name: 'Has balance' }));
+    await waitFor(() => expect(last().status).toEqual(['overdue_recall', 'has_balance']));
+    await userEvent.click(screen.getByRole('menuitemcheckbox', { name: 'Any status' }));
     await waitFor(() => expect(last().status).toBeUndefined());
   });
 
@@ -184,7 +185,7 @@ describe('Patient records', () => {
   it('Clear all resets every filter and the search', async () => {
     render(staff, '/staff/patients?q=ana');
     await screen.findByText('Ana Reyes');
-    await pick(/^Status\s*Select/, /Has balance/, 'menuitemradio');
+    await pick(/^Status\s*Select/, /Has balance/);
     await userEvent.click(await screen.findByRole('button', { name: 'Clear all' }));
     await waitFor(() =>
       expect(last()).toMatchObject({ search: undefined, status: undefined, sort: 'recent' }),

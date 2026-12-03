@@ -212,9 +212,8 @@ export const branchHandlers = [
   }),
 ];
 
-// GET /patients as the real server answers it: search, home branch, last visit, one status (balance
-// or recall), one sort
-// and pages of { items, total, page, pageSize }.
+// GET /patients as the real server answers it: search, home branch, last visit, any of several
+// statuses (balance or recall), one sort and pages of { items, total, page, pageSize }.
 const VISIT_DAYS: Record<string, number> = { today: 0, '7d': 7, '30d': 30 };
 export const patientHandlers = [
   http.get('*/api/patients', async ({ request }) => {
@@ -248,11 +247,15 @@ export const patientHandlers = [
       rows = rows.filter(
         (r) => r.lastVisit && daysSince(r.lastVisit.slice(0, 10), today) <= within,
       );
-    const status = q.get('status');
-    if (status === 'has_balance') rows = rows.filter((r) => r.balance > 0);
-    if (status === 'overdue_recall')
-      rows = rows.filter((r) => r.nextRecall && r.nextRecall < today);
-    if (status === 'due_today') rows = rows.filter((r) => r.nextRecall === today);
+    // status=a,b keeps a patient that matches at least one.
+    const statuses = q.get('status')?.split(',');
+    if (statuses)
+      rows = rows.filter(
+        (r) =>
+          (statuses.includes('has_balance') && r.balance > 0) ||
+          (statuses.includes('overdue_recall') && r.nextRecall && r.nextRecall < today) ||
+          (statuses.includes('due_today') && r.nextRecall === today),
+      );
     const sort = q.get('sort') ?? 'name';
     rows.sort((a, b) =>
       sort === 'balance'
