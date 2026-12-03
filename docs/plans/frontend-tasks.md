@@ -22,18 +22,18 @@ Every screen built or switched also gets its phone layout in the same round (see
 
 ## A. Bugs real users would hit now (small, do first)
 
-- [ ] **1. Two tabs can sign the user out.** A refresh token works once; two tabs refreshing at the
+- [x] **1. Two tabs can sign the user out.** A refresh token works once; two tabs refreshing at the
       same moment reuse one and the backend ends the whole session. Share the refresh between tabs
       (`navigator.locks`, read the saved token inside the lock). `features/auth/AuthProvider.tsx`
-- [ ] **2. Signing out in one tab leaves other tabs usable** for up to 15 minutes (shared front-desk
+- [x] **2. Signing out in one tab leaves other tabs usable** for up to 15 minutes (shared front-desk
       computers). Sign the other tabs out when the saved token is removed (`storage` event).
-- [ ] **3. Any code error shows "You're offline".** Make a failed `fetch` its own network error in
+- [x] **3. Any code error shows "You're offline".** Make a failed `fetch` its own network error in
       `api()`; show "Something went wrong" for everything else. `api/client.ts`, `EmptyState`
-- [ ] **4. Patient search sends a request on every key press.** Wait about 300 ms after typing stops.
+- [x] **4. Patient search sends a request on every key press.** Wait about 300 ms after typing stops.
 
 ## B. Core clinic flow on the real API (the demo spine)
 
-- [ ] **5. Patients: finish it.** Bring back the Overdue recall and Due today filters and the Next
+- [x] **5. Patients: finish it.** Bring back the Overdue recall and Due today filters and the Next
       recall sort (`status=overdue_recall|due_today`, `sort=next_recall`); remove the shortcut comment.
 - [x] **6. Corporate clients: decided.** A real companies table, a company search field, two register
       pages, Patients tabs All / Walk-in / Company, and a Field work tab on Appointments. Design is in
@@ -232,3 +232,6 @@ come up, at the place their priority calls for, and renumber.
 2. Undo a cancel: remove it, or add an un-cancel while the time is still free?
 3. Services: send the chosen service as `reason`, or add a services list with a length for each?
 4. A public optometrists list for the public Doctors page.
+5. Can `GET /patients` take several statuses at once (`status=has_balance,overdue_recall`), like
+   `/appointments` does? Then the Patients Status filter becomes multi-select. (Last visit and Sort
+   stay single: the ranges overlap, and a list has one order.)

@@ -117,7 +117,7 @@ describe('Patient records', () => {
       search: undefined,
       homeBranchId: undefined,
       lastVisit: undefined,
-      hasBalance: false,
+      status: undefined,
       sort: 'recent',
       page: 1,
       pageSize: 50,
@@ -150,14 +150,16 @@ describe('Patient records', () => {
     await waitFor(() => expect(last().homeBranchId).toBeUndefined());
   });
 
-  it('Status offers Has balance only until recalls exist, and sends it', async () => {
+  it('Status offers balance and recall choices, one at a time; Any status sends nothing', async () => {
     render();
     await screen.findByText('Ana Reyes');
     await userEvent.click(menu(/^Status\s*Select/));
-    const options = (await screen.findAllByRole('menuitemcheckbox')).map((o) => o.textContent);
-    expect(options).toEqual(['Any status', 'Has balance']);
-    await userEvent.click(screen.getByRole('menuitemcheckbox', { name: 'Has balance' }));
-    await waitFor(() => expect(last().hasBalance).toBe(true));
+    const options = (await screen.findAllByRole('menuitemradio')).map((o) => o.textContent);
+    expect(options).toEqual(['Any status', 'Has balance', 'Overdue recall', 'Due today']);
+    await userEvent.click(screen.getByRole('menuitemradio', { name: 'Overdue recall' }));
+    await waitFor(() => expect(last().status).toBe('overdue_recall'));
+    await pick(/^Status\s*Overdue recall/, /Any status/, 'menuitemradio');
+    await waitFor(() => expect(last().status).toBeUndefined());
   });
 
   it('Last visit sends today, 7 days or 30 days; Any time sends nothing', async () => {
@@ -169,23 +171,23 @@ describe('Patient records', () => {
     await waitFor(() => expect(last().lastVisit).toBeUndefined());
   });
 
-  it('Sort by offers the three sorts the server has, one at a time', async () => {
+  it('Sort by offers the four sorts the server has, one at a time', async () => {
     render();
     await screen.findByText('Ana Reyes');
     await userEvent.click(menu(/^Sort by\s*Select/));
     const options = (await screen.findAllByRole('menuitemradio')).map((o) => o.textContent);
-    expect(options).toEqual(['Recently visited', 'Name A–Z', 'Highest balance']);
-    await userEvent.click(screen.getByRole('menuitemradio', { name: 'Highest balance' }));
-    await waitFor(() => expect(last().sort).toBe('balance'));
+    expect(options).toEqual(['Recently visited', 'Name A–Z', 'Highest balance', 'Next recall']);
+    await userEvent.click(screen.getByRole('menuitemradio', { name: 'Next recall' }));
+    await waitFor(() => expect(last().sort).toBe('next_recall'));
   });
 
   it('Clear all resets every filter and the search', async () => {
     render(staff, '/staff/patients?q=ana');
     await screen.findByText('Ana Reyes');
-    await pick(/^Status\s*Select/, /Has balance/);
+    await pick(/^Status\s*Select/, /Has balance/, 'menuitemradio');
     await userEvent.click(await screen.findByRole('button', { name: 'Clear all' }));
     await waitFor(() =>
-      expect(last()).toMatchObject({ search: undefined, hasBalance: false, sort: 'recent' }),
+      expect(last()).toMatchObject({ search: undefined, status: undefined, sort: 'recent' }),
     );
   });
 

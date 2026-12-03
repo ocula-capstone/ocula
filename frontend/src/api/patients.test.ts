@@ -42,8 +42,8 @@ describe('listPatients', () => {
       search: 'ana',
       homeBranchId: 'b-pasay',
       lastVisit: '7d',
-      hasBalance: true,
-      sort: 'balance',
+      status: 'overdue_recall',
+      sort: 'next_recall',
       page: 2,
       pageSize: 25,
     });
@@ -55,8 +55,8 @@ describe('listPatients', () => {
       search: 'ana',
       homeBranchId: 'b-pasay',
       lastVisit: '7d',
-      status: 'has_balance',
-      sort: 'balance',
+      status: 'overdue_recall',
+      sort: 'next_recall',
     });
     await listPatients({ page: 1, pageSize: 50 });
     const bare = new URL(String((fetch.mock.calls[1] as unknown[])[0]), 'http://x');

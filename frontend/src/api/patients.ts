@@ -6,13 +6,14 @@ import type { PatientSummary } from '@/types/clinic';
 // GET /patients: the patient list, searched, filtered, sorted and paged by the server.
 
 export type LastVisitWithin = 'today' | '7d' | '30d';
-export type PatientSort = 'name' | 'recent' | 'balance';
+export type PatientSort = 'name' | 'recent' | 'balance' | 'next_recall';
+export type PatientStatus = 'has_balance' | 'overdue_recall' | 'due_today';
 
 export interface PatientQuery {
   search?: string;
   homeBranchId?: string;
   lastVisit?: LastVisitWithin;
-  hasBalance?: boolean;
+  status?: PatientStatus;
   sort?: PatientSort;
   // From 1.
   page: number;
@@ -62,7 +63,7 @@ export async function listPatients(query: PatientQuery): Promise<PatientPage> {
   if (query.search) params.set('search', query.search);
   if (query.homeBranchId) params.set('homeBranchId', query.homeBranchId);
   if (query.lastVisit) params.set('lastVisit', query.lastVisit);
-  if (query.hasBalance) params.set('status', 'has_balance');
+  if (query.status) params.set('status', query.status);
   if (query.sort) params.set('sort', query.sort);
   const page = await api<{ items: ApiPatient[]; total: number }>(`/patients?${params}`);
   return { items: page.items.map(toPatientSummary), total: page.total };
