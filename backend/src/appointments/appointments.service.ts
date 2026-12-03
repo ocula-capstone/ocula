@@ -80,7 +80,7 @@ export interface AppointmentView {
   createdAt: Date;
 }
 
-const appointmentSelect = {
+export const appointmentSelect = {
   id: true,
   status: true,
   source: true,
@@ -108,7 +108,7 @@ const appointmentSelect = {
   },
 } as const;
 
-interface AppointmentRow {
+export interface AppointmentRow {
   id: string;
   status: AppointmentStatusName;
   source: AppointmentView['source'];
@@ -134,7 +134,10 @@ interface AppointmentRow {
   };
 }
 
-const toView = (a: AppointmentRow, forPatient = false): AppointmentView => ({
+export const toAppointmentView = (
+  a: AppointmentRow,
+  forPatient = false,
+): AppointmentView => ({
   id: a.id,
   status: a.status,
   source: a.source,
@@ -332,7 +335,7 @@ export class AppointmentsService {
       },
       select: appointmentSelect,
     })) as AppointmentRow;
-    return toView(row, true);
+    return toAppointmentView(row, true);
   }
 
   /** Staff book for a patient (by phone, or a walk-in). Already confirmed. */
@@ -374,7 +377,7 @@ export class AppointmentsService {
       },
       select: appointmentSelect,
     })) as AppointmentRow;
-    return toView(row);
+    return toAppointmentView(row);
   }
 
   /**
@@ -480,7 +483,7 @@ export class AppointmentsService {
       this.prisma.appointment.count({ where }),
     ]);
     return {
-      items: (rows as AppointmentRow[]).map((r) => toView(r)),
+      items: (rows as AppointmentRow[]).map((r) => toAppointmentView(r)),
       total,
       page: query.page,
       pageSize: query.pageSize,
@@ -489,7 +492,7 @@ export class AppointmentsService {
 
   async get(id: string, user: AuthUser): Promise<AppointmentView> {
     const row = await this.findFor(id, user);
-    return toView(row, user.role === 'patient');
+    return toAppointmentView(row, user.role === 'patient');
   }
 
   /** The patient's own visits: upcoming (soonest first) and past (latest first). */
@@ -509,12 +512,12 @@ export class AppointmentsService {
         r.status,
       );
     return {
-      upcoming: rows.filter(isUpcoming).map((r) => toView(r, true)),
+      upcoming: rows.filter(isUpcoming).map((r) => toAppointmentView(r, true)),
       past: rows
         .filter((r) => !isUpcoming(r))
         .reverse()
         .slice(0, 50)
-        .map((r) => toView(r, true)),
+        .map((r) => toAppointmentView(r, true)),
     };
   }
 
@@ -589,7 +592,7 @@ export class AppointmentsService {
         data: { appointmentId: id, branchId: current.branchId },
       });
     }
-    return toView(row, user.role === 'patient');
+    return toAppointmentView(row, user.role === 'patient');
   }
 
   async cancel(
@@ -638,7 +641,7 @@ export class AppointmentsService {
         data: { appointmentId: id, branchId: current.branchId },
       });
     }
-    return toView(row, user.role === 'patient');
+    return toAppointmentView(row, user.role === 'patient');
   }
 
   async confirm(id: string, user: AuthUser): Promise<AppointmentView> {
@@ -652,7 +655,7 @@ export class AppointmentsService {
       body: `Your appointment on ${clinicWhen(current.startsAt)} at ${current.branch.name} is confirmed. See you!`,
       data: { appointmentId: id, branchId: current.branchId },
     });
-    return toView(row);
+    return toAppointmentView(row);
   }
 
   async checkIn(id: string, user: AuthUser): Promise<AppointmentView> {
@@ -667,7 +670,7 @@ export class AppointmentsService {
         'Check-in is only possible on the day of the appointment.',
       );
     }
-    return toView(await this.setStatus(current, 'checked_in'));
+    return toAppointmentView(await this.setStatus(current, 'checked_in'));
   }
 
   async complete(id: string, user: AuthUser): Promise<AppointmentView> {
@@ -678,7 +681,7 @@ export class AppointmentsService {
         'Finish the exam first: the appointment completes after the final prescription is saved.',
       );
     }
-    return toView(await this.setStatus(current, 'completed'));
+    return toAppointmentView(await this.setStatus(current, 'completed'));
   }
 
   async noShow(id: string, user: AuthUser): Promise<AppointmentView> {
@@ -697,7 +700,7 @@ export class AppointmentsService {
       entity: 'appointment',
       entityId: id,
     });
-    return toView(row);
+    return toAppointmentView(row);
   }
 
   /**

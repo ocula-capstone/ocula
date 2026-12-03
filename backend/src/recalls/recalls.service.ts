@@ -29,7 +29,7 @@ import {
 /** Recalls still waiting for the patient to come back. */
 export const OPEN_RECALL: RecallStatusName[] = ['pending', 'notified'];
 
-const recallSelect = {
+export const recallSelect = {
   id: true,
   dueDate: true,
   reason: true,
@@ -52,7 +52,7 @@ const recallSelect = {
   branch: { select: { id: true, code: true, name: true } },
 } as const;
 
-interface RecallRow {
+export interface RecallRow {
   id: string;
   dueDate: Date;
   reason: string;
@@ -99,7 +99,7 @@ const daysBetween = (from: string, to: string) =>
     (toDateColumn(to).getTime() - toDateColumn(from).getTime()) / 86_400_000,
   );
 
-const toView = (r: RecallRow, today: string): RecallView => {
+export const toRecallView = (r: RecallRow, today: string): RecallView => {
   const dueDate = fromDateColumn(r.dueDate);
   return {
     id: r.id,
@@ -315,7 +315,7 @@ export class RecallsService {
       this.prisma.recall.count({ where }),
     ]);
     return {
-      items: (rows as RecallRow[]).map((r) => toView(r, today)),
+      items: (rows as RecallRow[]).map((r) => toRecallView(r, today)),
       total,
       page: query.page,
       pageSize: query.pageSize,
@@ -397,6 +397,6 @@ export class RecallsService {
       where: { id },
       select: recallSelect,
     })) as RecallRow;
-    return toView(updated, clinicDateOf(new Date()));
+    return toRecallView(updated, clinicDateOf(new Date()));
   }
 }

@@ -847,14 +847,20 @@ export function createFakePrisma() {
         where,
         skip = 0,
         take,
+        orderBy,
       }: {
         where?: Where;
         skip?: number;
         take?: number;
+        orderBy?: { startsAt?: 'asc' | 'desc' };
       }) =>
         appointments
           .filter((r) => plain(r, where))
-          .sort((a, b) => a.startsAt.getTime() - b.startsAt.getTime())
+          .sort(
+            (a, b) =>
+              (a.startsAt.getTime() - b.startsAt.getTime()) *
+              (orderBy?.startsAt === 'desc' ? -1 : 1),
+          )
           .slice(skip, take === undefined ? undefined : skip + take)
           .map(withAppointmentRelations),
       count: async ({ where }: { where?: Where } = {}) =>
@@ -1406,14 +1412,20 @@ export function createFakePrisma() {
         where,
         skip = 0,
         take,
+        orderBy,
       }: {
         where?: Where;
         skip?: number;
         take?: number;
+        orderBy?: { dueDate?: 'asc' | 'desc' };
       } = {}) =>
         recalls
           .filter((r) => recallMatches(r, where))
-          .sort((a, b) => a.dueDate.getTime() - b.dueDate.getTime())
+          .sort(
+            (a, b) =>
+              (a.dueDate.getTime() - b.dueDate.getTime()) *
+              (orderBy?.dueDate === 'desc' ? -1 : 1),
+          )
           .slice(skip, take === undefined ? undefined : skip + take)
           .map(withRecallRelations),
       count: async ({ where }: { where?: Where } = {}) =>
