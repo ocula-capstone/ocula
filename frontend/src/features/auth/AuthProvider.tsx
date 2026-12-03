@@ -92,6 +92,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return refreshing.current;
   }, [saveTokens, clearSession]);
 
+  // Signing out in another tab removes the saved token: sign this tab out too, so a shared front-desk
+  // computer is not left signed in. (The browser only tells the other tabs, never the one that
+  // removed it.)
+  useEffect(() => {
+    const onStorage = (e: StorageEvent) => {
+      // key null: all saved data was cleared at once.
+      if (e.key === null || (e.key === REFRESH_KEY && e.newValue === null)) clearSession();
+    };
+    window.addEventListener('storage', onStorage);
+    return () => window.removeEventListener('storage', onStorage);
+  }, [clearSession]);
+
   // Restore the session: /auth/me 401s with no access token, which triggers the refresh hook.
   useEffect(() => {
     configureClient({ getAccessToken: () => accessToken.current, refresh: refreshSession });

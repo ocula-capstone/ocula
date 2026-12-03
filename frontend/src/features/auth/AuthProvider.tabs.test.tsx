@@ -1,4 +1,4 @@
-import { waitFor } from '@testing-library/react';
+import { act, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { AuthContextValue } from '@/features/auth/auth-context';
 
@@ -98,5 +98,24 @@ describe('AuthProvider with two tabs open', () => {
     expect(first.auth?.user?.fullName).toBe('Sam Staff');
     expect(second.auth?.user?.fullName).toBe('Sam Staff');
     expect(localStorage.getItem('ocula.refreshToken')).toBe('t3');
+  });
+
+  it('signs a tab out when the user signs out in another tab', async () => {
+    const server = fakeServer();
+    vi.stubGlobal('fetch', server.fetch);
+    localStorage.setItem('ocula.refreshToken', 't1');
+    server.release();
+    const tab = await openTab();
+    await waitFor(() => expect(tab.auth?.user?.fullName).toBe('Sam Staff'));
+
+    // Signing out in the other tab removes the saved token; the browser tells this tab.
+    localStorage.removeItem('ocula.refreshToken');
+    act(() => {
+      window.dispatchEvent(
+        new StorageEvent('storage', { key: 'ocula.refreshToken', newValue: null }),
+      );
+    });
+
+    expect(tab.auth?.user).toBeNull();
   });
 });
