@@ -26,7 +26,11 @@ vi.mock('@/api/patients', async (importOriginal) => ({
     // The heading's head count asks for one row only.
     if (query.pageSize === 1 && !query.search) return { items: [], total: server.count };
     server.calls.push(query);
-    if (server.fail) throw new TypeError('Failed to fetch');
+    // What the API client throws when the server cannot be reached.
+    if (server.fail) {
+      const { ApiError, NETWORK_ERROR } = await import('@/api/client');
+      throw new ApiError(0, 'network_error', NETWORK_ERROR);
+    }
     return server.answer;
   },
 }));

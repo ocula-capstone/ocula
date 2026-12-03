@@ -6,7 +6,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { formatDateInput, isBirthDate, toIsoDate } from '@/lib/dates';
 import { z } from 'zod';
 import { normalizePhone } from '@/lib/phone';
-import { ApiError, NETWORK_ERROR } from '@/api/client';
+import { ApiError, UNEXPECTED_ERROR } from '@/api/client';
 
 // Form state and submit logic for the login and register screens: validation, the API call,
 // server errors shown under the right field, and where to go after. The pages only lay them out.
@@ -190,7 +190,7 @@ export function handleSubmitError<T extends FieldValues>(
   { setError, setFormError, fields, byCode = {} }: SubmitErrorOptions<T>,
 ) {
   if (!(err instanceof ApiError)) {
-    setFormError(NETWORK_ERROR);
+    setFormError(UNEXPECTED_ERROR);
     return;
   }
 
