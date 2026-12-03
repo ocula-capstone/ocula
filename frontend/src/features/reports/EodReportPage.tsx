@@ -1,5 +1,6 @@
 import { ClipboardList, Package, Users } from 'lucide-react';
-import { outlineButton } from '@/components/buttons';
+import { Link } from 'react-router';
+import { outlineButton, statLink } from '@/components/buttons';
 import { ListRow } from '@/components/ListRow';
 import { PageHeader } from '@/components/PageHeader';
 import { Panel, PanelEmpty } from '@/components/Panel';
@@ -47,7 +48,12 @@ export function EodReportPage() {
           label="Items low or out"
           icon={Package}
           value={String(restock.length)}
-          inlineNote="See inventory"
+          footer={
+            // Relative, so it opens Inventory in whichever area the report is in (/staff, /doctor).
+            <Link to="../inventory" relative="path" className={statLink}>
+              See inventory
+            </Link>
+          }
         />
       </div>
       <div className="grid items-start gap-4 lg:grid-cols-5">

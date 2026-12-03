@@ -26,7 +26,8 @@ describe('AuthProvider when the session has expired', () => {
           : rejected('unauthorized'),
       ),
     );
-    localStorage.setItem('ocula.refreshToken', 'expired-token');
+    localStorage.setItem('ocula.login.u1', 'expired-token');
+    localStorage.setItem('ocula.lastLogin', 'u1');
 
     const queryClient = new QueryClient();
     queryClient.setQueryData(['branch', 'b-pasay', 'patients'], ['previous user']);
@@ -47,7 +48,7 @@ describe('AuthProvider when the session has expired', () => {
     await waitFor(() => expect(auth.isLoading).toBe(false));
 
     expect(auth.user).toBeNull();
-    expect(localStorage.getItem('ocula.refreshToken')).toBeNull();
+    expect(localStorage.getItem('ocula.login.u1')).toBeNull();
     expect(queryClient.getQueryData(['branch', 'b-pasay', 'patients'])).toBeUndefined();
   });
 });

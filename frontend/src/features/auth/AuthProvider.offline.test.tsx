@@ -29,13 +29,14 @@ describe('AuthProvider when the server cannot be reached', () => {
   it('keeps the saved session and says the server is unavailable, instead of signing out', async () => {
     // fetch rejects the way it does offline.
     vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('Failed to fetch')));
-    localStorage.setItem('ocula.refreshToken', 'still-good');
+    localStorage.setItem('ocula.login.u1', 'still-good');
+    localStorage.setItem('ocula.lastLogin', 'u1');
     const auth = mount();
     await waitFor(() => expect(auth().isLoading).toBe(false));
 
     expect(auth().user).toBeNull();
     expect(auth().unavailable).toBe(true);
-    expect(localStorage.getItem('ocula.refreshToken')).toBe('still-good');
+    expect(localStorage.getItem('ocula.login.u1')).toBe('still-good');
   });
 
   it('keeps the saved session on a server error too (not only on being offline)', async () => {
@@ -43,12 +44,13 @@ describe('AuthProvider when the server cannot be reached', () => {
       'fetch',
       vi.fn(async () => new Response('Bad gateway', { status: 502 })),
     );
-    localStorage.setItem('ocula.refreshToken', 'still-good');
+    localStorage.setItem('ocula.login.u1', 'still-good');
+    localStorage.setItem('ocula.lastLogin', 'u1');
     const auth = mount();
     await waitFor(() => expect(auth().isLoading).toBe(false));
 
     expect(auth().unavailable).toBe(true);
-    expect(localStorage.getItem('ocula.refreshToken')).toBe('still-good');
+    expect(localStorage.getItem('ocula.login.u1')).toBe('still-good');
   });
 
   it('does not hang when the browser blocks storage', async () => {
@@ -64,7 +66,8 @@ describe('AuthProvider when the server cannot be reached', () => {
 
   it('forgets the outage once the user signs in, so a later sign-out shows login, not a retry', async () => {
     vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('Failed to fetch')));
-    localStorage.setItem('ocula.refreshToken', 'still-good');
+    localStorage.setItem('ocula.login.u1', 'still-good');
+    localStorage.setItem('ocula.lastLogin', 'u1');
     const auth = mount();
     await waitFor(() => expect(auth().unavailable).toBe(true));
 
@@ -94,12 +97,13 @@ describe('AuthProvider when the server cannot be reached', () => {
             }),
       ),
     );
-    localStorage.setItem('ocula.refreshToken', 'still-good');
+    localStorage.setItem('ocula.login.u1', 'still-good');
+    localStorage.setItem('ocula.lastLogin', 'u1');
     const auth = mount();
     await waitFor(() => expect(auth().isLoading).toBe(false));
 
     expect(auth().unavailable).toBe(true);
-    expect(localStorage.getItem('ocula.refreshToken')).toBe('still-good');
+    expect(localStorage.getItem('ocula.login.u1')).toBe('still-good');
   });
 });
 
@@ -122,7 +126,8 @@ describe('AuthProvider when the user signs out while a refresh is on its way', (
         );
       }),
     );
-    localStorage.setItem('ocula.refreshToken', 'old');
+    localStorage.setItem('ocula.login.u1', 'old');
+    localStorage.setItem('ocula.lastLogin', 'u1');
     const auth = mount();
     await waitFor(() => expect(answer).toBeTypeOf('function'));
 
@@ -134,7 +139,7 @@ describe('AuthProvider when the user signs out while a refresh is on its way', (
     );
     await waitFor(() => expect(auth().isLoading).toBe(false));
 
-    expect(localStorage.getItem('ocula.refreshToken')).toBeNull();
+    expect(localStorage.getItem('ocula.login.u1')).toBeNull();
     expect(auth().user).toBeNull();
   });
 });

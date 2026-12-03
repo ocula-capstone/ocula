@@ -1,5 +1,6 @@
 import { dateToDay, dayToDate, manilaToday } from '@/lib/dates';
 import { formatDocNo, plural } from '@/lib/format';
+import { formatPhone } from '@/lib/phone';
 import type {
   Appointment,
   Exam,
@@ -58,16 +59,25 @@ export function buildDemo(now: Date = new Date()) {
   };
   const fromToday = (n: number) => shift(today, n);
 
-  // Demo patients always have a phone, a last visit and a home branch.
-  type DemoPatient = PatientSummary & { phone: string; lastVisit: string; branch: string };
-  const patients: DemoPatient[] = PEOPLE.map(([name, branch, ago, recall, balance, visits], i) => ({
+  // Demo patients always have a phone, an email, a last visit and a home branch, stored the way the
+  // API sends them ("+639175550101", "MRB Optical Clinic Pasay"); `place` keeps the short form.
+  type DemoPatient = PatientSummary & {
+    phone: string;
+    email: string;
+    lastVisit: string;
+    branch: string;
+    place: Branch;
+  };
+  const patients: DemoPatient[] = PEOPLE.map(([name, place, ago, recall, balance, visits], i) => ({
     id: formatDocNo('P', 1001 + i),
     code: formatDocNo('P', 1001 + i),
     name,
-    phone: `0917 555 ${String(101 + i).padStart(4, '0')}`,
+    phone: `+63917555${String(101 + i).padStart(4, '0')}`,
+    email: `${name.toLowerCase().replace(/\s+/g, '.')}@example.com`,
     lastVisit: fromToday(-ago),
     nextRecall: recall === null ? null : fromToday(recall),
-    branch,
+    branch: `MRB Optical Clinic ${place}`,
+    place,
     balance,
     visits,
   }));
@@ -135,7 +145,7 @@ export function buildDemo(now: Date = new Date()) {
     id: `demo-a${++n}`,
     patient: who(p).name,
     patientId: who(p).id,
-    branch: who(p).branch.toUpperCase(),
+    branch: who(p).place.toUpperCase(),
     day,
     time,
     service,
@@ -179,7 +189,7 @@ export function buildDemo(now: Date = new Date()) {
             : offset === 0
               ? 'due today'
               : `due ${monthDay.format(dayToDate(p.nextRecall))}`,
-        phone: p.phone,
+        phone: formatPhone(p.phone),
         status:
           offset < 0
             ? ('Overdue' as const)
@@ -272,6 +282,7 @@ export function buildDemo(now: Date = new Date()) {
   const scans: Scan[] = SCAN_TIMES.map((time, i) => ({
     id: `SC-${String(101 + i).padStart(4, '0')}`,
     patient: who(i).name,
+    branch: i % 3 === 0 ? 'TAGUIG' : 'PASAY',
     time,
     od: READINGS[i % READINGS.length][0],
     os: READINGS[i % READINGS.length][1],

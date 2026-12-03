@@ -4,7 +4,7 @@ import { isBirthDate, manilaToday } from '@/lib/dates';
 import { matchesSearch } from '@/lib/search';
 import { daysSince } from '@/features/patients/format';
 import { patients } from '@/mocks/samples';
-import { normalizePhone } from '@/lib/phone';
+import { formatPhone, normalizePhone } from '@/lib/phone';
 import { readSavedList, writeSavedList } from '@/mocks/storage';
 import { branches } from '@/mocks/branches';
 
@@ -236,10 +236,20 @@ const patientHandlers = [
     });
     if (invalid) return invalid;
     const today = manilaToday();
-    // Searched on the demo rows, so a phone typed with spaces is found as the desk types it.
+    // Name, code, phone or email, as on the real server. The phone is also matched the way the desk
+    // types it ("0917 555 0101").
     const search = q.get('search');
     const found = search
-      ? patients.filter((p) => matchesSearch(search, p.name, p.code, p.phone ?? ''))
+      ? patients.filter((p) =>
+          matchesSearch(
+            search,
+            p.name,
+            p.code,
+            p.phone ?? '',
+            p.phone ? formatPhone(p.phone) : '',
+            'email' in p ? String(p.email) : '',
+          ),
+        )
       : patients;
     let rows = found.map((p) => {
       const home = branches.find((b) => p.branch && b.name.endsWith(p.branch));

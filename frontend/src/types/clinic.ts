@@ -101,6 +101,8 @@ export interface Scan {
   // The visit this reading belongs to, once a reading was added to one.
   visitId?: string;
   patient: string;
+  // The branch the scan was taken at, by code ("PASAY").
+  branch: string;
   time: string;
   od: Reading;
   os: Reading;

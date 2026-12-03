@@ -204,6 +204,17 @@ describe('Patient records', () => {
     await waitFor(() => expect(last()).toMatchObject({ page: 2, pageSize: 50 }));
   });
 
+  it('moves back to the last page when the list shrank under the page being asked for', async () => {
+    server.answer = { items: [ANA, DINA], total: 120 };
+    render();
+    await screen.findByText('Ana Reyes');
+    // Patients were removed elsewhere: page 2 no longer exists.
+    server.answer = { items: [], total: 3 };
+    await userEvent.click(screen.getByRole('button', { name: /next/i }));
+    await waitFor(() => expect(server.calls.some((c) => c.page === 2)).toBe(true));
+    await waitFor(() => expect(last().page).toBe(1));
+  });
+
   it('says "No patients yet" when there are none, and "No patient matches" when a filter finds none', async () => {
     server.answer = { items: [], total: 0 };
     server.count = 0;

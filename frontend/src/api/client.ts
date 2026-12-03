@@ -1,6 +1,8 @@
 // Shown when a request never reached the server, on any screen.
 export const NETWORK_ERROR =
   "You're offline or the server can't be reached. Check your connection and try again.";
+// Shown when the server refuses the signed-in account (403): trying again never helps.
+export const NO_ACCESS = "Your account can't open this. Ask the clinic admin if you need access.";
 // Shown for anything else that goes wrong outside the server's own answer (a bug, a broken reply).
 export const UNEXPECTED_ERROR = 'Something went wrong. Please try again.';
 

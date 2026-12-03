@@ -20,7 +20,8 @@ vi.mock('@/mocks/samples', () => ({
       id: 'P-2',
       code: 'P-2',
       name: 'Ben Cruz',
-      phone: null,
+      phone: '+639175550102',
+      email: 'ben.cruz@example.com',
       lastVisit: null,
       nextRecall: null,
       branch: null,
@@ -267,6 +268,13 @@ describe('GET /patients (fake server)', () => {
       expect(status).toBe(422);
       expect(json.error.code).toBe('validation_failed');
       expect(Object.keys(json.error.fields)).toEqual([query.split('=')[0]]);
+    }
+  });
+
+  it('searches the email and the phone as the desk types it, like the real server', async () => {
+    for (const search of ['ben.cruz@example', '0917 555 0102']) {
+      const { json } = await list(`search=${encodeURIComponent(search)}`);
+      expect(json.items.map((p: { fullName: string }) => p.fullName)).toEqual(['Ben Cruz']);
     }
   });
 });

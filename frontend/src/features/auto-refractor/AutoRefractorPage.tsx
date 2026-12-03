@@ -28,7 +28,9 @@ export function AutoRefractorPage() {
   const [tab, setTab] = useState('All');
   const [visitId, setVisitId] = useState('');
   const [finishing, setFinishing] = useState<Scan | null>(null);
-  const shown = scans.filter((scan) => tab === 'All' || scan.status === tab);
+  const shown = scans.filter(
+    (scan) => (!current || scan.branch === current.code) && (tab === 'All' || scan.status === tab),
+  );
 
   const today = manilaToday();
   const waiting = visits.filter((v) => v.status === 'Waiting' && v.day === today);

@@ -105,6 +105,9 @@ export function usePatientList(q: string) {
 
   const total = result.data?.total ?? 0;
   const pageCount = Math.max(1, Math.ceil(total / pageSize));
+  // The list can shrink under the page being viewed (patients removed elsewhere): move to the new
+  // last page instead of showing an empty one.
+  if (result.data && !result.isPlaceholderData && page > pageCount - 1) setPage(pageCount - 1);
 
   // Ticking the "all" choice clears the specific picks; ticking a specific one drops "all".
   const withAll =

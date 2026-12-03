@@ -29,6 +29,7 @@ export function addSampleReading(visit: Appointment) {
       id: `SC-demo-${Date.now()}`,
       visitId: visit.id,
       patient: visit.patient,
+      branch: visit.branch,
       time: timeNow(),
       ...sampleReading,
       status: 'Needs review',
@@ -39,10 +40,14 @@ export function addSampleReading(visit: Appointment) {
   showUndo(`Sample reading added for ${visit.patient}`);
 }
 
-// Saves the final prescription for a scan. The scan becomes Exam done, and its visit moves from
-// In exam to Exam done.
+// Saves the final prescription for a scan: its numbers become the ones the doctor settled on, the
+// scan becomes Exam done, and its visit moves from In exam to Exam done.
 export function saveFinalPrescription(scan: Scan, doctor: string) {
-  set(scans.map((s) => (s.id === scan.id ? { ...s, status: 'Exam done' } : s)));
+  set(
+    scans.map((s) =>
+      s.id === scan.id ? { ...s, od: scan.od, os: scan.os, status: 'Exam done' } : s,
+    ),
+  );
   if (scan.visitId) finishExam(scan.visitId);
   showUndo(`Final prescription saved for ${scan.patient}, prescribed by ${doctor}`);
 }

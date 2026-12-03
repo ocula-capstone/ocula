@@ -3,38 +3,16 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import * as authApi from '@/api/auth';
 import { ApiError, configureClient } from '@/api/client';
 import { AuthContext, type AuthContextValue } from '@/features/auth/auth-context';
+import {
+  endsThisLogin,
+  forgetLogin,
+  leaveLogin,
+  loginKey,
+  readLogin,
+  saveLogin,
+  tabAccount,
+} from '@/features/auth/saved-login';
 import type { AuthResponse, AuthTokens, AuthUser } from '@/types/auth';
-
-const REFRESH_KEY = 'ocula.refreshToken';
-
-// The saved refresh token. Storage can be blocked (private windows, site data switched off), so
-// every access is guarded and the token is also kept in memory: the session then lasts for this
-// visit instead of the sign-in failing.
-let memoryToken: string | null = null;
-const readRefresh = (): string | null => {
-  try {
-    // Saving can fail while reading works (storage full): fall back to the copy in memory.
-    return localStorage.getItem(REFRESH_KEY) ?? memoryToken;
-  } catch {
-    return memoryToken;
-  }
-};
-const writeRefresh = (token: string) => {
-  memoryToken = token;
-  try {
-    localStorage.setItem(REFRESH_KEY, token);
-  } catch {
-    // kept in memory only
-  }
-};
-const clearRefresh = () => {
-  memoryToken = null;
-  try {
-    localStorage.removeItem(REFRESH_KEY);
-  } catch {
-    // nothing saved to remove
-  }
-};
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<AuthUser | null>(null);
@@ -49,15 +27,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   // of bringing back a session the user just ended (or ending one they just started).
   const session = useRef(0);
 
-  const saveTokens = useCallback((t: AuthTokens) => {
+  // `account` is known at sign-in; a refresh keeps the tab's own account.
+  const saveTokens = useCallback((t: AuthTokens, account?: string) => {
     accessToken.current = t.accessToken;
-    writeRefresh(t.refreshToken);
+    saveLogin(t.refreshToken, account);
   }, []);
 
   const clearSession = useCallback(() => {
     session.current += 1;
     accessToken.current = null;
-    clearRefresh();
+    forgetLogin();
     setUser(null);
     // Forget cached server data so the next person to sign in never sees this user's rows.
     queryClient.clear();
@@ -66,7 +45,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const refreshSession = useCallback(() => {
     const run = async () => {
       // Read inside the lock: another tab may have just swapped the token for a new one.
-      const stored = readRefresh();
+      const stored = readLogin();
       if (!stored) return null;
       const started = session.current;
       try {
@@ -82,25 +61,25 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         return null;
       }
     };
-    // Refresh tokens work once, and every open tab shares the saved one: one tab refreshes at a
-    // time, or two tabs reuse a token and the server signs the user out everywhere.
+    // Refresh tokens work once, and every tab on the same account shares the saved one: one tab
+    // refreshes at a time, or two tabs reuse a token and the server signs the account out. Tabs on
+    // different accounts hold different tokens and locks, so they never wait on each other.
     // shortcut: without navigator.locks (Safari before 15.4) the refresh runs unlocked, so two tabs
     // can still reuse one token; add a localStorage-based lock if those browsers must be supported.
-    refreshing.current ??= (
-      navigator.locks ? navigator.locks.request(REFRESH_KEY, run) : run()
-    ).finally(() => {
-      refreshing.current = null;
-    });
+    const lock = loginKey(tabAccount() ?? 'none');
+    refreshing.current ??= (navigator.locks ? navigator.locks.request(lock, run) : run()).finally(
+      () => {
+        refreshing.current = null;
+      },
+    );
     return refreshing.current;
   }, [saveTokens, clearSession]);
 
-  // Signing out in another tab removes the saved token: sign this tab out too, so a shared front-desk
-  // computer is not left signed in. (The browser only tells the other tabs, never the one that
-  // removed it.)
+  // Signing out in another tab on the same account removes its saved token: sign this tab out too,
+  // so a shared front-desk computer is not left signed in. Other accounts' tabs are not affected.
   useEffect(() => {
     const onStorage = (e: StorageEvent) => {
-      // key null: all saved data was cleared at once.
-      if (e.key === null || (e.key === REFRESH_KEY && e.newValue === null)) clearSession();
+      if (endsThisLogin(e)) clearSession();
     };
     window.addEventListener('storage', onStorage);
     return () => window.removeEventListener('storage', onStorage);
@@ -111,14 +90,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     configureClient({ getAccessToken: () => accessToken.current, refresh: refreshSession });
     let cancelled = false;
     // Only a 401 means "signed out". Offline or a server error keeps the saved session and says so.
-    const restore = readRefresh()
+    const restore = readLogin()
       ? authApi.me().then(
           (u) => ({ user: u, down: false }),
           // A 401 with the token still saved means the refresh itself failed (offline or a server
           // error), not that the user is signed out.
           (e: unknown) => ({
             user: null,
-            down: !(e instanceof ApiError && e.status === 401) || readRefresh() !== null,
+            down: !(e instanceof ApiError && e.status === 401) || readLogin() !== null,
           }),
         )
       : Promise.resolve({ user: null, down: false });
@@ -136,7 +115,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const start = useCallback(
     (res: AuthResponse) => {
       session.current += 1;
-      saveTokens(res);
+      saveTokens(res, res.user.id);
       setUser(res.user);
       // The server just answered, so an outage from page load is over.
       setUnavailable(false);
@@ -157,14 +136,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       login: async (data) => start(await authApi.login(data)),
       register: async (data) => start(await authApi.register(data)),
       logout: async () => {
-        const stored = readRefresh();
+        const stored = readLogin();
         clearSession();
         if (stored) await authApi.logout(stored).catch(() => undefined);
+      },
+      switchAccount: () => {
+        session.current += 1;
+        accessToken.current = null;
+        leaveLogin();
+        setUser(null);
+        queryClient.clear();
       },
       // The change-password call returns no user, and this flag is the only thing it changes.
       passwordChanged: () => setUser((u) => u && { ...u, mustChangePassword: false }),
     }),
-    [user, isLoading, unavailable, start, clearSession],
+    [user, isLoading, unavailable, start, clearSession, queryClient],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
