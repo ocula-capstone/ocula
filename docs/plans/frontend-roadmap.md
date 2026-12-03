@@ -227,6 +227,15 @@ Only these six changes:
    "You're offline, reconnecting…" instead of redirecting to `/login`. The refresh token is kept, and
    the app retries on the browser `online` event and every 10 seconds.
 
+- **Two register entry points (company patients):** both use ONE shared register form with a
+  "company required" setting. `/register` is for walk-ins and has no company field; it carries the
+  link "Registering through your company? Use this page." `/register/company` is headed "Register
+  through your company" and has a required company search field (nothing listed until 3 letters are
+  typed, then at most 5 matching names). If the company is not found, show "Ask the clinic staff to
+  add your company" and let the patient register as a walk-in instead; staff fix the company later on
+  the record page. The field-work poster or QR code points to `/register/company`.
+- **Empty states:** `/register/company` before 3 letters shows nothing; with no match it shows the
+  "Ask the clinic staff to add your company" message.
 - **Not in this phase:** the Google button and the recovery-code screens (Phase 14).
 - **API (names to confirm with Renz's Swagger):** login accepts an `identifier` and `password`;
   register accepts `phone`, optional `email`, optional `sex`, required `birthDate`; `/auth/me` returns
@@ -255,6 +264,17 @@ Only these six changes:
   `Patient` file; creates a `User` login with role patient only when the staff member gives the patient
   one, and then the login's phone is unique and required, email optional),
   `GET /patients/:id`, `PATCH /patients/:id`, `POST /patients/:id/reset-password`.
+- **Company on the patient file:** the company is a link to a companies table, never typed text. The
+  staff new-patient form and the patient record page use the same company search field (3+ letters,
+  max 5 names; staff may add a missing company on site, with a duplicate check). The new-patient form
+  has a "same company as the last patient" shortcut. Staff can change or clear the company at any
+  time.
+- **Patients page tabs: All / Walk-in / Company.** Walk-in means no company linked. Company shows a
+  searchable list of company cards with patient counts; clicking a company shows its patients
+  (search, sort, paging). The two kinds are never mixed. A patient with a company stays a company
+  patient even if they later walk in. Field work is not on this page.
+- **Empty states:** Company tab with no companies yet ("No companies yet. Staff can add one when
+  registering a patient"); a company with no patients; Walk-in tab with no patients.
 - **Mocks:** about 30 fake patients spread over both branches; `phone_taken` and validation errors.
 - **Done when:** staff can find, register and edit a patient, and reset a patient's password, against
   the real API.
@@ -366,6 +386,8 @@ Only these six changes:
   branch assignments, deactivate, **reset password** with a temporary password shown once);
   `/admin/branches` (edit name, address, phone; add hours if Renz adds the column);
   `/admin/audit-log` (filter by user, entity, date).
+- **Admin companies page** (`/admin/companies`): list, add, rename and disable companies, and merge
+  duplicates later. Empty state: "No companies yet".
 - **Audit-log notes:** staff must verify **two non-public details** before any password reset, and
   **every reset is logged**; the audit log lists each reset (who reset whom, and when) and an admin
   can filter for them. A temporary password is never stored in or shown by the log.
@@ -422,6 +444,34 @@ mocked or left out and password recovery stays staff-reset.
 
 ---
 
+## Company field work
+
+The clinic travels to companies for eye-check days. These are the settled decisions (docs only; no
+app code yet).
+
+- **Where it lives:** Field work is a tab on the Appointments page (tabs: Appointments | Field work).
+  It is not a mode switch and not a menu item.
+- **The queue:** on the Field work tab staff pick a company. The page then shows that company's queue
+  for today: every patient linked to the company, each with a status: Registered (not checked in),
+  Waiting, In exam, Done.
+- **Moving a patient forward:** staff buttons Check in, Start exam, Exam saved. Done is set
+  automatically when the exam is saved.
+- **Registering on site:** Register patient on the Field work tab, with a company chosen, creates the
+  patient with the company link, marks the visit as a field visit, and adds them to the queue.
+  Patients are saved to the records immediately.
+- **Patients page:** tabs All / Walk-in / Company (see Phase 1). Company shows company cards with
+  counts, then the filtered patient list. Walk-in and company patients are not mixed. Field work is
+  not on the Patients page.
+- **Self-registered employees** (`/register/company`) appear in the queue as "Registered, not checked
+  in" until staff check them in.
+- **Check-in** creates a same-day appointment with source `field_visit`, the company as the visit
+  site, and the branch that sent the team. Exams link to that appointment. Staff never book these.
+- **Field-work day:** the poster or QR code points to `/register/company`. Employees with phones
+  register themselves; employees without phones are registered by staff on site; afterwards staff
+  open the company's list to see everyone. There are no per-company QR codes.
+- **Open question for the clinic owner:** should registered employees who never showed up count in
+  that day's queue, or only people who were seen?
+
 ## Backend dependencies
 
 Everything the frontend needs from Renz, by phase. The user says when an endpoint is ready; Renz's
@@ -454,12 +504,19 @@ Swagger (`/api/docs`) wins over the names in this document.
    `email_taken`.
 3. **CORS:** `CORS_ORIGINS` must include `https://ocula-testing.vercel.app` (and later
    `https://ocula-system.vercel.app`), plus `exposedHeaders: ['Retry-After']`.
-4. Open schema decisions that affect screens: corporate clients (decision 4), lens stock columns
+4. Open schema decisions that affect screens: lens stock columns
    (5), OCR source (6), recall risk score (7); branch opening hours are not in the schema.
 5. **Uniqueness applies to the login's phone, not the patient file's phone.** `Patient.phone` is a
    contact number and is not unique. A patient file may have no login (a child or elderly patient),
    with the parent's phone as the contact number; today `Patient.userId` is required and unique, so it
    must become optional.
+6. **Companies** (decision 4, now settled as a real table): a companies table; a patient-to-company
+   link; a public company search endpoint (3+ letters, max 5 names, names only, rate-limited); admin
+   endpoints to manage companies (add, rename, disable, merge); a patients list that filters by
+   `hasCompany` and `companyId` with search and paging; and an endpoint that returns each company
+   with its patient count.
+7. On field-visit check-in, create a same-day appointment with source `field_visit` and the company,
+   and update its status as the exam proceeds.
 
 ## Open questions for the team
 
