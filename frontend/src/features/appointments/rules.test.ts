@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { findConflict } from '@/features/appointments/rules';
+import { findConflict, upcomingFor } from '@/features/appointments/rules';
 import type { Appointment } from '@/types/clinic';
 
 const visit = (over: Partial<Appointment>): Appointment => ({
@@ -48,5 +48,22 @@ describe('findConflict', () => {
     expect(
       findConflict([visit({ status: 'No-show' })], 'PASAY', '2026-11-26', '6:30 PM', null),
     ).toBeUndefined();
+  });
+});
+
+describe('upcomingFor', () => {
+  it('counts a patient’s visits from today on, and nothing finished, cancelled or missed', () => {
+    const mine = (over: Partial<Appointment>) =>
+      visit({ patientId: 'P-1', day: '2026-11-27', ...over });
+    const visits = [
+      mine({ id: '1' }),
+      mine({ id: '2', day: '2026-11-26' }), // today counts
+      mine({ id: '3', day: '2026-11-25' }), // yesterday
+      mine({ id: '4', status: 'Cancelled' }),
+      mine({ id: '5', status: 'No-show' }),
+      mine({ id: '6', status: 'Completed' }),
+      mine({ id: '7', patientId: 'P-2' }), // same name, different record
+    ];
+    expect(upcomingFor(visits, 'P-1', '2026-11-26').map((v) => v.id)).toEqual(['1', '2']);
   });
 });

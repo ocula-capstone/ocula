@@ -2,7 +2,8 @@ import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Route, Routes, useLocation } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { RegisterPage } from '@/features/auth/RegisterPage';
+import { useRegisterForm } from '@/features/auth/forms';
+import { RegisterMobile, RegisterPage } from '@/features/auth/RegisterPage';
 import { landingFor } from '@/features/auth/auth-context';
 import { fakeUser, renderWithProviders } from '@/test/render';
 
@@ -80,5 +81,27 @@ describe('Register', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Create Account' }));
     expect(await screen.findByText('my appointments')).toBeInTheDocument();
     expect(register).toHaveBeenCalledOnce();
+  });
+});
+
+function MobileForm() {
+  return <RegisterMobile form={useRegisterForm()} />;
+}
+
+describe('Date of Birth field on the register form', () => {
+  it('shows the slashes as the person types', async () => {
+    renderWithProviders(<MobileForm />);
+    const box = screen.getByLabelText('Date of Birth');
+    await userEvent.setup().type(box, '05211990');
+    expect((box as HTMLInputElement).value).toBe('05/21/1990');
+  });
+
+  it('lets backspace delete back through a slash', async () => {
+    renderWithProviders(<MobileForm />);
+    const box = screen.getByLabelText('Date of Birth');
+    const typing = userEvent.setup();
+    await typing.type(box, '0521'); // shows 05/21/
+    await typing.type(box, '{Backspace}'); // removes the slash, not stuck on it
+    expect((box as HTMLInputElement).value).toBe('05/21');
   });
 });

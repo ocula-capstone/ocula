@@ -2,8 +2,8 @@ import { useSyncExternalStore } from 'react';
 import { finishExam, startExam } from '@/features/appointments/store';
 import { formatManilaTime } from '@/lib/dates';
 import { showUndo } from '@/lib/undoToast';
-import { scans as seeded } from '@/mocks/samples';
-import type { Appointment, Reading, Scan } from '@/types/clinic';
+import { sampleReading, scans as seeded } from '@/mocks/samples';
+import type { Appointment, Scan } from '@/types/clinic';
 
 // Demo only: stands in for the slip photo, OCR and the final prescription until the real
 // Auto-refractor and prescription screens exist. The scans live in memory, like the visits.
@@ -19,12 +19,6 @@ const subscribe = (l: () => void) => {
 };
 export const useScans = (): Scan[] => useSyncExternalStore(subscribe, () => scans);
 
-// A made-up machine reading, as if read from the slip.
-const SAMPLE: { od: Reading; os: Reading } = {
-  od: ['-1.75', '-0.50', '180'],
-  os: ['-2.00', '-0.75', '175'],
-};
-
 const timeNow = () => formatManilaTime(new Date().toISOString());
 
 // Adds the first reading to a visit. That moves the visit from Waiting to In exam (and only from
@@ -36,7 +30,7 @@ export function addSampleReading(visit: Appointment) {
       visitId: visit.id,
       patient: visit.patient,
       time: timeNow(),
-      ...SAMPLE,
+      ...sampleReading,
       status: 'Needs review',
     },
     ...scans,

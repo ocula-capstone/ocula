@@ -20,7 +20,7 @@ export function greetingName(fullName: string): string {
 export const greetingFor = (fullName: string, now: Date = new Date()): string =>
   `${greeting(now)}, ${greetingName(fullName)}`;
 
-export interface AttentionItem {
+interface AttentionItem {
   id: string;
   // danger: late work. warning: something to deal with soon.
   tone: 'danger' | 'warning';

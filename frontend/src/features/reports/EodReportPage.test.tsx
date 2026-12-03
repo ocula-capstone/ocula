@@ -55,3 +55,17 @@ describe('End-of-day report: needs attention', () => {
     }
   });
 });
+
+describe('End-of-day report: an empty day', () => {
+  it('says there are no visits and nothing to restock', () => {
+    // Saturday 28 Nov has no visits in the rows above.
+    vi.setSystemTime(new Date('2026-11-28T07:00:00Z'));
+    try {
+      renderWithProviders(<EodReportPage />, { user: fakeUser({ role: 'optometrist' }) });
+      expect(screen.getByText('No visits today')).toBeInTheDocument();
+      expect(screen.getByText('Nothing to restock')).toBeInTheDocument();
+    } finally {
+      vi.setSystemTime(new Date('2026-11-26T07:00:00Z'));
+    }
+  });
+});

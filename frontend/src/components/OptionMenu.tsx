@@ -76,7 +76,7 @@ export function FieldTriggerFace({
 }
 
 // What goes inside a filter button (its look is `filterTrigger` in buttons.ts). `summary` is null until the user has picked something.
-export function FilterTriggerFace({
+function FilterTriggerFace({
   label,
   summary,
   active,

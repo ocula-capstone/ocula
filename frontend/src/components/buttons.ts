@@ -22,8 +22,6 @@ const rowBase =
   'relative inline-flex h-8 items-center justify-center rounded-lg text-[13px] font-semibold outline-none after:absolute after:inset-x-0 after:-inset-y-1.5 focus-visible:ring-2 focus-visible:ring-brand-link';
 export const rowAction = `${rowBase} w-28 shrink-0 gap-1.5 bg-brand/10 text-brand-text hover:bg-brand/15`;
 export const rowActionSolid = `${rowBase} w-28 shrink-0 gap-1.5 bg-brand text-white hover:bg-brand-hover focus-visible:ring-offset-2`;
-// A quiet text button for the lesser choice beside an action (Cancel): no fill until hovered.
-export const rowGhost = `${rowBase} px-3 text-subtle hover:bg-page hover:text-ink`;
 
 // A square outline button holding one icon (call, book a visit): 44px on phones, 40px on desktop.
 export const iconOutlineButton = cn(

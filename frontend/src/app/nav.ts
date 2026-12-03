@@ -17,7 +17,7 @@ import {
 } from 'lucide-react';
 import type { Role } from '@/types/auth';
 
-export interface NavItem {
+interface NavItem {
   to: string;
   label: string;
   icon: LucideIcon;

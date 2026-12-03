@@ -1,6 +1,7 @@
 import { api } from '@/api/client';
 import { manilaDayKey } from '@/lib/dates';
 import { formatPhone } from '@/lib/phone';
+import { branchPlace } from '@/lib/branchName';
 import type { PatientSummary } from '@/types/clinic';
 
 // GET /patients: the patient list, searched, filtered, sorted and paged by the server.
@@ -22,7 +23,7 @@ export interface PatientQuery {
   pageSize: number;
 }
 
-export interface PatientPage {
+interface PatientPage {
   items: PatientSummary[];
   total: number;
 }
@@ -41,17 +42,14 @@ interface ApiPatient {
   nextRecall: string | null;
 }
 
-// "MRB Optical Clinic Pasay" -> "Pasay".
-const place = (branchName: string) => /(\S+)$/.exec(branchName)?.[1] ?? branchName;
-
-export const toPatientSummary = (p: ApiPatient): PatientSummary => ({
+const toPatientSummary = (p: ApiPatient): PatientSummary => ({
   id: p.id,
   code: p.code,
   name: p.fullName,
   phone: p.phone ? formatPhone(p.phone) : null,
   lastVisit: p.lastVisit ? manilaDayKey(p.lastVisit) : null,
   nextRecall: p.nextRecall,
-  branch: p.homeBranch ? place(p.homeBranch.name) : null,
+  branch: p.homeBranch ? branchPlace(p.homeBranch.name) : null,
   balance: p.balance,
   visits: p.visitCount,
 });

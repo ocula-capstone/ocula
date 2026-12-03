@@ -2,7 +2,6 @@ import { dateToDay, dayToDate, manilaToday } from '@/lib/dates';
 import { formatDocNo, plural } from '@/lib/format';
 import type {
   Appointment,
-  Branch,
   Exam,
   JobOrder,
   NextVisit,
@@ -15,6 +14,9 @@ import type {
   StockItem,
   VisitStatus,
 } from '@/types/clinic';
+
+// The demo patients' home branch, by place.
+type Branch = 'Pasay' | 'Taguig';
 
 // Made-up people and records for trying the screens: every name and number here is invented. It is
 // used only when the dev server runs with the mock switch on (see samples.ts); a real build never

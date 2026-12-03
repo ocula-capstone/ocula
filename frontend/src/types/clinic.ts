@@ -1,7 +1,5 @@
 // The clinic's day-to-day records as the screens use them. The API phases will align these
-// with the backend contract; until then the sample rows in src/mocks/data/samples.ts fill them.
-
-export type Branch = 'Pasay' | 'Taguig';
+// with the backend contract; until then the demo rows in src/mocks/demo.ts fill them.
 
 export type VisitStatus =
   'Booked' | 'Waiting' | 'In exam' | 'Exam done' | 'Completed' | 'No-show' | 'Cancelled';
@@ -69,7 +67,7 @@ export interface PatientSummary {
   visits: number;
 }
 
-export type ReceiptStatus = 'Paid' | 'Unpaid' | 'Partial';
+type ReceiptStatus = 'Paid' | 'Unpaid' | 'Partial';
 
 export interface Receipt {
   id: string;

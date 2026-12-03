@@ -1,6 +1,6 @@
 import { setupServer } from 'msw/node';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
-import { authHandlers } from '@/mocks/handlers';
+import { authedUser, authHandlers } from '@/mocks/handlers';
 
 const server = setupServer(...authHandlers);
 beforeAll(() => server.listen({ onUnhandledFrame: 'error' }));
@@ -188,5 +188,25 @@ describe('change and reset password', () => {
     expect(expired.status).toBe(400);
     expect(expired.json.error.code).toBe('invalid_or_expired_token');
     expect((await reset('valid-token', 'short')).status).toBe(422);
+  });
+});
+
+const requestWith = (authorization?: string) =>
+  new Request('http://localhost/api/auth/me', {
+    headers: authorization ? { Authorization: authorization } : {},
+  });
+
+describe('authedUser', () => {
+  it('finds the user for a Bearer token', () => {
+    expect(authedUser(requestWith('Bearer access-u-staff'))?.email).toBe('staff@ocula.test');
+  });
+
+  it('rejects a token sent without the Bearer prefix, like the real server', () => {
+    expect(authedUser(requestWith('access-u-staff'))).toBeUndefined();
+  });
+
+  it('rejects an unknown token and a missing header', () => {
+    expect(authedUser(requestWith('Bearer access-nobody'))).toBeUndefined();
+    expect(authedUser(requestWith())).toBeUndefined();
   });
 });

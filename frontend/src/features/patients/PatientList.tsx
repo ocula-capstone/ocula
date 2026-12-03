@@ -1,10 +1,9 @@
-import { DataTable } from '@/components/DataTable';
 import type { ReactNode } from 'react';
 import { CalendarPlus } from 'lucide-react';
 import { Link } from 'react-router';
 import { Avatar } from '@/components/Avatar';
 import { iconOutlineButton, outlineButton } from '@/components/buttons';
-import type { Column } from '@/components/DataTable';
+import { DataTable, type Column } from '@/components/DataTable';
 import {
   BALANCE_CLASS,
   formatLastVisit,
@@ -91,7 +90,7 @@ function standing(p: PatientSummary, today: string): { text: string; tone: Statu
   return { text: 'Up to date', tone: 'success' };
 }
 
-function Detail({ label, children }: { label: string; children: React.ReactNode }) {
+function Detail({ label, children }: { label: string; children: ReactNode }) {
   return (
     <p className="min-w-0 text-[13px]">
       <span className="text-subtle">{label}:</span>{' '}

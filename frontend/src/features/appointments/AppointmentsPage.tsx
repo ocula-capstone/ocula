@@ -10,7 +10,7 @@ import { BookingModal } from '@/features/appointments/BookingModal';
 import { DateRangePicker, type DateChoice } from '@/features/appointments/DateRangePicker';
 import { VisitTable } from '@/features/appointments/VisitTable';
 import {
-  daysInAll,
+  daysIn,
   formatDay,
   formatRange,
   nextSevenDays,
@@ -56,10 +56,10 @@ export function AppointmentsPage() {
   const [booking, setBooking] = useState<BookingStart | null>(null);
 
   // Nothing picked falls back to what the screen opens with: the next 7 days.
-  const effective = [date.custom ?? nextSevenDays(today)];
-  const days = daysInAll(effective);
+  const range = date.custom ?? nextSevenDays(today);
+  const days = daysIn(range);
   const single = days.length === 1;
-  const inDates = (day: string) => effective.some((r) => day >= r.from && day <= r.to);
+  const inDates = (day: string) => day >= range.from && day <= range.to;
   const dateSummary = date.custom ? formatRange(date.custom) : null;
   const dateChanged = date.tab !== null || date.custom !== null;
 
@@ -135,7 +135,6 @@ export function AppointmentsPage() {
             <div className="col-span-2 lg:col-span-1">
               <FilterField label="Date">
                 <DateRangePicker
-                  field
                   choice={date}
                   summary={dateSummary}
                   today={today}

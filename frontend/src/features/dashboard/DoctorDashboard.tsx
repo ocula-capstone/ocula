@@ -10,7 +10,7 @@ import { useAuth } from '@/features/auth/auth-context';
 import { greetingFor } from '@/features/dashboard/summary';
 import { formatLastVisit } from '@/features/patients/format';
 import { manilaToday } from '@/lib/dates';
-import { useTodayLine } from '@/lib/useTodayLine';
+import { useTodayLine } from '@/features/branches/useTodayLine';
 import { examinationsThisWeek, patients, recentPatients } from '@/mocks/samples';
 
 // The optometrist's day: the schedule, with the patient being seen now outlined.

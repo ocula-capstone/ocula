@@ -1,6 +1,6 @@
 import type { LucideIcon } from 'lucide-react';
 
-export interface Stat {
+interface Stat {
   label: string;
   value: string;
   note: string;

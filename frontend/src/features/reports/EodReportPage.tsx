@@ -8,7 +8,7 @@ import { StatusBadge } from '@/components/Status';
 import { statusTone } from '@/components/statusTone';
 import { useBranchAppointments, useTodayVisits } from '@/features/appointments/store';
 import { needsRestock, stockLevel } from '@/features/inventory/stock';
-import { useTodayLine } from '@/lib/useTodayLine';
+import { useTodayLine } from '@/features/branches/useTodayLine';
 import { manilaToday } from '@/lib/dates';
 import { jobOrders, jobStages, stock } from '@/mocks/samples';
 

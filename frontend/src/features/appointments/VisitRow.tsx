@@ -224,8 +224,6 @@ function MoreMenu({
     case 'In exam':
     case 'Exam done':
     case 'Completed':
-      safe.push(record);
-      break;
     case 'Cancelled':
       safe.push(record);
       break;

@@ -31,8 +31,7 @@ export function validate(checks: Record<string, string | false>) {
   return Object.keys(fields).length ? validation(fields as Record<string, string>) : null;
 }
 
-export const passwordTooShort = (password: string) =>
-  password.length < 8 && 'Use at least 8 characters';
+const passwordTooShort = (password: string) => password.length < 8 && 'Use at least 8 characters';
 
 export const unauthorized = () => error(401, 'unauthorized', 'Missing or invalid access token');
 
@@ -48,7 +47,7 @@ export function authedUser(request: Request) {
 export const body = async (request: Request) =>
   ((await request.json().catch(() => ({}))) ?? {}) as Record<string, unknown>;
 
-export const str = (v: unknown) => (typeof v === 'string' ? v.trim() : '');
+const str = (v: unknown) => (typeof v === 'string' ? v.trim() : '');
 
 // refresh token -> user id; one-time use, rotated on every refresh.
 // Kept in localStorage so a page reload does not forget issued tokens (the real API stores them).
@@ -204,7 +203,7 @@ export const authHandlers = [
   }),
 ];
 
-export const branchHandlers = [
+const branchHandlers = [
   // Any signed-in user may list the branches, as on the real server.
   http.get('*/api/branches', async ({ request }) => {
     await wait();
@@ -215,7 +214,7 @@ export const branchHandlers = [
 // GET /patients as the real server answers it: search, home branch, last visit, any of several
 // statuses (balance or recall), one sort and pages of { items, total, page, pageSize }.
 const VISIT_DAYS: Record<string, number> = { today: 0, '7d': 7, '30d': 30 };
-export const patientHandlers = [
+const patientHandlers = [
   http.get('*/api/patients', async ({ request }) => {
     await wait();
     if (!authedUser(request)) return unauthorized();

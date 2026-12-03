@@ -9,6 +9,7 @@ import {
   type PatientStatus,
 } from '@/api/patients';
 import type { MenuOption } from '@/components/OptionMenu';
+import { branchPlace } from '@/lib/branchName';
 import { useDebounced } from '@/lib/useDebounced';
 
 export const PAGE_SIZES = [10, 25, 50, 100];
@@ -41,9 +42,6 @@ const SORT_OPTIONS: { value: PatientSort; label: string }[] = [
 ];
 const labelOf = (options: MenuOption[], value: string) =>
   options.find((o) => o.value === value)?.label ?? value;
-
-// "MRB Optical Clinic Pasay" -> "Pasay".
-const place = (name: string) => /(\S+)$/.exec(name)?.[1] ?? name;
 
 // Everything the patient list does: search, filters, sorting and paging, all done by the server
 // (GET /patients). The page only draws it. Filters start empty; within one filter the picks are
@@ -134,12 +132,12 @@ export function usePatientList(q: string) {
         ? 'All branches'
         : allBranches
             .filter((b) => branches.includes(b.id))
-            .map((b) => place(b.name))
+            .map((b) => branchPlace(b.name))
             .join(', ') || null,
       active: picked.length > 0,
       options: [
         { value: ALL_BRANCHES, label: 'All branches' },
-        ...allBranches.map((b) => ({ value: b.id, label: place(b.name) })),
+        ...allBranches.map((b) => ({ value: b.id, label: branchPlace(b.name) })),
       ],
       selected: branches,
       onChange: withAll(branches, ALL_BRANCHES, setBranches),

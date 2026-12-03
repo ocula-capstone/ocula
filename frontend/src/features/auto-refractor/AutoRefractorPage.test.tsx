@@ -21,6 +21,7 @@ vi.mock('@/mocks/samples', () => {
     openSlots: [],
     doctors: ['Dr. Jun Bueza', 'Dr. Daisie Bueza'],
     scans: [],
+    sampleReading: { od: ['-1.75', '-0.50', '180'], os: ['-2.00', '-0.75', '175'] },
     agenda: [
       v('w1', 'Waiting One', 'Waiting'),
       v('w2', 'Waiting Two', 'Waiting'),

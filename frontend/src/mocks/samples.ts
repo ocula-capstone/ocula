@@ -11,6 +11,7 @@ import type {
   NextVisit,
   OpenSlot,
   PatientSummary,
+  Reading,
   Receipt,
   Recall,
   Scan,
@@ -47,6 +48,11 @@ export const jobStages: JobStage[] = ['Ordered', 'In lab', 'Ready', 'Picked up']
 export const jobOrders: JobOrder[] = demo?.jobOrders ?? [];
 
 export const scans: Scan[] = demo?.scans ?? [];
+// The made-up machine reading the Auto-refractor's "Demo only" button adds, as if read from the slip.
+export const sampleReading: { od: Reading; os: Reading } = {
+  od: ['-1.75', '-0.50', '180'],
+  os: ['-2.00', '-0.75', '175'],
+};
 
 export const stock: StockItem[] = demo?.stock ?? [];
 
