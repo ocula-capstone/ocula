@@ -64,7 +64,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [queryClient]);
 
   const refreshSession = useCallback(() => {
-    refreshing.current ??= (async () => {
+    const run = async () => {
+      // Read inside the lock: another tab may have just swapped the token for a new one.
       const stored = readRefresh();
       if (!stored) return null;
       const started = session.current;
@@ -80,7 +81,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         }
         return null;
       }
-    })().finally(() => {
+    };
+    // Refresh tokens work once, and every open tab shares the saved one: one tab refreshes at a
+    // time, or two tabs reuse a token and the server signs the user out everywhere.
+    refreshing.current ??= (
+      navigator.locks ? navigator.locks.request(REFRESH_KEY, run) : run()
+    ).finally(() => {
       refreshing.current = null;
     });
     return refreshing.current;
