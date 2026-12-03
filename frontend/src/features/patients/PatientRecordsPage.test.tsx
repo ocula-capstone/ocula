@@ -130,6 +130,8 @@ describe('Patient records', () => {
     await userEvent.type(screen.getByRole('searchbox', { name: 'Search patients' }), 'dina');
     await waitFor(() => expect(last().search).toBe('dina'));
     expect(screen.getByTestId('address')).toHaveTextContent('?q=dina');
+    // One search once typing pauses, not one per letter (d, di, din, dina).
+    expect(server.calls.filter((c) => c.search).map((c) => c.search)).toEqual(['dina']);
   });
 
   it('a link with ?q= opens the list already searched', async () => {
