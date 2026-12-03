@@ -1,6 +1,8 @@
 // Shown when a request never reached the server, on any screen.
 export const NETWORK_ERROR =
   "You're offline or the server can't be reached. Check your connection and try again.";
+// Shown for anything else that goes wrong outside the server's own answer (a bug, a broken reply).
+export const UNEXPECTED_ERROR = 'Something went wrong. Please try again.';
 
 interface ApiErrorBody {
   error: { code: string; message: string; fields?: Record<string, string> };
@@ -59,6 +61,8 @@ export async function api<T>(
   path: string,
   { method = 'GET', body, auth = true }: RequestOptions = {},
 ): Promise<T> {
+  // A request that never reached the server becomes status 0, so screens can say "offline" for this
+  // case only, and never for a bug.
   const send = (token: string | null) =>
     fetch(apiUrl(path), {
       method,
@@ -67,6 +71,8 @@ export async function api<T>(
         ...(token && { Authorization: `Bearer ${token}` }),
       },
       body: body === undefined ? undefined : JSON.stringify(body),
+    }).catch(() => {
+      throw new ApiError(0, 'network_error', NETWORK_ERROR);
     });
 
   let res = await send(auth ? hooks.getAccessToken() : null);

@@ -8,6 +8,7 @@ import {
   type PatientSort,
 } from '@/api/patients';
 import type { MenuOption } from '@/components/OptionMenu';
+import { useDebounced } from '@/lib/useDebounced';
 
 export const PAGE_SIZES = [10, 25, 50, 100];
 
@@ -57,10 +58,12 @@ export function usePatientList(q: string) {
       setPage(0);
     };
 
+  // The server searches once typing pauses, not on every key (a ?q= link searches at once).
+  const searched = useDebounced(q.trim(), 300);
   // A new search starts again from the first page too.
-  const [pageQ, setPageQ] = useState(q);
-  if (pageQ !== q) {
-    setPageQ(q);
+  const [pageQ, setPageQ] = useState(searched);
+  if (pageQ !== searched) {
+    setPageQ(searched);
     setPage(0);
   }
 
@@ -71,7 +74,7 @@ export function usePatientList(q: string) {
   const homeBranchId = picked.length === 1 ? picked[0] : undefined;
 
   const query: PatientQuery = {
-    search: q.trim() || undefined,
+    search: searched || undefined,
     homeBranchId,
     lastVisit: visit && visit !== ANY_TIME ? (visit as LastVisitWithin) : undefined,
     hasBalance: statuses.includes(HAS_BALANCE),

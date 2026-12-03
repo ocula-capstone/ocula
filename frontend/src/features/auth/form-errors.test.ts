@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { ApiError, NETWORK_ERROR } from '@/api/client';
+import { ApiError, NETWORK_ERROR, UNEXPECTED_ERROR } from '@/api/client';
 import { handleSubmitError } from '@/features/auth/forms';
 
 type Field = 'email' | 'password';
@@ -13,9 +13,14 @@ const run = (err: unknown, byCode?: Record<string, string | readonly [Field, str
 beforeEach(() => vi.clearAllMocks());
 
 describe('handleSubmitError', () => {
-  it('shows the offline message for an error that did not come from the API', () => {
-    run(new TypeError('Failed to fetch'));
+  it('shows the offline message when the server could not be reached', () => {
+    run(new ApiError(0, 'network_error', NETWORK_ERROR));
     expect(setFormError).toHaveBeenCalledWith(NETWORK_ERROR);
+  });
+
+  it('does not blame the connection for an error that is not from the API (a bug)', () => {
+    run(new TypeError("Cannot read properties of undefined (reading 'name')"));
+    expect(setFormError).toHaveBeenCalledWith(UNEXPECTED_ERROR);
   });
 
   it('puts each server field error under its field and focuses the first', () => {

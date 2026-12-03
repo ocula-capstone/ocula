@@ -26,7 +26,11 @@ vi.mock('@/api/patients', async (importOriginal) => ({
     // The heading's head count asks for one row only.
     if (query.pageSize === 1 && !query.search) return { items: [], total: server.count };
     server.calls.push(query);
-    if (server.fail) throw new TypeError('Failed to fetch');
+    // What the API client throws when the server cannot be reached.
+    if (server.fail) {
+      const { ApiError, NETWORK_ERROR } = await import('@/api/client');
+      throw new ApiError(0, 'network_error', NETWORK_ERROR);
+    }
     return server.answer;
   },
 }));
@@ -126,6 +130,8 @@ describe('Patient records', () => {
     await userEvent.type(screen.getByRole('searchbox', { name: 'Search patients' }), 'dina');
     await waitFor(() => expect(last().search).toBe('dina'));
     expect(screen.getByTestId('address')).toHaveTextContent('?q=dina');
+    // One search once typing pauses, not one per letter (d, di, din, dina).
+    expect(server.calls.filter((c) => c.search).map((c) => c.search)).toEqual(['dina']);
   });
 
   it('a link with ?q= opens the list already searched', async () => {

@@ -64,7 +64,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [queryClient]);
 
   const refreshSession = useCallback(() => {
-    refreshing.current ??= (async () => {
+    const run = async () => {
+      // Read inside the lock: another tab may have just swapped the token for a new one.
       const stored = readRefresh();
       if (!stored) return null;
       const started = session.current;
@@ -80,11 +81,28 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         }
         return null;
       }
-    })().finally(() => {
+    };
+    // Refresh tokens work once, and every open tab shares the saved one: one tab refreshes at a
+    // time, or two tabs reuse a token and the server signs the user out everywhere.
+    refreshing.current ??= (
+      navigator.locks ? navigator.locks.request(REFRESH_KEY, run) : run()
+    ).finally(() => {
       refreshing.current = null;
     });
     return refreshing.current;
   }, [saveTokens, clearSession]);
+
+  // Signing out in another tab removes the saved token: sign this tab out too, so a shared front-desk
+  // computer is not left signed in. (The browser only tells the other tabs, never the one that
+  // removed it.)
+  useEffect(() => {
+    const onStorage = (e: StorageEvent) => {
+      // key null: all saved data was cleared at once.
+      if (e.key === null || (e.key === REFRESH_KEY && e.newValue === null)) clearSession();
+    };
+    window.addEventListener('storage', onStorage);
+    return () => window.removeEventListener('storage', onStorage);
+  }, [clearSession]);
 
   // Restore the session: /auth/me 401s with no access token, which triggers the refresh hook.
   useEffect(() => {

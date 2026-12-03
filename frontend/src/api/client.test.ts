@@ -1,8 +1,18 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { apiUrl } from '@/api/client';
+import { api, ApiError, apiUrl, NETWORK_ERROR } from '@/api/client';
 
 afterEach(() => {
   vi.unstubAllEnvs();
+  vi.unstubAllGlobals();
+});
+
+describe('api', () => {
+  it('turns a request that never reached the server into a network error', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('Failed to fetch')));
+    const error = await api('/branches').catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(ApiError);
+    expect(error).toMatchObject({ status: 0, code: 'network_error', message: NETWORK_ERROR });
+  });
 });
 
 describe('apiUrl', () => {

@@ -16,7 +16,7 @@ describe('shouldRetry', () => {
   });
 
   it('retries network errors twice, then stops', () => {
-    const error = new TypeError('Failed to fetch');
+    const error = new ApiError(0, 'network_error', 'Offline');
     expect(shouldRetry(1, error)).toBe(true);
     expect(shouldRetry(2, error)).toBe(false);
   });
