@@ -32,6 +32,7 @@ import {
   APPOINTMENT_STATUSES,
   AppointmentStatusName,
   CancelAppointmentDto,
+  CancelledByName,
   CreateAppointmentDto,
   ListAppointmentsQueryDto,
   RescheduleAppointmentDto,
@@ -71,6 +72,7 @@ export interface AppointmentView {
   reason: string | null;
   notes: string | null;
   cancelReason: string | null;
+  cancelledBy: CancelledByName | null;
   cancelledAt: Date | null;
   branch: { id: string; code: string; name: string };
   optometrist: { id: string; fullName: string } | null;
@@ -87,6 +89,7 @@ const appointmentSelect = {
   reason: true,
   notes: true,
   cancelReason: true,
+  cancelledBy: true,
   cancelledAt: true,
   createdAt: true,
   patientId: true,
@@ -114,6 +117,7 @@ interface AppointmentRow {
   reason: string | null;
   notes: string | null;
   cancelReason: string | null;
+  cancelledBy: CancelledByName | null;
   cancelledAt: Date | null;
   createdAt: Date;
   patientId: string;
@@ -139,6 +143,7 @@ const toView = (a: AppointmentRow, forPatient = false): AppointmentView => ({
   reason: a.reason,
   notes: forPatient ? null : a.notes,
   cancelReason: a.cancelReason,
+  cancelledBy: a.cancelledBy,
   cancelledAt: a.cancelledAt,
   branch: a.branch,
   optometrist: a.optometrist,
@@ -603,23 +608,31 @@ export class AppointmentsService {
         'This appointment has already started. Please call the clinic.',
       );
     }
+    const cancelledBy: CancelledByName =
+      user.role === 'patient' ? 'patient' : (dto.cancelledBy ?? 'clinic');
     const row = await this.setStatus(current, 'cancelled', {
       cancelledAt: new Date(),
       cancelReason: dto.reason ?? null,
+      cancelledBy,
     });
     await this.audit.log({
       userId: user.id,
       action: 'appointment.cancel',
       entity: 'appointment',
       entityId: id,
-      data: { by: user.role, reason: dto.reason ?? null },
+      data: { by: user.role, cancelledBy, reason: dto.reason ?? null },
     });
     if (user.role !== 'patient') {
       await this.notifications.notify(current.patient.userId, {
         type: 'appointment_cancelled',
         title: 'Appointment cancelled',
         body:
-          `Your appointment on ${clinicWhen(current.startsAt)} at ${current.branch.name} was cancelled by the clinic` +
+          `Your appointment on ${clinicWhen(current.startsAt)} at ${current.branch.name} ` +
+          (cancelledBy === 'patient'
+            ? 'was cancelled as you asked'
+            : cancelledBy === 'clinic'
+              ? 'was cancelled by the clinic'
+              : 'was cancelled') +
           (dto.reason ? ` (${dto.reason}).` : '.') +
           ' You can book another time in the app or call the clinic.',
         data: { appointmentId: id, branchId: current.branchId },

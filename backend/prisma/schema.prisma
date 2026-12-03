@@ -225,6 +225,12 @@ enum AppointmentSource {
   staff // booked by staff, e.g. by phone
 }
 
+enum CancelledBy {
+  patient // the patient cancelled in the app, or asked the clinic to
+  clinic
+  other
+}
+
 model Appointment {
   id            String            @id @default(uuid()) @db.Uuid
   patientId     String            @map("patient_id") @db.Uuid
@@ -239,6 +245,7 @@ model Appointment {
   createdById   String?           @map("created_by_id") @db.Uuid
   cancelledAt   DateTime?         @map("cancelled_at")
   cancelReason  String?           @map("cancel_reason")
+  cancelledBy   CancelledBy?      @map("cancelled_by")
   createdAt     DateTime          @default(now()) @map("created_at")
   updatedAt     DateTime          @updatedAt @map("updated_at")
 

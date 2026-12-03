@@ -120,7 +120,19 @@ export class RescheduleAppointmentDto {
   optometristId?: string;
 }
 
+export const CANCELLED_BY = ['patient', 'clinic', 'other'] as const;
+export type CancelledByName = (typeof CANCELLED_BY)[number];
+
 export class CancelAppointmentDto {
+  @ApiPropertyOptional({
+    enum: CANCELLED_BY,
+    description:
+      'Who cancelled. Staff default: clinic. Patients cancelling in the app are always patient.',
+  })
+  @IsOptional()
+  @IsIn(CANCELLED_BY)
+  cancelledBy?: CancelledByName;
+
   @ApiPropertyOptional({ type: String, example: 'Patient has a fever' })
   @IsOptional()
   @Transform(trim)
