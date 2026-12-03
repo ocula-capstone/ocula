@@ -70,7 +70,7 @@ const jobSelect = {
   updatedAt: true,
 } as const;
 
-const orderSelect = {
+export const orderSelect = {
   id: true,
   orderNo: true,
   status: true,
@@ -119,7 +119,7 @@ interface JobRow {
   updatedAt: Date;
 }
 
-interface OrderRow {
+export interface OrderRow {
   id: string;
   orderNo: number;
   status: OrderStatusName;

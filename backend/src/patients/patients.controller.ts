@@ -26,6 +26,7 @@ import {
   UpdateMyPatientDto,
   UpdatePatientDto,
 } from './patients.dto.js';
+import { PatientHistoryService } from './patient-history.service.js';
 import { PatientsService } from './patients.service.js';
 
 /** Patient files, for clinic accounts. Shared by both branches. */
@@ -34,7 +35,10 @@ import { PatientsService } from './patients.service.js';
 @Roles('admin', 'staff', 'optometrist')
 @Controller('patients')
 export class PatientsController {
-  constructor(private readonly patients: PatientsService) {}
+  constructor(
+    private readonly patients: PatientsService,
+    private readonly history: PatientHistoryService,
+  ) {}
 
   @Get()
   @ApiOkResponse({
@@ -47,6 +51,18 @@ export class PatientsController {
   @Get(':id')
   get(@Param('id', ParseUUIDPipe) id: string) {
     return this.patients.get(id);
+  }
+
+  @Get(':id/history')
+  @ApiOkResponse({
+    description:
+      'Everything for the patient profile: summary, visits, exams, prescriptions, orders (null for optometrists) and recalls. Newest first, up to 100 each.',
+  })
+  getHistory(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.history.get(id, user);
   }
 
   @Post()

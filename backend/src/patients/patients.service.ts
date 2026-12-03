@@ -68,7 +68,7 @@ export interface PatientListItem extends PatientView {
   nextRecall: string | null;
 }
 
-interface PatientStats {
+export interface PatientStats {
   lastVisit: Date | null;
   visitCount: number;
   balance: number;
@@ -268,7 +268,7 @@ export class PatientsService {
   }
 
   /** Last visit, visit count, balance and next recall for each patient. */
-  private async stats(ids: string[]): Promise<Map<string, PatientStats>> {
+  async stats(ids: string[]): Promise<Map<string, PatientStats>> {
     const map = new Map<string, PatientStats>(
       ids.map((id) => [id, { ...NO_STATS }]),
     );

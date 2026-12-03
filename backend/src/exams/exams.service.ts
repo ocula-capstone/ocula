@@ -68,7 +68,7 @@ const EXAMINABLE = ['checked_in', 'completed'];
 
 type PersonRef = { id: string; fullName: string };
 
-const examSelect = {
+export const examSelect = {
   id: true,
   status: true,
   source: true,
@@ -112,7 +112,7 @@ const examDetailSelect = {
   },
 } as const;
 
-interface ExamRow extends Partial<Record<RxField, unknown>> {
+export interface ExamRow extends Partial<Record<RxField, unknown>> {
   id: string;
   status: ExamStatusName;
   source: 'manual' | 'ocr';
@@ -182,7 +182,7 @@ export interface MyExamView extends RxValues {
   recommendations: string | null;
 }
 
-const toView = (e: ExamRow): ExamView => ({
+export const toExamView = (e: ExamRow): ExamView => ({
   id: e.id,
   status: e.status,
   source: e.source,
@@ -211,7 +211,7 @@ const toView = (e: ExamRow): ExamView => ({
 });
 
 const toDetailView = (e: ExamRow): ExamDetailView => ({
-  ...toView(e),
+  ...toExamView(e),
   ocrRaw: e.ocrRaw ?? null,
   prescriptions: (e.prescriptions ?? []).map(toPrescriptionView),
 });
@@ -586,7 +586,7 @@ export class ExamsService {
       this.prisma.eyeExam.count({ where }),
     ]);
     return {
-      items: (rows as ExamRow[]).map(toView),
+      items: (rows as ExamRow[]).map(toExamView),
       total,
       page: query.page,
       pageSize: query.pageSize,
