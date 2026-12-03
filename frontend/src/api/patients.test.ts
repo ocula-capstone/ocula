@@ -63,7 +63,7 @@ describe('listPatients', () => {
     expect(Object.fromEntries(bare.searchParams)).toEqual({ page: '1', pageSize: '50' });
   });
 
-  it('turns each patient into what the list shows, in Manila time', async () => {
+  it('maps each patient field as sent, with the last visit as a Manila day', async () => {
     vi.stubGlobal(
       'fetch',
       vi.fn(async () => Response.json(page)),
@@ -74,10 +74,10 @@ describe('listPatients', () => {
       id: 'uuid-1',
       code: 'P-000123',
       name: 'Ana Reyes',
-      phone: '0917 555 0101',
+      phone: '+639175550101',
       lastVisit: '2026-11-25',
       nextRecall: null,
-      branch: 'Pasay',
+      branch: 'MRB Optical Clinic Pasay',
       balance: 1250.5,
       visits: 4,
     });

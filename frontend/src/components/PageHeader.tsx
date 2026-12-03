@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { actionButton } from '@/components/buttons';
+import { primaryButton } from '@/components/buttons';
 import { cn } from '@/lib/utils';
 
 // The title and one line of context at the top of a screen, with the screen's main action at the
@@ -32,7 +32,7 @@ export function PageHeader({
 // beside the title it drops under the title. A word, no icon: "New bill", not "+ New bill".
 export function PrimaryAction({ label, onClick }: { label: string; onClick?: () => void }) {
   return (
-    <button type="button" onClick={onClick} className={cn(actionButton, 'ml-auto px-4')}>
+    <button type="button" onClick={onClick} className={cn(primaryButton, 'ml-auto px-4')}>
       {label}
     </button>
   );

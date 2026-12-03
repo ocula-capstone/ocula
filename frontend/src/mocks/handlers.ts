@@ -122,12 +122,13 @@ export const authHandlers = [
   http.post('*/api/auth/register', async ({ request }) => {
     await wait();
     const b = await body(request);
-    const email = str(b.email).toLowerCase();
+    // Email is optional on the real API; null keeps two patients without one from clashing.
+    const email = str(b.email).toLowerCase() || null;
     const password = str(b.password);
     const fullName = str(b.fullName);
     const phone = normalizePhone(b.phone);
     const invalid = validate({
-      email: !/^\S+@\S+\.\S+$/.test(email) && 'Enter a valid email address',
+      email: email !== null && !/^\S+@\S+\.\S+$/.test(email) && 'Enter a valid email address',
       phone: !phone && 'Enter a valid mobile number',
       birthDate: !isBirthDate(str(b.birthDate)) && 'Enter a date in the past',
       password: passwordTooShort(password),
@@ -135,7 +136,7 @@ export const authHandlers = [
     });
     if (invalid) return invalid;
 
-    if (users.some((u) => u.email === email)) {
+    if (email && users.some((u) => u.email === email)) {
       return error(409, 'email_taken', 'Email is already registered');
     }
     if (users.some((u) => u.phone === phone)) {
@@ -214,11 +215,26 @@ const branchHandlers = [
 // GET /patients as the real server answers it: search, home branch, last visit, any of several
 // statuses (balance or recall), one sort and pages of { items, total, page, pageSize }.
 const VISIT_DAYS: Record<string, number> = { today: 0, '7d': 7, '30d': 30 };
+const PATIENT_STATUSES = ['has_balance', 'overdue_recall', 'due_today'];
+const PATIENT_SORTS = ['name', 'recent', 'balance', 'next_recall'];
 const patientHandlers = [
   http.get('*/api/patients', async ({ request }) => {
     await wait();
     if (!authedUser(request)) return unauthorized();
     const q = new URL(request.url).searchParams;
+    // An empty status= is no filter; an unknown value is a 422, as on the real server.
+    const statuses = (q.get('status') ?? '').split(',').filter(Boolean);
+    const sort = q.get('sort') ?? 'name';
+    const lastVisit = q.get('lastVisit');
+    const invalid = validate({
+      status:
+        statuses.some((s) => !PATIENT_STATUSES.includes(s)) &&
+        'Use has_balance, overdue_recall or due_today.',
+      sort: !PATIENT_SORTS.includes(sort) && 'Use name, recent, balance or next_recall.',
+      lastVisit:
+        lastVisit !== null && !Object.hasOwn(VISIT_DAYS, lastVisit) && 'Use today, 7d or 30d.',
+    });
+    if (invalid) return invalid;
     const today = manilaToday();
     // Searched on the demo rows, so a phone typed with spaces is found as the desk types it.
     const search = q.get('search');
@@ -241,21 +257,20 @@ const patientHandlers = [
     });
     const homeBranchId = q.get('homeBranchId');
     if (homeBranchId) rows = rows.filter((r) => r.homeBranch?.id === homeBranchId);
-    const within = VISIT_DAYS[q.get('lastVisit') ?? ''];
-    if (within !== undefined)
+    if (lastVisit !== null) {
+      const within = VISIT_DAYS[lastVisit];
       rows = rows.filter(
         (r) => r.lastVisit && daysSince(r.lastVisit.slice(0, 10), today) <= within,
       );
+    }
     // status=a,b keeps a patient that matches at least one.
-    const statuses = q.get('status')?.split(',');
-    if (statuses)
+    if (statuses.length)
       rows = rows.filter(
         (r) =>
           (statuses.includes('has_balance') && r.balance > 0) ||
           (statuses.includes('overdue_recall') && r.nextRecall && r.nextRecall < today) ||
           (statuses.includes('due_today') && r.nextRecall === today),
       );
-    const sort = q.get('sort') ?? 'name';
     rows.sort((a, b) =>
       sort === 'balance'
         ? b.balance - a.balance

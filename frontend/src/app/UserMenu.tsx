@@ -15,7 +15,8 @@ import { useTheme } from '@/lib/theme';
 const menuItemClass =
   'min-h-12 gap-3 rounded-lg px-4 text-sm font-medium focus:bg-page lg:min-h-11';
 
-// The account button at the top right. Its menu says who is signed in, then Settings and Sign out.
+// The account button at the top right. Its menu says who is signed in, then Settings, Dark mode
+// and Sign out.
 // Changing the password lives on Settings.
 export function UserMenu() {
   const { user } = useAuth();

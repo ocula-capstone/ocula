@@ -2,6 +2,7 @@ import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { StaffDashboard } from '@/features/dashboard/StaffDashboard';
+import { jobOrders } from '@/mocks/samples';
 import { fakeUser, renderWithProviders } from '@/test/render';
 
 // Test-only rows, in the order the comp shows them. The numbers below follow from these.
@@ -226,6 +227,17 @@ describe('StaffDashboard stat cards', () => {
       'href',
       '/staff/job-orders',
     );
+  });
+
+  it('ready for pickup: says "job order" for exactly one', () => {
+    const removed = jobOrders.splice(2, 2);
+    try {
+      renderPage();
+      const card = screen.getByRole('group', { name: 'Ready for pickup' });
+      expect(within(card).getByText('job order')).toBeInTheDocument();
+    } finally {
+      jobOrders.push(...removed);
+    }
   });
 
   it('unpaid balances: the total owed (unpaid and part-paid), how many, and how old', () => {

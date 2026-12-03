@@ -3,7 +3,7 @@ import { outlineButton } from '@/components/buttons';
 import { ListRow } from '@/components/ListRow';
 import { PageHeader } from '@/components/PageHeader';
 import { Panel, PanelEmpty } from '@/components/Panel';
-import { StatGrid } from '@/components/StatGrid';
+import { StatCard } from '@/components/StatCard';
 import { StatusBadge } from '@/components/Status';
 import { statusTone } from '@/components/statusTone';
 import { useBranchAppointments, useTodayVisits } from '@/features/appointments/store';
@@ -17,8 +17,8 @@ export function EodReportPage() {
   const todayLine = useTodayLine();
   const { visits } = useBranchAppointments();
   const doctorSchedule = useTodayVisits();
-  // Every visit today that is not Completed, Cancelled or No-show: staff close or fix these.
   const today = manilaToday();
+  // Every visit today that is not Completed, Cancelled or No-show: staff close or fix these.
   const unfinished = visits.filter(
     (v) => v.day === today && !['Completed', 'Cancelled', 'No-show'].includes(v.status),
   );
@@ -30,28 +30,26 @@ export function EodReportPage() {
   return (
     <>
       <PageHeader title="End-of-day report" description={todayLine} />
-      <StatGrid
-        items={[
-          {
-            label: 'Patients seen',
-            value: String(seen),
-            note: `of ${doctorSchedule.length} booked today`,
-            icon: Users,
-          },
-          {
-            label: 'Job orders open',
-            value: String(open.length),
-            note: `${ready} ready for pickup`,
-            icon: ClipboardList,
-          },
-          {
-            label: 'Items low or out',
-            value: String(restock.length),
-            note: 'See inventory',
-            icon: Package,
-          },
-        ]}
-      />
+      <div className="grid gap-3 sm:grid-cols-3 lg:gap-4">
+        <StatCard
+          label="Patients seen"
+          icon={Users}
+          value={String(seen)}
+          inlineNote={`of ${doctorSchedule.length} booked today`}
+        />
+        <StatCard
+          label="Job orders open"
+          icon={ClipboardList}
+          value={String(open.length)}
+          inlineNote={`${ready} ready for pickup`}
+        />
+        <StatCard
+          label="Items low or out"
+          icon={Package}
+          value={String(restock.length)}
+          inlineNote="See inventory"
+        />
+      </div>
       <div className="grid items-start gap-4 lg:grid-cols-5">
         <div className="space-y-4 lg:col-span-3">
           <Panel title="Needs attention" count={unfinished.length}>

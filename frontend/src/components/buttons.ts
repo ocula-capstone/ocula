@@ -4,10 +4,9 @@ import { cn } from '@/lib/utils';
 const base =
   'inline-flex min-h-11 items-center justify-center rounded-xl text-sm font-semibold outline-none focus-visible:ring-2';
 
+// The main button, also a screen's "create" action (Book an appointment, New patient, ...): navy
+// in light mode, a lighter navy in dark mode.
 export const primaryButton = `${base} bg-brand px-5 text-white hover:bg-brand-hover focus-visible:ring-brand-link focus-visible:ring-offset-2`;
-// The main "create" action of a screen (Book an appointment, New patient, ...). Same look as the
-// primary button: the brand token is navy in light mode and a lighter navy in dark mode.
-export const actionButton = primaryButton;
 export const outlineButton = `${base} border border-field-border px-4 text-ink hover:bg-page focus-visible:ring-brand-link`;
 // The confirm button of a destructive question (cancel, mark as no-show).
 export const dangerButton = `${base} bg-danger px-5 text-white hover:bg-danger-hover focus-visible:ring-danger focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50`;

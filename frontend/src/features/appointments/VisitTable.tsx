@@ -1,6 +1,7 @@
 import { useState } from 'react';
-import { actionButton, dangerButton, outlineButton } from '@/components/buttons';
-import { GRID, ROW, VisitRow } from '@/features/appointments/VisitRow';
+import { primaryButton, dangerButton, outlineButton } from '@/components/buttons';
+import { GRID, ROW } from '@/features/appointments/grid';
+import { VisitRow } from '@/features/appointments/VisitRow';
 import { minutesOf } from '@/features/appointments/days';
 import {
   countNoShows,
@@ -100,7 +101,7 @@ export function VisitTable({
                   {filtering ? 'No visits match' : `No visits ${when}`}
                 </p>
                 {!filtering && (
-                  <button type="button" onClick={onBookNew} className={cn(actionButton, 'h-11')}>
+                  <button type="button" onClick={onBookNew} className={cn(primaryButton, 'h-11')}>
                     Book an appointment
                   </button>
                 )}

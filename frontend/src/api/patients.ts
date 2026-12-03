@@ -1,7 +1,5 @@
 import { api } from '@/api/client';
 import { manilaDayKey } from '@/lib/dates';
-import { formatPhone } from '@/lib/phone';
-import { branchPlace } from '@/lib/branchName';
 import type { PatientSummary } from '@/types/clinic';
 
 // GET /patients: the patient list, searched, filtered, sorted and paged by the server.
@@ -46,10 +44,10 @@ const toPatientSummary = (p: ApiPatient): PatientSummary => ({
   id: p.id,
   code: p.code,
   name: p.fullName,
-  phone: p.phone ? formatPhone(p.phone) : null,
+  phone: p.phone,
   lastVisit: p.lastVisit ? manilaDayKey(p.lastVisit) : null,
   nextRecall: p.nextRecall,
-  branch: p.homeBranch ? branchPlace(p.homeBranch.name) : null,
+  branch: p.homeBranch?.name ?? null,
   balance: p.balance,
   visits: p.visitCount,
 });

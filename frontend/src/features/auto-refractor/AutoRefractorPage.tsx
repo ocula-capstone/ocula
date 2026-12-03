@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { outlineButton, primaryButton, actionButton } from '@/components/buttons';
+import { outlineButton, primaryButton } from '@/components/buttons';
 import { EmptyState } from '@/components/EmptyState';
 import { EyeReading } from '@/components/EyeReading';
 import { FilterTabs } from '@/components/FilterTabs';
@@ -229,7 +229,7 @@ function FinalPrescriptionModal({
             saveFinalPrescription({ ...scan, od, os }, doctor);
             onClose();
           }}
-          className={cn(actionButton, 'disabled:pointer-events-none disabled:opacity-50')}
+          className={cn(primaryButton, 'disabled:pointer-events-none disabled:opacity-50')}
         >
           Save final prescription
         </button>

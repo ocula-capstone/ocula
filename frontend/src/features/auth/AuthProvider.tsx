@@ -84,6 +84,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     };
     // Refresh tokens work once, and every open tab shares the saved one: one tab refreshes at a
     // time, or two tabs reuse a token and the server signs the user out everywhere.
+    // shortcut: without navigator.locks (Safari before 15.4) the refresh runs unlocked, so two tabs
+    // can still reuse one token; add a localStorage-based lock if those browsers must be supported.
     refreshing.current ??= (
       navigator.locks ? navigator.locks.request(REFRESH_KEY, run) : run()
     ).finally(() => {
@@ -136,6 +138,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       session.current += 1;
       saveTokens(res);
       setUser(res.user);
+      // The server just answered, so an outage from page load is over.
+      setUnavailable(false);
       return res.user;
     },
     [saveTokens],

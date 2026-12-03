@@ -19,9 +19,9 @@ const MONTHS_SHORT = monthNames('short');
 const arrow =
   'grid size-10 place-items-center rounded-lg text-subtle outline-none hover:bg-page hover:text-ink focus-visible:ring-2 focus-visible:ring-brand-link disabled:pointer-events-none disabled:opacity-40 lg:size-9';
 
-// Every part of the calendar, styled here (the library's own stylesheet is not used). Cells are
-// Days are 36px on the smallest phones (a 320px screen has no room for more), 40px from 360px and
-// 44px from 380px, a comfortable tap. 32px on desktop.
+// Every part of the calendar, styled here (the library's own stylesheet is not used). Days are
+// 36px on the smallest phones (a 320px screen has no room for more), 40px from 360px, 44px from
+// 380px (a comfortable tap) and 40px on desktop.
 const cell = 'size-9 min-[360px]:size-10 min-[380px]:size-11 lg:size-10';
 // A picked day, in every calendar: a soft teal tile with a thin teal ring and the number in bold.
 // A range has that tile at both ends and a light teal band between them.
@@ -118,8 +118,7 @@ export function CalendarPanel({
 
   return (
     // Seven day cells wide, so the month-and-year panel fills the same box as the days (no empty strip
-    // beside it, no jump when switching). Cells: 44px with notes, else 40px on phones and 32px on desktop.
-    // The booking calendar (with notes) takes the full width on phones, where its box is one column.
+    // beside it, no jump when switching). The booking calendar (with notes) takes the full width on phones, where its box is one column.
     <div
       className={cn(
         'mx-auto flex flex-col gap-2',

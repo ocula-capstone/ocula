@@ -62,6 +62,27 @@ describe('AuthProvider when the server cannot be reached', () => {
     expect(auth().unavailable).toBe(false);
   });
 
+  it('forgets the outage once the user signs in, so a later sign-out shows login, not a retry', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('Failed to fetch')));
+    localStorage.setItem('ocula.refreshToken', 'still-good');
+    const auth = mount();
+    await waitFor(() => expect(auth().unavailable).toBe(true));
+
+    const user = { id: 'u1', fullName: 'Sam', role: 'staff', branches: [] };
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(
+        async () =>
+          new Response(
+            JSON.stringify({ accessToken: 'a', refreshToken: 'r', expiresIn: 900, user }),
+          ),
+      ),
+    );
+    await act(() => auth().login({ identifier: 'sam', password: 'pw' }));
+
+    expect(auth().unavailable).toBe(false);
+  });
+
   it('keeps the session when /auth/me says 401 but the refresh hits a server error', async () => {
     vi.stubGlobal(
       'fetch',

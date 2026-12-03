@@ -20,7 +20,7 @@ export function sumCentavos(values: (string | number)[]): number {
   return values.reduce<number>((total, value) => total + toCentavos(value), 0);
 }
 
-// 123450 centavos is shown as "₱1,234.50"; negatives read "-₱5.00".
+// A peso amount ("1234.5" or 1234.5) shown as "₱1,234.50"; negatives read "-₱5.00".
 export function formatPeso(value: string | number): string {
   const centavos = toCentavos(value);
   const abs = Math.abs(centavos);

@@ -11,7 +11,9 @@ import {
   recallStatus,
   BOOK_PATH,
 } from '@/features/patients/format';
+import { branchPlace } from '@/lib/branchName';
 import { formatPesoShort } from '@/lib/money';
+import { formatPhone } from '@/lib/phone';
 import type { PatientSummary } from '@/types/clinic';
 import { StatusBadge, type StatusTone } from '@/components/Status';
 import { cn } from '@/lib/utils';
@@ -35,7 +37,7 @@ function patientColumns(today: string, isStaff: boolean): Column<PatientSummary>
     {
       key: 'phone',
       header: 'Phone',
-      cell: (p) => <span className="tabular-nums">{p.phone ?? '—'}</span>,
+      cell: (p) => <span className="tabular-nums">{p.phone ? formatPhone(p.phone) : '—'}</span>,
     },
     { key: 'last', header: 'Last visit', cell: (p) => formatLastVisit(p.lastVisit, today) },
     {
@@ -46,7 +48,7 @@ function patientColumns(today: string, isStaff: boolean): Column<PatientSummary>
         return <span className={recallClass(tone) || 'text-ink'}>{text}</span>;
       },
     },
-    { key: 'branch', header: 'Branch', cell: (p) => p.branch ?? '—' },
+    { key: 'branch', header: 'Branch', cell: (p) => (p.branch ? branchPlace(p.branch) : '—') },
     {
       key: 'balance',
       header: 'Balance',
@@ -132,9 +134,9 @@ export function PatientCards({
               <StatusBadge tone={badge.tone}>{badge.text}</StatusBadge>
             </div>
             <div className="grid grid-cols-1 gap-x-4 gap-y-2 min-[360px]:grid-cols-2">
-              <Detail label="Branch">{p.branch ?? '—'}</Detail>
+              <Detail label="Branch">{p.branch ? branchPlace(p.branch) : '—'}</Detail>
               <Detail label="Phone">
-                <span className="tabular-nums">{p.phone ?? '—'}</span>
+                <span className="tabular-nums">{p.phone ? formatPhone(p.phone) : '—'}</span>
               </Detail>
               <Detail label="Last visit">{formatLastVisit(p.lastVisit, today)}</Detail>
               <Detail label="Visits">{p.visits}</Detail>

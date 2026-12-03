@@ -10,7 +10,7 @@ import { Pagination } from '@/components/Pagination';
 import { useAuth } from '@/features/auth/auth-context';
 import { PatientCards, PatientTable } from '@/features/patients/PatientList';
 import { PAGE_SIZES, usePatientCount, usePatientList } from '@/features/patients/usePatientList';
-import { useMediaQuery } from '@/lib/useMediaQuery';
+import { useIsTablet } from '@/lib/useMediaQuery';
 import { manilaToday } from '@/lib/dates';
 import { plural } from '@/lib/format';
 
@@ -24,7 +24,7 @@ export function PatientRecordsPage() {
   const { user } = useAuth();
   const isStaff = user?.role === 'staff';
   const today = manilaToday();
-  const isWide = useMediaQuery('(min-width: 768px)');
+  const isWide = useIsTablet();
   const [view, setView] = useState('Table');
   const asCards = !isWide || view === 'Cards';
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { greeting, greetingName, needsAttention } from '@/features/dashboard/summary';
+import { greeting, greetingFor, greetingName, needsAttention } from '@/features/dashboard/summary';
 import type { JobOrder, Receipt, StockItem } from '@/types/clinic';
 
 describe('greeting', () => {
@@ -13,6 +13,10 @@ describe('greeting', () => {
   it('uses the first name, or title and surname for doctors', () => {
     expect(greetingName('Sam Staff')).toBe('Sam');
     expect(greetingName('Dr. Olivia Optometrist')).toBe('Dr. Optometrist');
+  });
+
+  it('greets without a dangling comma when the name is missing', () => {
+    expect(greetingFor('', new Date('2026-11-25T01:00:00Z'))).toBe('Good morning');
   });
 });
 

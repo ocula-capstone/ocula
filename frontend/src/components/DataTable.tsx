@@ -9,7 +9,7 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
-import { useMediaQuery } from '@/lib/useMediaQuery';
+import { useIsTablet } from '@/lib/useMediaQuery';
 import { cn } from '@/lib/utils';
 
 export interface Column<T> {
@@ -39,69 +39,83 @@ interface DataTableProps<T> {
   footer?: ReactNode;
 }
 
+// Placeholder rows while loading: fewer cards on a phone, since each card is taller than a row.
 const SKELETON_ROWS = 5;
+const SKELETON_CARDS = 3;
 
 // One list for every screen: skeleton while loading, error with retry, empty state, or rows.
 // Rows are a table from tablet width up, and cards on a phone.
 export function DataTable<T>({
-  columns,
-  rows,
-  getRowId,
-  isLoading,
   error,
   onRetry,
   emptyTitle,
   emptyDescription,
+  ...props
+}: DataTableProps<T>) {
+  const isTablet = useIsTablet();
+
+  // A failed refresh must not hide rows that are already on screen.
+  if (error && !props.rows?.length) return <ErrorState error={error} onRetry={onRetry} />;
+  if (!props.isLoading && props.rows?.length === 0) {
+    return <EmptyState title={emptyTitle} description={emptyDescription} />;
+  }
+  return isTablet ? <RowTable {...props} /> : <RowCards {...props} />;
+}
+
+type RowsProps<T> = Omit<
+  DataTableProps<T>,
+  'error' | 'onRetry' | 'emptyTitle' | 'emptyDescription'
+>;
+
+// Phone: one card per row. The first column is the card's title; the others are small
+// "label, value" lines.
+function RowCards<T>({ columns, rows, getRowId, isLoading, label, footer }: RowsProps<T>) {
+  const [title, ...details] = columns;
+  return (
+    <>
+      <ul aria-busy={isLoading} aria-label={label} className="space-y-3">
+        {isLoading
+          ? Array.from({ length: SKELETON_CARDS }, (_, i) => (
+              <li key={i} className="space-y-2 rounded-xl border border-line bg-surface p-4">
+                <Skeleton className="h-5 w-1/2" />
+                <Skeleton className="h-4 w-3/4" />
+              </li>
+            ))
+          : rows?.map((row) => (
+              <li key={getRowId(row)} className="rounded-xl border border-line bg-surface p-4">
+                <div className="text-sm font-semibold text-ink">{title?.cell(row)}</div>
+                <dl className="mt-2 space-y-1.5 text-sm">
+                  {details.map((column) =>
+                    column.hideHeader ? (
+                      <div key={column.key} className="flex justify-end pt-1">
+                        {column.cell(row)}
+                      </div>
+                    ) : (
+                      <div key={column.key} className="flex items-center justify-between gap-3">
+                        <dt className="text-subtle">{column.header}</dt>
+                        <dd className="text-right text-ink">{column.cell(row)}</dd>
+                      </div>
+                    ),
+                  )}
+                </dl>
+              </li>
+            ))}
+      </ul>
+      {footer && <div className="mt-3 rounded-2xl border border-line bg-surface">{footer}</div>}
+    </>
+  );
+}
+
+// Tablet and up: a table in one card, the footer under the rows.
+function RowTable<T>({
+  columns,
+  rows,
+  getRowId,
+  isLoading,
   label,
   rowClassName,
   footer,
-}: DataTableProps<T>) {
-  const isWide = useMediaQuery('(min-width: 768px)');
-
-  // A failed refresh must not hide rows that are already on screen.
-  if (error && !rows?.length) return <ErrorState error={error} onRetry={onRetry} />;
-  if (!isLoading && rows?.length === 0) {
-    return <EmptyState title={emptyTitle} description={emptyDescription} />;
-  }
-
-  if (!isWide) {
-    // The first column is the card's title; the others are small "label, value" lines.
-    const [title, ...details] = columns;
-    return (
-      <>
-        <ul aria-busy={isLoading} aria-label={label} className="space-y-3">
-          {isLoading
-            ? Array.from({ length: 3 }, (_, i) => (
-                <li key={i} className="space-y-2 rounded-xl border border-line bg-surface p-4">
-                  <Skeleton className="h-5 w-1/2" />
-                  <Skeleton className="h-4 w-3/4" />
-                </li>
-              ))
-            : rows?.map((row) => (
-                <li key={getRowId(row)} className="rounded-xl border border-line bg-surface p-4">
-                  <div className="text-sm font-semibold text-ink">{title?.cell(row)}</div>
-                  <dl className="mt-2 space-y-1.5 text-sm">
-                    {details.map((column) =>
-                      column.hideHeader ? (
-                        <div key={column.key} className="flex justify-end pt-1">
-                          {column.cell(row)}
-                        </div>
-                      ) : (
-                        <div key={column.key} className="flex items-center justify-between gap-3">
-                          <dt className="text-subtle">{column.header}</dt>
-                          <dd className="text-right text-ink">{column.cell(row)}</dd>
-                        </div>
-                      ),
-                    )}
-                  </dl>
-                </li>
-              ))}
-        </ul>
-        {footer && <div className="mt-3 rounded-2xl border border-line bg-surface">{footer}</div>}
-      </>
-    );
-  }
-
+}: RowsProps<T>) {
   return (
     <div className="overflow-hidden rounded-2xl border border-line bg-surface">
       <Table aria-busy={isLoading} aria-label={label}>

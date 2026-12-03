@@ -16,9 +16,11 @@ export function greetingName(fullName: string): string {
   return /^dr\.?$/i.test(words[0]) ? `Dr. ${words[words.length - 1]}` : words[0];
 }
 
-// "Good evening, Sam" for a page title.
-export const greetingFor = (fullName: string, now: Date = new Date()): string =>
-  `${greeting(now)}, ${greetingName(fullName)}`;
+// "Good evening, Sam" for a page title; just "Good evening" when the account has no name.
+export function greetingFor(fullName: string, now: Date = new Date()): string {
+  const name = greetingName(fullName);
+  return name ? `${greeting(now)}, ${name}` : greeting(now);
+}
 
 interface AttentionItem {
   id: string;

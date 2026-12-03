@@ -26,6 +26,12 @@ export function setTheme(theme: Theme) {
   } catch {
     // not saved, but it still changes for this visit
     chosen = theme;
+    try {
+      // Storage that reads but will not write (old Safari private mode) would keep the old choice.
+      localStorage.removeItem(KEY);
+    } catch {
+      // no storage at all: nothing saved to hide
+    }
   }
   listeners.forEach((listener) => listener());
 }

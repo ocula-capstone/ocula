@@ -1,8 +1,36 @@
 import { setupServer } from 'msw/node';
-import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
-import { authedUser, authHandlers } from '@/mocks/handlers';
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { authedUser, handlers } from '@/mocks/handlers';
 
-const server = setupServer(...authHandlers);
+// Two patient rows for GET /patients; the demo data is off in tests.
+vi.mock('@/mocks/samples', () => ({
+  patients: [
+    {
+      id: 'P-1',
+      code: 'P-1',
+      name: 'Ana Reyes',
+      phone: null,
+      lastVisit: null,
+      nextRecall: null,
+      branch: null,
+      balance: 0,
+      visits: 0,
+    },
+    {
+      id: 'P-2',
+      code: 'P-2',
+      name: 'Ben Cruz',
+      phone: null,
+      lastVisit: null,
+      nextRecall: null,
+      branch: null,
+      balance: 0,
+      visits: 0,
+    },
+  ],
+}));
+
+const server = setupServer(...handlers);
 beforeAll(() => server.listen({ onUnhandledFrame: 'error' }));
 afterEach(() => server.resetHandlers());
 afterAll(() => server.close());
@@ -112,6 +140,14 @@ describe('register', () => {
     expect(res.json.error.fields.password).toBe('Use at least 8 characters');
   });
 
+  it('takes a patient with no email, as the real API does, and two of them never clash', async () => {
+    for (const body of [newPatient({ email: undefined }), newPatient({ email: '' })]) {
+      const res = await call('register', { body });
+      expect(res.status).toBe(201);
+      expect(res.json.user.email).toBeNull();
+    }
+  });
+
   it('refuses an email or a phone that is already registered', async () => {
     const first = newPatient({ phone: '09175550002' });
     await call('register', { body: first });
@@ -208,5 +244,29 @@ describe('authedUser', () => {
   it('rejects an unknown token and a missing header', () => {
     expect(authedUser(requestWith('Bearer access-nobody'))).toBeUndefined();
     expect(authedUser(requestWith())).toBeUndefined();
+  });
+});
+
+describe('GET /patients (fake server)', () => {
+  const list = async (query: string) => {
+    const res = await fetch(`http://localhost/api/patients?${query}`, {
+      headers: { Authorization: 'Bearer access-u-staff' },
+    });
+    return { status: res.status, json: await res.json() };
+  };
+
+  it('treats an empty status as no filter, as the real server does', async () => {
+    const empty = await list('status=');
+    expect(empty.status).toBe(200);
+    expect(empty.json.total).toBe(2);
+  });
+
+  it('rejects an unknown status, sort or last visit with validation_failed', async () => {
+    for (const query of ['status=has_balance,nope', 'sort=age', 'lastVisit=1y']) {
+      const { status, json } = await list(query);
+      expect(status).toBe(422);
+      expect(json.error.code).toBe('validation_failed');
+      expect(Object.keys(json.error.fields)).toEqual([query.split('=')[0]]);
+    }
   });
 });

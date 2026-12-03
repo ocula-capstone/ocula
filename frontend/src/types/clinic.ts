@@ -53,13 +53,13 @@ export interface PatientSummary {
   // "P-001284", the number staff read and say.
   code: string;
   name: string;
-  // The contact number as typed for display ("0917 555 0101"), or null when none is on file.
+  // The contact number as the API stores it ("+639175550101"), or null when none is on file.
   phone: string | null;
   // The Manila day of the last visit they checked in for ("YYYY-MM-DD"), or null before any.
   lastVisit: string | null;
-  // The next recall, or null when none is planned.
+  // The Manila day of the next open recall ("YYYY-MM-DD"), or null when none is planned.
   nextRecall: string | null;
-  // The home branch's place ("Pasay"), or null when none is set.
+  // The home branch's full name ("MRB Optical Clinic Pasay"), or null when none is set.
   branch: string | null;
   // Pesos still owed; 0 when nothing is due.
   balance: number;

@@ -1,6 +1,6 @@
 import { CalendarCheck, Check } from 'lucide-react';
 import { useState } from 'react';
-import { actionButton, outlineButton } from '@/components/buttons';
+import { primaryButton, outlineButton } from '@/components/buttons';
 import { Modal } from '@/components/Modal';
 import {
   AppointmentCard,
@@ -142,12 +142,12 @@ export function BookingModal({
                 <button type="button" onClick={another} className={cn(outlineButton, 'w-full')}>
                   Book another
                 </button>
-                <button type="button" onClick={onClose} className={cn(actionButton, 'w-full')}>
+                <button type="button" onClick={onClose} className={cn(primaryButton, 'w-full')}>
                   Done
                 </button>
               </div>
             ) : (
-              <button type="button" onClick={onClose} className={cn(actionButton, 'min-w-40')}>
+              <button type="button" onClick={onClose} className={cn(primaryButton, 'min-w-40')}>
                 Done
               </button>
             )}
@@ -252,7 +252,7 @@ export function BookingModal({
                   >
                     Back
                   </button>
-                  <button type="submit" className={cn(actionButton, 'w-full')}>
+                  <button type="submit" className={cn(primaryButton, 'w-full')}>
                     {moving ? 'Save new time' : 'Book appointment'}
                   </button>
                 </div>
@@ -274,7 +274,7 @@ export function BookingModal({
                     type="submit"
                     disabled={!canGo}
                     className={cn(
-                      actionButton,
+                      primaryButton,
                       'shrink-0 disabled:pointer-events-none disabled:opacity-50',
                     )}
                   >
