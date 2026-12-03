@@ -100,7 +100,7 @@ export function PatientRecordsPage() {
             <OptionMenu field multi label="Branch" {...list.branch} />
           </FilterField>
           <FilterField label="Status">
-            <OptionMenu field multi label="Status" {...list.status} />
+            <OptionMenu field label="Status" {...list.status} />
           </FilterField>
           <FilterField label="Last visit">
             <OptionMenu field label="Last visit" {...list.visit} />

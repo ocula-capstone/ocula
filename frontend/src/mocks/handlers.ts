@@ -212,7 +212,8 @@ export const branchHandlers = [
   }),
 ];
 
-// GET /patients as the real server answers it: search, home branch, last visit, balance, one sort
+// GET /patients as the real server answers it: search, home branch, last visit, one status (balance
+// or recall), one sort
 // and pages of { items, total, page, pageSize }.
 const VISIT_DAYS: Record<string, number> = { today: 0, '7d': 7, '30d': 30 };
 export const patientHandlers = [
@@ -247,14 +248,21 @@ export const patientHandlers = [
       rows = rows.filter(
         (r) => r.lastVisit && daysSince(r.lastVisit.slice(0, 10), today) <= within,
       );
-    if (q.get('status') === 'has_balance') rows = rows.filter((r) => r.balance > 0);
+    const status = q.get('status');
+    if (status === 'has_balance') rows = rows.filter((r) => r.balance > 0);
+    if (status === 'overdue_recall')
+      rows = rows.filter((r) => r.nextRecall && r.nextRecall < today);
+    if (status === 'due_today') rows = rows.filter((r) => r.nextRecall === today);
     const sort = q.get('sort') ?? 'name';
     rows.sort((a, b) =>
       sort === 'balance'
         ? b.balance - a.balance
         : sort === 'recent'
           ? (b.lastVisit ?? '').localeCompare(a.lastVisit ?? '')
-          : a.fullName.localeCompare(b.fullName),
+          : sort === 'next_recall'
+            ? // Soonest first; patients with no recall go last.
+              (a.nextRecall ?? '9999').localeCompare(b.nextRecall ?? '9999')
+            : a.fullName.localeCompare(b.fullName),
     );
     const page = Math.max(1, Number(q.get('page') ?? 1));
     const pageSize = Math.min(100, Math.max(1, Number(q.get('pageSize') ?? 20)));
