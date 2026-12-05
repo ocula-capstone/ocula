@@ -36,6 +36,7 @@ describe('appointments api', () => {
       time: '5:45 PM',
       service: 'Eye exam',
       doctor: 'Dr. Lim',
+      doctorId: 'o-1',
       status: 'Booked',
     });
   });

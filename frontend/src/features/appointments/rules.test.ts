@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import type { Slot } from '@/api/appointments';
 import { findConflict, pickSlot, slotGridTimes, upcomingFor } from '@/features/appointments/rules';
-import type { Appointment } from '@/types/clinic';
+import type { Appointment, Slot } from '@/types/clinic';
 
 const visit = (over: Partial<Appointment>): Appointment => ({
   id: 'a1',

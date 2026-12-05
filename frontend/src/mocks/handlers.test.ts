@@ -4,6 +4,7 @@ import { authedUser, handlers } from '@/mocks/handlers';
 
 // Two patient rows for GET /patients; the demo data is off in tests.
 vi.mock('@/mocks/samples', () => ({
+  doctors: ['Dr. Jun Bueza', 'Dr. Daisie Bueza'],
   agenda: [
     {
       id: 'a-pending',
@@ -341,5 +342,37 @@ describe('appointments (fake server)', () => {
     const cancelled = await call('/a-other/cancel', 'POST', { cancelledBy: 'patient' });
     expect(cancelled.json).toMatchObject({ status: 'cancelled', cancelledBy: 'patient' });
     expect((await call('/nope/confirm', 'POST')).status).toBe(404);
+  });
+
+  // Monday 1 Mar 2027: Dr. Jun is in Taguig 9:00-5:00 and can do a Pasay morning first.
+  const free = async (branchId: string) =>
+    (await call(`/slots?branchId=${branchId}&date=2027-03-01`)).json.slots
+      .filter((s: { available: boolean }) => s.available)
+      .map(
+        (s: { startsAt: string; optometrist: { id: string } }) =>
+          `${s.startsAt.slice(11, 16)} ${s.optometrist.id}`,
+      );
+  const book = (branchId: string, time: string, optometristId?: string) =>
+    call('', 'POST', {
+      patientId: 'P-1',
+      branchId,
+      startsAt: `2027-03-01T${time}:00+08:00`,
+      optometristId,
+      reason: 'Eye exam',
+    });
+
+  it('follows the real week, and a Pasay morning keeps Dr. Jun out of Taguig until 10:00', async () => {
+    expect((await free('b-taguig')).slice(0, 2)).toEqual([
+      '09:00 Dr. Jun Bueza',
+      '09:30 Dr. Jun Bueza',
+    ]);
+    expect(await free('b-pasay')).toContain('17:00 Dr. Daisie Bueza');
+
+    expect((await book('b-pasay', '09:00', 'Dr. Jun Bueza')).status).toBe(201);
+    expect((await free('b-taguig'))[0]).toBe('10:00 Dr. Jun Bueza');
+    const clash = await book('b-taguig', '09:30', 'Dr. Jun Bueza');
+    expect(clash.json.error.code).toBe('slot_taken');
+    // The same patient cannot hold two visits at one time.
+    expect((await book('b-taguig', '09:00')).json.error.code).toBe('patient_busy');
   });
 });

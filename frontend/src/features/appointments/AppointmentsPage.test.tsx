@@ -29,7 +29,7 @@ vi.mock('@/mocks/samples', () => {
   });
   return {
     openSlots: [],
-    doctors: ['Dr. Test'],
+    doctors: ['Dr. Jun Test', 'Dr. Daisie Test'],
     patients: [
       {
         id: 'P-001245',
@@ -381,16 +381,61 @@ describe('Booking from the staff Appointments page', () => {
     await userEvent.type(dialog.getByLabelText('Search patients'), 'Ana');
     await userEvent.click(await dialog.findByRole('button', { name: /Ana Reyes/ }));
     await click('Next');
-    // 4:00 PM is held by a visit with no doctor; 2:30 PM has passed (now is 3:00 PM).
-    expect(await dialog.findByLabelText('4:00 PM, booked')).toBeInTheDocument();
-    expect(dialog.getByRole('button', { name: '2:30 PM' })).toBeDisabled();
-    await click('4:30 PM');
+    // Pasay on a Thursday: Dr. Jun's morning, then both doctors 5:00–6:30 PM. The 9:00 AM morning
+    // slot has passed (now is 3:00 PM), and there is nothing in the afternoon.
+    expect(await dialog.findByRole('button', { name: '9:00 AM' })).toBeDisabled();
+    expect(dialog.queryByRole('button', { name: '4:30 PM' })).toBeNull();
+    await click('5:30 PM');
     await click('Next');
     await click('Book appointment');
     expect(await dialog.findByText('Appointment booked')).toBeInTheDocument();
-    expect(dialog.getByText('Dr. Test')).toBeInTheDocument();
+    // Any doctor: the first free doctor by name.
+    expect(dialog.getByText('Dr. Daisie Test')).toBeInTheDocument();
     await click('Done');
     expect(await screen.findByText('Ana Reyes')).toBeInTheDocument();
+  });
+
+  it('sends the desk back to the times with the server message when the time was just taken', async () => {
+    server.use(
+      http.post('*/api/appointments', () =>
+        HttpResponse.json(
+          {
+            error: {
+              code: 'slot_taken',
+              message: 'That time is no longer free. Please choose another.',
+            },
+          },
+          { status: 409 },
+        ),
+      ),
+    );
+    await renderPage();
+    await click(/Book an appointment/);
+    const dialog = within(screen.getByRole('dialog'));
+    await userEvent.type(dialog.getByLabelText('Search patients'), 'Ana');
+    await userEvent.click(await dialog.findByRole('button', { name: /Ana Reyes/ }));
+    await click('Next');
+    await userEvent.click(await dialog.findByRole('button', { name: '6:00 PM' }));
+    await click('Next');
+    await click('Book appointment');
+    expect(await dialog.findByRole('alert')).toHaveTextContent('That time is no longer free.');
+    expect(dialog.getByRole('heading', { name: 'Date and time' })).toBeInTheDocument();
+  });
+
+  it('reschedules a booked visit to a free time on the server, keeping its patient', async () => {
+    await renderPage();
+    await click('More actions for Menu Booked');
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Reschedule' }));
+    const dialog = within(screen.getByRole('dialog'));
+    await click('6:00 PM');
+    await click('Next');
+    expect(dialog.getByText('Menu Booked')).toBeInTheDocument();
+    await click('Save new time');
+    expect(await dialog.findByText('Appointment moved')).toBeInTheDocument();
+    await click('Done');
+    await waitFor(() =>
+      expect(within(row('Menu Booked')).getByText('6:00 PM')).toBeInTheDocument(),
+    );
   });
 });
 

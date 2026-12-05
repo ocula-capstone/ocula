@@ -24,12 +24,25 @@ export interface Appointment {
   service: string;
   // null until a doctor is picked ("Any doctor").
   doctor: string | null;
+  // The doctor's id on the server, so a reschedule or rebook starts on the same doctor.
+  doctorId?: string;
   // Anything extra the desk wants to see under the service, e.g. "JO #1038".
   note?: string;
   status: VisitStatus;
   // For a cancelled visit: who cancelled it, and the day it was cancelled ("YYYY-MM-DD").
   cancelledBy?: 'patient' | 'clinic' | 'other';
   cancelledOn?: string;
+}
+
+// One bookable time with one doctor, from the doctors' schedules on the server. `startsAt` (ISO) is
+// sent back as is when booking it.
+export interface Slot {
+  startsAt: string;
+  // "9:30 AM", Manila.
+  time: string;
+  doctorId: string;
+  doctor: string;
+  available: boolean;
 }
 
 // A free bookable gap in a day's schedule.

@@ -13,7 +13,7 @@ import {
 import { lightButton, outlineButton, primaryButton, textLink } from '@/components/buttons';
 import { PageHeader } from '@/components/PageHeader';
 import { Panel } from '@/components/Panel';
-import { SelfBookingModal } from '@/features/appointments/BookingModal';
+import { SelfBookingModal } from '@/features/appointments/SelfBookingModal';
 import { useAuth } from '@/features/auth/auth-context';
 import { greetingFor } from '@/features/dashboard/summary';
 import { cn } from '@/lib/utils';

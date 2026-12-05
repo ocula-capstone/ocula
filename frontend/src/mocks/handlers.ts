@@ -335,37 +335,83 @@ const toApiAppointment = (v: Appointment) => ({
   optometrist: v.doctor ? { id: v.doctor, fullName: v.doctor } : null,
   patient: { id: v.patientId ?? v.patient, code: v.patientId ?? '', fullName: v.patient },
 });
-// The visits that hold `time` on `day` at `branch` for `doctor` (a visit with no doctor holds it for
-// every doctor). Cancelled and missed visits free their time.
-const holding = (branch: string, day: string, time: string, doctor: string) =>
-  visits.filter(
+// The real clinic week (1 = Monday … 5 = Friday): Taguig in the day by doctor, Pasay in the evening
+// for both, and Dr. Jun's Pasay morning when someone books it. doctors[0] is Dr. Jun, doctors[1] Dr.
+// Daisie; the doctor's id is the name. Times are "HH:MM", 30-minute slots.
+const WEEKDAYS = [1, 2, 3, 4, 5];
+// Built when asked, not on load: tests replace the doctors list with their own.
+function schedule() {
+  const [jun, daisie] = doctors;
+  return [
+    { branch: 'TAGUIG', doctor: jun, days: [1, 3, 5], from: '09:00', to: '17:00' },
+    { branch: 'TAGUIG', doctor: daisie, days: [2, 4], from: '09:00', to: '17:00' },
+    { branch: 'PASAY', doctor: jun, days: WEEKDAYS, from: '09:00', to: '10:00' },
+    { branch: 'PASAY', doctor: jun, days: WEEKDAYS, from: '17:00', to: '18:30' },
+    { branch: 'PASAY', doctor: daisie, days: WEEKDAYS, from: '17:00', to: '18:30' },
+  ].filter((s) => s.doctor);
+}
+// Travel: a doctor seen at one branch before 10:00 cannot be at the other branch before 10:00.
+const morning = (time: string) => to24(time) < '10:00';
+const active = (v: Appointment) => v.status !== 'Cancelled' && v.status !== 'No-show';
+
+// Is `doctor` busy at `time` on `day` for `branch`? Busy with their own visit at either branch (or a
+// morning visit at the other branch), or with a visit that has no doctor at this branch. A visit
+// being moved (`moving`) never blocks its own new time.
+const held = (branch: string, day: string, time: string, doctor: string, moving?: string) =>
+  visits.some(
     (v) =>
-      v.branch === branch &&
+      v.id !== moving &&
+      active(v) &&
       v.day === day &&
-      v.time === time &&
-      (v.doctor === null || v.doctor === doctor) &&
-      v.status !== 'Cancelled' &&
-      v.status !== 'No-show',
+      (v.doctor === doctor
+        ? v.time === time || (v.branch !== branch && morning(v.time) && morning(time))
+        : v.doctor === null && v.branch === branch && v.time === time),
   );
+// The 409 a booking or a move to `time` gets: the doctor is busy then (slot_taken), or the patient
+// already has a visit then (patient_busy). null when it fits.
+function clash(
+  branch: string,
+  day: string,
+  time: string,
+  doctor: string | null,
+  patientId: string | undefined,
+  moving?: string,
+) {
+  if (doctor && held(branch, day, time, doctor, moving))
+    return error(409, 'slot_taken', 'That time is no longer free. Please choose another.');
+  const busy = visits.some(
+    (v) =>
+      v.id !== moving && active(v) && v.patientId === patientId && v.day === day && v.time === time,
+  );
+  return busy ? error(409, 'patient_busy', 'This patient already has a visit at that time.') : null;
+}
 const instant = (day: string, time: string) => `${day}T${to24(time)}:00+08:00`;
-// The fake doctors' schedule: every day at both branches, 9:00 AM to 5:00 PM in 30-minute slots.
-const SCHEDULE = { from: 9 * 60, to: 17 * 60, slotMinutes: 30 };
-// Every demo doctor's slots that day, each free or taken; the doctor's id is the name.
+
+// Every scheduled doctor's slots at `branch` that day, each free or taken, soonest first.
 function slotsOn(branch: string, day: string) {
-  const times: string[] = [];
-  for (let m = SCHEDULE.from; m < SCHEDULE.to; m += SCHEDULE.slotMinutes) {
-    const hh = String(Math.floor(m / 60)).padStart(2, '0');
-    times.push(from24(`${hh}:${String(m % 60).padStart(2, '0')}`));
-  }
+  const weekday = new Date(`${day}T12:00:00+08:00`).getUTCDay();
   const now = Date.now();
-  return times.flatMap((time) =>
-    doctors.map((doctor) => ({
-      optometrist: { id: doctor, fullName: doctor },
-      startsAt: instant(day, time),
-      available:
-        holding(branch, day, time, doctor).length === 0 && Date.parse(instant(day, time)) > now,
-    })),
-  );
+  return schedule()
+    .filter((s) => s.branch === branch && s.days.includes(weekday))
+    .flatMap((s) => {
+      const [from, to] = [s.from, s.to].map((t) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3)));
+      const out = [];
+      for (let m = from; m < to; m += 30) {
+        const hh = String(Math.floor(m / 60)).padStart(2, '0');
+        const time = from24(`${hh}:${String(m % 60).padStart(2, '0')}`);
+        out.push({
+          optometrist: { id: s.doctor, fullName: s.doctor },
+          startsAt: instant(day, time),
+          available: !held(branch, day, time, s.doctor) && Date.parse(instant(day, time)) > now,
+        });
+      }
+      return out;
+    })
+    .sort(
+      (a, b) =>
+        a.startsAt.localeCompare(b.startsAt) ||
+        a.optometrist.fullName.localeCompare(b.optometrist.fullName),
+    );
 }
 
 export const appointmentHandlers = [
@@ -402,17 +448,8 @@ export const appointmentHandlers = [
     const day = manilaDayKey(String(startsAt));
     const time = formatManilaTime(String(startsAt));
     const doctor = typeof optometristId === 'string' ? optometristId : null;
-    if (doctor && holding(branch.code, day, time, doctor).length > 0)
-      return error(409, 'slot_taken', 'That time is no longer free. Please choose another.');
-    const busy = visits.some(
-      (v) =>
-        v.patientId === patient.id &&
-        v.day === day &&
-        v.time === time &&
-        v.status !== 'Cancelled' &&
-        v.status !== 'No-show',
-    );
-    if (busy) return error(409, 'patient_busy', 'This patient already has a visit at that time.');
+    const refused = clash(branch.code, day, time, doctor, patient.id);
+    if (refused) return refused;
     const visit: Appointment = {
       id: `a-${Date.now()}-${visits.length}`,
       patient: patient.name,
@@ -426,6 +463,29 @@ export const appointmentHandlers = [
     };
     visits = [...visits, visit];
     return HttpResponse.json(toApiAppointment(visit), { status: 201 });
+  }),
+  // Moves a Pending or Booked visit at its own branch, keeping its status; the doctor stays unless
+  // another is sent.
+  http.patch('*/api/appointments/:id/reschedule', async ({ request, params }) => {
+    await wait();
+    if (!authedUser(request)) return unauthorized();
+    const visit = visits.find((v) => v.id === params.id);
+    if (!visit) return error(404, 'not_found', 'Appointment not found.');
+    if (visit.status !== 'Pending' && visit.status !== 'Booked')
+      return error(409, 'invalid_status', 'Only pending or confirmed appointments can be moved.');
+    const { startsAt, optometristId } = await body(request);
+    if (typeof startsAt !== 'string' || Number.isNaN(Date.parse(startsAt)))
+      return error(422, 'validation_failed', 'Validation failed', {
+        startsAt: 'Enter a valid date and time.',
+      });
+    const day = manilaDayKey(startsAt);
+    const time = formatManilaTime(startsAt);
+    const doctor = typeof optometristId === 'string' ? optometristId : visit.doctor;
+    const refused = clash(visit.branch, day, time, doctor, visit.patientId, visit.id);
+    if (refused) return refused;
+    const moved: Appointment = { ...visit, day, time, doctor };
+    visits = visits.map((v) => (v.id === visit.id ? moved : v));
+    return HttpResponse.json(toApiAppointment(moved));
   }),
   http.get('*/api/appointments', async ({ request }) => {
     await wait();

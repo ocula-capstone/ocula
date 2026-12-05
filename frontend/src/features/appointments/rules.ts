@@ -1,8 +1,8 @@
-import type { Slot } from '@/api/appointments';
 import { minutesOf, from24 } from '@/features/appointments/days';
-import type { Appointment, VisitStatus } from '@/types/clinic';
+import type { Appointment, Slot, VisitStatus } from '@/types/clinic';
 
-// The booking rules, as pure functions of a list of visits: no state, no I/O. The store applies
+// The booking rules, as pure functions of a list of visits or the server's free slots: no state, no
+// I/O. The store applies
 // them to the live list, the screens use them to show what is free, and the tests call them directly.
 
 // A patient booking online can hold this many upcoming visits at once; it limits what a fake

@@ -1,6 +1,6 @@
 import { api } from '@/api/client';
 import { formatManilaTime, manilaDayKey } from '@/lib/dates';
-import type { Appointment, VisitStatus } from '@/types/clinic';
+import type { Appointment, Slot, VisitStatus } from '@/types/clinic';
 
 // The appointments endpoints, and the one place a server appointment becomes the Appointment the
 // screens draw.
@@ -50,6 +50,7 @@ export const toAppointment = (a: ApiAppointment): Appointment => ({
   // The API has no services yet: the reason the patient gave stands in for it.
   service: a.reason ?? 'Eye exam',
   doctor: a.optometrist?.fullName ?? null,
+  ...(a.optometrist && { doctorId: a.optometrist.id }),
   ...(a.notes && { note: a.notes }),
   status: STATUS[a.status],
   ...(a.cancelledBy && { cancelledBy: a.cancelledBy }),
@@ -86,17 +87,6 @@ export async function listAppointments(query: AppointmentQuery): Promise<Appoint
   return rows.map(toAppointment);
 }
 
-// One bookable time with one doctor, from the doctors' schedules. `startsAt` is sent back as is
-// when booking it.
-export interface Slot {
-  startsAt: string;
-  // "9:30 AM", Manila.
-  time: string;
-  doctorId: string;
-  doctor: string;
-  available: boolean;
-}
-
 interface ApiSlot {
   optometrist: { id: string; fullName: string };
   startsAt: string;
@@ -127,6 +117,14 @@ export interface NewAppointment {
 // Staff booking: the server saves it as confirmed (Booked). 409 slot_taken or patient_busy.
 export const bookAppointment = (input: NewAppointment) =>
   api<ApiAppointment>('/appointments', { method: 'POST', body: input }).then(toAppointment);
+
+// Moves a Pending or Booked visit to another time at its own branch, keeping its status. 409
+// invalid_status, slot_taken or patient_busy.
+export const rescheduleAppointment = (id: string, startsAt: string, optometristId: string) =>
+  api<ApiAppointment>(`/appointments/${id}/reschedule`, {
+    method: 'PATCH',
+    body: { startsAt, optometristId },
+  }).then(toAppointment);
 
 // The step buttons: each is one POST, and the server refuses a wrong step with 409 invalid_status.
 export type VisitAction = 'confirm' | 'check-in' | 'complete' | 'no-show';

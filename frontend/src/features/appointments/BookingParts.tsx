@@ -289,7 +289,8 @@ export function DateTimeStep({
         ) : (
           <TimeGrid times={times} value={time} onChange={onTime} />
         )}
-        {conflict && (
+        {/* The server's own message already says why; one message at a time. */}
+        {conflict && !error && (
           <p role="alert" className="flex items-start gap-2.5 text-sm text-warning-ink">
             <CircleAlert
               aria-hidden

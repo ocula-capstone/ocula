@@ -5,7 +5,8 @@ import { FilterSearch } from '@/components/SearchBox';
 import { FilterTabs } from '@/components/FilterTabs';
 import { OptionMenu } from '@/components/OptionMenu';
 import { PageHeader, PrimaryAction } from '@/components/PageHeader';
-import { BookingModal } from '@/features/appointments/BookingModal';
+import type { BookingStart } from '@/features/appointments/booking';
+import { StaffBookingModal } from '@/features/appointments/StaffBookingModal';
 import { DateRangePicker, type DateChoice } from '@/features/appointments/DateRangePicker';
 import { VisitTable } from '@/features/appointments/VisitTable';
 import {
@@ -19,7 +20,6 @@ import {
 import { useVisits } from '@/features/appointments/useVisits';
 import { useBranch } from '@/features/branches/branch-context';
 import { manilaToday } from '@/lib/dates';
-import { showUndo } from '@/lib/undoToast';
 import { plural } from '@/lib/format';
 import { matchesSearch } from '@/lib/search';
 import { doctors as knownDoctors } from '@/mocks/samples';
@@ -38,10 +38,6 @@ const STATUSES: VisitStatus[] = [
   'No-show',
   'Cancelled',
 ];
-// shortcut: rescheduling, rebooking and booking from a free-time row move to the server next (task
-// #8 part 2, steps 2 and 3); until then they say so instead of saving where the server never sees.
-const comingNext = () => showUndo('Rescheduling and rebooking come in the next update.');
-
 // "Dr. Ana" or "2 doctors" for a button that shows several picks; null while nothing is picked.
 const summaryOf = (picked: string[], noun: string) =>
   picked.length === 0 ? null : picked.length <= 2 ? picked.join(', ') : `${picked.length} ${noun}`;
@@ -56,7 +52,8 @@ export function AppointmentsPage() {
   const [doctor, setDoctor] = useState<string[]>([]);
   const [status, setStatus] = useState<string[]>([]);
   const [query, setQuery] = useState('');
-  const [booking, setBooking] = useState(false);
+  // What the booking window opens with; null while it is closed.
+  const [booking, setBooking] = useState<BookingStart | null>(null);
 
   // Nothing picked falls back to what the screen opens with: the next 7 days.
   const range = date.custom ?? nextSevenDays(today);
@@ -95,7 +92,9 @@ export function AppointmentsPage() {
       <PageHeader
         title="Appointments"
         description={current ? `Booked visits at ${current.name}` : 'Booked visits'}
-        actions={<PrimaryAction label="Book an appointment" onClick={() => setBooking(true)} />}
+        actions={
+          <PrimaryAction label="Book an appointment" onClick={() => setBooking({ day: today })} />
+        }
       />
       <section
         aria-label="Find appointments"
@@ -211,24 +210,35 @@ export function AppointmentsPage() {
               visits={dayVisits}
               history={visits}
               filtering={narrowed}
-              // Free times come from the server's slots with the booking change.
+              // shortcut: no free-time rows until they come from the server's slots (part 2, step 3).
               slots={[]}
-              onBook={comingNext}
-              onBookNew={() => setBooking(true)}
-              onRebook={comingNext}
-              onReschedule={comingNext}
+              onBook={(s) => setBooking({ day: s.day, time: s.time })}
+              onBookNew={() => setBooking({ day: today })}
+              // A new visit for the same patient, service and doctor, from today.
+              onRebook={(v) =>
+                setBooking({
+                  day: today,
+                  patient: v.patient,
+                  patientId: v.patientId,
+                  service: v.service,
+                  doctorId: v.doctorId,
+                })
+              }
+              onReschedule={(v) =>
+                setBooking({
+                  day: v.day,
+                  patient: v.patient,
+                  patientId: v.patientId,
+                  service: v.service,
+                  doctorId: v.doctorId,
+                  rescheduleId: v.id,
+                })
+              }
             />
           );
         })}
       </div>
-      {booking && (
-        <BookingModal
-          start={{ day: today }}
-          today={today}
-          visits={visits}
-          onClose={() => setBooking(false)}
-        />
-      )}
+      {booking && <StaffBookingModal start={booking} onClose={() => setBooking(null)} />}
     </>
   );
 }
