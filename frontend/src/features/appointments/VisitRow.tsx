@@ -16,7 +16,6 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { useVisitActions } from '@/features/appointments/useVisits';
 import { recordsLink } from '@/features/patients/format';
-import { showUndo } from '@/lib/undoToast';
 import { ROW } from '@/features/appointments/grid';
 
 // One visit as a row of the table: time, patient, doctor, status, the main action and the menu.
@@ -218,22 +217,17 @@ function MoreMenu({
         risky.push(choose('Mark as no-show', () => onNoShow(v), true));
       risky.push(choose('Cancel visit', () => onCancel(v), true));
       break;
-    // The server only cancels a visit that is still Pending or Booked.
-    case 'Waiting':
-    case 'In exam':
+    // The server only cancels a visit that is still Pending or Booked. A missed visit's main button
+    // is Rebook; recalls are made by the server after a final exam.
     case 'Exam done':
-    case 'Completed':
     case 'Cancelled':
+    case 'No-show':
       safe.push(record);
       break;
-    case 'No-show':
-      // shortcut: the recalls list is not saved anywhere yet, so this only says it was done.
-      safe.push(
-        record,
-        choose('Add to recalls', () => showUndo(`${v.patient} added to recalls`)),
-      );
-      break;
+    // Waiting, In exam and Completed: the main button already opens the records, so no menu.
   }
+  // An empty space keeps the column lined up with the rows that have a menu.
+  if (safe.length === 0) return <span aria-hidden className="block size-11" />;
   return (
     <DropdownMenu>
       <DropdownMenuTrigger

@@ -50,11 +50,10 @@ settled (decided 5 Dec 2026).
       - **Part 2 done (5 Dec, PR #75):** staff Book, Reschedule and Rebook on the free times from
         `/appointments/slots` with a Doctor menu; free-time rows in the one-day list.
 - [x] **9. Pending → Confirm step:** a "Needs confirming" group with a Confirm button for online bookings (done with #8 part 1).
-- [ ] **10. Cancelling, once Appointments switches:** staff side done with #8 part 1 (no Undo; only Pending and Booked can be cancelled). Left: the patient side (#12): remove its cancel Undo (the backend cannot un-cancel) unless Renz
-      adds one.
-- [ ] **11. Appointments ⋯ "Add to recalls"** only shows a toast. Recalls are now made by the backend
-      after a final exam: remove it, or make it "Open recalls".
-- [ ] **12. Patient booking and My appointments on the real API** (`POST /appointments`,
+- [x] **10. Cancelling, once Appointments switches:** staff side done with #8 part 1 (no Undo; only Pending and Booked can be cancelled). Patient side done with #12 (5 Dec): no Undo; cancel asks first.
+- [x] **11. Appointments ⋯ "Add to recalls"** removed (5 Dec): recalls are made by the backend after a
+      final exam, and a missed visit's main button is Rebook.
+- [x] **12. Patient booking and My appointments on the real API** (done 5 Dec) (`POST /appointments`,
       `/me/appointments`): Pending pill, "The clinic will confirm your visit" wording, server errors
       `slot_taken`, `patient_busy`, `booking_disabled`, `too_many_upcoming`.
 - [ ] **13. Exams and prescriptions** (Phase 3): Auto-refractor saves real readings (`POST /exams`) and
