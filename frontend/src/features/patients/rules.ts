@@ -1,4 +1,5 @@
-import type { LastVisitWithin, PatientSort } from '@/api/patients';
+import type { LastVisitWithin, PatientSort, PatientStatus } from '@/api/patients';
+import { daysSince } from '@/features/patients/format';
 import type { PatientSummary } from '@/types/clinic';
 
 // The patient list's filter rules, as pure functions: no state, no I/O.
@@ -44,4 +45,42 @@ export function thenBy(rows: PatientSummary[], sorts: PatientSort[]): PatientSum
     run.push(row);
   }
   return [...out, ...run.sort(tie)];
+}
+
+// Does the patient fit this Status or Last visit choice? The same tests the server filters with.
+const HAS_STATUS: Record<PatientStatus, (p: PatientSummary, today: string) => boolean> = {
+  has_balance: (p) => p.balance > 0,
+  overdue_recall: (p, today) => Boolean(p.nextRecall && p.nextRecall < today),
+  due_today: (p, today) => p.nextRecall === today,
+};
+const VISIT_DAYS: Record<LastVisitWithin, number> = { today: 0, '7d': 7, '30d': 30 };
+const visitedWithin = (p: PatientSummary, v: LastVisitWithin, today: string) =>
+  p.lastVisit !== null && daysSince(p.lastVisit, today) <= VISIT_DAYS[v];
+
+export interface Groups {
+  // The picked home branches' full names, the picked statuses and visit ranges, each in the menu's
+  // order.
+  branches: string[];
+  statuses: PatientStatus[];
+  visits: LastVisitWithin[];
+  today: string;
+}
+
+// With several picks in a filter, the rows are grouped by them in the menu's order: every Pasay
+// patient, then every Taguig one; Has balance, then Overdue recall, then Due today; then Last visit.
+// A patient who fits several picks goes with the first. Within a group the sort order stays.
+// shortcut: groups the page the server sent, so on a later page a group starts again; fine at the
+// usual 50 to 100 rows a page.
+export function groupRows(rows: PatientSummary[], g: Groups): PatientSummary[] {
+  const rank = (i: number) => (i === -1 ? Number.MAX_SAFE_INTEGER : i);
+  const keys = (p: PatientSummary) => [
+    g.branches.length > 1 ? rank(g.branches.indexOf(p.branch ?? '')) : 0,
+    g.statuses.length > 1 ? rank(g.statuses.findIndex((s) => HAS_STATUS[s](p, g.today))) : 0,
+    g.visits.length > 1 ? rank(g.visits.findIndex((v) => visitedWithin(p, v, g.today))) : 0,
+  ];
+  // Array sort keeps equal rows in their order, so the sort within each group is untouched.
+  return rows
+    .map((p) => ({ p, k: keys(p) }))
+    .sort((a, b) => a.k[0] - b.k[0] || a.k[1] - b.k[1] || a.k[2] - b.k[2])
+    .map(({ p }) => p);
 }

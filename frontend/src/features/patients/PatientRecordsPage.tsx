@@ -106,7 +106,7 @@ export function PatientRecordsPage() {
             <OptionMenu field multi label="Last visit" {...list.visit} />
           </FilterField>
           <FilterField label="Sort by">
-            <OptionMenu field multi label="Sort by" align="end" {...list.sort} />
+            <OptionMenu field multi pickOrder label="Sort by" align="end" {...list.sort} />
           </FilterField>
         </div>
 

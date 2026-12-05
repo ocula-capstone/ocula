@@ -162,7 +162,9 @@ describe('Patient records', () => {
     expect(options).toEqual(['Any status', 'Has balance', 'Overdue recall', 'Due today']);
     await userEvent.click(screen.getByRole('menuitemcheckbox', { name: 'Overdue recall' }));
     await userEvent.click(screen.getByRole('menuitemcheckbox', { name: 'Has balance' }));
-    await waitFor(() => expect(last().status).toEqual(['overdue_recall', 'has_balance']));
+    // Ticked the other way round, but kept in the menu's order.
+    await waitFor(() => expect(last().status).toEqual(['has_balance', 'overdue_recall']));
+    expect(menu(/^Status\s*Has balance, Overdue recall/)).toBeInTheDocument();
     await userEvent.click(screen.getByRole('menuitemcheckbox', { name: 'Any status' }));
     await waitFor(() => expect(last().status).toBeUndefined());
   });

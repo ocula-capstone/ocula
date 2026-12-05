@@ -108,8 +108,9 @@ function FilterTriggerFace({
 }
 
 // A button with a small label above its value ("BRANCH / All branches") that opens a menu.
-// multi: tick any number of options (the menu stays open). Otherwise: pick one (the menu closes).
-// `selected` holds the picked values; `summary` is the text shown under the label.
+// multi: tick any number of options (the menu stays open); the picks keep the menu's order, or the
+// order they were ticked with `pickOrder`. Otherwise: pick one (the menu closes). `selected` holds
+// the picked values; `summary` is the text shown under the label.
 export function OptionMenu({
   label,
   summary,
@@ -117,6 +118,7 @@ export function OptionMenu({
   selected,
   onChange,
   multi,
+  pickOrder,
   active,
   side = 'bottom',
   align = 'start',
@@ -131,6 +133,8 @@ export function OptionMenu({
   selected: string[];
   onChange: (values: string[]) => void;
   multi?: boolean;
+  // Keep multi picks in the order they were ticked, when that order means something (Sort by).
+  pickOrder?: boolean;
   // Something other than the default is picked: the button turns light blue.
   active?: boolean;
   side?: 'top' | 'bottom';
@@ -182,11 +186,14 @@ export function OptionMenu({
               key={option.value}
               className={itemClass}
               checked={selected.includes(option.value)}
-              onCheckedChange={(on) =>
+              onCheckedChange={(on) => {
+                const next = on
+                  ? [...selected, option.value]
+                  : selected.filter((v) => v !== option.value);
                 onChange(
-                  on ? [...selected, option.value] : selected.filter((v) => v !== option.value),
-                )
-              }
+                  pickOrder ? next : options.map((o) => o.value).filter((v) => next.includes(v)),
+                );
+              }}
             >
               <OptionBody option={option} />
             </DropdownMenuCheckboxItem>

@@ -9,8 +9,9 @@ import {
   type PatientStatus,
 } from '@/api/patients';
 import type { MenuOption } from '@/components/OptionMenu';
-import { thenBy, widestVisit } from '@/features/patients/rules';
+import { groupRows, thenBy, widestVisit } from '@/features/patients/rules';
 import { branchPlace } from '@/lib/branchName';
+import { manilaToday } from '@/lib/dates';
 import { useDebounced } from '@/lib/useDebounced';
 
 export const PAGE_SIZES = [10, 25, 50, 100];
@@ -121,7 +122,13 @@ export function usePatientList(q: string) {
       );
 
   return {
-    shown: thenBy(result.data?.items ?? [], pickedSorts),
+    // Ties broken by the later sorts, then grouped by any filter with several picks.
+    shown: groupRows(thenBy(result.data?.items ?? [], pickedSorts), {
+      branches: allBranches.filter((b) => picked.includes(b.id)).map((b) => b.name),
+      statuses: pickedStatuses,
+      visits: pickedVisits,
+      today: manilaToday(),
+    }),
     total,
     isLoading: result.isPending,
     error: result.error,
