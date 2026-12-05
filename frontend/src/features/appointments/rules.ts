@@ -1,6 +1,6 @@
 import type { VisitAction } from '@/api/appointments';
 import { minutesOf, from24 } from '@/features/appointments/days';
-import type { Appointment, Slot, VisitStatus } from '@/types/clinic';
+import type { Appointment, OpenSlot, Slot, VisitStatus } from '@/types/clinic';
 
 // The booking rules, as pure functions of a list of visits or the server's free slots: no state, no
 // I/O. The store applies
@@ -114,6 +114,36 @@ export function slotGridTimes(slots: Slot[], doctorId: string | null, now: Date)
       past: at.every((s) => new Date(s.startsAt) <= now),
     };
   });
+}
+
+// The free stretches of a day for the one-day list: neighbouring free times that have not passed
+// join into one row (free from 9:00 until 11:00 AM), so a quiet day is not 16 rows. A stretch stops
+// at any visit on the list (`booked`, its start times) even when another doctor is still free then,
+// so the list reads in time order; the booking window shows every free time.
+export function openStretches(
+  times: GridTime[],
+  booked: string[],
+  branch: string,
+  day: string,
+): OpenSlot[] {
+  const out: OpenSlot[] = [];
+  let prev = -1;
+  for (const t of times) {
+    if (t.taken || t.past || booked.some((b) => overlaps(b, t.time))) continue;
+    const m = minutesOf(t.time);
+    const last = out[out.length - 1];
+    if (last && m - prev === VISIT_MINUTES) last.minutes += VISIT_MINUTES;
+    else
+      out.push({
+        id: `${branch}-${day}-${t.time}`,
+        branch,
+        day,
+        time: t.time,
+        minutes: VISIT_MINUTES,
+      });
+    prev = m;
+  }
+  return out;
 }
 
 // The slot to book at `time`: that doctor's, or the first free doctor's for "any doctor" (null).

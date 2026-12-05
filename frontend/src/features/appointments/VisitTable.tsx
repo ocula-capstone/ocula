@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { primaryButton, dangerButton, outlineButton } from '@/components/buttons';
 import { GRID, ROW } from '@/features/appointments/grid';
 import { VisitRow } from '@/features/appointments/VisitRow';
-import { minutesOf } from '@/features/appointments/days';
+import { addMinutes, minutesOf } from '@/features/appointments/days';
 import {
   countNoShows,
   countThatDidNot,
@@ -140,7 +140,7 @@ export function VisitTable({
                             role="cell"
                             className="min-w-0 flex-1 basis-full rounded-[10px] border border-dashed border-brand/50 px-4 py-2 text-[13px] text-subtle md:col-span-2 md:basis-auto"
                           >
-                            Open slot · {e.s.minutes} min
+                            Free until {addMinutes(e.s.time, e.s.minutes)}
                           </div>
                           <div role="cell" aria-hidden className="hidden md:block" />
                           <div role="cell" className="md:w-full">

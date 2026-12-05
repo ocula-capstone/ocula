@@ -17,7 +17,8 @@ import {
   rangeFor,
   type Tab,
 } from '@/features/appointments/days';
-import { useVisits } from '@/features/appointments/useVisits';
+import { isInactive, openStretches } from '@/features/appointments/rules';
+import { useSlotTimes, useVisits } from '@/features/appointments/useVisits';
 import { useBranch } from '@/features/branches/branch-context';
 import { manilaToday } from '@/lib/dates';
 import { plural } from '@/lib/format';
@@ -63,6 +64,10 @@ export function AppointmentsPage() {
   const inDates = (day: string) => day >= range.from && day <= range.to;
   const dateSummary = date.custom ? formatRange(date.custom) : null;
   const dateChanged = date.tab !== null || date.custom !== null;
+  // The one day's free times for any doctor; nothing is asked while several days are listed.
+  const { times } = useSlotTimes(single ? current?.id : undefined, days[0] ?? today, null, '');
+  const booked = visits.filter((v) => v.day === days[0] && !isInactive(v)).map((v) => v.time);
+  const openSlots = openStretches(times, booked, current?.id ?? '', days[0] ?? today);
 
   const doctorNames = [...new Set([...knownDoctors, ...visits.flatMap((v) => v.doctor ?? [])])];
   const inRange = visits.filter((v) => inDates(v.day));
@@ -210,8 +215,9 @@ export function AppointmentsPage() {
               visits={dayVisits}
               history={visits}
               filtering={narrowed}
-              // shortcut: no free-time rows until they come from the server's slots (part 2, step 3).
-              slots={[]}
+              // Free times only make sense when one day is on screen, and not while a search or
+              // filter narrows the list.
+              slots={single && !narrowed ? openSlots : []}
               onBook={(s) => setBooking({ day: s.day, time: s.time })}
               onBookNew={() => setBooking({ day: today })}
               // A new visit for the same patient, service and doctor, from today.
