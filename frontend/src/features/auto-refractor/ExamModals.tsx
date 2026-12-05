@@ -4,11 +4,13 @@ import { Modal } from '@/components/Modal';
 import { OptionMenu } from '@/components/OptionMenu';
 import { PHOTO_MAX_BYTES, PHOTO_TYPES, type Readings } from '@/api/exams';
 import {
+  boxErrors,
   examError,
   useFinishExam,
   useSlipPhoto,
   useStartExam,
 } from '@/features/auto-refractor/useExams';
+import { formatPower, hasPlusCylinder, MAX_POWER, toSaved } from '@/features/auto-refractor/rules';
 import { useBranch } from '@/features/branches/branch-context';
 import { cn } from '@/lib/utils';
 import type { AddPair, Appointment, Reading, Scan } from '@/types/clinic';
@@ -29,12 +31,18 @@ function Box({
   name,
   value,
   machine,
+  error,
+  format,
   onChange,
 }: {
   label: string;
   name: string;
   value: string;
   machine?: string;
+  // Tidies the number once the box is left ("1" → "+1.00").
+  format?: (typed: string) => string;
+  // The server's reason this number was refused.
+  error?: string;
   onChange: (next: string) => void;
 }) {
   return (
@@ -52,8 +60,11 @@ function Box({
         value={value}
         inputMode="decimal"
         onChange={(e) => onChange(e.target.value)}
-        className={field}
+        onBlur={() => format && format(value) !== value && onChange(format(value))}
+        aria-invalid={Boolean(error)}
+        className={cn(field, error && 'border-danger')}
       />
+      {error && <span className="text-[12px] font-medium text-danger-ink">{error}</span>}
     </label>
   );
 }
@@ -62,10 +73,13 @@ function Box({
 function ReadingFields({
   value,
   machine,
+  errors,
   onChange,
 }: {
   value: Readings;
   machine?: Readings;
+  // The server's reasons, by its field name (odSphere, osAdd, pd, …).
+  errors: Record<string, string>;
   onChange: (next: Readings) => void;
 }) {
   const eyes = [
@@ -85,6 +99,13 @@ function ReadingFields({
                 name={name}
                 value={value[eye][i]}
                 machine={machine?.[eye][i]}
+                error={errors[`${eye}${name}`]}
+                format={
+                  name === 'Axis'
+                    ? undefined
+                    : (t) =>
+                        formatPower(t, name === 'Sphere' ? MAX_POWER.sphere : MAX_POWER.cylinder)
+                }
                 onChange={(v) => {
                   const next = [...value[eye]] as Reading;
                   next[i] = v;
@@ -97,6 +118,8 @@ function ReadingFields({
               name="Add"
               value={value.add[at]}
               machine={machine?.add[at]}
+              error={errors[`${eye}Add`]}
+              format={(t) => formatPower(t, MAX_POWER.add)}
               onChange={(v) => {
                 const add = [...value.add] as AddPair;
                 add[at] = v;
@@ -112,9 +135,15 @@ function ReadingFields({
           name="PD (mm)"
           value={value.pd}
           machine={machine?.pd}
+          error={errors.pd}
           onChange={(pd) => onChange({ ...value, pd })}
         />
       </div>
+      {hasPlusCylinder(value) && (
+        <p className="text-[13px] text-subtle">
+          Plus cylinder is saved in minus form: the same lens, written the other way.
+        </p>
+      )}
     </>
   );
 }
@@ -144,6 +173,19 @@ function DoctorMenu({
       />
     </div>
   );
+}
+
+// What a form shows when the server refuses: each refused number's reason under its box, and a line
+// above the buttons (pointing at the boxes, or the server's reason for anything else).
+function useRefusal() {
+  const [error, setError] = useState('');
+  const [boxes, setBoxes] = useState<Record<string, string>>({});
+  const refused = (e: unknown) => {
+    const fields = boxErrors(e);
+    setBoxes(fields);
+    setError(Object.keys(fields).length ? 'Check the boxes marked in red.' : examError(e));
+  };
+  return { error, setError, boxes, refused };
 }
 
 // The buttons under a form, and the server's reason when it refused.
@@ -200,7 +242,7 @@ export function StartExamModal({
   const [doctorId, setDoctorId] = useState('');
   const [readings, setReadings] = useState<Readings>(EMPTY);
   const [photo, setPhoto] = useState<File | null>(null);
-  const [error, setError] = useState('');
+  const { error, setError, boxes, refused } = useRefusal();
   const start = useStartExam();
   const visit = waiting.find((v) => v.id === visitId);
   const { od, os, add, pd } = readings;
@@ -234,7 +276,7 @@ export function StartExamModal({
           />
         </div>
         <DoctorMenu label="Doctor" doctors={doctors} value={doctorId} onChange={setDoctorId} />
-        <ReadingFields value={readings} onChange={setReadings} />
+        <ReadingFields value={readings} errors={boxes} onChange={setReadings} />
         <label className="flex flex-col gap-2 text-sm font-semibold text-ink">
           Slip photo (optional)
           {/* capture opens the camera on a phone; a computer picks a file. */}
@@ -266,10 +308,10 @@ export function StartExamModal({
               branchId: current.id,
               appointmentId: visit.id,
               optometristId: doctorId,
-              readings,
+              readings: toSaved(readings),
               photo,
             },
-            { onSuccess: onClose, onError: (e) => setError(examError(e)) },
+            { onSuccess: onClose, onError: refused },
           );
         }}
       />
@@ -298,7 +340,7 @@ export function FinalPrescriptionModal({
   };
   const [readings, setReadings] = useState<Readings>(exam);
   const [doctorId, setDoctorId] = useState(scan.doctorId ?? '');
-  const [error, setError] = useState('');
+  const { error, boxes, refused } = useRefusal();
   const finish = useFinishExam();
   const photoUrl = useSlipPhoto(scan);
   return (
@@ -318,7 +360,7 @@ export function FinalPrescriptionModal({
         </div>
       )}
       <div className="flex flex-col gap-5">
-        <ReadingFields value={readings} machine={exam} onChange={setReadings} />
+        <ReadingFields value={readings} machine={exam} errors={boxes} onChange={setReadings} />
         <DoctorMenu
           label="Prescribed by"
           doctors={doctors}
@@ -333,8 +375,8 @@ export function FinalPrescriptionModal({
         onCancel={onClose}
         onSave={() =>
           finish.mutate(
-            { scan, readings, doctorId },
-            { onSuccess: onClose, onError: (e) => setError(examError(e)) },
+            { scan, readings: toSaved(readings), doctorId },
+            { onSuccess: onClose, onError: refused },
           )
         }
       />

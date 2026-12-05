@@ -39,6 +39,10 @@ export function useExams() {
 export const examError = (e: unknown) =>
   e instanceof ApiError && e.fields ? Object.values(e.fields).join(' ') : failure(e);
 
+// The server's reason for each refused box (odSphere, pd, …), shown under that box.
+export const boxErrors = (e: unknown): Record<string, string> =>
+  e instanceof ApiError && e.fields ? e.fields : {};
+
 function useRefresh() {
   const queryClient = useQueryClient();
   return () =>

@@ -96,7 +96,13 @@ describe('Auto-refractor', () => {
     const dialog = await startExam('Waiting Two');
     await type(dialog, 'Right eye (OD) Cylinder', '+1.00');
     await userEvent.click(within(dialog).getByRole('button', { name: 'Start exam' }));
-    expect(await within(dialog).findByRole('alert')).toHaveTextContent(/-10.00 to 0.00/);
+    // The reason sits under the refused box, and the line above the buttons points there.
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent(
+      'Check the boxes marked in red.',
+    );
+    const box = within(dialog).getByLabelText('Right eye (OD) Cylinder');
+    expect(box).toHaveAttribute('aria-invalid', 'true');
+    expect(box.parentElement).toHaveTextContent(/-10.00 to 0.00/);
   });
 
   it('a slip photo alone starts the exam, and shows beside the final numbers', async () => {
@@ -123,7 +129,10 @@ describe('Auto-refractor', () => {
     const dialog = await startExam('Waiting One');
     await type(dialog, 'Right eye (OD) Sphere', '-1.75');
     await type(dialog, 'Left eye (OS) Sphere', '-2.00');
-    await type(dialog, 'Right eye (OD) Add', '+1.50');
+    // A power is tidied once the box is left: 1.5 → +1.50.
+    await type(dialog, 'Right eye (OD) Add', '1.5');
+    await userEvent.tab();
+    expect(within(dialog).getByLabelText('Right eye (OD) Add')).toHaveValue('+1.50');
     await type(dialog, 'Both eyes PD (mm)', '62');
     await userEvent.click(within(dialog).getByRole('button', { name: 'Start exam' }));
     await vi.waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
