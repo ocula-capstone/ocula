@@ -115,6 +115,8 @@ export interface JobOrder {
 
 // One eye: sphere, cylinder, axis.
 export type Reading = [sphere: string, cylinder: string, axis: string];
+// The reading add for each eye.
+export type AddPair = [od: string, os: string];
 
 export interface Scan {
   id: string;
@@ -126,7 +128,14 @@ export interface Scan {
   time: string;
   od: Reading;
   os: Reading;
+  add?: AddPair;
+  pd?: string;
   status: 'Needs review' | 'Exam done';
+  // The optometrist responsible for the exam (named on its prescription unless another is chosen).
+  doctorId?: string;
+  doctor?: string;
+  // A photo of the machine slip is attached.
+  hasPhoto?: boolean;
 }
 
 export interface StockItem {

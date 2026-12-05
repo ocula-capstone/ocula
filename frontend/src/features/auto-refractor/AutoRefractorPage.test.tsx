@@ -5,8 +5,8 @@ import { AutoRefractorPage } from '@/features/auto-refractor/AutoRefractorPage';
 import { startFakeServer } from '@/test/fake-server';
 import { fakeUser, renderWithProviders } from '@/test/render';
 
-// "Now" is Thursday 26 Nov 2026 in Manila. The visits come from the fake server; the scans live in
-// memory for the whole file.
+// "Now" is Thursday 26 Nov 2026 in Manila. Visits and exams come from the fake server and stay
+// there for the whole file, so the tests run in order.
 vi.mock('@/mocks/samples', () => {
   const v = (id: string, patient: string, status: string) => ({
     id,
@@ -15,7 +15,7 @@ vi.mock('@/mocks/samples', () => {
     day: '2026-11-26',
     time: '10:00 AM',
     service: 'Eye exam',
-    doctor: null,
+    doctor: 'Dr. Jun Bueza',
     status,
   });
   return {
@@ -33,7 +33,7 @@ vi.mock('@/mocks/samples', () => {
         status: 'Exam done',
       },
     ],
-    sampleReading: { od: ['-1.75', '-0.50', '180'], os: ['-2.00', '-0.75', '175'] },
+    patients: [],
     agenda: [
       v('w1', 'Waiting One', 'Waiting'),
       v('w2', 'Waiting Two', 'Waiting'),
@@ -56,54 +56,102 @@ vi.setSystemTime(new Date('2026-11-26T07:00:00Z'));
 
 startFakeServer();
 
-// The menu fills in once the server's waiting visits arrive, so the option is waited for.
-const pickVisit = async (name: string) => {
-  await userEvent.click(screen.getByRole('button', { name: /^Waiting visit:/ }));
+const startExam = async (name: string) => {
+  await userEvent.click(screen.getByRole('button', { name: 'Start exam' }));
+  const dialog = await screen.findByRole('dialog');
+  await userEvent.click(within(dialog).getByRole('button', { name: /^Checked-in patient:/ }));
   await userEvent.click(await screen.findByRole('menuitemradio', { name: new RegExp(name) }));
+  return dialog;
+};
+const type = async (dialog: HTMLElement, box: string, value: string) => {
+  await userEvent.clear(within(dialog).getByLabelText(box));
+  await userEvent.type(within(dialog).getByLabelText(box), value);
 };
 
-describe('Auto-refractor demo triggers', () => {
-  it('is labelled Demo only, and opening the screen changes no visit', () => {
+describe('Auto-refractor', () => {
+  it("lists only this branch's exams", async () => {
     renderPage();
-    expect(screen.getByRole('region', { name: /Demo only/ })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Add sample reading' })).toBeDisabled();
-  });
-
-  it("lists only this branch's scans", () => {
-    renderPage();
+    expect(await screen.findByText('No exams yet today')).toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: 'Taguig Scan' })).toBeNull();
   });
 
-  it('lists only the visits that are waiting', async () => {
+  it('offers only the checked-in visits, and needs a reading to start', async () => {
     renderPage();
-    await userEvent.click(screen.getByRole('button', { name: /^Waiting visit:/ }));
+    await userEvent.click(screen.getByRole('button', { name: 'Start exam' }));
+    const dialog = await screen.findByRole('dialog');
+    await userEvent.click(within(dialog).getByRole('button', { name: /^Checked-in patient:/ }));
     expect(await screen.findByRole('menuitemradio', { name: /Waiting One/ })).toBeInTheDocument();
     expect(screen.queryByRole('menuitemradio', { name: /Booked One/ })).toBeNull();
     expect(screen.queryByRole('menuitemradio', { name: /Done One/ })).toBeNull();
+    await userEvent.click(screen.getByRole('menuitemradio', { name: /Waiting One/ }));
+    // The visit's own doctor is filled in; the save waits for a number.
+    expect(
+      within(dialog).getByRole('button', { name: /^Doctor: Dr. Jun Bueza/ }),
+    ).toBeInTheDocument();
+    expect(within(dialog).getByRole('button', { name: 'Start exam' })).toBeDisabled();
   });
 
-  it("a sample reading adds a scan to review, and the final prescription saves the doctor's numbers", async () => {
+  it('shows the server’s reason for a number out of range', async () => {
     renderPage();
-    await pickVisit('Waiting One');
-    await userEvent.click(screen.getByRole('button', { name: 'Add sample reading' }));
+    const dialog = await startExam('Waiting Two');
+    await type(dialog, 'Right eye (OD) Cylinder', '+1.00');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Start exam' }));
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent(/-10.00 to 0.00/);
+  });
 
-    const card = screen.getByRole('heading', { name: 'Waiting One' }).closest('li') as HTMLElement;
+  it('a slip photo alone starts the exam, and shows beside the final numbers', async () => {
+    renderPage();
+    const dialog = await startExam('Waiting Two');
+    await userEvent.clear(within(dialog).getByLabelText('Right eye (OD) Cylinder'));
+    const photo = new File(['slip'], 'slip.jpg', { type: 'image/jpeg' });
+    await userEvent.upload(within(dialog).getByLabelText('Slip photo (optional)'), photo);
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Start exam' }));
+    await vi.waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+
+    const card = (await screen.findByRole('heading', { name: 'Waiting Two' })).closest(
+      'li',
+    ) as HTMLElement;
+    expect(within(card).getByText(/Slip photo/)).toBeInTheDocument();
+    await userEvent.click(within(card).getByRole('button', { name: /Save final prescription/ }));
+    expect(
+      await screen.findByRole('img', { name: 'Machine slip for Waiting Two' }),
+    ).toBeInTheDocument();
+  });
+
+  it("starting an exam lists it to review, and the final prescription saves the doctor's numbers", async () => {
+    renderPage();
+    const dialog = await startExam('Waiting One');
+    await type(dialog, 'Right eye (OD) Sphere', '-1.75');
+    await type(dialog, 'Left eye (OS) Sphere', '-2.00');
+    await type(dialog, 'Right eye (OD) Add', '+1.50');
+    await type(dialog, 'Both eyes PD (mm)', '62');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Start exam' }));
+    await vi.waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+
+    const card = (await screen.findByRole('heading', { name: 'Waiting One' })).closest(
+      'li',
+    ) as HTMLElement;
     expect(within(card).getByText('Needs review')).toBeInTheDocument();
+    expect(within(card).getByText('Add +1.50 (OD) · — (OS) · PD 62 mm')).toBeInTheDocument();
+    // A photo can still be added while the exam is under review.
+    await userEvent.upload(
+      within(card).getByLabelText(/Add slip photo/),
+      new File(['slip'], 'slip.png', { type: 'image/png' }),
+    );
+    expect(await within(card).findByText(/Slip photo/)).toBeInTheDocument();
+    expect(within(card).getByLabelText(/Replace slip photo/)).toBeInTheDocument();
     await userEvent.click(within(card).getByRole('button', { name: /Save final prescription/ }));
 
-    const dialog = await screen.findByRole('dialog');
-    // The final fields start as the machine's numbers, and the save waits for a doctor.
-    expect(within(dialog).getByLabelText('Right eye (OD) Sphere')).toHaveValue('-1.75');
-    expect(within(dialog).getByRole('button', { name: 'Save final prescription' })).toBeDisabled();
-    await userEvent.clear(within(dialog).getByLabelText('Right eye (OD) Sphere'));
-    await userEvent.type(within(dialog).getByLabelText('Right eye (OD) Sphere'), '-2.00');
-    expect(within(dialog).getByText('Changed')).toBeInTheDocument();
-    await userEvent.click(within(dialog).getByRole('button', { name: /^Prescribed by:/ }));
-    await userEvent.click(await screen.findByRole('menuitemradio', { name: 'Dr. Jun Bueza' }));
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Save final prescription' }));
+    const final = await screen.findByRole('dialog');
+    // The final boxes start as the exam's numbers, with the exam's doctor named.
+    expect(within(final).getByLabelText('Right eye (OD) Sphere')).toHaveValue('-1.75');
+    expect(within(final).getByLabelText('Right eye (OD) Add')).toHaveValue('+1.50');
+    expect(within(final).getByLabelText('Both eyes PD (mm)')).toHaveValue('62');
+    await type(final, 'Right eye (OD) Sphere', '-2.00');
+    expect(within(final).getByText('Changed')).toBeInTheDocument();
+    await userEvent.click(within(final).getByRole('button', { name: 'Save final prescription' }));
 
-    expect(screen.queryByRole('dialog')).toBeNull();
-    expect(within(card).getByText('Exam done')).toBeInTheDocument();
+    await vi.waitFor(() => expect(within(card).getByText('Exam done')).toBeInTheDocument());
     // The card keeps the doctor's final numbers, not the machine's.
     expect(within(card).queryByText('-1.75')).toBeNull();
     expect(within(card).getAllByText('-2.00')).toHaveLength(2);

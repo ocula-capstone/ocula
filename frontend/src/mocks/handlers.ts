@@ -8,8 +8,8 @@ import { formatPhone, normalizePhone } from '@/lib/phone';
 import { readSavedList, writeSavedList } from '@/mocks/storage';
 import { branches } from '@/mocks/branches';
 import { from24, to24 } from '@/features/appointments/days';
-import { agenda, doctors } from '@/mocks/samples';
-import type { Appointment, VisitStatus } from '@/types/clinic';
+import { agenda, doctors, scans } from '@/mocks/samples';
+import type { Appointment, Reading, VisitStatus } from '@/types/clinic';
 
 // Helpers shared by every mock handler file.
 
@@ -566,10 +566,242 @@ export const appointmentHandlers = [
   }),
 ];
 
+// Exams as the server keeps them: today's demo scans to begin with. Start exam adds a draft, and the
+// final prescription makes it final; each moves its visit on (In exam, then Exam done), as the server
+// does. The doctor's id is the name, as for the slots.
+const RX = [
+  'odSphere',
+  'odCylinder',
+  'odAxis',
+  'odAdd',
+  'osSphere',
+  'osCylinder',
+  'osAxis',
+  'osAdd',
+  'pd',
+] as const;
+type Rx = Record<(typeof RX)[number], number | null>;
+interface MockExam extends Rx {
+  id: string;
+  status: 'draft' | 'final';
+  day: string;
+  time: string;
+  appointmentId: string | null;
+  patientId: string;
+  patient: string;
+  branch: string;
+  doctor: string;
+  // The slip photo's storage path, once attached.
+  photo?: string;
+}
+const fromReading = (od: Reading, os: Reading): Rx => {
+  const n = (s: string) => (s.trim() === '' ? null : Number(s));
+  return {
+    odSphere: n(od[0]),
+    odCylinder: n(od[1]),
+    odAxis: n(od[2]),
+    odAdd: null,
+    osSphere: n(os[0]),
+    osCylinder: n(os[1]),
+    osAxis: n(os[2]),
+    osAdd: null,
+    pd: null,
+  };
+};
+// Built when first asked, not on load: tests replace the samples with their own.
+let examList: MockExam[] | null = null;
+const seedExams = (): MockExam[] =>
+  scans.map((s) => ({
+    id: s.id,
+    status: s.status === 'Exam done' ? 'final' : 'draft',
+    day: manilaToday(),
+    time: s.time,
+    appointmentId: s.visitId ?? null,
+    patientId: patients.find((p) => p.name === s.patient)?.id ?? s.patient,
+    patient: s.patient,
+    branch: s.branch,
+    doctor: doctors[0] ?? 'Dr. Demo',
+    ...fromReading(s.od, s.os),
+  }));
+const allExams = () => (examList ??= seedExams());
+const toApiExam = (e: MockExam) => ({
+  ...Object.fromEntries(RX.map((k) => [k, e[k]])),
+  id: e.id,
+  status: e.status,
+  examinedAt: instant(e.day, e.time),
+  appointmentId: e.appointmentId,
+  patient: { id: e.patientId, code: e.patientId, fullName: e.patient },
+  branch: branches.find((b) => b.code === e.branch) ?? branches[0],
+  optometrist: { id: e.doctor, fullName: e.doctor },
+  ocrImagePath: e.photo ?? null,
+});
+// Photos sent to the fake file storage, by path, as links the browser can show.
+const stored = new Map<string, string>();
+// The numbers sent, checked as the server does (422 with a message per field). Missing ones are left
+// out, so a prescription keeps the exam's.
+function rxFrom(sent: Record<string, unknown>) {
+  const fields: Record<string, string> = {};
+  const out: Partial<Rx> = {};
+  for (const k of RX) {
+    const v = sent[k];
+    if (v === undefined) continue;
+    if (v !== null && (typeof v !== 'number' || Number.isNaN(v))) {
+      fields[k] = 'Enter a number.';
+      continue;
+    }
+    if (typeof v === 'number') {
+      const quarter = Number.isInteger(v * 4);
+      if (k.endsWith('Sphere') && (v < -30 || v > 30 || !quarter))
+        fields[k] = 'Use -30.00 to +30.00 in 0.25 steps.';
+      if (k.endsWith('Cylinder') && (v < -10 || v > 0 || !quarter))
+        fields[k] = 'Use -10.00 to 0.00 in 0.25 steps.';
+      if (k.endsWith('Axis') && (!Number.isInteger(v) || v < 1 || v > 180))
+        fields[k] = 'Use a whole number from 1 to 180.';
+      if (k.endsWith('Add') && (v < 0.75 || v > 4 || !quarter))
+        fields[k] = 'Use +0.75 to +4.00 in 0.25 steps.';
+      if (k === 'pd' && (v < 50 || v > 75 || !Number.isInteger(Math.round(v * 1000) / 100)))
+        fields[k] = 'Use +50.0 to +75.0 mm in 0.1 steps.';
+    }
+    out[k] = v;
+  }
+  return { fields, out };
+}
+const moveVisit = (id: string | null, from: VisitStatus[], to: VisitStatus) => {
+  visits = visits.map((v) => (v.id === id && from.includes(v.status) ? { ...v, status: to } : v));
+};
+
+const examHandlers = [
+  http.get('*/api/exams', async ({ request }) => {
+    await wait();
+    if (!authedUser(request)) return unauthorized();
+    const q = new URL(request.url).searchParams;
+    const from = q.get('from') ?? '0000-00-00';
+    const to = q.get('to') ?? '9999-99-99';
+    const code = branches.find((b) => b.id === q.get('branchId'))?.code;
+    const items = allExams()
+      .filter((e) => e.day >= from && e.day <= to && (!code || e.branch === code))
+      .map(toApiExam);
+    return HttpResponse.json({ items, total: items.length, page: 1, pageSize: 100 });
+  }),
+  // A draft exam for a checked-in visit. 409 appointment_has_exam or invalid_status.
+  http.post('*/api/exams', async ({ request }) => {
+    await wait();
+    if (!authedUser(request)) return unauthorized();
+    const sent = await body(request);
+    const visit = visits.find((v) => v.id === sent.appointmentId);
+    const branch = branches.find((b) => b.id === sent.branchId);
+    const invalid = validate({
+      appointmentId: !visit && 'Choose a checked-in visit.',
+      branchId: !branch && 'Choose a branch.',
+      optometristId: typeof sent.optometristId !== 'string' && 'Choose the optometrist.',
+    });
+    if (invalid) return invalid;
+    if (!visit || !branch) return error(422, 'validation_failed', 'Validation failed');
+    if (allExams().some((e) => e.appointmentId === visit.id))
+      return error(409, 'appointment_has_exam', 'This visit already has an exam.');
+    if (visit.status !== 'Waiting' && visit.status !== 'In exam')
+      return error(409, 'invalid_status', 'Only a checked-in visit can be examined.');
+    const { fields, out } = rxFrom(sent);
+    if (Object.keys(fields).length)
+      return error(422, 'validation_failed', 'Please check the highlighted fields.', fields);
+    const exam: MockExam = {
+      ...fromReading(['', '', ''], ['', '', '']),
+      ...out,
+      id: `ex-${Date.now()}-${allExams().length}`,
+      status: 'draft',
+      day: manilaToday(),
+      time: formatManilaTime(new Date().toISOString()),
+      appointmentId: visit.id,
+      patientId: visit.patientId ?? visit.patient,
+      patient: visit.patient,
+      branch: branch.code,
+      doctor: String(sent.optometristId),
+    };
+    examList = [exam, ...allExams()];
+    if (RX.some((k) => exam[k] !== null)) moveVisit(visit.id, ['Waiting'], 'In exam');
+    return HttpResponse.json(toApiExam(exam), { status: 201 });
+  }),
+  // Slip photo, step 1: a link to send the photo to (the fake storage below).
+  http.post('*/api/exams/:id/image/upload-url', async ({ request, params }) => {
+    await wait();
+    if (!authedUser(request)) return unauthorized();
+    const exam = allExams().find((e) => e.id === params.id);
+    if (!exam) return error(404, 'not_found', 'Exam not found.');
+    if (exam.status === 'final') return error(409, 'exam_final', 'This exam is final.');
+    const { contentType } = await body(request);
+    const ext = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' }[
+      String(contentType)
+    ];
+    if (!ext)
+      return error(422, 'validation_failed', 'Please check the highlighted fields.', {
+        contentType: 'Use a JPEG, PNG or WebP photo.',
+      });
+    const path = `exams/${exam.id}/${crypto.randomUUID()}.${ext}`;
+    return HttpResponse.json({
+      path,
+      uploadUrl: `${new URL(request.url).origin}/mock-storage/${path}`,
+      contentType,
+    });
+  }),
+  // The fake file storage: keeps the photo as a link the browser can show.
+  http.put('*/mock-storage/*', async ({ request }) => {
+    const path = new URL(request.url).pathname.replace(/^\/mock-storage\//, '');
+    const photo = await request.blob();
+    // Tests run without a browser, where object links do not exist.
+    stored.set(path, typeof URL.createObjectURL === 'function' ? URL.createObjectURL(photo) : path);
+    return new HttpResponse(null, { status: 200 });
+  }),
+  // Slip photo, step 2: attach it. The visit moves to In exam, as with a first reading.
+  http.put('*/api/exams/:id/image', async ({ request, params }) => {
+    await wait();
+    if (!authedUser(request)) return unauthorized();
+    const exam = allExams().find((e) => e.id === params.id);
+    if (!exam) return error(404, 'not_found', 'Exam not found.');
+    const { path } = await body(request);
+    if (typeof path !== 'string' || !stored.has(path))
+      return error(422, 'validation_failed', 'Please check the highlighted fields.', {
+        path: 'The photo has not been uploaded yet.',
+      });
+    const next = { ...exam, photo: path };
+    examList = allExams().map((e) => (e.id === exam.id ? next : e));
+    moveVisit(exam.appointmentId, ['Waiting'], 'In exam');
+    return HttpResponse.json(toApiExam(next));
+  }),
+  http.get('*/api/exams/:id/image', async ({ request, params }) => {
+    await wait();
+    if (!authedUser(request)) return unauthorized();
+    const url = stored.get(allExams().find((e) => e.id === params.id)?.photo ?? '');
+    return url
+      ? HttpResponse.json({ url, expiresIn: 300 })
+      : error(404, 'not_found', 'This exam has no photo.');
+  }),
+  // The final prescription for an exam: numbers left out come from the exam. It finalizes the exam.
+  http.post('*/api/prescriptions', async ({ request }) => {
+    await wait();
+    if (!authedUser(request)) return unauthorized();
+    const sent = await body(request);
+    const exam = allExams().find((e) => e.id === sent.examId);
+    if (!exam) return error(404, 'not_found', 'Exam not found.');
+    if (exam.status === 'final')
+      return error(409, 'exam_final', 'This exam already has its final prescription.');
+    const { fields, out } = rxFrom(sent);
+    if (Object.keys(fields).length)
+      return error(422, 'validation_failed', 'Please check the highlighted fields.', fields);
+    const done: MockExam = { ...exam, ...out, status: 'final' };
+    examList = allExams().map((e) => (e.id === exam.id ? done : e));
+    moveVisit(exam.appointmentId, ['Waiting', 'In exam'], 'Exam done');
+    return HttpResponse.json(
+      { id: `rx-${exam.id}`, examId: exam.id, ...Object.fromEntries(RX.map((k) => [k, done[k]])) },
+      { status: 201 },
+    );
+  }),
+];
+
 // Every mock endpoint. Later phases add their own handlers and list them here.
 export const handlers = [
   ...authHandlers,
   ...branchHandlers,
   ...patientHandlers,
   ...appointmentHandlers,
+  ...examHandlers,
 ];

@@ -56,12 +56,12 @@ settled (decided 5 Dec 2026).
 - [x] **12. Patient booking and My appointments on the real API** (done 5 Dec) (`POST /appointments`,
       `/me/appointments`): Pending pill, "The clinic will confirm your visit" wording, server errors
       `slot_taken`, `patient_busy`, `booking_disabled`, `too_many_upcoming`.
-- [ ] **13. Exams and prescriptions** (Phase 3): Auto-refractor saves real readings (`POST /exams`) and
+- [x] **13. Exams and prescriptions** (Phase 3, done 6 Dec): Auto-refractor saves real readings (`POST /exams`) and
       the final prescription (`POST /prescriptions` or finalize); visits move to In exam and Exam done
       by themselves. Remove the "Demo only" buttons. The forms follow the backend's rules: sphere ±30
       and cylinder −10 to 0 in 0.25 steps, axis 1–180 when there is a cylinder, add +0.75 to +4.00,
       PD 50–75.
-- [ ] **14. Patient record page for staff and doctors** (Phase 1, new): clicking a patient in Patients
+- [ ] **14. CRM part 2: patient record page for staff and doctors** (Phase 1, new): clicking a patient in Patients
       (staff) or Patient records (doctor) opens that patient's own record (`/staff/patients/:id`,
       `/doctor/patients/:id`) instead of searching the list. It shows:
       - details and contact (`GET /patients/:id`), edit for staff (`PATCH /patients/:id`), reset
@@ -79,7 +79,7 @@ settled (decided 5 Dec 2026).
       optometrists get `orders: null` and `summary.balance: null`. Phone layout: the sections stack, prescriptions first.
 - [ ] **15. "Book" on the patient list books that patient.** Today it only opens Appointments
       (shortcut in `features/patients/format.ts`); open the booking window with the patient filled in.
-- [ ] **16. Exam photo upload** on Auto-refractor ("New scan"): upload the slip photo
+- [x] **16. Exam photo upload** (done 6 Dec with #13) on Auto-refractor ("New scan"): upload the slip photo
       (`/exams/:id/image/upload-url`, then `PUT`), show it beside the readings; "Verify and save" saves
       the checked readings.
 - [ ] **17. Doctor Exams page** (`/doctor/exams`, new): the doctor's drafts and today's final exams,
@@ -110,9 +110,19 @@ settled (decided 5 Dec 2026).
       (`PATCH /me/patient`). Settings now says to ask the clinic admin.
 ## D. Daily staff work
 
-- [ ] **30. Recalls page on the real API** (Phase 9): call list (`GET /recalls`, `due`, `status`,
-      `search`), mark contacted / booked / dismissed, book an appointment from a recall; the overdue
-      badge in the menu from the same list.
+- [ ] **30. CRM part 1: Recalls on the real API** (Phase 9). The backend's CRM: a patient is due
+      for a checkup `recallIntervalMonths` (default 12) after their last final exam; statuses
+      pending → notified → booked | dismissed; the nightly job keeps the list up to date and notifies
+      patients with a login once when due.
+      - **Call list** (`GET /recalls`): due filter (overdue, today, upcoming, all), status, branch,
+        search by name or phone; each row shows due date, days overdue, the reason, phone (tap to
+        call), whether the patient has a login, and when they were last contacted.
+      - **Actions:** Mark contacted (`/contacted`, after a call or message), Book an appointment from
+        the recall (opens the booking window with the patient; the server marks it booked by itself
+        once a visit is booked), Mark booked, Dismiss with a reason (`/dismiss`); a closed recall
+        answers 409 `invalid_status`.
+      - **Overdue badge** in the menu and the staff dashboard's "Overdue recalls" from the same list.
+      - **Patient side:** the "Time for your eye checkup" notification opens booking (with #31).
 - [ ] **31. Notifications** (Phase 9): bell count from `/me/notifications/unread-count`; the
       notifications page (now a placeholder) for every role: list, unread dot, mark read, read all, tap
       opens the linked visit, recall or order. Types: confirmed, cancelled, rescheduled, reminder,
@@ -156,7 +166,9 @@ settled (decided 5 Dec 2026).
 - [ ] **48. Admin Reports overview** across both branches. ⏳ Reports endpoints not built.
 - [ ] **51. Frame finder** for patients and staff. ⏳ Frame recommendation not built on the backend.
 - [ ] **52. OCR upload** (Phase 7): photo of a paper prescription opens as a draft exam to check.
-      ⏳ OCR not built on the backend.
+      Also: the Auto-refractor slip photo fills the exam's boxes by itself (staff check them before
+      the final prescription). ⏳ OCR not built on the backend; asked Renz 6 Dec for
+      `POST /exams/:id/ocr` (or reading inside `PUT /exams/:id/image`). The photo is already saved.
 
 ## H. Security, quality and launch
 

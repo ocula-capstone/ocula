@@ -1,0 +1,113 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  attachSlipPhoto,
+  createExam,
+  listExams,
+  saveFinalPrescription,
+  slipPhotoUrl,
+  type NewExam,
+  type Readings,
+} from '@/api/exams';
+import { ApiError } from '@/api/client';
+import { failure } from '@/features/appointments/useVisits';
+import { useBranch } from '@/features/branches/branch-context';
+import { manilaToday } from '@/lib/dates';
+import { showUndo } from '@/lib/undoToast';
+import type { Scan } from '@/types/clinic';
+
+// Today's exams at the branch being worked in (GET /exams), and the two saves that move a visit on:
+// starting the exam with its readings (the visit becomes In exam) and the final prescription (Exam
+// done). Both refresh the exams and the visit lists.
+
+export function useExams() {
+  const { current } = useBranch();
+  const today = manilaToday();
+  const result = useQuery({
+    queryKey: ['exams', current?.id ?? 'all', today],
+    queryFn: () => listExams(current?.id, today),
+  });
+  return {
+    exams: result.data ?? [],
+    isLoading: result.isPending,
+    error: result.error,
+    retry: () => void result.refetch(),
+  };
+}
+
+// What to show when the server refused a save: the field messages for numbers out of range (422),
+// otherwise its own message.
+export const examError = (e: unknown) =>
+  e instanceof ApiError && e.fields ? Object.values(e.fields).join(' ') : failure(e);
+
+function useRefresh() {
+  const queryClient = useQueryClient();
+  return () =>
+    Promise.all([
+      queryClient.invalidateQueries({ queryKey: ['exams'] }),
+      queryClient.invalidateQueries({ queryKey: ['appointments'] }),
+    ]);
+}
+
+// Starts the exam, then attaches the slip photo when one was taken. A photo that fails to save does
+// not undo the exam: the toast says so, and the numbers typed are kept.
+export function useStartExam() {
+  const refresh = useRefresh();
+  return useMutation({
+    mutationFn: async ({ photo, ...input }: NewExam & { patient: string; photo: File | null }) => {
+      const exam = await createExam(input);
+      if (!photo) return null;
+      try {
+        await attachSlipPhoto(exam.id, photo);
+        return null;
+      } catch (e) {
+        return examError(e);
+      }
+    },
+    onSuccess: (photoError, { patient }) =>
+      showUndo(
+        photoError
+          ? `Exam started for ${patient}, but the photo was not saved: ${photoError}`
+          : `Exam started for ${patient}`,
+      ),
+    onSettled: refresh,
+  });
+}
+
+// The slip photo's link, asked only while it is shown.
+export function useSlipPhoto(scan: Scan) {
+  return useQuery({
+    queryKey: ['exams', scan.id, 'photo'],
+    queryFn: () => slipPhotoUrl(scan.id),
+    enabled: Boolean(scan.hasPhoto),
+    // The link lasts 5 minutes; a fresh one is asked after 4.
+    staleTime: 4 * 60 * 1000,
+  }).data;
+}
+
+export function useFinishExam() {
+  const refresh = useRefresh();
+  return useMutation({
+    mutationFn: ({
+      scan,
+      readings,
+      doctorId,
+    }: {
+      scan: Scan;
+      readings: Readings;
+      doctorId: string;
+    }) => saveFinalPrescription(scan.id, readings, doctorId),
+    onSuccess: (_, { scan }) => showUndo(`Final prescription saved for ${scan.patient}`),
+    onSettled: refresh,
+  });
+}
+
+// Attaches or replaces the slip photo of an exam still under review.
+export function useAttachPhoto() {
+  const refresh = useRefresh();
+  return useMutation({
+    mutationFn: ({ scan, photo }: { scan: Scan; photo: File }) => attachSlipPhoto(scan.id, photo),
+    onSuccess: (_, { scan }) => showUndo(`Slip photo saved for ${scan.patient}`),
+    onError: (e) => showUndo(examError(e)),
+    onSettled: refresh,
+  });
+}
