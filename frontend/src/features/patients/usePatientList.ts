@@ -9,15 +9,17 @@ import {
   type PatientStatus,
 } from '@/api/patients';
 import type { MenuOption } from '@/components/OptionMenu';
+import { thenBy, widestVisit } from '@/features/patients/rules';
 import { branchPlace } from '@/lib/branchName';
 import { useDebounced } from '@/lib/useDebounced';
 
 export const PAGE_SIZES = [10, 25, 50, 100];
 
 // Branch is a multi-select with an explicit "all" choice. It replaces the specific picks, and a
-// specific pick drops it. Picking it and picking nothing both mean no limit. Status works the same
-// way (the server matches any of the picked statuses). Last visit and Sort take one choice each:
-// the visit ranges overlap, and a list has only one order.
+// specific pick drops it. Picking it and picking nothing both mean no limit. Status and Last visit
+// work the same way (any of the picked statuses; the visit ranges sit inside each other, so several
+// picks cover the widest). Sort by takes several picks too: the first orders the list, the next ones
+// break its ties, in the order they were picked.
 const ALL_BRANCHES = 'all';
 const ANY_STATUS = 'any';
 const ANY_TIME = 'any';
@@ -56,8 +58,8 @@ const labelOf = (options: MenuOption[], value: string) =>
 export function usePatientList(q: string) {
   const [branches, setBranches] = useState<string[]>([]);
   const [statuses, setStatuses] = useState<string[]>([]);
-  const [visit, setVisit] = useState<string | null>(null);
-  const [sort, setSort] = useState<string | null>(null);
+  const [visits, setVisits] = useState<string[]>([]);
+  const [sorts, setSorts] = useState<string[]>([]);
   const [pageSize, setPageSize] = useState(50);
   const [page, setPage] = useState(0);
 
@@ -82,6 +84,8 @@ export function usePatientList(q: string) {
   const { data: allBranches = [] } = useQuery({ queryKey: ['branches'], queryFn: listBranches });
   const picked = branches.filter((b) => b !== ALL_BRANCHES);
   const pickedStatuses = statuses.filter((s) => isOneOf(STATUS_LABELS, s));
+  const pickedVisits = visits.filter((v) => isOneOf(VISIT_LABELS, v));
+  const pickedSorts = sorts.filter((v) => isOneOf(SORT_LABELS, v));
   // shortcut: the API takes one homeBranchId, so both branches sends none and patients with no home
   // branch show too; send both once GET /patients accepts several.
   const homeBranchId = picked.length === 1 ? picked[0] : undefined;
@@ -89,10 +93,10 @@ export function usePatientList(q: string) {
   const query: PatientQuery = {
     search: searched || undefined,
     homeBranchId,
-    lastVisit: isOneOf(VISIT_LABELS, visit) ? visit : undefined,
+    lastVisit: widestVisit(pickedVisits),
     status: pickedStatuses.length ? pickedStatuses : undefined,
     // Newest visit first until a sort is picked.
-    sort: isOneOf(SORT_LABELS, sort) ? sort : 'recent',
+    sort: pickedSorts[0] ?? 'recent',
     page: page + 1,
     pageSize,
   };
@@ -117,7 +121,7 @@ export function usePatientList(q: string) {
       );
 
   return {
-    shown: result.data?.items ?? [],
+    shown: thenBy(result.data?.items ?? [], pickedSorts),
     total,
     isLoading: result.isPending,
     error: result.error,
@@ -129,12 +133,12 @@ export function usePatientList(q: string) {
     setPageSize: change(setPageSize),
 
     // A Sort by pick counts too: "Clear all" puts the list back the way it opened.
-    filtering: branches.length > 0 || statuses.length > 0 || visit !== null || sort !== null,
+    filtering: branches.length > 0 || statuses.length > 0 || visits.length > 0 || sorts.length > 0,
     clearAll: () => {
       setBranches([]);
       setStatuses([]);
-      setVisit(null);
-      setSort(null);
+      setVisits([]);
+      setSorts([]);
       setPage(0);
     },
 
@@ -163,18 +167,21 @@ export function usePatientList(q: string) {
       onChange: withAll(statuses, ANY_STATUS, setStatuses),
     },
     visit: {
-      summary: visit ? labelOf(VISIT_OPTIONS, visit) : null,
-      active: isOneOf(VISIT_LABELS, visit),
+      summary: visits.includes(ANY_TIME)
+        ? 'Any time'
+        : pickedVisits.map((v) => labelOf(VISIT_OPTIONS, v)).join(', ') || null,
+      active: pickedVisits.length > 0,
       options: VISIT_OPTIONS,
-      selected: visit ? [visit] : [],
-      onChange: ([v]: string[]) => change(setVisit)(v ?? null),
+      selected: visits,
+      onChange: withAll(visits, ANY_TIME, setVisits),
     },
     sort: {
-      summary: sort ? labelOf(SORT_OPTIONS, sort) : null,
-      active: sort !== null,
+      // "Highest balance, then Name A–Z"
+      summary: pickedSorts.map((v) => labelOf(SORT_OPTIONS, v)).join(', then ') || null,
+      active: pickedSorts.length > 0,
       options: SORT_OPTIONS,
-      selected: sort ? [sort] : [],
-      onChange: ([v]: string[]) => change(setSort)(v ?? null),
+      selected: sorts,
+      onChange: change(setSorts),
     },
   };
 }

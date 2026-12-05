@@ -167,23 +167,28 @@ describe('Patient records', () => {
     await waitFor(() => expect(last().status).toBeUndefined());
   });
 
-  it('Last visit sends today, 7 days or 30 days; Any time sends nothing', async () => {
+  it('Last visit takes several picks and sends the widest; Any time sends nothing', async () => {
     render();
     await screen.findByText('Ana Reyes');
-    await pick(/^Last visit\s*Select/, /Last 7 days/, 'menuitemradio');
-    await waitFor(() => expect(last().lastVisit).toBe('7d'));
-    await pick(/^Last visit\s*Last 7 days/, /Any time/, 'menuitemradio');
+    await pick(/^Last visit\s*Select/, /Today/);
+    await waitFor(() => expect(last().lastVisit).toBe('today'));
+    await pick(/^Last visit\s*Today/, /Last 30 days/);
+    await waitFor(() => expect(last().lastVisit).toBe('30d'));
+    await pick(/^Last visit\s*Today, Last 30 days/, /Any time/);
     await waitFor(() => expect(last().lastVisit).toBeUndefined());
   });
 
-  it('Sort by offers the four sorts the server has, one at a time', async () => {
+  it('Sort by takes several picks: the first goes to the server, the next break its ties', async () => {
     render();
     await screen.findByText('Ana Reyes');
     await userEvent.click(menu(/^Sort by\s*Select/));
-    const options = (await screen.findAllByRole('menuitemradio')).map((o) => o.textContent);
+    const options = (await screen.findAllByRole('menuitemcheckbox')).map((o) => o.textContent);
     expect(options).toEqual(['Recently visited', 'Name A–Z', 'Highest balance', 'Next recall']);
-    await userEvent.click(screen.getByRole('menuitemradio', { name: 'Next recall' }));
-    await waitFor(() => expect(last().sort).toBe('next_recall'));
+    await userEvent.click(screen.getByRole('menuitemcheckbox', { name: 'Highest balance' }));
+    await userEvent.click(screen.getByRole('menuitemcheckbox', { name: 'Name A–Z' }));
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(last().sort).toBe('balance'));
+    expect(menu(/^Sort by\s*Highest balance, then Name A–Z/)).toBeInTheDocument();
   });
 
   it('Clear all resets every filter and the search', async () => {
