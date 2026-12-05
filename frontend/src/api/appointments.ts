@@ -1,0 +1,98 @@
+import { api } from '@/api/client';
+import { formatManilaTime, manilaDayKey } from '@/lib/dates';
+import type { Appointment, VisitStatus } from '@/types/clinic';
+
+// The appointments endpoints, and the one place a server appointment becomes the Appointment the
+// screens draw.
+
+export type ApiStatus =
+  | 'pending'
+  | 'confirmed'
+  | 'checked_in'
+  | 'in_exam'
+  | 'exam_done'
+  | 'completed'
+  | 'cancelled'
+  | 'no_show';
+export type CancelledBy = 'patient' | 'clinic' | 'other';
+
+interface ApiAppointment {
+  id: string;
+  status: ApiStatus;
+  startsAt: string;
+  reason: string | null;
+  notes: string | null;
+  cancelledBy: CancelledBy | null;
+  cancelledAt: string | null;
+  branch: { id: string; code: string; name: string };
+  optometrist: { id: string; fullName: string } | null;
+  patient: { id: string; code: string; fullName: string };
+}
+
+const STATUS: Record<ApiStatus, VisitStatus> = {
+  pending: 'Pending',
+  confirmed: 'Booked',
+  checked_in: 'Waiting',
+  in_exam: 'In exam',
+  exam_done: 'Exam done',
+  completed: 'Completed',
+  cancelled: 'Cancelled',
+  no_show: 'No-show',
+};
+
+export const toAppointment = (a: ApiAppointment): Appointment => ({
+  id: a.id,
+  patient: a.patient.fullName,
+  patientId: a.patient.id,
+  branch: a.branch.code,
+  day: manilaDayKey(a.startsAt),
+  time: formatManilaTime(a.startsAt),
+  // The API has no services yet: the reason the patient gave stands in for it.
+  service: a.reason ?? 'Eye exam',
+  doctor: a.optometrist?.fullName ?? null,
+  ...(a.notes && { note: a.notes }),
+  status: STATUS[a.status],
+  ...(a.cancelledBy && { cancelledBy: a.cancelledBy }),
+  ...(a.cancelledAt && { cancelledOn: manilaDayKey(a.cancelledAt) }),
+});
+
+export interface AppointmentQuery {
+  // "YYYY-MM-DD" days, both included (Manila).
+  from: string;
+  to: string;
+  branchId?: string;
+}
+
+const PAGE_SIZE = 100;
+// shortcut: stops after 10 pages (1,000 visits) so a mistaken range cannot fetch forever; narrow the
+// range or add a server-side summary if a clinic ever books more than that in one view.
+const MAX_PAGES = 10;
+
+// Every visit in the range: the server pages at 100, and a week at a busy branch can pass that.
+export async function listAppointments(query: AppointmentQuery): Promise<Appointment[]> {
+  const rows: ApiAppointment[] = [];
+  for (let page = 1; page <= MAX_PAGES; page++) {
+    const params = new URLSearchParams({
+      from: query.from,
+      to: query.to,
+      page: String(page),
+      pageSize: String(PAGE_SIZE),
+    });
+    if (query.branchId) params.set('branchId', query.branchId);
+    const res = await api<{ items: ApiAppointment[]; total: number }>(`/appointments?${params}`);
+    rows.push(...res.items);
+    if (rows.length >= res.total || res.items.length === 0) break;
+  }
+  return rows.map(toAppointment);
+}
+
+// The step buttons: each is one POST, and the server refuses a wrong step with 409 invalid_status.
+export type VisitAction = 'confirm' | 'check-in' | 'complete' | 'no-show';
+export const stepAppointment = (id: string, action: VisitAction) =>
+  api<ApiAppointment>(`/appointments/${id}/${action}`, { method: 'POST' }).then(toAppointment);
+
+export const cancelAppointment = (id: string, cancelledBy: CancelledBy) =>
+  api<ApiAppointment>(`/appointments/${id}/cancel`, {
+    method: 'POST',
+    body: { cancelledBy },
+  }).then(toAppointment);

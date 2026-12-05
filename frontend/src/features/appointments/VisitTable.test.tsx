@@ -12,6 +12,7 @@ const renderEmpty = (day: string, filtering = false) => {
       day={day}
       today={TODAY}
       visits={[]}
+      history={[]}
       slots={[]}
       filtering={filtering}
       onBook={() => undefined}

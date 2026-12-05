@@ -4,6 +4,30 @@ import { authedUser, handlers } from '@/mocks/handlers';
 
 // Two patient rows for GET /patients; the demo data is off in tests.
 vi.mock('@/mocks/samples', () => ({
+  agenda: [
+    {
+      id: 'a-pending',
+      patient: 'Ana Reyes',
+      patientId: 'P-1',
+      branch: 'PASAY',
+      day: '2026-11-26',
+      time: '9:00 AM',
+      service: 'Eye exam',
+      doctor: 'Dr. Jun Bueza',
+      status: 'Pending',
+    },
+    {
+      id: 'a-other',
+      patient: 'Ben Cruz',
+      patientId: 'P-2',
+      branch: 'TAGUIG',
+      day: '2026-11-27',
+      time: '10:00 AM',
+      service: 'Eye exam',
+      doctor: null,
+      status: 'Booked',
+    },
+  ],
   patients: [
     {
       id: 'P-1',
@@ -276,5 +300,46 @@ describe('GET /patients (fake server)', () => {
       const { json } = await list(`search=${encodeURIComponent(search)}`);
       expect(json.items.map((p: { fullName: string }) => p.fullName)).toEqual(['Ben Cruz']);
     }
+  });
+});
+
+describe('appointments (fake server)', () => {
+  const call = async (path: string, method = 'GET', body?: unknown) => {
+    const res = await fetch(`http://localhost/api/appointments${path}`, {
+      method,
+      headers: { Authorization: 'Bearer access-u-staff', 'Content-Type': 'application/json' },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+    return { status: res.status, json: await res.json() };
+  };
+
+  it('lists a date range, and one branch when asked', async () => {
+    const all = await call('?from=2026-11-26&to=2026-11-27');
+    expect(all.json.items.map((a: { id: string }) => a.id)).toEqual(['a-pending', 'a-other']);
+    const oneDay = await call('?from=2026-11-26&to=2026-11-26');
+    expect(oneDay.json.items).toHaveLength(1);
+    expect(oneDay.json.items[0]).toMatchObject({
+      status: 'pending',
+      startsAt: '2026-11-26T09:00:00+08:00',
+      branch: { code: 'PASAY' },
+    });
+    const taguig = await call('?from=2026-11-26&to=2026-11-27&branchId=b-taguig');
+    expect(taguig.json.items.map((a: { id: string }) => a.id)).toEqual(['a-other']);
+  });
+
+  it('moves a visit one step at a time, and refuses a wrong step with 409 invalid_status', async () => {
+    const early = await call('/a-pending/check-in', 'POST');
+    expect(early.status).toBe(409);
+    expect(early.json.error.code).toBe('invalid_status');
+    const confirmed = await call('/a-pending/confirm', 'POST');
+    expect(confirmed.json.status).toBe('confirmed');
+    const waiting = await call('/a-pending/check-in', 'POST');
+    expect(waiting.json.status).toBe('checked_in');
+  });
+
+  it('cancels with who cancelled, and answers 404 for a visit that does not exist', async () => {
+    const cancelled = await call('/a-other/cancel', 'POST', { cancelledBy: 'patient' });
+    expect(cancelled.json).toMatchObject({ status: 'cancelled', cancelledBy: 'patient' });
+    expect((await call('/nope/confirm', 'POST')).status).toBe(404);
   });
 });

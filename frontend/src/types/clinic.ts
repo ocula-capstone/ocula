@@ -2,7 +2,14 @@
 // with the backend contract; until then the demo rows in src/mocks/demo.ts fill them.
 
 export type VisitStatus =
-  'Booked' | 'Waiting' | 'In exam' | 'Exam done' | 'Completed' | 'No-show' | 'Cancelled';
+  | 'Pending'
+  | 'Booked'
+  | 'Waiting'
+  | 'In exam'
+  | 'Exam done'
+  | 'Completed'
+  | 'No-show'
+  | 'Cancelled';
 
 export interface Appointment {
   id: string;

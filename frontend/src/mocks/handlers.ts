@@ -7,6 +7,9 @@ import { patients } from '@/mocks/samples';
 import { formatPhone, normalizePhone } from '@/lib/phone';
 import { readSavedList, writeSavedList } from '@/mocks/storage';
 import { branches } from '@/mocks/branches';
+import { to24 } from '@/features/appointments/days';
+import { agenda } from '@/mocks/samples';
+import type { Appointment, VisitStatus } from '@/types/clinic';
 
 // Helpers shared by every mock handler file.
 
@@ -298,5 +301,80 @@ const patientHandlers = [
   }),
 ];
 
+// The appointments endpoints as the real server answers them: list a range, and one POST per step.
+// The demo agenda is copied once, so a step or a cancel survives until the page reloads.
+const API_STATUS: Record<VisitStatus, string> = {
+  Pending: 'pending',
+  Booked: 'confirmed',
+  Waiting: 'checked_in',
+  'In exam': 'in_exam',
+  'Exam done': 'exam_done',
+  Completed: 'completed',
+  Cancelled: 'cancelled',
+  'No-show': 'no_show',
+};
+let visits: Appointment[] = [...agenda];
+// Which status a step needs the visit to be in, and where it goes (the server answers 409 otherwise).
+const STEPS: Record<string, { from: VisitStatus[]; to: VisitStatus }> = {
+  confirm: { from: ['Pending'], to: 'Booked' },
+  'check-in': { from: ['Booked'], to: 'Waiting' },
+  complete: { from: ['Exam done'], to: 'Completed' },
+  'no-show': { from: ['Booked', 'Pending'], to: 'No-show' },
+  cancel: { from: ['Pending', 'Booked'], to: 'Cancelled' },
+};
+const toApiAppointment = (v: Appointment) => ({
+  id: v.id,
+  status: API_STATUS[v.status],
+  source: 'staff',
+  startsAt: `${v.day}T${to24(v.time)}:00+08:00`,
+  reason: v.service,
+  notes: v.note ?? null,
+  cancelledBy: v.cancelledBy ?? null,
+  cancelledAt: v.cancelledOn ? `${v.cancelledOn}T09:00:00+08:00` : null,
+  branch: branches.find((b) => b.code === v.branch) ?? branches[0],
+  optometrist: v.doctor ? { id: v.doctor, fullName: v.doctor } : null,
+  patient: { id: v.patientId ?? v.patient, code: v.patientId ?? '', fullName: v.patient },
+});
+export const appointmentHandlers = [
+  http.get('*/api/appointments', async ({ request }) => {
+    await wait();
+    if (!authedUser(request)) return unauthorized();
+    const q = new URL(request.url).searchParams;
+    const from = q.get('from') ?? q.get('date') ?? '0000-00-00';
+    const to = q.get('to') ?? q.get('date') ?? '9999-99-99';
+    const branchId = q.get('branchId');
+    const code = branches.find((b) => b.id === branchId)?.code;
+    const items = visits
+      .filter((v) => v.day >= from && v.day <= to && (!code || v.branch === code))
+      .map(toApiAppointment);
+    return HttpResponse.json({ items, total: items.length, page: 1, pageSize: 100 });
+  }),
+  http.post('*/api/appointments/:id/:action', async ({ request, params }) => {
+    await wait();
+    if (!authedUser(request)) return unauthorized();
+    const step = STEPS[String(params.action)];
+    const visit = visits.find((v) => v.id === params.id);
+    if (!step || !visit) return error(404, 'not_found', 'Appointment not found');
+    if (!step.from.includes(visit.status))
+      return error(409, 'invalid_status', 'That step is not allowed from the current status');
+    const { cancelledBy } = await body(request);
+    const next: Appointment = {
+      ...visit,
+      status: step.to,
+      ...(step.to === 'Cancelled' && {
+        cancelledBy: (cancelledBy as Appointment['cancelledBy']) ?? 'clinic',
+        cancelledOn: manilaToday(),
+      }),
+    };
+    visits = visits.map((v) => (v.id === visit.id ? next : v));
+    return HttpResponse.json(toApiAppointment(next));
+  }),
+];
+
 // Every mock endpoint. Later phases add their own handlers and list them here.
-export const handlers = [...authHandlers, ...branchHandlers, ...patientHandlers];
+export const handlers = [
+  ...authHandlers,
+  ...branchHandlers,
+  ...patientHandlers,
+  ...appointmentHandlers,
+];

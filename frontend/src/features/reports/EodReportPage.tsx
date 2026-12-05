@@ -7,7 +7,8 @@ import { Panel, PanelEmpty } from '@/components/Panel';
 import { StatCard } from '@/components/StatCard';
 import { StatusBadge } from '@/components/Status';
 import { statusTone } from '@/components/statusTone';
-import { useBranchAppointments, useTodayVisits } from '@/features/appointments/store';
+import { useVisits } from '@/features/appointments/useVisits';
+import { isInactive } from '@/features/appointments/rules';
 import { needsRestock, stockLevel } from '@/features/inventory/stock';
 import { useTodayLine } from '@/features/branches/useTodayLine';
 import { manilaToday } from '@/lib/dates';
@@ -16,13 +17,12 @@ import { jobOrders, jobStages, stock } from '@/mocks/samples';
 // The day in one page, to read or print. No money totals by decision.
 export function EodReportPage() {
   const todayLine = useTodayLine();
-  const { visits } = useBranchAppointments();
-  const doctorSchedule = useTodayVisits();
   const today = manilaToday();
+  const { visits } = useVisits({ from: today, to: today });
+  // Today's visits that still happen or happened (not cancelled or missed).
+  const doctorSchedule = visits.filter((v) => !isInactive(v));
   // Every visit today that is not Completed, Cancelled or No-show: staff close or fix these.
-  const unfinished = visits.filter(
-    (v) => v.day === today && !['Completed', 'Cancelled', 'No-show'].includes(v.status),
-  );
+  const unfinished = doctorSchedule.filter((v) => v.status !== 'Completed');
   const seen = doctorSchedule.filter((v) => v.status === 'Completed').length;
   const open = jobOrders.filter((j) => j.stage !== 'Picked up');
   const ready = open.filter((j) => j.stage === 'Ready').length;

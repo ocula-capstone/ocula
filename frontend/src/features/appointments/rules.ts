@@ -12,7 +12,7 @@ export const MAX_UPCOMING = 2;
 export const VISIT_MINUTES = 30;
 
 // A visit that still holds a patient's place: not finished, cancelled or missed.
-const OPEN_STATUSES: VisitStatus[] = ['Booked', 'Waiting', 'In exam', 'Exam done'];
+const OPEN_STATUSES: VisitStatus[] = ['Pending', 'Booked', 'Waiting', 'In exam', 'Exam done'];
 
 // Cancelled and no-show visits free their time.
 export const isInactive = (v: Appointment): boolean =>

@@ -5,7 +5,7 @@ import { ListRow } from '@/components/ListRow';
 import { PageHeader } from '@/components/PageHeader';
 import { Panel, PanelEmpty } from '@/components/Panel';
 import { StatCard } from '@/components/StatCard';
-import { useTodayVisits } from '@/features/appointments/store';
+import { useTodayVisits } from '@/features/appointments/useVisits';
 import { useAuth } from '@/features/auth/auth-context';
 import { greetingFor } from '@/features/dashboard/summary';
 import { formatLastVisit } from '@/features/patients/format';
@@ -19,7 +19,7 @@ export function DoctorDashboard() {
   const todayLine = useTodayLine();
   const today = manilaToday();
   // shortcut: every doctor sees the whole branch's day until appointments carry the doctor's account.
-  const doctorSchedule = useTodayVisits();
+  const { visits: doctorSchedule } = useTodayVisits();
   const done = doctorSchedule.filter((v) => v.status === 'Completed').length;
 
   return (
