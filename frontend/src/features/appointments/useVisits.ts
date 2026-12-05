@@ -1,0 +1,189 @@
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useEffect } from 'react';
+import {
+  bookAppointment,
+  cancelAppointment,
+  listAppointments,
+  listSlots,
+  rescheduleAppointment,
+  stepAppointment,
+  type CancelledBy,
+  type NewAppointment,
+  type VisitAction,
+} from '@/api/appointments';
+import { ApiError } from '@/api/client';
+import { addDays, minutesOf } from '@/features/appointments/days';
+import { isInactive, pickSlot, slotGridTimes, STEP_TO } from '@/features/appointments/rules';
+import { useBranch } from '@/features/branches/branch-context';
+import { manilaToday } from '@/lib/dates';
+import { showUndo } from '@/lib/undoToast';
+import type { Appointment } from '@/types/clinic';
+
+// The staff side of appointments on the server: the visits (GET /appointments), the step buttons
+// (one POST each, shown at once), and booking and rescheduling on the doctors' free times. Lists are
+// refetched after every change, so the screen ends up showing what the server holds, including
+// another person's change.
+
+export interface VisitRange {
+  from: string;
+  to: string;
+}
+
+// The visits in `range` at the branch being worked in (every branch for a person with none).
+export function useVisits(range: VisitRange) {
+  const { current } = useBranch();
+  const result = useQuery({
+    queryKey: ['appointments', current?.id ?? 'all', range.from, range.to],
+    queryFn: () => listAppointments({ ...range, branchId: current?.id }),
+    // The rows already on screen stay while another range loads.
+    placeholderData: keepPreviousData,
+  });
+  return {
+    visits: result.data ?? [],
+    isLoading: result.isPending,
+    error: result.error,
+    retry: () => void result.refetch(),
+  };
+}
+
+// Today's visits at this branch that are still happening or happened (not cancelled or missed), in
+// time order: the front desk queue, the doctor's schedule and the day's report.
+export function useTodayVisits() {
+  const today = manilaToday();
+  const { visits, ...rest } = useVisits({ from: today, to: today });
+  return {
+    ...rest,
+    visits: visits
+      .filter((v) => !isInactive(v))
+      .sort((a, b) => minutesOf(a.time) - minutesOf(b.time)),
+  };
+}
+
+// What the toast says once the server accepted a step.
+const DONE: Record<VisitAction | 'cancel', (v: Appointment) => string> = {
+  confirm: (v) => `${v.patient}'s visit confirmed`,
+  'check-in': (v) => `${v.patient} checked in`,
+  complete: (v) => `${v.patient}'s visit completed`,
+  'no-show': (v) => `${v.patient} marked as no-show`,
+  cancel: (v) => `${v.patient}'s visit cancelled`,
+};
+
+// What to tell the desk when the server refused: a step, a booking or a reschedule (the server's
+// own message for slot_taken, patient_busy and the rest).
+export const failure = (e: unknown) =>
+  // 409: someone else already moved this visit, so the change no longer fits.
+  e instanceof ApiError && e.code === 'invalid_status'
+    ? 'That visit has changed, so this was not saved. The list was refreshed.'
+    : e instanceof ApiError
+      ? e.message
+      : 'Something went wrong. Please try again.';
+
+type StepInput = { v: Appointment; action: VisitAction | 'cancel'; by?: CancelledBy };
+
+// The step buttons: the row moves to its new status at once, while one POST tells the server; then
+// the toast says what happened and the list is refreshed. The server decides whether the step is
+// allowed: a refused one (409 invalid_status) puts every list back as it was.
+export function useVisitActions() {
+  const queryClient = useQueryClient();
+  const { mutate } = useMutation({
+    mutationFn: ({ v, action, by }: StepInput) =>
+      action === 'cancel' ? cancelAppointment(v.id, by ?? 'clinic') : stepAppointment(v.id, action),
+    onMutate: async ({ v, action, by }: StepInput) => {
+      // A refetch already on its way would land the old status over the new one.
+      await queryClient.cancelQueries({ queryKey: ['appointments'] });
+      const before = queryClient.getQueriesData<Appointment[]>({ queryKey: ['appointments'] });
+      const moved: Partial<Appointment> = {
+        status: STEP_TO[action],
+        ...(action === 'cancel' && { cancelledBy: by ?? 'clinic', cancelledOn: manilaToday() }),
+      };
+      queryClient.setQueriesData<Appointment[]>({ queryKey: ['appointments'] }, (list) =>
+        list?.map((x) => (x.id === v.id ? { ...x, ...moved } : x)),
+      );
+      return { before };
+    },
+    onSuccess: (_, { v, action }) => showUndo(DONE[action](v)),
+    onError: (e, _, ctx) => {
+      ctx?.before.forEach(([key, list]) => queryClient.setQueryData(key, list));
+      showUndo(failure(e));
+    },
+    onSettled: () => queryClient.invalidateQueries({ queryKey: ['appointments'] }),
+  });
+  const step = (action: VisitAction) => (v: Appointment) => mutate({ v, action });
+  return {
+    confirm: step('confirm'),
+    checkIn: step('check-in'),
+    complete: step('complete'),
+    noShow: step('no-show'),
+    cancel: (v: Appointment, by: CancelledBy) => mutate({ v, action: 'cancel', by }),
+  };
+}
+
+// Staff booking: the free times at `branchId` on `day` (GET /appointments/slots) for one doctor or
+// any doctor (null), the doctors scheduled that day, the slot `time` ("9:30 AM") would book, and
+// what to show instead of the grid while the times load or when there are none. A doctor who is not
+// scheduled that day counts as any doctor, so a reschedule onto another day still shows times.
+// Nothing is asked without a branch (a patient booking, in memory until task #12).
+export function useSlotTimes(
+  branchId: string | undefined,
+  day: string,
+  doctorId: string | null,
+  time: string,
+) {
+  const result = useQuery({
+    queryKey: ['slots', branchId, day],
+    queryFn: () => listSlots(branchId ?? '', day),
+    enabled: Boolean(branchId),
+  });
+  // The next days' times load in the background, so picking another day shows them at once.
+  const queryClient = useQueryClient();
+  useEffect(() => {
+    if (!branchId) return;
+    for (let i = 1; i <= 6; i++) {
+      const next = addDays(day, i);
+      void queryClient.prefetchQuery({
+        queryKey: ['slots', branchId, next],
+        queryFn: () => listSlots(branchId, next),
+      });
+    }
+  }, [queryClient, branchId, day]);
+  const slots = result.data ?? [];
+  const doctors = [...new Map(slots.map((s) => [s.doctorId, s.doctor]))].map(([id, name]) => ({
+    id,
+    name,
+  }));
+  const doctor = doctors.some((d) => d.id === doctorId) ? doctorId : null;
+  return {
+    times: slotGridTimes(slots, doctor, new Date()),
+    doctors,
+    doctor,
+    chosen: time ? pickSlot(slots, time, doctor) : undefined,
+    isLoading: result.isLoading,
+    notice: !branchId
+      ? 'Choose the branch you are working in first.'
+      : result.isLoading
+        ? 'Loading times…'
+        : result.error
+          ? 'Could not load the free times. Check the connection and try again.'
+          : slots.length === 0
+            ? 'No doctors are scheduled at this branch on this day.'
+            : undefined,
+  };
+}
+
+// Books a visit on the server, or moves `rescheduleId` to the new time, then refreshes the visit
+// lists and the free times. The caller shows the outcome (the booking window's done card, or its
+// error).
+export function useSaveVisit() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ rescheduleId, ...input }: NewAppointment & { rescheduleId?: string }) =>
+      rescheduleId
+        ? rescheduleAppointment(rescheduleId, input.startsAt, input.optometristId)
+        : bookAppointment(input),
+    onSettled: () =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['appointments'] }),
+        queryClient.invalidateQueries({ queryKey: ['slots'] }),
+      ]),
+  });
+}

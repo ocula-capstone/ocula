@@ -1,8 +1,9 @@
-import { screen, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { StaffDashboard } from '@/features/dashboard/StaffDashboard';
 import { jobOrders } from '@/mocks/samples';
+import { startFakeServer } from '@/test/fake-server';
 import { fakeUser, renderWithProviders } from '@/test/render';
 
 // Test-only rows, in the order the comp shows them. The numbers below follow from these.
@@ -140,11 +141,20 @@ vi.mock('@/mocks/samples', () => {
   };
 });
 
+// Today's visits come from the fake server, like the real one.
+startFakeServer();
+
 function renderPage() {
   return renderWithProviders(<StaffDashboard />, {
     user: fakeUser({ role: 'staff', fullName: 'Sam Staff' }),
     route: '/staff',
   });
+}
+// Resolves once today's visits from the server are on screen.
+async function renderWithVisits() {
+  const view = renderPage();
+  await screen.findByText('Ana Reyes');
+  return view;
 }
 
 describe('StaffDashboard header', () => {
@@ -195,8 +205,8 @@ describe('StaffDashboard stat cards', () => {
     }
   });
 
-  it("today's visits: total, done and left, and who is next", () => {
-    renderPage();
+  it("today's visits: total, done and left, and who is next", async () => {
+    await renderWithVisits();
     const card = screen.getByRole('group', { name: "Today's visits" });
     expect(within(card).getByText('6')).toBeInTheDocument();
     expect(within(card).getByText('2 done · 4 left')).toBeInTheDocument();
@@ -254,13 +264,13 @@ describe('StaffDashboard stat cards', () => {
 });
 
 describe("StaffDashboard today's queue", () => {
-  it('counts the people who have arrived and are waiting', () => {
-    renderPage();
+  it('counts the people who have arrived and are waiting', async () => {
+    await renderWithVisits();
     expect(screen.getByRole('heading', { name: /Today's queue/ })).toHaveTextContent('1 waiting');
   });
 
-  it('gives each status its own next step', () => {
-    renderPage();
+  it('gives each status its own next step', async () => {
+    await renderWithVisits();
     const queue = screen.getByRole('region', { name: /Today's queue/ });
     const rowFor = (name: string) => within(queue).getByText(name).closest('li') as HTMLElement;
     expect(within(rowFor('Jose Dela Cruz')).getByText('Exam done')).toBeInTheDocument();
@@ -277,15 +287,15 @@ describe("StaffDashboard today's queue", () => {
   });
 
   it('Check in on the queue really checks the patient in', async () => {
-    renderPage();
+    await renderWithVisits();
     const queue = screen.getByRole('region', { name: /Today's queue/ });
     const row = () => within(queue).getByText('Paolo Garcia').closest('li') as HTMLElement;
     await userEvent.setup().click(within(row()).getByRole('button', { name: /Check in/ }));
-    expect(within(row()).getByText('Waiting')).toBeInTheDocument();
+    await waitFor(() => expect(within(row()).getByText('Waiting')).toBeInTheDocument());
   });
 
   it('Upcoming hides finished visits and All shows them', async () => {
-    renderPage();
+    await renderWithVisits();
     const queue = screen.getByRole('region', { name: /Today's queue/ });
     expect(within(queue).queryByText('Done One')).toBeNull();
     await userEvent.setup().click(within(queue).getByRole('button', { name: 'All' }));

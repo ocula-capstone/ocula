@@ -8,38 +8,39 @@ import {
   DateTimeStep,
   PatientStep,
 } from '@/features/appointments/BookingParts';
-import { longDay, SERVICES, STEPS, type BookingStart } from '@/features/appointments/booking';
+import {
+  longDay,
+  SERVICES,
+  STEPS,
+  type BookingStart,
+  type UseBookingSource,
+} from '@/features/appointments/booking';
 import type { PatientChoice } from '@/features/appointments/PatientPicker';
 import { formatDay, from24, to24 } from '@/features/appointments/days';
-import { findConflict } from '@/features/appointments/rules';
-import { saveBooking, useAppointments } from '@/features/appointments/store';
-import { useAuth } from '@/features/auth/auth-context';
 import { useBranch } from '@/features/branches/branch-context';
-import { manilaToday } from '@/lib/dates';
 import { cn } from '@/lib/utils';
-import { branches } from '@/mocks/branches';
-import type { Appointment } from '@/types/clinic';
 
-// Books a visit, or moves one (`start.rescheduleId`), in three steps: who and what, which day and
-// time (with how full each day is, and taken times shown), then a review. Mount it only while open
-// so each opening starts fresh.
+// The booking window: books a visit, or moves one (`start.rescheduleId`), in three steps: who and
+// what, which day and time, then a review. Where the times come from and how it saves is
+// `useSource` (StaffBookingModal, SelfBookingModal). Mount it only while open so each opening starts
+// fresh.
 export function BookingModal({
   start,
   today,
-  visits,
   self,
   branchChoices,
+  description,
+  useSource,
   onClose,
 }: {
   start: BookingStart;
   today: string;
-  // Every visit, so a taken time can be shown and refused before saving.
-  visits: Appointment[];
-  // A patient booking for themselves: their name is fixed, and times that have passed today
-  // cannot be picked.
+  // A patient booking for themselves: their name is fixed and there is no "Book another".
   self?: boolean;
   // For a patient, who works at no branch: the branches they can choose between.
   branchChoices?: { code: string; name: string }[];
+  description?: string;
+  useSource: UseBookingSource;
   onClose: () => void;
 }) {
   const moving = Boolean(start.rescheduleId);
@@ -50,7 +51,9 @@ export function BookingModal({
   );
   const [service, setService] = useState(start.service ?? SERVICES[0]);
   const [day, setDay] = useState(start.day);
-  const [time, setTime] = useState(start.time ? to24(start.time) : '');
+  // A new visit starts on the time it was opened from (a free-time row). Staff moving a visit pick a
+  // new one: on the server's free times its own time shows as booked.
+  const [time, setTime] = useState(start.time && (self || !moving) ? to24(start.time) : '');
   const [error, setError] = useState('');
   // A visit being moved already has its patient and service, so it opens on the date.
   const [step, setStep] = useState(moving ? 1 : 0);
@@ -59,14 +62,10 @@ export function BookingModal({
   const [branch, setBranch] = useState(
     start.branch ?? current?.code ?? branchChoices?.[0]?.code ?? '',
   );
-
-  const others = visits.filter((v) => v.id !== start.rescheduleId);
-  // No doctor menu: a new visit is for any doctor, and a visit being moved keeps its own.
-  const who = start.doctor ?? null;
-  const conflict = time ? findConflict(others, branch, day, from24(time), who) : undefined;
   const branchName = branchChoices?.find((b) => b.code === branch)?.name ?? current?.name ?? '';
+  const source = useSource(start, { today, day, time: time ? from24(time) : '', branch });
 
-  const canGo = [Boolean(patient), Boolean(time && !conflict), true][step];
+  const canGo = [Boolean(patient), Boolean(time && !source.conflict), !source.saving][step];
   const hint =
     step === 0 && !patient
       ? 'Choose a patient to continue.'
@@ -77,37 +76,32 @@ export function BookingModal({
     ['Patient', patient?.name ?? ''],
     ['Service', service],
     ...(branchName ? ([['Branch', branchName]] as [string, string][]) : []),
-    ...(who ? ([['Doctor', who]] as [string, string][]) : []),
+    ...(source.who ? ([['Doctor', source.who]] as [string, string][]) : []),
   ];
   const when = `${longDay(day)} · ${time ? from24(time) : ''}`;
 
-  function book() {
-    if (!patient || !time || conflict) return;
-    const saved = saveBooking(
-      {
-        patient: patient.name,
-        patientId: patient.id,
-        branch,
-        service,
-        doctor: who,
-        day,
-        time: from24(time),
-      },
-      start.rescheduleId,
-    );
-    if (!saved) {
-      setError('That time is already booked. Pick another.');
+  async function book() {
+    if (!patient || !time) return;
+    // The times refreshed while on the review and the pick was taken: back to the times, which say so.
+    if (source.conflict) {
       setStep(1);
       return;
     }
-    setBooked(true);
+    const failed = await source.save(patient, service);
+    if (failed) {
+      // Taken in the meantime (or the patient is busy then): back to the times.
+      setError(failed);
+      setStep(1);
+    } else {
+      setBooked(true);
+    }
   }
 
   function submit(e: React.SyntheticEvent) {
     e.preventDefault();
     if (!canGo) return;
     if (step < STEPS.length - 1) setStep(step + 1);
-    else book();
+    else void book();
   }
 
   function another() {
@@ -115,6 +109,7 @@ export function BookingModal({
     setStep(0);
     setTime('');
     setError('');
+    source.reset();
     if (!self) setPatient(null);
   }
 
@@ -124,7 +119,7 @@ export function BookingModal({
       open
       onOpenChange={(next) => !next && onClose()}
       title={moving ? 'Reschedule appointment' : 'Book an appointment'}
-      description={self ? 'Your visit is confirmed as soon as you book.' : current?.name}
+      description={description}
       compact={booked}
       className={booked ? 'max-w-120' : 'max-w-272'}
     >
@@ -223,16 +218,23 @@ export function BookingModal({
                   setTime('');
                   setError('');
                 }}
+                dayNote={source.dayNote}
+                isDisabled={source.isDisabled}
+                times={source.times}
+                notice={source.notice}
                 time={time}
                 onTime={(t) => {
                   setTime(t);
                   setError('');
                 }}
-                branch={branch}
-                who={who}
-                others={others}
-                self={self}
-                conflict={conflict}
+                doctors={source.doctors}
+                doctorId={source.doctorId}
+                onDoctor={(id) => {
+                  source.onDoctor?.(id);
+                  setTime('');
+                  setError('');
+                }}
+                conflict={source.conflict}
                 error={error}
               />
             )}
@@ -252,7 +254,15 @@ export function BookingModal({
                   >
                     Back
                   </button>
-                  <button type="submit" className={cn(primaryButton, 'w-full')}>
+                  {/* Faded while saving, so a slow server never looks like a dead button. */}
+                  <button
+                    type="submit"
+                    disabled={source.saving}
+                    className={cn(
+                      primaryButton,
+                      'w-full disabled:pointer-events-none disabled:opacity-50',
+                    )}
+                  >
                     {moving ? 'Save new time' : 'Book appointment'}
                   </button>
                 </div>
@@ -287,38 +297,5 @@ export function BookingModal({
         </div>
       )}
     </Modal>
-  );
-}
-
-// A patient booking a new visit for themselves, or moving one of theirs (`visit`), from any of
-// their pages. It fills in who is booking, today and the branches to choose from.
-export function SelfBookingModal({ visit, onClose }: { visit?: Appointment; onClose: () => void }) {
-  const { user } = useAuth();
-  const { visits } = useAppointments();
-  const today = manilaToday();
-  const patient = user?.fullName ?? '';
-  // Visits are matched on the record id, never the name: two patients can share a name.
-  const patientId = user?.patientId ?? user?.id ?? '';
-  const start: BookingStart = visit
-    ? {
-        day: visit.day,
-        time: visit.time,
-        patient,
-        patientId,
-        branch: visit.branch,
-        service: visit.service,
-        doctor: visit.doctor,
-        rescheduleId: visit.id,
-      }
-    : { patient, patientId, day: today };
-  return (
-    <BookingModal
-      self
-      start={start}
-      today={today}
-      visits={visits}
-      branchChoices={branches}
-      onClose={onClose}
-    />
   );
 }

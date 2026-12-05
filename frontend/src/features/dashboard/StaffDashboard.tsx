@@ -17,7 +17,7 @@ import {
 } from '@/components/buttons';
 import { PageHeader } from '@/components/PageHeader';
 import { StatCard } from '@/components/StatCard';
-import { useTodayVisits, checkIn, completeVisit } from '@/features/appointments/store';
+import { useTodayVisits, useVisitActions } from '@/features/appointments/useVisits';
 import { useAuth } from '@/features/auth/auth-context';
 import { greetingFor, needsAttention } from '@/features/dashboard/summary';
 import { formatManilaTodayShort } from '@/lib/dates';
@@ -46,7 +46,7 @@ const headerButton = 'min-h-10 px-3.5 text-[13px]';
 // and what needs attention. Staff see balances owed but no revenue, by decision.
 export function StaffDashboard() {
   const { user } = useAuth();
-  const todayQueue = useTodayVisits();
+  const { visits: todayQueue } = useTodayVisits();
 
   const done = todayQueue.filter((v) => v.status === 'Completed').length;
   const next = todayQueue.find((v) => v.status === 'Booked');
@@ -146,24 +146,29 @@ export function StaffDashboard() {
   );
 }
 
-// What the desk does next for each person: complete who has finished the exam, or check in who is
-// booked. Waiting and in-exam visits move on by themselves; completed ones have nothing left.
+// What the desk does next for each person: confirm an online booking, complete who has finished
+// the exam, or check in who is booked. Waiting and in-exam visits move on by themselves; completed
+// ones have nothing left.
+type Actions = ReturnType<typeof useVisitActions>;
 const NEXT_STEP: Partial<
-  Record<VisitStatus, { label: string; run: (id: string) => void; primary?: boolean }>
+  Record<VisitStatus, { label: string; action: keyof Actions; primary?: boolean }>
 > = {
-  'Exam done': { label: 'Complete', run: completeVisit, primary: true },
-  Booked: { label: 'Check in', run: checkIn },
+  Pending: { label: 'Confirm', action: 'confirm', primary: true },
+  'Exam done': { label: 'Complete', action: 'complete', primary: true },
+  Booked: { label: 'Check in', action: 'checkIn' },
 };
 
 // The button for a visit's next step, always in the same place and the same size. A visit with
 // nothing left to do leaves an empty place, so the rows above and below keep their columns.
 function NextStepButton({ visit }: { visit: Appointment }) {
+  const actions = useVisitActions();
   const next = NEXT_STEP[visit.status];
-  if (!next) return null;
+  if (!next || next.action === 'cancel') return null;
+  const run = actions[next.action];
   return (
     <button
       type="button"
-      onClick={() => next.run(visit.id)}
+      onClick={() => run(visit)}
       className={next.primary ? rowActionSolid : rowAction}
     >
       {next.label} <span className="sr-only">for {visit.patient}</span>

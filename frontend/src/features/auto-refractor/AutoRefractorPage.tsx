@@ -7,7 +7,7 @@ import { OptionMenu } from '@/components/OptionMenu';
 import { PageHeader, PrimaryAction } from '@/components/PageHeader';
 import { StatusBadge } from '@/components/Status';
 import { statusTone } from '@/components/statusTone';
-import { useBranchAppointments } from '@/features/appointments/store';
+import { useVisits } from '@/features/appointments/useVisits';
 import { addSampleReading, useScans, saveFinalPrescription } from '@/features/auto-refractor/store';
 import { useBranch } from '@/features/branches/branch-context';
 import { manilaToday } from '@/lib/dates';
@@ -18,12 +18,12 @@ import { Modal } from '@/components/Modal';
 
 const TABS = ['All', 'Needs review', 'Exam done'];
 
-// One card per scan. The first reading added to a waiting visit starts its exam; saving the final
-// prescription finishes it. "Demo only" parts stand in for the slip photo and the real prescription
+// One card per scan. "Demo only" parts stand in for the slip photo and the real prescription
 // screen, and are easy to find and replace.
 export function AutoRefractorPage() {
   const { current } = useBranch();
-  const { visits } = useBranchAppointments();
+  const today = manilaToday();
+  const { visits } = useVisits({ from: today, to: today });
   const scans = useScans();
   const [tab, setTab] = useState('All');
   const [visitId, setVisitId] = useState('');
@@ -32,7 +32,6 @@ export function AutoRefractorPage() {
     (scan) => (!current || scan.branch === current.code) && (tab === 'All' || scan.status === tab),
   );
 
-  const today = manilaToday();
   const waiting = visits.filter((v) => v.status === 'Waiting' && v.day === today);
   const chosen = waiting.find((v) => v.id === visitId);
 
@@ -50,8 +49,8 @@ export function AutoRefractorPage() {
         <div className="min-w-0 flex-1">
           <p className="text-[13px] font-semibold tracking-wide text-subtle uppercase">Demo only</p>
           <p className="mt-1 text-sm text-ink">
-            Stands in for the slip photo or typing the numbers. Adding a reading to a waiting visit
-            starts its exam.
+            Stands in for the slip photo or typing the numbers. The visit's status moves on once
+            real exams are connected.
           </p>
         </div>
         <div className="w-full lg:w-72">
@@ -96,7 +95,6 @@ export function AutoRefractorPage() {
       )}
       <ul className="grid gap-4 lg:grid-cols-2">
         {shown.map((scan) => {
-          const visit = visits.find((v) => v.id === scan.visitId);
           return (
             <li key={scan.id} className="rounded-2xl border border-line bg-surface p-4 lg:p-5">
               <div className="flex flex-wrap items-center justify-between gap-2">
@@ -110,7 +108,7 @@ export function AutoRefractorPage() {
                 <EyeReading label="Right eye (OD)" reading={scan.od} />
                 <EyeReading label="Left eye (OS)" reading={scan.os} />
               </div>
-              {scan.status === 'Needs review' && visit?.status === 'In exam' && (
+              {scan.status === 'Needs review' && (
                 <button
                   type="button"
                   onClick={() => setFinishing(scan)}

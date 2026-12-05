@@ -40,15 +40,18 @@ Every screen built or switched also gets its phone layout in the same round (see
       `frontend-roadmap.md` ("Company field work"). ⏳ Building it waits on Renz's companies endpoints.
 - [x] **7. Send Renz the questions** (sent, including the companies and field-visit asks). Settle his
       answers as they come. See the end of this file.
-- [ ] **8. Staff Appointments on the real API** (Phase 2): `GET /appointments`, free times from
-      `/appointments/slots`, booking, reschedule, cancel, check-in, complete, no-show. Statuses:
-      pending → Pending, confirmed → Booked, checked_in → Waiting, in_exam → In exam,
-      exam_done → Exam done, completed, cancelled, no_show. Replaces the in-memory store, the fixed
-      visit length and the fixed clinic day (use schedules and the branch `closingTime`).
-- [ ] **9. Pending → Confirm step:** a "Needs confirming" group with a Confirm button for online bookings.
-- [ ] **10. Cancelling, once Appointments switches:** remove the cancel Undo (the backend cannot
-      un-cancel) unless Renz adds one; ask "Cancel this visit?" first instead; only Pending and Booked
-      visits can be cancelled (the mocks also allow Waiting).
+- [ ] **8. Staff Appointments on the real API** (Phase 2). Statuses: pending → Pending,
+      confirmed → Booked, checked_in → Waiting, in_exam → In exam, exam_done → Exam done,
+      completed, cancelled, no_show.
+      - **Part 1 done (3 Dec):** the list (`GET /appointments`, every page), Confirm, Check in,
+        Complete, No-show and Cancel (with who cancelled) on the server, used by Appointments, both
+        dashboards, the end-of-day report and the Auto-refractor. Booking buttons say "coming next".
+      - **Part 2 left:** booking and reschedule on free times from `/appointments/slots`, replacing
+        the in-memory booking, the fixed visit length and the fixed clinic day (use schedules and
+        the branch `closingTime`).
+- [x] **9. Pending → Confirm step:** a "Needs confirming" group with a Confirm button for online bookings (done with #8 part 1).
+- [ ] **10. Cancelling, once Appointments switches:** staff side done with #8 part 1 (no Undo; only Pending and Booked can be cancelled). Left: the patient side (#12): remove its cancel Undo (the backend cannot un-cancel) unless Renz
+      adds one.
 - [ ] **11. Appointments ⋯ "Add to recalls"** only shows a toast. Recalls are now made by the backend
       after a final exam: remove it, or make it "Open recalls".
 - [ ] **12. Patient booking and My appointments on the real API** (`POST /appointments`,

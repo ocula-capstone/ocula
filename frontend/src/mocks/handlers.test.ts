@@ -4,6 +4,31 @@ import { authedUser, handlers } from '@/mocks/handlers';
 
 // Two patient rows for GET /patients; the demo data is off in tests.
 vi.mock('@/mocks/samples', () => ({
+  doctors: ['Dr. Jun Bueza', 'Dr. Daisie Bueza'],
+  agenda: [
+    {
+      id: 'a-pending',
+      patient: 'Ana Reyes',
+      patientId: 'P-1',
+      branch: 'PASAY',
+      day: '2026-11-26',
+      time: '9:00 AM',
+      service: 'Eye exam',
+      doctor: 'Dr. Jun Bueza',
+      status: 'Pending',
+    },
+    {
+      id: 'a-other',
+      patient: 'Ben Cruz',
+      patientId: 'P-2',
+      branch: 'TAGUIG',
+      day: '2026-11-27',
+      time: '10:00 AM',
+      service: 'Eye exam',
+      doctor: null,
+      status: 'Booked',
+    },
+  ],
   patients: [
     {
       id: 'P-1',
@@ -276,5 +301,78 @@ describe('GET /patients (fake server)', () => {
       const { json } = await list(`search=${encodeURIComponent(search)}`);
       expect(json.items.map((p: { fullName: string }) => p.fullName)).toEqual(['Ben Cruz']);
     }
+  });
+});
+
+describe('appointments (fake server)', () => {
+  const call = async (path: string, method = 'GET', body?: unknown) => {
+    const res = await fetch(`http://localhost/api/appointments${path}`, {
+      method,
+      headers: { Authorization: 'Bearer access-u-staff', 'Content-Type': 'application/json' },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+    return { status: res.status, json: await res.json() };
+  };
+
+  it('lists a date range, and one branch when asked', async () => {
+    const all = await call('?from=2026-11-26&to=2026-11-27');
+    expect(all.json.items.map((a: { id: string }) => a.id)).toEqual(['a-pending', 'a-other']);
+    const oneDay = await call('?from=2026-11-26&to=2026-11-26');
+    expect(oneDay.json.items).toHaveLength(1);
+    expect(oneDay.json.items[0]).toMatchObject({
+      status: 'pending',
+      startsAt: '2026-11-26T09:00:00+08:00',
+      branch: { code: 'PASAY' },
+    });
+    const taguig = await call('?from=2026-11-26&to=2026-11-27&branchId=b-taguig');
+    expect(taguig.json.items.map((a: { id: string }) => a.id)).toEqual(['a-other']);
+  });
+
+  it('moves a visit one step at a time, and refuses a wrong step with 409 invalid_status', async () => {
+    const early = await call('/a-pending/check-in', 'POST');
+    expect(early.status).toBe(409);
+    expect(early.json.error.code).toBe('invalid_status');
+    const confirmed = await call('/a-pending/confirm', 'POST');
+    expect(confirmed.json.status).toBe('confirmed');
+    const waiting = await call('/a-pending/check-in', 'POST');
+    expect(waiting.json.status).toBe('checked_in');
+  });
+
+  it('cancels with who cancelled, and answers 404 for a visit that does not exist', async () => {
+    const cancelled = await call('/a-other/cancel', 'POST', { cancelledBy: 'patient' });
+    expect(cancelled.json).toMatchObject({ status: 'cancelled', cancelledBy: 'patient' });
+    expect((await call('/nope/confirm', 'POST')).status).toBe(404);
+  });
+
+  // Monday 1 Mar 2027: Dr. Jun is in Taguig 9:00-5:00 and can do a Pasay morning first.
+  const free = async (branchId: string) =>
+    (await call(`/slots?branchId=${branchId}&date=2027-03-01`)).json.slots
+      .filter((s: { available: boolean }) => s.available)
+      .map(
+        (s: { startsAt: string; optometrist: { id: string } }) =>
+          `${s.startsAt.slice(11, 16)} ${s.optometrist.id}`,
+      );
+  const book = (branchId: string, time: string, optometristId?: string) =>
+    call('', 'POST', {
+      patientId: 'P-1',
+      branchId,
+      startsAt: `2027-03-01T${time}:00+08:00`,
+      optometristId,
+      reason: 'Eye exam',
+    });
+
+  it('follows the real week, and a Pasay morning keeps Dr. Jun out of Taguig until 10:00', async () => {
+    expect((await free('b-taguig')).slice(0, 2)).toEqual([
+      '09:00 Dr. Jun Bueza',
+      '09:30 Dr. Jun Bueza',
+    ]);
+    expect(await free('b-pasay')).toContain('17:00 Dr. Daisie Bueza');
+
+    expect((await book('b-pasay', '09:00', 'Dr. Jun Bueza')).status).toBe(201);
+    expect((await free('b-taguig'))[0]).toBe('10:00 Dr. Jun Bueza');
+    const clash = await book('b-taguig', '09:30', 'Dr. Jun Bueza');
+    expect(clash.json.error.code).toBe('slot_taken');
+    // The same patient cannot hold two visits at one time.
+    expect((await book('b-taguig', '09:00')).json.error.code).toBe('patient_busy');
   });
 });

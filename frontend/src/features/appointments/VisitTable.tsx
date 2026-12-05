@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { primaryButton, dangerButton, outlineButton } from '@/components/buttons';
 import { GRID, ROW } from '@/features/appointments/grid';
 import { VisitRow } from '@/features/appointments/VisitRow';
-import { minutesOf } from '@/features/appointments/days';
+import { addMinutes, minutesOf } from '@/features/appointments/days';
 import {
   countNoShows,
   countThatDidNot,
@@ -12,7 +12,7 @@ import {
   summaryLine,
   type VisitGroup,
 } from '@/features/appointments/groups';
-import { useAppointments, cancelVisit, markNoShow } from '@/features/appointments/store';
+import { useVisitActions } from '@/features/appointments/useVisits';
 import { useNow } from '@/lib/useNow';
 import { cn } from '@/lib/utils';
 import type { Appointment, OpenSlot } from '@/types/clinic';
@@ -30,6 +30,7 @@ export function VisitTable({
   today,
   title,
   visits,
+  history,
   slots,
   filtering,
   onBook,
@@ -41,6 +42,8 @@ export function VisitTable({
   today: string;
   title?: string;
   visits: Appointment[];
+  // Every visit loaded for the range, for counting a patient's earlier no-shows.
+  history: Appointment[];
   slots: OpenSlot[];
   // Narrowed by a search or filter: an empty day then says "no match", not "no visits".
   filtering?: boolean;
@@ -49,7 +52,6 @@ export function VisitTable({
   onReschedule: (v: Appointment) => void;
   onRebook: (v: Appointment) => void;
 }) {
-  const { visits: all } = useAppointments();
   const now = useNow();
   const [showDone, setShowDone] = useState(false);
   const [cancelling, setCancelling] = useState<Appointment | null>(null);
@@ -138,7 +140,7 @@ export function VisitTable({
                             role="cell"
                             className="min-w-0 flex-1 basis-full rounded-[10px] border border-dashed border-brand/50 px-4 py-2 text-[13px] text-subtle md:col-span-2 md:basis-auto"
                           >
-                            Open slot · {e.s.minutes} min
+                            Free until {addMinutes(e.s.time, e.s.minutes)}
                           </div>
                           <div role="cell" aria-hidden className="hidden md:block" />
                           <div role="cell" className="md:w-full">
@@ -157,7 +159,7 @@ export function VisitTable({
                           key={e.v.id}
                           v={e.v}
                           now={now}
-                          noShows={countNoShows(all, e.v)}
+                          noShows={countNoShows(history, e.v)}
                           onReschedule={onReschedule}
                           onRebook={onRebook}
                           onCancel={setCancelling}
@@ -192,6 +194,7 @@ const REASONS = [
 // only for the visit being cancelled, so each opening starts with nothing picked.
 function CancelVisitDialog({ visit, onClose }: { visit: Appointment; onClose: () => void }) {
   const [by, setBy] = useState<(typeof REASONS)[number]['by'] | null>(null);
+  const { cancel } = useVisitActions();
   return (
     <Modal
       open
@@ -229,7 +232,7 @@ function CancelVisitDialog({ visit, onClose }: { visit: Appointment; onClose: ()
           disabled={!by}
           onClick={() => {
             if (!by) return;
-            cancelVisit(visit.id, by);
+            cancel(visit, by);
             onClose();
           }}
           className={dangerButton}
@@ -244,6 +247,7 @@ function CancelVisitDialog({ visit, onClose }: { visit: Appointment; onClose: ()
 // "Mark as no-show?": one confirm, because a no-show cannot be taken back. Mount it only for the
 // visit being marked.
 function NoShowDialog({ visit, onClose }: { visit: Appointment; onClose: () => void }) {
+  const { noShow } = useVisitActions();
   return (
     <Modal
       open
@@ -258,7 +262,7 @@ function NoShowDialog({ visit, onClose }: { visit: Appointment; onClose: () => v
         <button
           type="button"
           onClick={() => {
-            markNoShow(visit.id);
+            noShow(visit);
             onClose();
           }}
           className={dangerButton}

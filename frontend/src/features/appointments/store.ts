@@ -3,12 +3,10 @@ import { findConflict, isInactive, VISIT_MINUTES } from '@/features/appointments
 import { manilaToday } from '@/lib/dates';
 import { showUndo } from '@/lib/undoToast';
 import { agenda, openSlots } from '@/mocks/samples';
-import type { Appointment, OpenSlot, VisitStatus } from '@/types/clinic';
-import { minutesOf } from '@/features/appointments/days';
-import { useBranch } from '@/features/branches/branch-context';
+import type { Appointment, OpenSlot } from '@/types/clinic';
 
-// shortcut: the day's visits live in memory (module state) until the appointments API exists, so
-// a status change and its Undo survive leaving the page. Replace with a query + mutations then.
+// shortcut: the patient side (My appointments, booking online) still keeps visits in memory until it
+// switches to /me/appointments (task #12); the staff screens already use the server (useVisits.ts).
 interface State {
   visits: Appointment[];
   slots: OpenSlot[];
@@ -43,49 +41,13 @@ const freedSlot = (v: Appointment): OpenSlot => ({
   minutes: VISIT_MINUTES,
 });
 
-const change = (id: string, patch: Partial<Appointment>) =>
-  set({ ...state, visits: state.visits.map((v) => (v.id === id ? { ...v, ...patch } : v)) });
 const find = (id: string) => state.visits.find((v) => v.id === id);
-
-// The steps below show a message and no Undo: the real API cannot move a visit backward. A
-// step only applies when the visit is in one of the `from` statuses, so a status never moves
-// backward and a late or repeated trigger does nothing.
-function step(
-  id: string,
-  from: VisitStatus[],
-  to: VisitStatus,
-  message: (v: Appointment) => string,
-) {
-  const before = find(id);
-  if (!before || !from.includes(before.status)) return;
-  change(id, { status: to });
-  showUndo(message(before));
-}
-
-// The front desk taps Check in: the patient is waiting.
-export const checkIn = (id: string) =>
-  step(id, ['Booked'], 'Waiting', (v) => `${v.patient} checked in`);
-
-// Automatic: the first auto-refractor reading was added (slip photo or typed numbers).
-export const startExam = (id: string) =>
-  step(id, ['Waiting'], 'In exam', (v) => `${v.patient}'s exam started`);
-
-// Automatic: the final prescription was saved.
-export const finishExam = (id: string) =>
-  step(id, ['In exam'], 'Exam done', (v) => `${v.patient}'s exam is done`);
-
-// Staff close the visit by hand, once the exam is done. Payment never does it.
-export const completeVisit = (id: string) =>
-  step(id, ['Exam done'], 'Completed', (v) => `${v.patient}'s visit completed`);
-
-export const markNoShow = (id: string) =>
-  step(id, ['Booked'], 'No-show', (v) => `${v.patient} marked as no-show`);
 
 // Cancels a visit, frees its time, and remembers who cancelled and when (today, in Manila).
 export function cancelVisit(id: string, by: 'patient' | 'clinic' | 'other') {
   const before = find(id);
   // Only a visit still to happen can be cancelled: never one that is further along or finished.
-  if (!before || !['Booked', 'Waiting'].includes(before.status)) return;
+  if (!before || !['Pending', 'Booked'].includes(before.status)) return;
   set({
     visits: state.visits.map((v) =>
       v.id === id ? { ...v, status: 'Cancelled', cancelledBy: by, cancelledOn: manilaToday() } : v,
@@ -100,14 +62,8 @@ export function cancelVisit(id: string, by: 'patient' | 'clinic' | 'other') {
 // shortcut: restores the visit in memory; once appointments use the real API, Undo must re-book
 // the same time through the server.
 function restoreVisit(before: Appointment) {
-  const taken = state.visits.some(
-    (v) =>
-      v.id !== before.id &&
-      v.status !== 'Cancelled' &&
-      v.branch === before.branch &&
-      v.day === before.day &&
-      v.time === before.time,
-  );
+  const others = state.visits.filter((v) => v.id !== before.id);
+  const taken = findConflict(others, before.branch, before.day, before.time, before.doctor);
   if (taken) {
     showUndo('That time was booked in the meantime. Please book again.');
     return;
@@ -155,23 +111,4 @@ export function saveBooking(input: BookingInput, reschedule?: string): Appointme
     before ? `${visit.patient}'s appointment moved` : `Appointment booked for ${visit.patient}`,
   );
   return visit;
-}
-
-// The appointments and open slots of the branch being worked in (every branch for a person with
-// none). The one place that rule lives, so a screen cannot show another branch's rows by mistake.
-export function useBranchAppointments() {
-  const { current } = useBranch();
-  const { visits, slots } = useAppointments();
-  const mine = <T extends { branch: string }>(rows: T[]) =>
-    current ? rows.filter((r) => r.branch === current.code) : rows;
-  return { visits: mine(visits), slots: mine(slots) };
-}
-
-// Today's appointments at this branch that are still happening or happened (not cancelled or
-// missed), in time order: the front desk queue, the doctor's schedule and the day's report.
-export function useTodayVisits() {
-  const today = manilaToday();
-  return useBranchAppointments()
-    .visits.filter((v) => v.day === today && !isInactive(v))
-    .sort((a, b) => minutesOf(a.time) - minutesOf(b.time));
 }

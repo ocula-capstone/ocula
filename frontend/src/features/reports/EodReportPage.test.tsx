@@ -2,6 +2,7 @@ import { screen, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { EodReportPage } from '@/features/reports/EodReportPage';
 import { Route, Routes } from 'react-router';
+import { startFakeServer } from '@/test/fake-server';
 import { fakeUser, renderWithProviders } from '@/test/render';
 
 // "Now" is Thursday 26 Nov 2026 in Manila.
@@ -39,8 +40,11 @@ vi.mock('@/mocks/samples', () => {
 vi.useFakeTimers({ toFake: ['Date'] });
 vi.setSystemTime(new Date('2026-11-26T07:00:00Z'));
 
+// Today's visits come from the fake server, like the real one.
+startFakeServer();
+
 describe('End-of-day report: needs attention', () => {
-  it('lists every visit today that is not Completed, Cancelled or No-show', () => {
+  it('lists every visit today that is not Completed, Cancelled or No-show', async () => {
     renderWithProviders(<EodReportPage />, {
       user: fakeUser({
         role: 'staff',
@@ -48,6 +52,7 @@ describe('End-of-day report: needs attention', () => {
       }),
     });
     const panel = screen.getByRole('heading', { name: /Needs attention/ }).closest('section')!;
+    await within(panel).findByText('Booked Visit');
     for (const name of ['Booked Visit', 'Waiting Visit', 'Exam Visit', 'Ready Visit']) {
       expect(within(panel).getByText(name)).toBeInTheDocument();
     }

@@ -1,48 +1,31 @@
-import { findConflict, slotTimes } from '@/features/appointments/rules';
-import { from24, minutesOf, to24 } from '@/features/appointments/days';
+import type { GridTime } from '@/features/appointments/rules';
+import { to24 } from '@/features/appointments/days';
 import { cn } from '@/lib/utils';
-import type { Appointment } from '@/types/clinic';
 
-// The chosen day's half-hour times, three to a row. Free times are plain and one tap; the picked
-// one is tinted blue; a taken one is muted and crossed out (not colour alone), with who has it in
-// its tooltip and screen-reader label. `value` is "HH:MM". A time off the grid that was prefilled
-// gets its own cell.
+// The chosen day's times, several to a row. Free times are plain and one tap; the picked one is
+// tinted blue; a taken one is muted and crossed out (not colour alone) and only says "Booked", never
+// who has it; a passed one is greyed out. `value` is "HH:MM".
 export function TimeGrid({
-  branch,
-  day,
-  doctor,
-  visits,
+  times,
   value,
   onChange,
-  earliest,
-  hideNames,
 }: {
-  branch: string;
-  day: string;
-  doctor: string | null;
-  // Every other visit; the one being rescheduled is left out by the caller.
-  visits: Appointment[];
+  times: GridTime[];
   value: string;
   onChange: (value: string) => void;
-  // Minutes since midnight; earlier times are greyed out and cannot be picked (today's past).
-  earliest?: number;
-  hideNames?: boolean;
 }) {
   const cell =
     'grid min-h-11 w-full place-items-center rounded-lg border px-0.5 text-[13px] whitespace-nowrap tabular-nums lg:min-h-9';
   return (
     <ul aria-label="Times" className="grid grid-cols-[repeat(auto-fill,minmax(5rem,1fr))] gap-2.5">
-      {slotTimes(value ? from24(value) : '').map((time) => {
-        const taken = findConflict(visits, branch, day, time, doctor);
+      {times.map(({ time, taken, past }) => {
         const on = to24(time) === value;
-        const past = earliest !== undefined && minutesOf(time) < earliest;
         return (
           <li key={time}>
-            {taken ? (
+            {taken && !past ? (
               <p
-                // A patient booking online never sees who else has a time.
-                title={hideNames ? 'Booked' : `Booked: ${taken.patient}`}
-                aria-label={hideNames ? `${time}, booked` : `${time}, booked by ${taken.patient}`}
+                title="Booked"
+                aria-label={`${time}, booked`}
                 className={cn(cell, 'border-transparent bg-page text-subtle line-through')}
               >
                 {time}

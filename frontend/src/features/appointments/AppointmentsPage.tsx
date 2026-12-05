@@ -1,12 +1,12 @@
 import { useState } from 'react';
-import { EmptyState } from '@/components/EmptyState';
+import { EmptyState, ErrorState } from '@/components/EmptyState';
 import { FilterField } from '@/components/FilterField';
 import { FilterSearch } from '@/components/SearchBox';
 import { FilterTabs } from '@/components/FilterTabs';
 import { OptionMenu } from '@/components/OptionMenu';
 import { PageHeader, PrimaryAction } from '@/components/PageHeader';
 import type { BookingStart } from '@/features/appointments/booking';
-import { BookingModal } from '@/features/appointments/BookingModal';
+import { StaffBookingModal } from '@/features/appointments/StaffBookingModal';
 import { DateRangePicker, type DateChoice } from '@/features/appointments/DateRangePicker';
 import { VisitTable } from '@/features/appointments/VisitTable';
 import {
@@ -17,8 +17,8 @@ import {
   rangeFor,
   type Tab,
 } from '@/features/appointments/days';
-import { findConflict } from '@/features/appointments/rules';
-import { useBranchAppointments } from '@/features/appointments/store';
+import { isInactive, openStretches } from '@/features/appointments/rules';
+import { useSlotTimes, useVisits } from '@/features/appointments/useVisits';
 import { useBranch } from '@/features/branches/branch-context';
 import { manilaToday } from '@/lib/dates';
 import { plural } from '@/lib/format';
@@ -30,6 +30,7 @@ const TABS: Tab[] = ['Day', 'Week', 'Month'];
 // Nothing picked in the Date filter: its button says "Select", and the list shows the next 7 days.
 const NO_DATE: DateChoice = { custom: null, tab: null };
 const STATUSES: VisitStatus[] = [
+  'Pending',
   'Booked',
   'Waiting',
   'In exam',
@@ -47,21 +48,26 @@ const summaryOf = (picked: string[], noun: string) =>
 // visits are listed too, in their own group under the others.
 export function AppointmentsPage() {
   const { current } = useBranch();
-  const { visits, slots } = useBranchAppointments();
   const today = manilaToday();
   const [date, setDate] = useState<DateChoice>(NO_DATE);
   const [doctor, setDoctor] = useState<string[]>([]);
   const [status, setStatus] = useState<string[]>([]);
   const [query, setQuery] = useState('');
+  // What the booking window opens with; null while it is closed.
   const [booking, setBooking] = useState<BookingStart | null>(null);
 
   // Nothing picked falls back to what the screen opens with: the next 7 days.
   const range = date.custom ?? nextSevenDays(today);
+  const { visits, isLoading, error, retry } = useVisits(range);
   const days = daysIn(range);
   const single = days.length === 1;
   const inDates = (day: string) => day >= range.from && day <= range.to;
   const dateSummary = date.custom ? formatRange(date.custom) : null;
   const dateChanged = date.tab !== null || date.custom !== null;
+  // The one day's free times for any doctor; nothing is asked while several days are listed.
+  const { times } = useSlotTimes(single ? current?.id : undefined, days[0] ?? today, null, '');
+  const booked = visits.filter((v) => v.day === days[0] && !isInactive(v)).map((v) => v.time);
+  const openSlots = openStretches(times, booked, current?.id ?? '', days[0] ?? today);
 
   const doctorNames = [...new Set([...knownDoctors, ...visits.flatMap((v) => v.doctor ?? [])])];
   const inRange = visits.filter((v) => inDates(v.day));
@@ -187,7 +193,8 @@ export function AppointmentsPage() {
         </div>
       </section>
 
-      {!single && shown.length === 0 && (
+      {error && visits.length === 0 && <ErrorState error={error} onRetry={retry} />}
+      {!error && !isLoading && !single && shown.length === 0 && (
         <EmptyState
           title="No visits in this range"
           description={
@@ -206,38 +213,30 @@ export function AppointmentsPage() {
               today={today}
               title={single ? undefined : formatDay(d) + (d === today ? ' · Today' : '')}
               visits={dayVisits}
+              history={visits}
               filtering={narrowed}
               // Free times only make sense when one day is on screen, and not while a search or
               // filter narrows the list.
-              slots={
-                single && !narrowed
-                  ? // A free time that a later booking now overlaps is no longer free.
-                    slots.filter(
-                      (s) => s.day === d && !findConflict(visits, s.branch, s.day, s.time, null),
-                    )
-                  : []
-              }
-              onBook={(s) => setBooking({ day: s.day, time: s.time, branch: s.branch })}
+              slots={single && !narrowed ? openSlots : []}
+              onBook={(s) => setBooking({ day: s.day, time: s.time })}
               onBookNew={() => setBooking({ day: today })}
+              // A new visit for the same patient, service and doctor, from today.
               onRebook={(v) =>
                 setBooking({
                   day: today,
-                  branch: v.branch,
                   patient: v.patient,
                   patientId: v.patientId,
                   service: v.service,
-                  doctor: v.doctor,
+                  doctorId: v.doctorId,
                 })
               }
               onReschedule={(v) =>
                 setBooking({
                   day: v.day,
-                  branch: v.branch,
-                  time: v.time,
                   patient: v.patient,
                   patientId: v.patientId,
                   service: v.service,
-                  doctor: v.doctor,
+                  doctorId: v.doctorId,
                   rescheduleId: v.id,
                 })
               }
@@ -245,14 +244,7 @@ export function AppointmentsPage() {
           );
         })}
       </div>
-      {booking && (
-        <BookingModal
-          start={booking}
-          today={today}
-          visits={visits}
-          onClose={() => setBooking(null)}
-        />
-      )}
+      {booking && <StaffBookingModal start={booking} onClose={() => setBooking(null)} />}
     </>
   );
 }

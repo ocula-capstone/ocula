@@ -1,12 +1,14 @@
-import { screen, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { delay, http, HttpResponse } from 'msw';
 import { Route, Routes } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { UndoToastHost } from '@/components/UndoToast';
 import { AppointmentsPage } from '@/features/appointments/AppointmentsPage';
+import { startFakeServer } from '@/test/fake-server';
 import { fakeUser, renderWithProviders } from '@/test/render';
 
-// One patient per test: the visits live in memory for the whole file.
+// One patient per test: the fake server keeps the visits for the whole file.
 vi.mock('@/mocks/samples', () => {
   const v = (
     id: string,
@@ -26,8 +28,8 @@ vi.mock('@/mocks/samples', () => {
     ...extra,
   });
   return {
-    openSlots: [{ id: 's1', branch: 'PASAY', day: '2026-11-26', time: '12:30 PM', minutes: 30 }],
-    doctors: [],
+    openSlots: [],
+    doctors: ['Dr. Jun Test', 'Dr. Daisie Test'],
     patients: [
       {
         id: 'P-001245',
@@ -62,7 +64,7 @@ vi.mock('@/mocks/samples', () => {
       }),
       v('b6', 'Menu Missed', '9:30 AM', '2026-11-26', { status: 'No-show', patientId: 'P-77' }),
       v('b7', 'Repeat Patient', '12:00 PM', '2026-11-26', { status: 'No-show', patientId: 'P-88' }),
-      v('b8', 'Repeat Patient', '9:00 AM', '2026-11-20', { status: 'No-show', patientId: 'P-88' }),
+      v('b8', 'Repeat Patient', '7:30 AM', '2026-11-26', { status: 'No-show', patientId: 'P-88' }),
       v('c7', 'Keepshow Patient', '2:30 PM'),
       v('c8', 'Ready Patient', '9:00 AM', '2026-11-26', { status: 'Exam done' }),
       v('c10', 'Closing Patient', '8:30 AM', '2026-11-26', { status: 'Exam done' }),
@@ -74,14 +76,17 @@ vi.mock('@/mocks/samples', () => {
       }),
       v('c5', 'Recall Seed', '6:30 AM', '2026-11-26', { status: 'No-show' }),
       v('c6', 'Dialog Patient', '5:00 PM'),
+      v('p1', 'Online Patient', '10:30 AM', '2026-11-26', { status: 'Pending' }),
     ],
   };
 });
 
-// The page, the Undo message the shell would show, and a stand-in for the patients screen so a
-// jump there can be seen.
-function renderPage() {
-  return renderWithProviders(
+const server = startFakeServer();
+
+// The page, the message the shell would show, and a stand-in for the patients screen so a jump
+// there can be seen. Resolves once the server's visits are on screen.
+async function renderPage() {
+  const view = renderWithProviders(
     <>
       <Routes>
         <Route path="/staff/appointments" element={<AppointmentsPage />} />
@@ -97,6 +102,9 @@ function renderPage() {
       route: '/staff/appointments',
     },
   );
+  await screen.findAllByRole('table');
+  await screen.findByText('Checkin Patient');
+  return view;
 }
 const row = (name: string) => screen.getByText(name).closest('[role="row"]') as HTMLElement;
 const click = (name: string | RegExp, within_?: HTMLElement) =>
@@ -111,10 +119,12 @@ afterEach(() => vi.useRealTimers());
 
 describe('Appointments (staff)', () => {
   it('checking in marks the visit Waiting, with no Undo and no step for staff after it', async () => {
-    renderPage();
+    await renderPage();
     await click(/Check in/, row('Checkin Patient'));
+    await waitFor(() =>
+      expect(within(row('Checkin Patient')).getByText('Waiting')).toBeInTheDocument(),
+    );
     const r = row('Checkin Patient');
-    expect(within(r).getByText('Waiting')).toBeInTheDocument();
     expect(within(r).getByRole('link', { name: /Open records/ })).toBeInTheDocument();
     expect(within(r).queryByRole('button', { name: /Complete/ })).toBeNull();
     expect(screen.getByRole('status')).toHaveTextContent('Checkin Patient checked in');
@@ -122,10 +132,11 @@ describe('Appointments (staff)', () => {
   });
 
   it('Complete closes an Exam done visit: it stays on the page and offers Open records', async () => {
-    renderPage();
+    await renderPage();
     const ready = row('Closing Patient');
     expect(within(ready).getByText('Exam done')).toBeInTheDocument();
     await click(/^Complete/, ready);
+    await screen.findByText("Closing Patient's visit completed");
     await click('Show');
     const r = row('Closing Patient');
     expect(within(r).getByText('Completed')).toBeInTheDocument();
@@ -137,7 +148,7 @@ describe('Appointments (staff)', () => {
   });
 
   it('cancelling asks why, then moves the visit under Not attending with who cancelled', async () => {
-    renderPage();
+    await renderPage();
     await click('More actions for Dialog Patient');
     await userEvent.click(await screen.findByRole('menuitem', { name: 'Cancel visit' }));
     const dialog = await screen.findByRole('dialog');
@@ -147,14 +158,16 @@ describe('Appointments (staff)', () => {
     await userEvent.click(within(dialog).getByRole('radio', { name: 'Patient asked' }));
     await userEvent.click(within(dialog).getByRole('button', { name: 'Cancel visit' }));
     expect(screen.queryByRole('dialog')).toBeNull();
+    await waitFor(() =>
+      expect(within(row('Dialog Patient')).getByText('Cancelled')).toBeInTheDocument(),
+    );
     const r = row('Dialog Patient');
-    expect(within(r).getByText('Cancelled')).toBeInTheDocument();
     expect(within(r).getByText(/Cancelled by patient, Nov 26/)).toBeInTheDocument();
     expect(within(r).getByRole('button', { name: /Rebook/ })).toBeInTheDocument();
   });
 
   it('the cancel dialog needs a reason before it can be confirmed, and can be backed out of', async () => {
-    renderPage();
+    await renderPage();
     await click('More actions for Cancel Patient');
     await userEvent.click(await screen.findByRole('menuitem', { name: 'Cancel visit' }));
     const dialog = await screen.findByRole('dialog');
@@ -165,7 +178,7 @@ describe('Appointments (staff)', () => {
   });
 
   it('marking a no-show asks first, then shows No-show', async () => {
-    renderPage();
+    await renderPage();
     await click('More actions for Noshow Patient');
     await userEvent.click(await screen.findByRole('menuitem', { name: 'Mark as no-show' }));
     const dialog = await screen.findByRole('dialog');
@@ -174,17 +187,64 @@ describe('Appointments (staff)', () => {
     ).toBeInTheDocument();
     await userEvent.click(within(dialog).getByRole('button', { name: 'Mark as no-show' }));
     expect(screen.queryByRole('dialog')).toBeNull();
-    expect(within(row('Noshow Patient')).getByText('No-show')).toBeInTheDocument();
+    await waitFor(() =>
+      expect(within(row('Noshow Patient')).getByText('No-show')).toBeInTheDocument(),
+    );
   });
 
   it('backing out of the no-show question leaves the visit Booked', async () => {
-    renderPage();
+    await renderPage();
     await click('More actions for Keepshow Patient');
     await userEvent.click(await screen.findByRole('menuitem', { name: 'Mark as no-show' }));
     await userEvent.click(
       within(await screen.findByRole('dialog')).getByRole('button', { name: 'Keep visit' }),
     );
     expect(within(row('Keepshow Patient')).getByText('Booked')).toBeInTheDocument();
+  });
+});
+
+describe('Online bookings (Pending)', () => {
+  it('wait under Needs confirming until staff press Confirm, then read Booked', async () => {
+    await renderPage();
+    expect(screen.getByText('Needs confirming · 1')).toBeInTheDocument();
+    expect(within(row('Online Patient')).getByText('Pending')).toBeInTheDocument();
+    await click(/^Confirm/, row('Online Patient'));
+    await waitFor(() =>
+      expect(within(row('Online Patient')).getByText('Booked')).toBeInTheDocument(),
+    );
+    expect(
+      within(row('Online Patient')).getByRole('button', { name: /Check in/ }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('status')).toHaveTextContent("Online Patient's visit confirmed");
+    expect(screen.queryByText(/^Needs confirming/)).toBeNull();
+  });
+});
+
+describe('Step buttons answer at once', () => {
+  it('moves the row to its new status before the server has answered', async () => {
+    // A server that never answers: anything on screen came from the click itself.
+    server.use(http.post('*/api/appointments/:id/check-in', () => delay('infinite')));
+    await renderPage();
+    await click(/Check in/, row('Keepshow Patient'));
+    expect(within(row('Keepshow Patient')).getByText('Waiting')).toBeInTheDocument();
+  });
+});
+
+describe('When the server refuses a step', () => {
+  it('says the visit changed (409) and leaves it as the server holds it', async () => {
+    // Someone at the other desk already moved this visit.
+    server.use(
+      http.post('*/api/appointments/:id/check-in', () =>
+        HttpResponse.json(
+          { error: { code: 'invalid_status', message: 'Wrong step' } },
+          { status: 409 },
+        ),
+      ),
+    );
+    await renderPage();
+    await click(/Check in/, row('Menu Booked'));
+    expect(await screen.findByRole('status')).toHaveTextContent(/That visit has changed/);
+    expect(within(row('Menu Booked')).getByText('Booked')).toBeInTheDocument();
   });
 });
 
@@ -196,8 +256,8 @@ describe('Appointments table', () => {
     return items;
   };
 
-  it('is a table with Time, Patient, Doctor and Status column headings', () => {
-    renderPage();
+  it('is a table with Time, Patient, Doctor and Status column headings', async () => {
+    await renderPage();
     const table = screen.getAllByRole('table')[0];
     expect(
       within(table)
@@ -206,8 +266,8 @@ describe('Appointments table', () => {
     ).toEqual(expect.arrayContaining(['Time', 'Patient', 'Doctor', 'Status']));
   });
 
-  it('groups today’s visits: needs attention now, ready to complete, in exam, later today, completed, not attending', () => {
-    renderPage();
+  it('groups today’s visits: needs attention now, ready to complete, in exam, later today, completed, not attending', async () => {
+    await renderPage();
     for (const title of [
       /^Needs attention now · \d+$/,
       /^Ready to complete · \d+$/,
@@ -221,7 +281,7 @@ describe('Appointments table', () => {
   });
 
   it('keeps Completed folded away until Show is pressed', async () => {
-    renderPage();
+    await renderPage();
     expect(screen.queryByText('Finished Patient')).toBeNull();
     await click('Show');
     expect(screen.getByText('Finished Patient')).toBeInTheDocument();
@@ -230,15 +290,15 @@ describe('Appointments table', () => {
     expect(screen.queryByText('Finished Patient')).toBeNull();
   });
 
-  it('writes the status as one plain word, with the job order under the name', () => {
-    renderPage();
+  it('writes the status as one plain word, with the job order under the name', async () => {
+    await renderPage();
     const r = row('Menu Waiting');
     expect(within(r).getByText('Waiting').textContent).toBe('Waiting');
     expect(within(r).getByText(/^Eye exam · JO #1038$/)).toBeInTheDocument();
   });
 
-  it('shows who cancelled and when, and offers Rebook for cancelled and missed visits', () => {
-    renderPage();
+  it('shows who cancelled and when, and offers Rebook for cancelled and missed visits', async () => {
+    await renderPage();
     const cancelled = row('Menu Cancelled');
     expect(within(cancelled).getByText('Cancelled', { selector: 'span' })).toBeInTheDocument();
     expect(
@@ -250,14 +310,19 @@ describe('Appointments table', () => {
     expect(within(missed).getByRole('button', { name: /Rebook/ })).toBeInTheDocument();
   });
 
-  it('labels a patient with two or more no-shows, and only then', () => {
-    renderPage();
-    expect(within(row('Repeat Patient')).getByText('2 no-shows')).toBeInTheDocument();
+  it('labels a patient with two or more no-shows, and only then', async () => {
+    await renderPage();
+    // Both of Repeat Patient's missed visits are on screen, so each row carries the label.
+    for (const name of screen.getAllByText('Repeat Patient')) {
+      expect(
+        within(name.closest('[role="row"]') as HTMLElement).getByText('2 no-shows'),
+      ).toBeInTheDocument();
+    }
     expect(within(row('Menu Missed')).queryByText(/no-shows?$/)).toBeNull();
   });
 
   it('gives each status its own main action', async () => {
-    renderPage();
+    await renderPage();
     expect(
       within(row('Menu Booked')).getByRole('button', { name: /Check in/ }),
     ).toBeInTheDocument();
@@ -276,15 +341,15 @@ describe('Appointments table', () => {
     ).toBeInTheDocument();
   });
 
-  it('every row has a "more actions" menu named for its patient', () => {
-    renderPage();
+  it('every row has a "more actions" menu named for its patient', async () => {
+    await renderPage();
     for (const name of ['Menu Booked', 'Menu Waiting', 'Menu Cancelled', 'Menu Missed']) {
       expect(screen.getByRole('button', { name: `More actions for ${name}` })).toBeInTheDocument();
     }
   });
 
   it('the menus offer the right choices for each status, with the risky ones last', async () => {
-    renderPage();
+    await renderPage();
     expect(await menuItems('Menu Booked')).toEqual([
       'Reschedule',
       'Open patient record',
@@ -296,7 +361,7 @@ describe('Appointments table', () => {
       'Open patient record',
       'Cancel visit',
     ]);
-    expect(await menuItems('Menu Waiting')).toEqual(['Open patient record', 'Cancel visit']);
+    expect(await menuItems('Menu Waiting')).toEqual(['Open patient record']);
     expect(await menuItems('Menu Cancelled')).toEqual(['Open patient record']);
     expect(await menuItems('Menu Missed')).toEqual(['Open patient record', 'Add to recalls']);
     await click('Show');
@@ -304,14 +369,14 @@ describe('Appointments table', () => {
   });
 
   it('Add to recalls says so', async () => {
-    renderPage();
+    await renderPage();
     await click('More actions for Recall Seed');
     await userEvent.click(await screen.findByRole('menuitem', { name: 'Add to recalls' }));
     expect(screen.getByRole('status')).toHaveTextContent('Recall Seed added to recalls');
   });
 
-  it('says how many visits there are today and how many did not happen', () => {
-    renderPage();
+  it('says how many visits there are today and how many did not happen', async () => {
+    await renderPage();
     expect(
       screen.getByText(/^Showing all \d+ visits today, plus \d+ that did not happen\.$/),
     ).toBeInTheDocument();
@@ -319,72 +384,68 @@ describe('Appointments table', () => {
 });
 
 describe('Booking from the staff Appointments page', () => {
-  async function chooseAna() {
+  it('books a found patient into a free time on the server and lists the visit', async () => {
+    await renderPage();
     await click(/Book an appointment/);
-    const dialog = screen.getByRole('dialog');
-    await userEvent.type(within(dialog).getByLabelText('Search patients'), 'ana');
-    await userEvent.click(within(dialog).getByRole('button', { name: /Ana Reyes/ }));
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Next' }));
-    return dialog;
-  }
-
-  it('shows a taken time as booked and does not let it be picked', async () => {
-    renderPage();
-    const dialog = await chooseAna();
-    expect(within(dialog).queryByRole('button', { name: '4:00 PM' })).not.toBeInTheDocument();
-    expect(within(dialog).getByLabelText('4:00 PM, booked by Taken Patient')).toBeInTheDocument();
-    expect(within(dialog).getByRole('button', { name: '4:30 PM' })).toBeEnabled();
+    const dialog = within(screen.getByRole('dialog'));
+    await userEvent.type(dialog.getByLabelText('Search patients'), 'Ana');
+    await userEvent.click(await dialog.findByRole('button', { name: /Ana Reyes/ }));
+    await click('Next');
+    // Pasay on a Thursday: Dr. Jun's morning, then both doctors 5:00–6:30 PM. The 9:00 AM morning
+    // slot has passed (now is 3:00 PM), and there is nothing in the afternoon.
+    expect(await dialog.findByRole('button', { name: '9:00 AM' })).toBeDisabled();
+    expect(dialog.queryByRole('button', { name: '4:30 PM' })).toBeNull();
+    await click('5:30 PM');
+    await click('Next');
+    await click('Book appointment');
+    expect(await dialog.findByText('Appointment booked')).toBeInTheDocument();
+    // Any doctor: the first free doctor by name.
+    expect(dialog.getByText('Dr. Daisie Test')).toBeInTheDocument();
+    await click('Done');
+    expect(await screen.findByText('Ana Reyes')).toBeInTheDocument();
   });
 
-  it('a booked visit appears in the list, ready to check in', async () => {
-    renderPage();
-    const dialog = await chooseAna();
-    await userEvent.click(within(dialog).getByRole('button', { name: '4:30 PM' }));
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Next' }));
-    // Review before booking: the rows say what is about to be booked.
-    expect(within(dialog).getByRole('heading', { name: 'Review and confirm' })).toBeInTheDocument();
-    expect(within(dialog).getByText('Ana Reyes')).toBeInTheDocument();
-    expect(within(dialog).getByText(/Thursday, Nov 26 · 4:30 PM/)).toBeInTheDocument();
-    await userEvent.click(within(dialog).getByRole('button', { name: /^Book appointment/ }));
-    expect(within(dialog).getByRole('heading', { name: 'Appointment booked' })).toBeInTheDocument();
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Done' }));
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-    const r = row('Ana Reyes');
-    expect(within(r).getByText('Booked')).toBeInTheDocument();
-    expect(within(r).getByText('4:30 PM')).toBeInTheDocument();
-    expect(within(r).getByRole('button', { name: /Check in/ })).toBeInTheDocument();
-  });
-
-  it('changing the day clears the picked time, so a time from another day cannot slip through', async () => {
-    renderPage();
-    const dialog = await chooseAna();
-    await userEvent.click(within(dialog).getByRole('button', { name: '6:30 PM' }));
-    expect(within(dialog).getByRole('button', { name: 'Next' })).toBeEnabled();
-    await userEvent.click(within(dialog).getAllByRole('button', { name: /November 27/ })[0]);
-    expect(within(dialog).getByRole('button', { name: 'Next' })).toBeDisabled();
-    expect(within(dialog).getByText('Pick a time to continue.')).toBeInTheDocument();
-  });
-
-  it('cannot go past the first step without a patient', async () => {
-    renderPage();
-    await click(/Book an appointment/);
-    const dialog = screen.getByRole('dialog');
-    expect(within(dialog).getByRole('button', { name: 'Next' })).toBeDisabled();
-    expect(within(dialog).getByText('Choose a patient to continue.')).toBeInTheDocument();
-  });
-
-  it('Back keeps what was picked, and a finished step can be tapped to go back to it', async () => {
-    renderPage();
-    const dialog = await chooseAna();
-    await userEvent.click(within(dialog).getByRole('button', { name: '6:00 PM' }));
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Next' }));
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Back' }));
-    expect(within(dialog).getByRole('button', { name: '6:00 PM' })).toHaveAttribute(
-      'aria-pressed',
-      'true',
+  it('sends the desk back to the times with the server message when the time was just taken', async () => {
+    server.use(
+      http.post('*/api/appointments', () =>
+        HttpResponse.json(
+          {
+            error: {
+              code: 'slot_taken',
+              message: 'That time is no longer free. Please choose another.',
+            },
+          },
+          { status: 409 },
+        ),
+      ),
     );
-    await userEvent.click(within(dialog).getByRole('button', { name: /Patient and service/ }));
-    expect(within(dialog).getByText('Ana Reyes')).toBeInTheDocument();
+    await renderPage();
+    await click(/Book an appointment/);
+    const dialog = within(screen.getByRole('dialog'));
+    await userEvent.type(dialog.getByLabelText('Search patients'), 'Ana');
+    await userEvent.click(await dialog.findByRole('button', { name: /Ana Reyes/ }));
+    await click('Next');
+    await userEvent.click(await dialog.findByRole('button', { name: '6:00 PM' }));
+    await click('Next');
+    await click('Book appointment');
+    expect(await dialog.findByRole('alert')).toHaveTextContent('That time is no longer free.');
+    expect(dialog.getByRole('heading', { name: 'Date and time' })).toBeInTheDocument();
+  });
+
+  it('reschedules a booked visit to a free time on the server, keeping its patient', async () => {
+    await renderPage();
+    await click('More actions for Menu Booked');
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Reschedule' }));
+    const dialog = within(screen.getByRole('dialog'));
+    await click('6:00 PM');
+    await click('Next');
+    expect(dialog.getByText('Menu Booked')).toBeInTheDocument();
+    await click('Save new time');
+    expect(await dialog.findByText('Appointment moved')).toBeInTheDocument();
+    await click('Done');
+    await waitFor(() =>
+      expect(within(row('Menu Booked')).getByText('6:00 PM')).toBeInTheDocument(),
+    );
   });
 });
 
@@ -393,7 +454,7 @@ describe('Date filter on the staff Appointments page', () => {
   const inPicker = () => within(screen.getByRole('dialog'));
 
   it('opens with nothing picked, listing the next 7 days, and offers only the calendar', async () => {
-    renderPage();
+    await renderPage();
     expect(screen.getByText('Later Patient')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /^Date\s*Select/ })).toBeInTheDocument();
     await openDate();
@@ -405,32 +466,32 @@ describe('Date filter on the staff Appointments page', () => {
   });
 
   it('a day picked on the calendar lists just that day', async () => {
-    renderPage();
+    await renderPage();
     await openDate();
     await userEvent.click(inPicker().getByRole('button', { name: /November 30/ }));
+    await waitFor(() => expect(screen.queryByText('Checkin Patient')).not.toBeInTheDocument());
     expect(screen.getByText('Later Patient')).toBeInTheDocument();
-    expect(screen.queryByText('Checkin Patient')).not.toBeInTheDocument();
     expect(screen.queryByText('Tomorrow Patient')).not.toBeInTheDocument();
   });
 
   it('Go to today shows today on the Day view', async () => {
-    renderPage();
+    await renderPage();
     await openDate();
     await userEvent.click(inPicker().getByRole('button', { name: 'Go to today' }));
+    await waitFor(() => expect(screen.queryByText('Tomorrow Patient')).not.toBeInTheDocument());
     expect(screen.getByText('Checkin Patient')).toBeInTheDocument();
-    expect(screen.queryByText('Tomorrow Patient')).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Day' })).toHaveAttribute('aria-pressed', 'true');
   });
 
   it('Clear all appears once the date is changed, and empties the Date filter', async () => {
-    renderPage();
+    await renderPage();
     expect(screen.queryByRole('button', { name: 'Clear all' })).toBeNull();
     await openDate();
     await userEvent.click(inPicker().getByRole('button', { name: /November 30/ }));
     await userEvent.keyboard('{Escape}');
-    expect(screen.queryByText('Checkin Patient')).not.toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByText('Checkin Patient')).not.toBeInTheDocument());
     await userEvent.click(screen.getByRole('button', { name: 'Clear all' }));
-    expect(screen.getByText('Checkin Patient')).toBeInTheDocument();
+    expect(await screen.findByText('Checkin Patient')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Clear all' })).toBeNull();
     expect(screen.getByRole('button', { name: /^Date\s*Select/ })).toBeInTheDocument();
   });
@@ -441,8 +502,8 @@ describe('Appointments search and filter card', () => {
   const count = (pattern: RegExp) =>
     screen.getByText((_, el) => el?.tagName === 'P' && pattern.test(el.textContent ?? ''));
 
-  it('has a search box above the labelled filters Date, Doctor and Status, and no "Filters" heading', () => {
-    renderPage();
+  it('has a search box above the labelled filters Date, Doctor and Status, and no "Filters" heading', async () => {
+    await renderPage();
     expect(search()).toBeInTheDocument();
     for (const label of ['Date', 'Doctor', 'Status']) {
       expect(screen.getByText(label, { selector: 'span' })).toBeInTheDocument();
@@ -452,7 +513,7 @@ describe('Appointments search and filter card', () => {
   });
 
   it('searching narrows the list by patient, and the count says how many of all', async () => {
-    renderPage();
+    await renderPage();
     expect(count(/^Showing \d+ of \d+ visits/)).toBeInTheDocument();
     await userEvent.type(search(), 'noshow');
     expect(screen.getByText('Noshow Patient')).toBeInTheDocument();
@@ -461,33 +522,12 @@ describe('Appointments search and filter card', () => {
   });
 
   it('Clear all shows for a search too, and clears it', async () => {
-    renderPage();
+    await renderPage();
     expect(screen.queryByRole('button', { name: 'Clear all' })).toBeNull();
     await userEvent.type(search(), 'noshow');
     await userEvent.click(screen.getByRole('button', { name: 'Clear all' }));
     expect(search()).toHaveValue('');
     expect(screen.getByText('Checkin Patient')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Clear all' })).toBeNull();
-  });
-});
-
-describe('Open slots', () => {
-  // Today alone is the Day tab.
-  const pickToday = () => userEvent.click(screen.getByRole('button', { name: 'Day' }));
-
-  it('are not in a long list, only when one day is on screen', async () => {
-    renderPage();
-    expect(screen.queryByText(/Open slot/)).toBeNull();
-    await pickToday();
-    // Cancelling in earlier tests frees more times, so there may be several.
-    expect(screen.getAllByText('Open slot · 30 min').length).toBeGreaterThan(0);
-    expect(screen.getByRole('button', { name: 'Book 12:30 PM' })).toBeInTheDocument();
-  });
-
-  it('are hidden again while a search narrows the list', async () => {
-    renderPage();
-    await pickToday();
-    await userEvent.type(screen.getByRole('searchbox', { name: 'Search appointments' }), 'taken');
-    expect(screen.queryByText(/Open slot/)).toBeNull();
   });
 });

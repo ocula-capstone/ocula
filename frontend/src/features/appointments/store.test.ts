@@ -36,61 +36,38 @@ const load = async () => {
 describe('appointments store', () => {
   beforeEach(() => vi.useFakeTimers());
 
-  it('walks Booked, Waiting, In exam, Exam done, Completed, with no Undo offered', async () => {
+  // The staff steps (check in, complete, no-show) now go to the server: see useVisits.ts and the
+  // fake server's tests. This store keeps only the patient side until it switches too.
+  it('cancels only a visit still to come (Pending or Booked), never a finished one', async () => {
+    const { store } = await load();
+    const { renderHook, act } = await import('@testing-library/react');
+    const { result } = renderHook(() => store.useAppointments());
+    act(() => store.cancelVisit('a2', 'clinic'));
+    expect(result.current.visits[1].status).toBe('Completed');
+    act(() => store.cancelVisit('a1', 'clinic'));
+    expect(result.current.visits[0].status).toBe('Cancelled');
+  });
+
+  it('Undo on a cancel refuses when a visit booked meanwhile overlaps that time', async () => {
     const { store, toast } = await load();
     const { renderHook, act } = await import('@testing-library/react');
     const { result } = renderHook(() => store.useAppointments());
-    const status = () => result.current.visits[0].status;
-    act(() => store.checkIn('a1'));
-    expect(status()).toBe('Waiting');
-    expect(toast.currentToast()!.undo).toBeUndefined();
-    act(() => store.startExam('a1'));
-    expect(status()).toBe('In exam');
-    act(() => store.finishExam('a1'));
-    expect(status()).toBe('Exam done');
-    act(() => store.completeVisit('a1'));
-    expect(status()).toBe('Completed');
-    expect(toast.currentToast()!.message).toBe("Ana Reyes's visit completed");
-  });
-
-  it('cannot cancel a visit that is further along or finished', async () => {
-    const { store } = await load();
-    const { renderHook, act } = await import('@testing-library/react');
-    const { result } = renderHook(() => store.useAppointments());
-    act(() => store.checkIn('a1'));
-    act(() => store.startExam('a1'));
-    act(() => store.cancelVisit('a1', 'clinic')); // in the exam: too late
-    expect(result.current.visits[0].status).toBe('In exam');
-    act(() => store.finishExam('a1'));
-    act(() => store.completeVisit('a1'));
-    act(() => store.cancelVisit('a1', 'clinic')); // closed: stays closed
-    expect(result.current.visits[0].status).toBe('Completed');
-    expect(result.current.slots.some((s) => s.time === '6:30 PM')).toBe(false);
-  });
-
-  it('only moves forward, and only from the expected earlier status', async () => {
-    const { store } = await load();
-    const { renderHook, act } = await import('@testing-library/react');
-    const { result } = renderHook(() => store.useAppointments());
-    const status = () => result.current.visits[0].status;
-    // Booked cannot jump ahead.
-    act(() => store.startExam('a1'));
-    act(() => store.finishExam('a1'));
-    act(() => store.completeVisit('a1'));
-    expect(status()).toBe('Booked');
-    act(() => store.checkIn('a1'));
-    act(() => store.completeVisit('a1')); // not Exam done yet
-    expect(status()).toBe('Waiting');
-    act(() => store.startExam('a1'));
-    act(() => store.startExam('a1'));
-    act(() => store.checkIn('a1')); // never back to Waiting
-    expect(status()).toBe('In exam');
-    act(() => store.finishExam('a1'));
-    act(() => store.startExam('a1')); // never back to In exam
-    expect(status()).toBe('Exam done');
-    act(() => store.completeVisit('a1'));
-    act(() => store.finishExam('a1'));
-    expect(status()).toBe('Completed');
+    act(() => store.cancelVisit('a1', 'clinic'));
+    const undo = toast.currentToast()!.undo!;
+    // 6:45 PM overlaps the cancelled 6:30 PM visit without starting at the same minute.
+    act(() => {
+      store.saveBooking({
+        patient: 'Ben Cruz',
+        branch: 'PASAY',
+        service: 'Eye exam',
+        doctor: null,
+        day: '2026-11-26',
+        time: '6:45 PM',
+      });
+    });
+    act(() => undo());
+    expect(result.current.visits[0].status).toBe('Cancelled');
+    expect(toast.currentToast()!.message).toMatch(/booked in the meantime/);
   });
 
   it('Undo on a cancel puts the visit back at its time and takes the slot again', async () => {
@@ -147,14 +124,6 @@ describe('appointments store', () => {
     act(() => void store.saveBooking(input));
     expect(result.current.slots.some((s) => s.time === '7:45 PM')).toBe(false);
     expect(store.saveBooking({ ...input, patient: 'Rosa' })).toBeNull();
-  });
-
-  it('marks a no-show', async () => {
-    const { store } = await load();
-    const { renderHook, act } = await import('@testing-library/react');
-    const { result } = renderHook(() => store.useAppointments());
-    act(() => store.markNoShow('a1'));
-    expect(result.current.visits[0].status).toBe('No-show');
   });
 
   it('moves a visit to a new time, freeing its old one', async () => {

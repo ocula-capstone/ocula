@@ -27,3 +27,33 @@ describe('OptionMenu counts', () => {
     expect(screen.getByRole('menuitemcheckbox', { name: 'Due today' })).toBeInTheDocument();
   });
 });
+
+describe('OptionMenu multi picks', () => {
+  // Ticks "Due today" while "Overdue recall" is already picked, and returns what the menu sent.
+  const tickSecond = async (pickOrder?: boolean) => {
+    let sent: string[] = [];
+    render(
+      <OptionMenu
+        multi
+        pickOrder={pickOrder}
+        label="Status"
+        summary="Select"
+        options={options}
+        selected={['b']}
+        onChange={(v) => (sent = v)}
+      />,
+    );
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('button', { name: /^Status/ }));
+    await user.click(await screen.findByRole('menuitemcheckbox', { name: 'Overdue recall 3' }));
+    return sent;
+  };
+
+  it('keeps the picks in the menu order, whatever order they were ticked', async () => {
+    expect(await tickSecond()).toEqual(['a', 'b']);
+  });
+
+  it('keeps the ticking order with pickOrder (Sort by)', async () => {
+    expect(await tickSecond(true)).toEqual(['b', 'a']);
+  });
+});

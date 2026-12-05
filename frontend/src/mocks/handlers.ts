@@ -1,18 +1,22 @@
 import { delay, HttpResponse, http } from 'msw';
 import { users, addRegisteredUser, saveUsers, toApiUser, type MockUser } from '@/mocks/users';
-import { isBirthDate, manilaToday } from '@/lib/dates';
+import { formatManilaTime, isBirthDate, manilaDayKey, manilaToday } from '@/lib/dates';
 import { matchesSearch } from '@/lib/search';
 import { daysSince } from '@/features/patients/format';
 import { patients } from '@/mocks/samples';
 import { formatPhone, normalizePhone } from '@/lib/phone';
 import { readSavedList, writeSavedList } from '@/mocks/storage';
 import { branches } from '@/mocks/branches';
+import { from24, to24 } from '@/features/appointments/days';
+import { agenda, doctors } from '@/mocks/samples';
+import type { Appointment, VisitStatus } from '@/types/clinic';
 
 // Helpers shared by every mock handler file.
 
-// A short fake network delay in the browser; none in tests, so they stay fast.
+// A short fake network delay in the browser, like a fast connection, so loading states still show;
+// none in tests, so they stay fast.
 export const wait = () =>
-  import.meta.env.MODE === 'test' ? Promise.resolve() : delay(300 + Math.random() * 300);
+  import.meta.env.MODE === 'test' ? Promise.resolve() : delay(100 + Math.random() * 100);
 
 export const error = (
   status: number,
@@ -298,5 +302,231 @@ const patientHandlers = [
   }),
 ];
 
+// The appointments endpoints as the real server answers them: list a range, and one POST per step.
+// The demo agenda is copied once, so a step or a cancel survives until the page reloads.
+const API_STATUS: Record<VisitStatus, string> = {
+  Pending: 'pending',
+  Booked: 'confirmed',
+  Waiting: 'checked_in',
+  'In exam': 'in_exam',
+  'Exam done': 'exam_done',
+  Completed: 'completed',
+  Cancelled: 'cancelled',
+  'No-show': 'no_show',
+};
+let visits: Appointment[] = [...agenda];
+// Which status a step needs the visit to be in, and where it goes (the server answers 409 otherwise).
+const STEPS: Record<string, { from: VisitStatus[]; to: VisitStatus }> = {
+  confirm: { from: ['Pending'], to: 'Booked' },
+  'check-in': { from: ['Booked'], to: 'Waiting' },
+  complete: { from: ['Exam done'], to: 'Completed' },
+  'no-show': { from: ['Booked', 'Pending'], to: 'No-show' },
+  cancel: { from: ['Pending', 'Booked'], to: 'Cancelled' },
+};
+const toApiAppointment = (v: Appointment) => ({
+  id: v.id,
+  status: API_STATUS[v.status],
+  source: 'staff',
+  startsAt: `${v.day}T${to24(v.time)}:00+08:00`,
+  reason: v.service,
+  notes: v.note ?? null,
+  cancelledBy: v.cancelledBy ?? null,
+  cancelledAt: v.cancelledOn ? `${v.cancelledOn}T09:00:00+08:00` : null,
+  branch: branches.find((b) => b.code === v.branch) ?? branches[0],
+  optometrist: v.doctor ? { id: v.doctor, fullName: v.doctor } : null,
+  patient: { id: v.patientId ?? v.patient, code: v.patientId ?? '', fullName: v.patient },
+});
+// The real clinic week (1 = Monday … 5 = Friday): Taguig in the day by doctor, Pasay in the evening
+// for both, and Dr. Jun's Pasay morning when someone books it. doctors[0] is Dr. Jun, doctors[1] Dr.
+// Daisie; the doctor's id is the name. Times are "HH:MM", 30-minute slots.
+const WEEKDAYS = [1, 2, 3, 4, 5];
+// Built when asked, not on load: tests replace the doctors list with their own.
+function schedule() {
+  const [jun, daisie] = doctors;
+  return [
+    { branch: 'TAGUIG', doctor: jun, days: [1, 3, 5], from: '09:00', to: '17:00' },
+    { branch: 'TAGUIG', doctor: daisie, days: [2, 4], from: '09:00', to: '17:00' },
+    { branch: 'PASAY', doctor: jun, days: WEEKDAYS, from: '09:00', to: '10:00' },
+    { branch: 'PASAY', doctor: jun, days: WEEKDAYS, from: '17:00', to: '18:30' },
+    { branch: 'PASAY', doctor: daisie, days: WEEKDAYS, from: '17:00', to: '18:30' },
+  ].filter((s) => s.doctor);
+}
+// Travel: a doctor seen at one branch before 10:00 cannot be at the other branch before 10:00.
+const morning = (time: string) => to24(time) < '10:00';
+const active = (v: Appointment) => v.status !== 'Cancelled' && v.status !== 'No-show';
+
+// Is `doctor` busy at `time` on `day` for `branch`? Busy with their own visit at either branch (or a
+// morning visit at the other branch), or with a visit that has no doctor at this branch. A visit
+// being moved (`moving`) never blocks its own new time.
+const held = (branch: string, day: string, time: string, doctor: string, moving?: string) =>
+  visits.some(
+    (v) =>
+      v.id !== moving &&
+      active(v) &&
+      v.day === day &&
+      (v.doctor === doctor
+        ? v.time === time || (v.branch !== branch && morning(v.time) && morning(time))
+        : v.doctor === null && v.branch === branch && v.time === time),
+  );
+// The 409 a booking or a move to `time` gets: the doctor is busy then (slot_taken), or the patient
+// already has a visit then (patient_busy). null when it fits.
+function clash(
+  branch: string,
+  day: string,
+  time: string,
+  doctor: string | null,
+  patientId: string | undefined,
+  moving?: string,
+) {
+  if (doctor && held(branch, day, time, doctor, moving))
+    return error(409, 'slot_taken', 'That time is no longer free. Please choose another.');
+  const busy = visits.some(
+    (v) =>
+      v.id !== moving && active(v) && v.patientId === patientId && v.day === day && v.time === time,
+  );
+  return busy ? error(409, 'patient_busy', 'This patient already has a visit at that time.') : null;
+}
+const instant = (day: string, time: string) => `${day}T${to24(time)}:00+08:00`;
+
+// Every scheduled doctor's slots at `branch` that day, each free or taken, soonest first.
+function slotsOn(branch: string, day: string) {
+  const weekday = new Date(`${day}T12:00:00+08:00`).getUTCDay();
+  const now = Date.now();
+  return schedule()
+    .filter((s) => s.branch === branch && s.days.includes(weekday))
+    .flatMap((s) => {
+      const [from, to] = [s.from, s.to].map((t) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3)));
+      const out = [];
+      for (let m = from; m < to; m += 30) {
+        const hh = String(Math.floor(m / 60)).padStart(2, '0');
+        const time = from24(`${hh}:${String(m % 60).padStart(2, '0')}`);
+        out.push({
+          optometrist: { id: s.doctor, fullName: s.doctor },
+          startsAt: instant(day, time),
+          available: !held(branch, day, time, s.doctor) && Date.parse(instant(day, time)) > now,
+        });
+      }
+      return out;
+    })
+    .sort(
+      (a, b) =>
+        a.startsAt.localeCompare(b.startsAt) ||
+        a.optometrist.fullName.localeCompare(b.optometrist.fullName),
+    );
+}
+
+export const appointmentHandlers = [
+  http.get('*/api/appointments/slots', async ({ request }) => {
+    await wait();
+    if (!authedUser(request)) return unauthorized();
+    const q = new URL(request.url).searchParams;
+    const branch = branches.find((b) => b.id === q.get('branchId'));
+    const date = q.get('date') ?? '';
+    const invalid = validate({
+      branchId: !branch && 'Choose a branch.',
+      date: !/^\d{4}-\d{2}-\d{2}$/.test(date) && 'Use a date like 2026-12-01.',
+    });
+    if (invalid) return invalid;
+    if (!branch) return error(422, 'validation_failed', 'Choose a branch.');
+    return HttpResponse.json({ date, branch, slots: slotsOn(branch.code, date) });
+  }),
+  // Staff booking: saved as confirmed. 409 slot_taken when the doctor is busy then, patient_busy
+  // when the patient already has a visit then.
+  http.post('*/api/appointments', async ({ request }) => {
+    await wait();
+    if (!authedUser(request)) return unauthorized();
+    const { patientId, branchId, startsAt, optometristId, reason } = await body(request);
+    const patient = patients.find((p) => p.id === patientId);
+    const branch = branches.find((b) => b.id === branchId);
+    const invalid = validate({
+      patientId: !patient && 'This patient does not exist.',
+      branchId: !branch && 'Choose a branch.',
+      startsAt:
+        (typeof startsAt !== 'string' || Number.isNaN(Date.parse(startsAt))) && 'Choose a time.',
+    });
+    if (invalid) return invalid;
+    if (!patient || !branch) return error(422, 'validation_failed', 'Validation failed');
+    const day = manilaDayKey(String(startsAt));
+    const time = formatManilaTime(String(startsAt));
+    const doctor = typeof optometristId === 'string' ? optometristId : null;
+    const refused = clash(branch.code, day, time, doctor, patient.id);
+    if (refused) return refused;
+    const visit: Appointment = {
+      id: `a-${Date.now()}-${visits.length}`,
+      patient: patient.name,
+      patientId: patient.id,
+      branch: branch.code,
+      day,
+      time,
+      service: typeof reason === 'string' && reason ? reason : 'Eye exam',
+      doctor,
+      status: 'Booked',
+    };
+    visits = [...visits, visit];
+    return HttpResponse.json(toApiAppointment(visit), { status: 201 });
+  }),
+  // Moves a Pending or Booked visit at its own branch, keeping its status; the doctor stays unless
+  // another is sent.
+  http.patch('*/api/appointments/:id/reschedule', async ({ request, params }) => {
+    await wait();
+    if (!authedUser(request)) return unauthorized();
+    const visit = visits.find((v) => v.id === params.id);
+    if (!visit) return error(404, 'not_found', 'Appointment not found.');
+    if (visit.status !== 'Pending' && visit.status !== 'Booked')
+      return error(409, 'invalid_status', 'Only pending or confirmed appointments can be moved.');
+    const { startsAt, optometristId } = await body(request);
+    if (typeof startsAt !== 'string' || Number.isNaN(Date.parse(startsAt)))
+      return error(422, 'validation_failed', 'Validation failed', {
+        startsAt: 'Enter a valid date and time.',
+      });
+    const day = manilaDayKey(startsAt);
+    const time = formatManilaTime(startsAt);
+    const doctor = typeof optometristId === 'string' ? optometristId : visit.doctor;
+    const refused = clash(visit.branch, day, time, doctor, visit.patientId, visit.id);
+    if (refused) return refused;
+    const moved: Appointment = { ...visit, day, time, doctor };
+    visits = visits.map((v) => (v.id === visit.id ? moved : v));
+    return HttpResponse.json(toApiAppointment(moved));
+  }),
+  http.get('*/api/appointments', async ({ request }) => {
+    await wait();
+    if (!authedUser(request)) return unauthorized();
+    const q = new URL(request.url).searchParams;
+    const from = q.get('from') ?? q.get('date') ?? '0000-00-00';
+    const to = q.get('to') ?? q.get('date') ?? '9999-99-99';
+    const branchId = q.get('branchId');
+    const code = branches.find((b) => b.id === branchId)?.code;
+    const items = visits
+      .filter((v) => v.day >= from && v.day <= to && (!code || v.branch === code))
+      .map(toApiAppointment);
+    return HttpResponse.json({ items, total: items.length, page: 1, pageSize: 100 });
+  }),
+  http.post('*/api/appointments/:id/:action', async ({ request, params }) => {
+    await wait();
+    if (!authedUser(request)) return unauthorized();
+    const step = STEPS[String(params.action)];
+    const visit = visits.find((v) => v.id === params.id);
+    if (!step || !visit) return error(404, 'not_found', 'Appointment not found');
+    if (!step.from.includes(visit.status))
+      return error(409, 'invalid_status', 'That step is not allowed from the current status');
+    const { cancelledBy } = await body(request);
+    const next: Appointment = {
+      ...visit,
+      status: step.to,
+      ...(step.to === 'Cancelled' && {
+        cancelledBy: (cancelledBy as Appointment['cancelledBy']) ?? 'clinic',
+        cancelledOn: manilaToday(),
+      }),
+    };
+    visits = visits.map((v) => (v.id === visit.id ? next : v));
+    return HttpResponse.json(toApiAppointment(next));
+  }),
+];
+
 // Every mock endpoint. Later phases add their own handlers and list them here.
-export const handlers = [...authHandlers, ...branchHandlers, ...patientHandlers];
+export const handlers = [
+  ...authHandlers,
+  ...branchHandlers,
+  ...patientHandlers,
+  ...appointmentHandlers,
+];

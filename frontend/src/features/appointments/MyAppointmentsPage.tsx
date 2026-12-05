@@ -13,7 +13,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import { SelfBookingModal } from '@/features/appointments/BookingModal';
+import { SelfBookingModal } from '@/features/appointments/SelfBookingModal';
 import { formatDay, minutesOf } from '@/features/appointments/days';
 import { MAX_UPCOMING, upcomingFor } from '@/features/appointments/rules';
 import { cancelVisit, useAppointments } from '@/features/appointments/store';

@@ -2,10 +2,11 @@ import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { AutoRefractorPage } from '@/features/auto-refractor/AutoRefractorPage';
+import { startFakeServer } from '@/test/fake-server';
 import { fakeUser, renderWithProviders } from '@/test/render';
 
-// "Now" is Thursday 26 Nov 2026 in Manila. Each visit is used by one test only: the visits and
-// scans live in memory for the whole file.
+// "Now" is Thursday 26 Nov 2026 in Manila. The visits come from the fake server; the scans live in
+// memory for the whole file.
 vi.mock('@/mocks/samples', () => {
   const v = (id: string, patient: string, status: string) => ({
     id,
@@ -53,6 +54,9 @@ const renderPage = () =>
 vi.useFakeTimers({ toFake: ['Date'] });
 vi.setSystemTime(new Date('2026-11-26T07:00:00Z'));
 
+startFakeServer();
+
+// The menu fills in once the server's waiting visits arrive, so the option is waited for.
 const pickVisit = async (name: string) => {
   await userEvent.click(screen.getByRole('button', { name: /^Waiting visit:/ }));
   await userEvent.click(await screen.findByRole('menuitemradio', { name: new RegExp(name) }));
@@ -78,17 +82,10 @@ describe('Auto-refractor demo triggers', () => {
     expect(screen.queryByRole('menuitemradio', { name: /Done One/ })).toBeNull();
   });
 
-  it('a first reading starts the exam, then the final prescription finishes it', async () => {
-    const { useAppointments } = await import('@/features/appointments/store');
-    const { renderHook } = await import('@testing-library/react');
-    const status = renderHook(() => useAppointments());
-    const of = (id: string) => status.result.current.visits.find((x) => x.id === id)!.status;
-
+  it("a sample reading adds a scan to review, and the final prescription saves the doctor's numbers", async () => {
     renderPage();
     await pickVisit('Waiting One');
     await userEvent.click(screen.getByRole('button', { name: 'Add sample reading' }));
-    expect(of('w1')).toBe('In exam');
-    expect(of('w2')).toBe('Waiting'); // other visits stay where they are
 
     const card = screen.getByRole('heading', { name: 'Waiting One' }).closest('li') as HTMLElement;
     expect(within(card).getByText('Needs review')).toBeInTheDocument();
@@ -106,7 +103,6 @@ describe('Auto-refractor demo triggers', () => {
     await userEvent.click(within(dialog).getByRole('button', { name: 'Save final prescription' }));
 
     expect(screen.queryByRole('dialog')).toBeNull();
-    expect(of('w1')).toBe('Exam done');
     expect(within(card).getByText('Exam done')).toBeInTheDocument();
     // The card keeps the doctor's final numbers, not the machine's.
     expect(within(card).queryByText('-1.75')).toBeNull();

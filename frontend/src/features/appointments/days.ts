@@ -73,3 +73,8 @@ export const minutesOf = (time: string): number => {
   const [h, m] = to24(time).split(':').map(Number);
   return h * 60 + m;
 };
+// "9:00 AM" plus 120 minutes is "11:00 AM".
+export const addMinutes = (time: string, n: number): string => {
+  const m = minutesOf(time) + n;
+  return from24(`${Math.floor(m / 60)}:${m % 60}`);
+};

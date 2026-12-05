@@ -1,5 +1,4 @@
 import { useSyncExternalStore } from 'react';
-import { finishExam, startExam } from '@/features/appointments/store';
 import { formatManilaTime } from '@/lib/dates';
 import { showUndo } from '@/lib/undoToast';
 import { sampleReading, scans as seeded } from '@/mocks/samples';
@@ -21,8 +20,8 @@ export const useScans = (): Scan[] => useSyncExternalStore(subscribe, () => scan
 
 const timeNow = () => formatManilaTime(new Date().toISOString());
 
-// Adds the first reading to a visit. That moves the visit from Waiting to In exam (and only from
-// Waiting: a visit already further along stays where it is).
+// Adds a reading for a waiting visit. On the real server, saving the first reading of an exam moves
+// the visit to In exam by itself; this demo only lists the scan (real exams come with the Exams API).
 export function addSampleReading(visit: Appointment) {
   set([
     {
@@ -36,18 +35,16 @@ export function addSampleReading(visit: Appointment) {
     },
     ...scans,
   ]);
-  startExam(visit.id);
   showUndo(`Sample reading added for ${visit.patient}`);
 }
 
-// Saves the final prescription for a scan: its numbers become the ones the doctor settled on, the
-// scan becomes Exam done, and its visit moves from In exam to Exam done.
+// Saves the final prescription for a scan: its numbers become the ones the doctor settled on and the
+// scan becomes Exam done. (The real server moves the visit to Exam done when the exam is finalized.)
 export function saveFinalPrescription(scan: Scan, doctor: string) {
   set(
     scans.map((s) =>
       s.id === scan.id ? { ...s, od: scan.od, os: scan.os, status: 'Exam done' } : s,
     ),
   );
-  if (scan.visitId) finishExam(scan.visitId);
   showUndo(`Final prescription saved for ${scan.patient}, prescribed by ${doctor}`);
 }

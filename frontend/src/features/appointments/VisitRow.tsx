@@ -14,7 +14,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import { checkIn, completeVisit } from '@/features/appointments/store';
+import { useVisitActions } from '@/features/appointments/useVisits';
 import { recordsLink } from '@/features/patients/format';
 import { showUndo } from '@/lib/undoToast';
 import { ROW } from '@/features/appointments/grid';
@@ -134,17 +134,24 @@ function MainAction({
   visit: Appointment;
   onRebook: (v: Appointment) => void;
 }) {
+  const { confirm, checkIn, complete } = useVisitActions();
   const hidden = <span className="sr-only"> for {v.patient}</span>;
   switch (v.status) {
+    case 'Pending':
+      return (
+        <button type="button" className={solid} onClick={() => confirm(v)}>
+          Confirm {hidden}
+        </button>
+      );
     case 'Booked':
       return (
-        <button type="button" className={outlineBlue} onClick={() => checkIn(v.id)}>
+        <button type="button" className={outlineBlue} onClick={() => checkIn(v)}>
           Check in {hidden}
         </button>
       );
     case 'Exam done':
       return (
-        <button type="button" className={solid} onClick={() => completeVisit(v.id)}>
+        <button type="button" className={solid} onClick={() => complete(v)}>
           Complete {hidden}
         </button>
       );
@@ -201,6 +208,7 @@ function MoreMenu({
   const safe: React.ReactNode[] = [];
   const risky: React.ReactNode[] = [];
   switch (v.status) {
+    case 'Pending':
     case 'Booked':
       safe.push(
         choose('Reschedule', () => onReschedule(v)),
@@ -210,10 +218,8 @@ function MoreMenu({
         risky.push(choose('Mark as no-show', () => onNoShow(v), true));
       risky.push(choose('Cancel visit', () => onCancel(v), true));
       break;
+    // The server only cancels a visit that is still Pending or Booked.
     case 'Waiting':
-      safe.push(record);
-      risky.push(choose('Cancel visit', () => onCancel(v), true));
-      break;
     case 'In exam':
     case 'Exam done':
     case 'Completed':
