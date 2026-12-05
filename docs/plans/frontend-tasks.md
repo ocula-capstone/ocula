@@ -9,7 +9,8 @@ Deadline: everything done by **31 Dec 2026**. January is data gathering (bug fix
 
 **How to read it:** one list, numbered from most important (1) to least important. The groups only
 explain why a task sits where it does. ⏳ = waits on Renz. "Phase" = `docs/plans/frontend-roadmap.md`.
-Every screen built or switched also gets its phone layout in the same round (see group G).
+Functionality comes first; UI and design work waits in "Set aside" at the end until the design is
+settled (decided 5 Dec 2026).
 
 ## Done
 
@@ -40,15 +41,14 @@ Every screen built or switched also gets its phone layout in the same round (see
       `frontend-roadmap.md` ("Company field work"). ⏳ Building it waits on Renz's companies endpoints.
 - [x] **7. Send Renz the questions** (sent, including the companies and field-visit asks). Settle his
       answers as they come. See the end of this file.
-- [ ] **8. Staff Appointments on the real API** (Phase 2). Statuses: pending → Pending,
+- [x] **8. Staff Appointments on the real API** (Phase 2). Statuses: pending → Pending,
       confirmed → Booked, checked_in → Waiting, in_exam → In exam, exam_done → Exam done,
       completed, cancelled, no_show.
       - **Part 1 done (3 Dec):** the list (`GET /appointments`, every page), Confirm, Check in,
         Complete, No-show and Cancel (with who cancelled) on the server, used by Appointments, both
         dashboards, the end-of-day report and the Auto-refractor. Booking buttons say "coming next".
-      - **Part 2 left:** booking and reschedule on free times from `/appointments/slots`, replacing
-        the in-memory booking, the fixed visit length and the fixed clinic day (use schedules and
-        the branch `closingTime`).
+      - **Part 2 done (5 Dec, PR #75):** staff Book, Reschedule and Rebook on the free times from
+        `/appointments/slots` with a Doctor menu; free-time rows in the one-day list.
 - [x] **9. Pending → Confirm step:** a "Needs confirming" group with a Confirm button for online bookings (done with #8 part 1).
 - [ ] **10. Cancelling, once Appointments switches:** staff side done with #8 part 1 (no Undo; only Pending and Booked can be cancelled). Left: the patient side (#12): remove its cancel Undo (the backend cannot un-cancel) unless Renz
       adds one.
@@ -154,43 +154,15 @@ Every screen built or switched also gets its phone layout in the same round (see
 - [ ] **45. Admin Audit log:** filter by user, entity and date; password resets listed.
 - [ ] **46. Admin tools:** "Update recalls now" (`POST /recalls/run`) and "Mark no-shows now"
       (`POST /appointments/mark-no-shows`), for the evaluation and for a missed nightly run.
-- [ ] **47. Admin dashboard** (placeholder now).
 - [ ] **48. Admin Reports overview** across both branches. ⏳ Reports endpoints not built.
-- [ ] **49. Public site** (Phase 12): Home, Services, Frames (`/catalog/products`), Branches, Doctors,
-      Book (steps, then register or log in), FAQs, Privacy Policy link. Content from the team.
-      ⏳ The Doctors page needs a public optometrists list (no endpoint yet; ask Renz).
-- [ ] **50. Page not found** page (placeholder now).
 - [ ] **51. Frame finder** for patients and staff. ⏳ Frame recommendation not built on the backend.
 - [ ] **52. OCR upload** (Phase 7): photo of a paper prescription opens as a draft exam to check.
       ⏳ OCR not built on the backend.
 
-## G. Mobile view (phones)
-
-Patients mostly use phones; staff and doctors sometimes do. Every screen must work at 390px wide (and
-320px for the smallest phones) with 44px tap targets and no sideways scrolling.
-
-- [ ] **53. Every new or switched screen gets its phone layout in the same round** (cards instead of
-      wide tables, filters that stack, buttons under the title).
-- [ ] **54. Loading, empty and error states on every switched screen** (skeleton while loading,
-      a clear empty message, the offline message with Try again), the way Patients does it.
-- [ ] **55. Booking window on phones:** full-screen steps, the calendar and time grid at thumb size, the
-      Done and Next buttons always visible.
-- [ ] **56. Patient dashboard and My records on phones:** the prescription table fits 320px; the summary
-      strip stacks.
-- [ ] **57. Patient bottom bar:** "My appointments" wraps onto two lines with four tabs; try shorter tab
-      labels on phones only (Appointments, Records, Frames) or an icon-first bar.
-- [ ] **58. Dropdowns and calendars on phones:** filters and the Date calendar open full width and stay
-      on screen; checked at 320px.
-- [ ] **59. Staff dashboard on phones:** the four stat cards in two columns read cleanly (long labels
-      like "Ready for pickup" wrap onto two lines today).
-- [ ] **60. Notifications page on phones:** a full list with the unread dot, tap to open.
-- [ ] **61. Staff and doctor phones:** decide whether they keep the slide-out menu or get a bottom bar
-      like patients (suggested 27 Nov, not decided).
-- [ ] **62. Phone check of every patient screen** before launch, in light and dark mode, plus the PWA
-      install on Android and iPhone.
-
 ## H. Security, quality and launch
 
+- [ ] **54. Loading, empty and error states on every switched screen** (skeleton while loading,
+      a clear empty message, the offline message with Try again), the way Patients does it.
 - [ ] **63. Content-Security-Policy header** in `frontend/vercel.json` (the refresh token sits in
       `localStorage`; the other security headers already exist).
 - [ ] **64. 30-minute idle logout** for admin, staff and doctors (not patients).
@@ -210,12 +182,46 @@ Patients mostly use phones; staff and doctors sometimes do. Every screen must wo
 ## I. Cleanup (least important)
 
 - [ ] **70. Update `docs/plans/api-switch-mapping.md`** (written 1 Dec, now out of date).
-- [ ] **71. Colours:** match the In exam / Exam done pills and dark mode to the Clinical Vision guide;
-      update the old auth-page shadow and `docs/design-system.md` hexes.
 - [ ] **72. CI:** the Node 20 action warning; confirm the branch ruleset's "up to date" rule.
 - [ ] **73. Remove the unused `@fontsource-variable/geist` package** (the app uses Inter).
 - [ ] **74. Merge the split test files** (`money-short`, `dates-short`, `AuthProvider.*`) into one test
       file per source file, as `CLAUDE.md` asks.
+
+## Set aside: UI and design (after the functionality)
+
+The system's design is still being worked on, so everything that is only looks or layout waits
+here until the functionality above is done. Numbers are kept so references still match.
+
+- [ ] **47. Admin dashboard** (placeholder now).
+- [ ] **49. Public site** (Phase 12): Home, Services, Frames (`/catalog/products`), Branches, Doctors,
+      Book (steps, then register or log in), FAQs, Privacy Policy link. Content from the team.
+      ⏳ The Doctors page needs a public optometrists list (no endpoint yet; ask Renz).
+- [ ] **50. Page not found** page (placeholder now).
+- [ ] **71. Colours:** match the In exam / Exam done pills and dark mode to the Clinical Vision guide;
+      update the old auth-page shadow and `docs/design-system.md` hexes.
+
+### Mobile view (phones)
+
+Patients mostly use phones; staff and doctors sometimes do. Every screen must work at 390px wide (and
+320px for the smallest phones) with 44px tap targets and no sideways scrolling.
+
+- [ ] **53. Every new or switched screen gets its phone layout in the same round** (cards instead of
+      wide tables, filters that stack, buttons under the title).
+- [ ] **55. Booking window on phones:** full-screen steps, the calendar and time grid at thumb size, the
+      Done and Next buttons always visible.
+- [ ] **56. Patient dashboard and My records on phones:** the prescription table fits 320px; the summary
+      strip stacks.
+- [ ] **57. Patient bottom bar:** "My appointments" wraps onto two lines with four tabs; try shorter tab
+      labels on phones only (Appointments, Records, Frames) or an icon-first bar.
+- [ ] **58. Dropdowns and calendars on phones:** filters and the Date calendar open full width and stay
+      on screen; checked at 320px.
+- [ ] **59. Staff dashboard on phones:** the four stat cards in two columns read cleanly (long labels
+      like "Ready for pickup" wrap onto two lines today).
+- [ ] **60. Notifications page on phones:** a full list with the unread dot, tap to open.
+- [ ] **61. Staff and doctor phones:** decide whether they keep the slide-out menu or get a bottom bar
+      like patients (suggested 27 Nov, not decided).
+- [ ] **62. Phone check of every patient screen** before launch, in light and dark mode, plus the PWA
+      install on Android and iPhone.
 
 ## How this list was checked (3 Dec 2026)
 

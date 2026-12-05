@@ -386,6 +386,8 @@ function clash(
   );
   return busy ? error(409, 'patient_busy', 'This patient already has a visit at that time.') : null;
 }
+// The server's cap on a patient's own pending or confirmed visits.
+const ONLINE_CAP = 2;
 const instant = (day: string, time: string) => `${day}T${to24(time)}:00+08:00`;
 
 // Every scheduled doctor's slots at `branch` that day, each free or taken, soonest first.
@@ -430,12 +432,17 @@ export const appointmentHandlers = [
     if (!branch) return error(422, 'validation_failed', 'Choose a branch.');
     return HttpResponse.json({ date, branch, slots: slotsOn(branch.code, date) });
   }),
-  // Staff booking: saved as confirmed. 409 slot_taken when the doctor is busy then, patient_busy
-  // when the patient already has a visit then.
+  // Staff booking: saved as confirmed. A patient books themselves (whatever patientId says), saved
+  // as pending, at most ONLINE_CAP pending or confirmed visits from today (409 too_many_upcoming).
+  // 409 slot_taken when the doctor is busy then, patient_busy when the patient has a visit then.
   http.post('*/api/appointments', async ({ request }) => {
     await wait();
-    if (!authedUser(request)) return unauthorized();
-    const { patientId, branchId, startsAt, optometristId, reason } = await body(request);
+    const user = authedUser(request);
+    if (!user) return unauthorized();
+    const self = user.role === 'patient';
+    const sent = await body(request);
+    const { branchId, startsAt, optometristId, reason } = sent;
+    const patientId = self ? user.patientId : sent.patientId;
     const patient = patients.find((p) => p.id === patientId);
     const branch = branches.find((b) => b.id === branchId);
     const invalid = validate({
@@ -451,6 +458,18 @@ export const appointmentHandlers = [
     const doctor = typeof optometristId === 'string' ? optometristId : null;
     const refused = clash(branch.code, day, time, doctor, patient.id);
     if (refused) return refused;
+    const holding = visits.filter(
+      (v) =>
+        v.patientId === patient.id &&
+        v.day >= manilaToday() &&
+        (v.status === 'Pending' || v.status === 'Booked'),
+    ).length;
+    if (self && holding >= ONLINE_CAP)
+      return error(
+        409,
+        'too_many_upcoming',
+        `You already have ${holding} upcoming appointments. Cancel or finish one before booking another, or call the clinic.`,
+      );
     const visit: Appointment = {
       id: `a-${Date.now()}-${visits.length}`,
       patient: patient.name,
@@ -460,7 +479,7 @@ export const appointmentHandlers = [
       time,
       service: typeof reason === 'string' && reason ? reason : 'Eye exam',
       doctor,
-      status: 'Booked',
+      status: self ? 'Pending' : 'Booked',
     };
     visits = [...visits, visit];
     return HttpResponse.json(toApiAppointment(visit), { status: 201 });
@@ -487,6 +506,30 @@ export const appointmentHandlers = [
     const moved: Appointment = { ...visit, day, time, doctor };
     visits = visits.map((v) => (v.id === visit.id ? moved : v));
     return HttpResponse.json(toApiAppointment(moved));
+  }),
+  // The signed-in patient's own visits: upcoming (still to come and open) soonest first, then past
+  // latest first, the last 50.
+  http.get('*/api/me/appointments', async ({ request }) => {
+    await wait();
+    const user = authedUser(request);
+    if (!user) return unauthorized();
+    if (user.role !== 'patient') return error(403, 'forbidden', 'Patients only.');
+    const today = manilaToday();
+    const open: VisitStatus[] = ['Pending', 'Booked', 'Waiting', 'In exam', 'Exam done'];
+    const at = (v: Appointment) => instant(v.day, v.time);
+    const mine = visits.filter((v) => v.patientId === user.patientId);
+    const isUpcoming = (v: Appointment) => v.day >= today && open.includes(v.status);
+    return HttpResponse.json({
+      upcoming: mine
+        .filter(isUpcoming)
+        .sort((a, b) => at(a).localeCompare(at(b)))
+        .map(toApiAppointment),
+      past: mine
+        .filter((v) => !isUpcoming(v))
+        .sort((a, b) => at(b).localeCompare(at(a)))
+        .slice(0, 50)
+        .map(toApiAppointment),
+    });
   }),
   http.get('*/api/appointments', async ({ request }) => {
     await wait();

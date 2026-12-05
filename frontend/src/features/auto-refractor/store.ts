@@ -5,7 +5,7 @@ import { sampleReading, scans as seeded } from '@/mocks/samples';
 import type { Appointment, Scan } from '@/types/clinic';
 
 // Demo only: stands in for the slip photo, OCR and the final prescription until the real
-// Auto-refractor and prescription screens exist. The scans live in memory, like the visits.
+// Auto-refractor and prescription screens exist. The scans live in memory.
 let scans: Scan[] = [...seeded];
 const listeners = new Set<() => void>();
 const set = (next: Scan[]) => {

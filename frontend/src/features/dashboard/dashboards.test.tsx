@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { DoctorDashboard } from '@/features/dashboard/DoctorDashboard';
 import { PatientDashboard } from '@/features/dashboard/PatientDashboard';
 import { StaffDashboard } from '@/features/dashboard/StaffDashboard';
+import { startFakeServer } from '@/test/fake-server';
 import { fakeUser, renderWithProviders } from '@/test/render';
 
 // A clinic with no records yet: every dashboard must still render and say so. StaffDashboard.test
@@ -15,6 +16,7 @@ vi.mock('@/mocks/samples', () => ({
   patients: [],
   recentPatients: [],
   agenda: [],
+  doctors: [],
   openSlots: [],
   receipts: [],
   jobStages: ['Ordered', 'In lab', 'Ready', 'Picked up'],
@@ -25,6 +27,9 @@ vi.mock('@/mocks/samples', () => ({
   myNextVisit: null,
   myExams: [],
 }));
+
+// The fake server, empty too (the booking window asks it for the branches).
+startFakeServer('u-patient');
 
 describe('dashboards with no data yet', () => {
   it('staff dashboard says there is nothing in the queue or to call', () => {

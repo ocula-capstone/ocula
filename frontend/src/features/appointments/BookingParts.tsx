@@ -4,7 +4,7 @@ import { cn } from '@/lib/utils';
 import type { ReactNode } from 'react';
 import { OptionMenu } from '@/components/OptionMenu';
 import { PatientPicker, type PatientChoice } from '@/features/appointments/PatientPicker';
-import { CalendarPanel, type DayNote } from '@/components/CalendarPanel';
+import { CalendarPanel } from '@/components/CalendarPanel';
 import { TimeGrid } from '@/features/appointments/TimeGrid';
 import { formatDay, from24 } from '@/features/appointments/days';
 import type { GridTime } from '@/features/appointments/rules';
@@ -208,7 +208,6 @@ export function DateTimeStep({
   today,
   day,
   onDay,
-  dayNote,
   isDisabled,
   times,
   notice,
@@ -224,7 +223,6 @@ export function DateTimeStep({
   day: string;
   onDay: (day: string) => void;
   // Under a calendar day: "Full" or "N left" (patient side only).
-  dayNote?: (day: string) => DayNote | null;
   isDisabled: (day: string) => boolean;
   times: GridTime[];
   notice?: string;
@@ -253,7 +251,6 @@ export function DateTimeStep({
           focus={day}
           day={day}
           onDay={onDay}
-          dayNote={dayNote}
           isDisabled={isDisabled}
         />
       </Pane>

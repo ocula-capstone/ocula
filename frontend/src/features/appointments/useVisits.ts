@@ -1,9 +1,10 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import {
   bookAppointment,
   cancelAppointment,
   listAppointments,
+  listMyAppointments,
   listSlots,
   rescheduleAppointment,
   stepAppointment,
@@ -12,6 +13,7 @@ import {
   type VisitAction,
 } from '@/api/appointments';
 import { ApiError } from '@/api/client';
+import type { BookingPick, BookingSource, BookingStart } from '@/features/appointments/booking';
 import { addDays, minutesOf } from '@/features/appointments/days';
 import { isInactive, pickSlot, slotGridTimes, STEP_TO } from '@/features/appointments/rules';
 import { useBranch } from '@/features/branches/branch-context';
@@ -38,6 +40,18 @@ export function useVisits(range: VisitRange) {
     // The rows already on screen stay while another range loads.
     placeholderData: keepPreviousData,
   });
+  return {
+    visits: result.data ?? [],
+    isLoading: result.isPending,
+    error: result.error,
+    retry: () => void result.refetch(),
+  };
+}
+
+// The signed-in patient's own visits (GET /me/appointments): upcoming soonest first, then past. Kept
+// under 'appointments' so a cancel, booking or move refreshes it like the staff lists.
+export function useMyVisits() {
+  const result = useQuery({ queryKey: ['appointments', 'mine'], queryFn: listMyAppointments });
   return {
     visits: result.data ?? [],
     isLoading: result.isPending,
@@ -118,11 +132,11 @@ export function useVisitActions() {
   };
 }
 
-// Staff booking: the free times at `branchId` on `day` (GET /appointments/slots) for one doctor or
+// The free times at `branchId` on `day` (GET /appointments/slots) for one doctor or
 // any doctor (null), the doctors scheduled that day, the slot `time` ("9:30 AM") would book, and
 // what to show instead of the grid while the times load or when there are none. A doctor who is not
 // scheduled that day counts as any doctor, so a reschedule onto another day still shows times.
-// Nothing is asked without a branch (a patient booking, in memory until task #12).
+// Nothing is asked without a branch.
 export function useSlotTimes(
   branchId: string | undefined,
   day: string,
@@ -163,7 +177,10 @@ export function useSlotTimes(
       : result.isLoading
         ? 'Loading times…'
         : result.error
-          ? 'Could not load the free times. Check the connection and try again.'
+          ? // The server's reason when it gave one (booking_disabled: "Online booking is closed…").
+            result.error instanceof ApiError && result.error.status !== 0
+            ? result.error.message
+            : 'Could not load the free times. Check the connection and try again.'
           : slots.length === 0
             ? 'No doctors are scheduled at this branch on this day.'
             : undefined,
@@ -186,4 +203,47 @@ export function useSaveVisit() {
         queryClient.invalidateQueries({ queryKey: ['slots'] }),
       ]),
   });
+}
+
+// The booking window's times and save, on the server's free slots at `branchId`: one doctor or any
+// doctor (a visit being moved starts on its own), days before today closed. Saving books (POST) or
+// moves (PATCH) the visit; the server's refusal comes back as the message to show.
+export function useSlotBooking(
+  branchId: string | undefined,
+  start: BookingStart,
+  pick: BookingPick,
+): BookingSource {
+  const [doctorId, setDoctorId] = useState<string | null>(start.doctorId ?? null);
+  const slots = useSlotTimes(branchId, pick.day, doctorId, pick.time);
+  const saving = useSaveVisit();
+  return {
+    times: slots.times,
+    conflict: Boolean(pick.time && !slots.isLoading && !slots.chosen),
+    notice: slots.notice,
+    isDisabled: (d) => d < pick.today,
+    doctors: slots.doctors,
+    doctorId: slots.doctor,
+    onDoctor: setDoctorId,
+    // Once saved, the doctor the server gave the visit (the slot itself is no longer free).
+    who: saving.data?.doctor ?? slots.chosen?.doctor ?? null,
+    saving: saving.isPending,
+    save: async (patient, service) => {
+      const slot = slots.chosen;
+      if (!patient.id || !branchId || !slot) return 'Pick a time to continue.';
+      try {
+        await saving.mutateAsync({
+          rescheduleId: start.rescheduleId,
+          patientId: patient.id,
+          branchId,
+          startsAt: slot.startsAt,
+          optometristId: slot.doctorId,
+          reason: service,
+        });
+        return null;
+      } catch (e) {
+        return failure(e);
+      }
+    },
+    reset: saving.reset,
+  };
 }

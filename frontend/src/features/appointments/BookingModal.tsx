@@ -218,7 +218,6 @@ export function BookingModal({
                   setTime('');
                   setError('');
                 }}
-                dayNote={source.dayNote}
                 isDisabled={source.isDisabled}
                 times={source.times}
                 notice={source.notice}

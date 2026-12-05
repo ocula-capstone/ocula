@@ -1,4 +1,3 @@
-import type { DayNote } from '@/components/CalendarPanel';
 import type { PatientChoice } from '@/features/appointments/PatientPicker';
 import type { GridTime } from '@/features/appointments/rules';
 import { dayToDate } from '@/lib/dates';
@@ -46,18 +45,17 @@ export interface BookingPick {
   branch: string;
 }
 
-// Where a booking window's times come from and how it saves: the staff side (the server's free
-// times) or a patient booking for themselves (in memory until task #12). Each is a hook the window
-// calls with the visit it opened on and what is picked.
+// Where a booking window's times come from and how it saves (the server's free times, at the branch
+// staff work in or the one a patient picks). It is a hook the window calls with the visit it opened
+// on and what is picked.
 export interface BookingSource {
   times: GridTime[];
   // The picked time is no longer free.
   conflict: boolean;
   // Shown instead of the times while they load, or when there are none.
   notice?: string;
-  dayNote?: (day: string) => DayNote | null;
   isDisabled: (day: string) => boolean;
-  // Staff only: the Doctor menu (null is any doctor).
+  // The Doctor menu (null is any doctor).
   doctors?: { id: string; name: string }[];
   doctorId?: string | null;
   onDoctor?: (id: string | null) => void;

@@ -114,7 +114,9 @@ export interface NewAppointment {
   reason: string;
 }
 
-// Staff booking: the server saves it as confirmed (Booked). 409 slot_taken or patient_busy.
+// Staff booking is saved as confirmed (Booked); a patient's own as pending until the clinic confirms
+// it, and the server books them, whatever patientId says. 409 slot_taken, patient_busy or (patients)
+// too_many_upcoming; 403 booking_disabled when the branch takes no online bookings.
 export const bookAppointment = (input: NewAppointment) =>
   api<ApiAppointment>('/appointments', { method: 'POST', body: input }).then(toAppointment);
 
@@ -125,6 +127,12 @@ export const rescheduleAppointment = (id: string, startsAt: string, optometristI
     method: 'PATCH',
     body: { startsAt, optometristId },
   }).then(toAppointment);
+
+// The signed-in patient's own visits: upcoming soonest first, then past latest first (the last 50).
+export const listMyAppointments = () =>
+  api<{ upcoming: ApiAppointment[]; past: ApiAppointment[] }>('/me/appointments').then((res) =>
+    [...res.upcoming, ...res.past].map(toAppointment),
+  );
 
 // The step buttons: each is one POST, and the server refuses a wrong step with 409 invalid_status.
 export type VisitAction = 'confirm' | 'check-in' | 'complete' | 'no-show';
