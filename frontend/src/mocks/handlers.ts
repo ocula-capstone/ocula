@@ -13,9 +13,10 @@ import type { Appointment, VisitStatus } from '@/types/clinic';
 
 // Helpers shared by every mock handler file.
 
-// A short fake network delay in the browser; none in tests, so they stay fast.
+// A short fake network delay in the browser, like a fast connection, so loading states still show;
+// none in tests, so they stay fast.
 export const wait = () =>
-  import.meta.env.MODE === 'test' ? Promise.resolve() : delay(300 + Math.random() * 300);
+  import.meta.env.MODE === 'test' ? Promise.resolve() : delay(100 + Math.random() * 100);
 
 export const error = (
   status: number,

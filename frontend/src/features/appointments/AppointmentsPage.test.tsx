@@ -1,6 +1,6 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { http, HttpResponse } from 'msw';
+import { delay, http, HttpResponse } from 'msw';
 import { Route, Routes } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { UndoToastHost } from '@/components/UndoToast';
@@ -217,6 +217,16 @@ describe('Online bookings (Pending)', () => {
     ).toBeInTheDocument();
     expect(screen.getByRole('status')).toHaveTextContent("Online Patient's visit confirmed");
     expect(screen.queryByText(/^Needs confirming/)).toBeNull();
+  });
+});
+
+describe('Step buttons answer at once', () => {
+  it('moves the row to its new status before the server has answered', async () => {
+    // A server that never answers: anything on screen came from the click itself.
+    server.use(http.post('*/api/appointments/:id/check-in', () => delay('infinite')));
+    await renderPage();
+    await click(/Check in/, row('Keepshow Patient'));
+    expect(within(row('Keepshow Patient')).getByText('Waiting')).toBeInTheDocument();
   });
 });
 

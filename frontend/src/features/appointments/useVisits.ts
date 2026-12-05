@@ -1,4 +1,5 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useEffect } from 'react';
 import {
   bookAppointment,
   cancelAppointment,
@@ -11,16 +12,17 @@ import {
   type VisitAction,
 } from '@/api/appointments';
 import { ApiError } from '@/api/client';
-import { minutesOf } from '@/features/appointments/days';
-import { isInactive, pickSlot, slotGridTimes } from '@/features/appointments/rules';
+import { addDays, minutesOf } from '@/features/appointments/days';
+import { isInactive, pickSlot, slotGridTimes, STEP_TO } from '@/features/appointments/rules';
 import { useBranch } from '@/features/branches/branch-context';
 import { manilaToday } from '@/lib/dates';
 import { showUndo } from '@/lib/undoToast';
 import type { Appointment } from '@/types/clinic';
 
 // The staff side of appointments on the server: the visits (GET /appointments), the step buttons
-// (one POST each), and booking and rescheduling on the doctors' free times. Lists are refetched after
-// every change, so the screen always shows what the server holds, including another person's change.
+// (one POST each, shown at once), and booking and rescheduling on the doctors' free times. Lists are
+// refetched after every change, so the screen ends up showing what the server holds, including
+// another person's change.
 
 export interface VisitRange {
   from: string;
@@ -76,23 +78,34 @@ export const failure = (e: unknown) =>
       ? e.message
       : 'Something went wrong. Please try again.';
 
-// The step buttons: each sends one POST, then tells the desk what happened and refreshes the list.
-// The server decides whether the step is allowed (a wrong one answers 409 invalid_status).
+type StepInput = { v: Appointment; action: VisitAction | 'cancel'; by?: CancelledBy };
+
+// The step buttons: the row moves to its new status at once, while one POST tells the server; then
+// the toast says what happened and the list is refreshed. The server decides whether the step is
+// allowed: a refused one (409 invalid_status) puts every list back as it was.
 export function useVisitActions() {
   const queryClient = useQueryClient();
   const { mutate } = useMutation({
-    mutationFn: ({
-      v,
-      action,
-      by,
-    }: {
-      v: Appointment;
-      action: VisitAction | 'cancel';
-      by?: CancelledBy;
-    }) =>
+    mutationFn: ({ v, action, by }: StepInput) =>
       action === 'cancel' ? cancelAppointment(v.id, by ?? 'clinic') : stepAppointment(v.id, action),
+    onMutate: async ({ v, action, by }: StepInput) => {
+      // A refetch already on its way would land the old status over the new one.
+      await queryClient.cancelQueries({ queryKey: ['appointments'] });
+      const before = queryClient.getQueriesData<Appointment[]>({ queryKey: ['appointments'] });
+      const moved: Partial<Appointment> = {
+        status: STEP_TO[action],
+        ...(action === 'cancel' && { cancelledBy: by ?? 'clinic', cancelledOn: manilaToday() }),
+      };
+      queryClient.setQueriesData<Appointment[]>({ queryKey: ['appointments'] }, (list) =>
+        list?.map((x) => (x.id === v.id ? { ...x, ...moved } : x)),
+      );
+      return { before };
+    },
     onSuccess: (_, { v, action }) => showUndo(DONE[action](v)),
-    onError: (e) => showUndo(failure(e)),
+    onError: (e, _, ctx) => {
+      ctx?.before.forEach(([key, list]) => queryClient.setQueryData(key, list));
+      showUndo(failure(e));
+    },
     onSettled: () => queryClient.invalidateQueries({ queryKey: ['appointments'] }),
   });
   const step = (action: VisitAction) => (v: Appointment) => mutate({ v, action });
@@ -121,6 +134,18 @@ export function useSlotTimes(
     queryFn: () => listSlots(branchId ?? '', day),
     enabled: Boolean(branchId),
   });
+  // The next days' times load in the background, so picking another day shows them at once.
+  const queryClient = useQueryClient();
+  useEffect(() => {
+    if (!branchId) return;
+    for (let i = 1; i <= 6; i++) {
+      const next = addDays(day, i);
+      void queryClient.prefetchQuery({
+        queryKey: ['slots', branchId, next],
+        queryFn: () => listSlots(branchId, next),
+      });
+    }
+  }, [queryClient, branchId, day]);
   const slots = result.data ?? [];
   const doctors = [...new Map(slots.map((s) => [s.doctorId, s.doctor]))].map(([id, name]) => ({
     id,

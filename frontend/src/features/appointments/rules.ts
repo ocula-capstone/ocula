@@ -1,3 +1,4 @@
+import type { VisitAction } from '@/api/appointments';
 import { minutesOf, from24 } from '@/features/appointments/days';
 import type { Appointment, Slot, VisitStatus } from '@/types/clinic';
 
@@ -14,6 +15,15 @@ export const VISIT_MINUTES = 30;
 
 // A visit that still holds a patient's place: not finished, cancelled or missed.
 const OPEN_STATUSES: VisitStatus[] = ['Pending', 'Booked', 'Waiting', 'In exam', 'Exam done'];
+
+// Where each step button takes a visit (the server answers 409 invalid_status when it cannot).
+export const STEP_TO: Record<VisitAction | 'cancel', VisitStatus> = {
+  confirm: 'Booked',
+  'check-in': 'Waiting',
+  complete: 'Completed',
+  'no-show': 'No-show',
+  cancel: 'Cancelled',
+};
 
 // Cancelled and no-show visits free their time.
 export const isInactive = (v: Appointment): boolean =>
