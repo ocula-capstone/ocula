@@ -5,6 +5,7 @@ import { FilterSearch } from '@/components/SearchBox';
 import { FilterTabs } from '@/components/FilterTabs';
 import { OptionMenu } from '@/components/OptionMenu';
 import { PageHeader, PrimaryAction } from '@/components/PageHeader';
+import { BookingModal } from '@/features/appointments/BookingModal';
 import { DateRangePicker, type DateChoice } from '@/features/appointments/DateRangePicker';
 import { VisitTable } from '@/features/appointments/VisitTable';
 import {
@@ -37,10 +38,9 @@ const STATUSES: VisitStatus[] = [
   'No-show',
   'Cancelled',
 ];
-// shortcut: booking and rescheduling move to the server's free slots in the next change; until then
-// the buttons say so instead of booking into a list the server never sees.
-const comingNext = () =>
-  showUndo('Booking and rescheduling are moving to the real server and come in the next update.');
+// shortcut: rescheduling, rebooking and booking from a free-time row move to the server next (task
+// #8 part 2, steps 2 and 3); until then they say so instead of saving where the server never sees.
+const comingNext = () => showUndo('Rescheduling and rebooking come in the next update.');
 
 // "Dr. Ana" or "2 doctors" for a button that shows several picks; null while nothing is picked.
 const summaryOf = (picked: string[], noun: string) =>
@@ -56,6 +56,7 @@ export function AppointmentsPage() {
   const [doctor, setDoctor] = useState<string[]>([]);
   const [status, setStatus] = useState<string[]>([]);
   const [query, setQuery] = useState('');
+  const [booking, setBooking] = useState(false);
 
   // Nothing picked falls back to what the screen opens with: the next 7 days.
   const range = date.custom ?? nextSevenDays(today);
@@ -94,7 +95,7 @@ export function AppointmentsPage() {
       <PageHeader
         title="Appointments"
         description={current ? `Booked visits at ${current.name}` : 'Booked visits'}
-        actions={<PrimaryAction label="Book an appointment" onClick={comingNext} />}
+        actions={<PrimaryAction label="Book an appointment" onClick={() => setBooking(true)} />}
       />
       <section
         aria-label="Find appointments"
@@ -213,13 +214,21 @@ export function AppointmentsPage() {
               // Free times come from the server's slots with the booking change.
               slots={[]}
               onBook={comingNext}
-              onBookNew={comingNext}
+              onBookNew={() => setBooking(true)}
               onRebook={comingNext}
               onReschedule={comingNext}
             />
           );
         })}
       </div>
+      {booking && (
+        <BookingModal
+          start={{ day: today }}
+          today={today}
+          visits={visits}
+          onClose={() => setBooking(false)}
+        />
+      )}
     </>
   );
 }

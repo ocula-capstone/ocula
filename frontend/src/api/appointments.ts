@@ -86,6 +86,48 @@ export async function listAppointments(query: AppointmentQuery): Promise<Appoint
   return rows.map(toAppointment);
 }
 
+// One bookable time with one doctor, from the doctors' schedules. `startsAt` is sent back as is
+// when booking it.
+export interface Slot {
+  startsAt: string;
+  // "9:30 AM", Manila.
+  time: string;
+  doctorId: string;
+  doctor: string;
+  available: boolean;
+}
+
+interface ApiSlot {
+  optometrist: { id: string; fullName: string };
+  startsAt: string;
+  available: boolean;
+}
+
+// Every slot of every doctor scheduled at the branch that day ("YYYY-MM-DD", Manila), soonest first.
+export const listSlots = (branchId: string, date: string) =>
+  api<{ slots: ApiSlot[] }>(`/appointments/slots?${new URLSearchParams({ branchId, date })}`).then(
+    (res) =>
+      res.slots.map((s): Slot => ({
+        startsAt: s.startsAt,
+        time: formatManilaTime(s.startsAt),
+        doctorId: s.optometrist.id,
+        doctor: s.optometrist.fullName,
+        available: s.available,
+      })),
+  );
+
+export interface NewAppointment {
+  patientId: string;
+  branchId: string;
+  startsAt: string;
+  optometristId: string;
+  reason: string;
+}
+
+// Staff booking: the server saves it as confirmed (Booked). 409 slot_taken or patient_busy.
+export const bookAppointment = (input: NewAppointment) =>
+  api<ApiAppointment>('/appointments', { method: 'POST', body: input }).then(toAppointment);
+
 // The step buttons: each is one POST, and the server refuses a wrong step with 409 invalid_status.
 export type VisitAction = 'confirm' | 'check-in' | 'complete' | 'no-show';
 export const stepAppointment = (id: string, action: VisitAction) =>

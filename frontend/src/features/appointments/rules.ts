@@ -1,3 +1,4 @@
+import type { Slot } from '@/api/appointments';
 import { minutesOf, from24 } from '@/features/appointments/days';
 import type { Appointment, VisitStatus } from '@/types/clinic';
 
@@ -66,6 +67,48 @@ export function slotTimes(extra = ''): string[] {
   if (extra && !out.includes(extra)) out.push(extra);
   return out.sort((a, b) => minutesOf(a) - minutesOf(b));
 }
+
+// One cell of the booking window's time grid: "9:30 AM", and whether it can be picked.
+export interface GridTime {
+  time: string;
+  taken: boolean;
+  // Already passed today.
+  past?: boolean;
+}
+
+// Patient side (in memory until task #12): the fixed clinic day, a time taken when a visit clashes.
+// `earliest` (minutes since midnight) marks today's passed times.
+export const visitGridTimes = (
+  visits: Appointment[],
+  branch: string,
+  day: string,
+  doctor: string | null,
+  extra = '',
+  earliest?: number,
+): GridTime[] =>
+  slotTimes(extra).map((time) => ({
+    time,
+    taken: Boolean(findConflict(visits, branch, day, time, doctor)),
+    past: earliest !== undefined && minutesOf(time) < earliest,
+  }));
+
+// Staff side: the server's slots for one doctor, or for any doctor (null), where a time stays free
+// while one of them is free there. The slots come soonest first, so the times do too.
+export function slotGridTimes(slots: Slot[], doctorId: string | null, now: Date): GridTime[] {
+  const mine = slots.filter((s) => !doctorId || s.doctorId === doctorId);
+  return [...new Set(mine.map((s) => s.time))].map((time) => {
+    const at = mine.filter((s) => s.time === time);
+    return {
+      time,
+      taken: !at.some((s) => s.available),
+      past: at.every((s) => new Date(s.startsAt) <= now),
+    };
+  });
+}
+
+// The slot to book at `time`: that doctor's, or the first free doctor's for "any doctor" (null).
+export const pickSlot = (slots: Slot[], time: string, doctorId: string | null): Slot | undefined =>
+  slots.find((s) => s.time === time && s.available && (!doctorId || s.doctorId === doctorId));
 
 // How many half-hour times are still free on `day` for `doctor` (null = any doctor). Times before
 // `earliest` (minutes since midnight; today's past, for a patient booking online) are not counted.

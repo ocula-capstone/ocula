@@ -1,14 +1,14 @@
 import { delay, HttpResponse, http } from 'msw';
 import { users, addRegisteredUser, saveUsers, toApiUser, type MockUser } from '@/mocks/users';
-import { isBirthDate, manilaToday } from '@/lib/dates';
+import { formatManilaTime, isBirthDate, manilaDayKey, manilaToday } from '@/lib/dates';
 import { matchesSearch } from '@/lib/search';
 import { daysSince } from '@/features/patients/format';
 import { patients } from '@/mocks/samples';
 import { formatPhone, normalizePhone } from '@/lib/phone';
 import { readSavedList, writeSavedList } from '@/mocks/storage';
 import { branches } from '@/mocks/branches';
-import { to24 } from '@/features/appointments/days';
-import { agenda } from '@/mocks/samples';
+import { from24, to24 } from '@/features/appointments/days';
+import { agenda, doctors } from '@/mocks/samples';
 import type { Appointment, VisitStatus } from '@/types/clinic';
 
 // Helpers shared by every mock handler file.
@@ -335,7 +335,98 @@ const toApiAppointment = (v: Appointment) => ({
   optometrist: v.doctor ? { id: v.doctor, fullName: v.doctor } : null,
   patient: { id: v.patientId ?? v.patient, code: v.patientId ?? '', fullName: v.patient },
 });
+// The visits that hold `time` on `day` at `branch` for `doctor` (a visit with no doctor holds it for
+// every doctor). Cancelled and missed visits free their time.
+const holding = (branch: string, day: string, time: string, doctor: string) =>
+  visits.filter(
+    (v) =>
+      v.branch === branch &&
+      v.day === day &&
+      v.time === time &&
+      (v.doctor === null || v.doctor === doctor) &&
+      v.status !== 'Cancelled' &&
+      v.status !== 'No-show',
+  );
+const instant = (day: string, time: string) => `${day}T${to24(time)}:00+08:00`;
+// The fake doctors' schedule: every day at both branches, 9:00 AM to 5:00 PM in 30-minute slots.
+const SCHEDULE = { from: 9 * 60, to: 17 * 60, slotMinutes: 30 };
+// Every demo doctor's slots that day, each free or taken; the doctor's id is the name.
+function slotsOn(branch: string, day: string) {
+  const times: string[] = [];
+  for (let m = SCHEDULE.from; m < SCHEDULE.to; m += SCHEDULE.slotMinutes) {
+    const hh = String(Math.floor(m / 60)).padStart(2, '0');
+    times.push(from24(`${hh}:${String(m % 60).padStart(2, '0')}`));
+  }
+  const now = Date.now();
+  return times.flatMap((time) =>
+    doctors.map((doctor) => ({
+      optometrist: { id: doctor, fullName: doctor },
+      startsAt: instant(day, time),
+      available:
+        holding(branch, day, time, doctor).length === 0 && Date.parse(instant(day, time)) > now,
+    })),
+  );
+}
+
 export const appointmentHandlers = [
+  http.get('*/api/appointments/slots', async ({ request }) => {
+    await wait();
+    if (!authedUser(request)) return unauthorized();
+    const q = new URL(request.url).searchParams;
+    const branch = branches.find((b) => b.id === q.get('branchId'));
+    const date = q.get('date') ?? '';
+    const invalid = validate({
+      branchId: !branch && 'Choose a branch.',
+      date: !/^\d{4}-\d{2}-\d{2}$/.test(date) && 'Use a date like 2026-12-01.',
+    });
+    if (invalid) return invalid;
+    if (!branch) return error(422, 'validation_failed', 'Choose a branch.');
+    return HttpResponse.json({ date, branch, slots: slotsOn(branch.code, date) });
+  }),
+  // Staff booking: saved as confirmed. 409 slot_taken when the doctor is busy then, patient_busy
+  // when the patient already has a visit then.
+  http.post('*/api/appointments', async ({ request }) => {
+    await wait();
+    if (!authedUser(request)) return unauthorized();
+    const { patientId, branchId, startsAt, optometristId, reason } = await body(request);
+    const patient = patients.find((p) => p.id === patientId);
+    const branch = branches.find((b) => b.id === branchId);
+    const invalid = validate({
+      patientId: !patient && 'This patient does not exist.',
+      branchId: !branch && 'Choose a branch.',
+      startsAt:
+        (typeof startsAt !== 'string' || Number.isNaN(Date.parse(startsAt))) && 'Choose a time.',
+    });
+    if (invalid) return invalid;
+    if (!patient || !branch) return error(422, 'validation_failed', 'Validation failed');
+    const day = manilaDayKey(String(startsAt));
+    const time = formatManilaTime(String(startsAt));
+    const doctor = typeof optometristId === 'string' ? optometristId : null;
+    if (doctor && holding(branch.code, day, time, doctor).length > 0)
+      return error(409, 'slot_taken', 'That time is no longer free. Please choose another.');
+    const busy = visits.some(
+      (v) =>
+        v.patientId === patient.id &&
+        v.day === day &&
+        v.time === time &&
+        v.status !== 'Cancelled' &&
+        v.status !== 'No-show',
+    );
+    if (busy) return error(409, 'patient_busy', 'This patient already has a visit at that time.');
+    const visit: Appointment = {
+      id: `a-${Date.now()}-${visits.length}`,
+      patient: patient.name,
+      patientId: patient.id,
+      branch: branch.code,
+      day,
+      time,
+      service: typeof reason === 'string' && reason ? reason : 'Eye exam',
+      doctor,
+      status: 'Booked',
+    };
+    visits = [...visits, visit];
+    return HttpResponse.json(toApiAppointment(visit), { status: 201 });
+  }),
   http.get('*/api/appointments', async ({ request }) => {
     await wait();
     if (!authedUser(request)) return unauthorized();

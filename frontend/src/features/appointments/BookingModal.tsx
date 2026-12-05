@@ -11,17 +11,25 @@ import {
 import { longDay, SERVICES, STEPS, type BookingStart } from '@/features/appointments/booking';
 import type { PatientChoice } from '@/features/appointments/PatientPicker';
 import { formatDay, from24, to24 } from '@/features/appointments/days';
-import { findConflict } from '@/features/appointments/rules';
+import {
+  findConflict,
+  freeCount,
+  pickSlot,
+  slotGridTimes,
+  visitGridTimes,
+} from '@/features/appointments/rules';
 import { saveBooking, useAppointments } from '@/features/appointments/store';
+import { failure, useBookVisit, useSlots } from '@/features/appointments/useVisits';
 import { useAuth } from '@/features/auth/auth-context';
 import { useBranch } from '@/features/branches/branch-context';
-import { manilaToday } from '@/lib/dates';
+import { manilaMinutes, manilaToday } from '@/lib/dates';
 import { cn } from '@/lib/utils';
 import { branches } from '@/mocks/branches';
 import type { Appointment } from '@/types/clinic';
 
 // Books a visit, or moves one (`start.rescheduleId`), in three steps: who and what, which day and
-// time (with how full each day is, and taken times shown), then a review. Mount it only while open
+// time, then a review. Staff pick from the doctors' free times on the server and book there; a
+// patient booking for themselves still uses the in-memory list (task #12). Mount it only while open
 // so each opening starts fresh.
 export function BookingModal({
   start,
@@ -61,12 +69,50 @@ export function BookingModal({
   );
 
   const others = visits.filter((v) => v.id !== start.rescheduleId);
-  // No doctor menu: a new visit is for any doctor, and a visit being moved keeps its own.
-  const who = start.doctor ?? null;
-  const conflict = time ? findConflict(others, branch, day, from24(time), who) : undefined;
   const branchName = branchChoices?.find((b) => b.code === branch)?.name ?? current?.name ?? '';
 
-  const canGo = [Boolean(patient), Boolean(time && !conflict), true][step];
+  // Staff: the server's free times at the branch being worked in, for one doctor or any doctor.
+  const [doctorId, setDoctorId] = useState<string | null>(null);
+  const slots = useSlots(self ? undefined : current?.id, day);
+  const booking = useBookVisit();
+  const chosen = !self && time ? pickSlot(slots.slots, from24(time), doctorId) : undefined;
+  const doctors = [...new Map(slots.slots.map((s) => [s.doctorId, s.doctor])).entries()].map(
+    ([id, name]) => ({ id, name }),
+  );
+  const notice = self
+    ? undefined
+    : !current
+      ? 'Choose the branch you are working in first.'
+      : slots.isLoading
+        ? 'Loading times…'
+        : slots.error
+          ? 'Could not load the free times. Check the connection and try again.'
+          : slots.slots.length === 0
+            ? 'No doctors are scheduled at this branch on this day.'
+            : undefined;
+
+  // Patient side: the fixed clinic day, minus the visits in memory. A new visit is for any doctor,
+  // and a visit being moved keeps its own. Today's passed times cannot be picked.
+  const earliestOn = (d: string) => (d === today ? manilaMinutes() : 0);
+  const freeOn = (d: string) => freeCount(others, branch, d, start.doctor ?? null, earliestOn(d));
+
+  const times = self
+    ? visitGridTimes(
+        others,
+        branch,
+        day,
+        start.doctor ?? null,
+        time ? from24(time) : '',
+        day === today ? manilaMinutes() : undefined,
+      )
+    : slotGridTimes(slots.slots, doctorId, new Date());
+  const conflict = self
+    ? Boolean(time && findConflict(others, branch, day, from24(time), start.doctor ?? null))
+    : Boolean(time && !slots.isLoading && !chosen);
+  // Once booked, the doctor the server gave the visit (the slot itself is no longer free).
+  const who = self ? (start.doctor ?? null) : (booking.data?.doctor ?? chosen?.doctor ?? null);
+
+  const canGo = [Boolean(patient), Boolean(time && !conflict), !booking.isPending][step];
   const hint =
     step === 0 && !patient
       ? 'Choose a patient to continue.'
@@ -83,13 +129,34 @@ export function BookingModal({
 
   function book() {
     if (!patient || !time || conflict) return;
+    if (!self) {
+      if (!patient.id || !current || !chosen) return;
+      booking.mutate(
+        {
+          patientId: patient.id,
+          branchId: current.id,
+          startsAt: chosen.startsAt,
+          optometristId: chosen.doctorId,
+          reason: service,
+        },
+        {
+          onSuccess: () => setBooked(true),
+          // slot_taken or patient_busy: back to the times, which were just refreshed.
+          onError: (e) => {
+            setError(failure(e));
+            setStep(1);
+          },
+        },
+      );
+      return;
+    }
     const saved = saveBooking(
       {
         patient: patient.name,
         patientId: patient.id,
         branch,
         service,
-        doctor: who,
+        doctor: start.doctor ?? null,
         day,
         time: from24(time),
       },
@@ -115,6 +182,7 @@ export function BookingModal({
     setStep(0);
     setTime('');
     setError('');
+    booking.reset();
     if (!self) setPatient(null);
   }
 
@@ -223,15 +291,33 @@ export function BookingModal({
                   setTime('');
                   setError('');
                 }}
+                // "Full" and "N left" need every day's times: the patient side has them in memory;
+                // staff would need a server call per day, so they only get today onwards.
+                dayNote={
+                  self
+                    ? (d) => {
+                        if (d < today) return null;
+                        const n = freeOn(d);
+                        if (n === 0) return { text: 'Full', tone: 'muted' };
+                        return n <= 3 ? { text: `${n} left`, tone: 'warn' } : null;
+                      }
+                    : undefined
+                }
+                isDisabled={(d) => d < today || (Boolean(self) && freeOn(d) === 0)}
+                times={times}
+                notice={notice}
                 time={time}
                 onTime={(t) => {
                   setTime(t);
                   setError('');
                 }}
-                branch={branch}
-                who={who}
-                others={others}
-                self={self}
+                doctors={self ? undefined : doctors}
+                doctorId={doctorId}
+                onDoctor={(id) => {
+                  setDoctorId(id);
+                  setTime('');
+                  setError('');
+                }}
                 conflict={conflict}
                 error={error}
               />

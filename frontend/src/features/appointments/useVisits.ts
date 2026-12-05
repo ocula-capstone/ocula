@@ -1,7 +1,9 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
+  bookAppointment,
   cancelAppointment,
   listAppointments,
+  listSlots,
   stepAppointment,
   type CancelledBy,
   type VisitAction,
@@ -62,7 +64,34 @@ const DONE: Record<VisitAction | 'cancel', (v: Appointment) => string> = {
   cancel: (v) => `${v.patient}'s visit cancelled`,
 };
 
-const failure = (e: unknown) =>
+// The free times of every doctor scheduled at `branchId` on `day`. Nothing is asked without a
+// branch (a patient booking, which still uses the in-memory list until task #12).
+export function useSlots(branchId: string | undefined, day: string) {
+  const result = useQuery({
+    queryKey: ['slots', branchId, day],
+    queryFn: () => listSlots(branchId ?? '', day),
+    enabled: Boolean(branchId),
+  });
+  return { slots: result.data ?? [], isLoading: result.isLoading, error: result.error };
+}
+
+// Books a visit on the server, then refreshes the visit lists and the free times. The caller shows
+// the outcome (the booking window's done card, or its error).
+export function useBookVisit() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: bookAppointment,
+    onSettled: () =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['appointments'] }),
+        queryClient.invalidateQueries({ queryKey: ['slots'] }),
+      ]),
+  });
+}
+
+// What to tell the desk when the server refused (its own message for slot_taken, patient_busy and
+// the rest).
+export const failure = (e: unknown) =>
   // 409: someone else already moved this visit, so the step no longer fits.
   e instanceof ApiError && e.code === 'invalid_status'
     ? 'That visit has changed, so the step was not applied. The list was refreshed.'

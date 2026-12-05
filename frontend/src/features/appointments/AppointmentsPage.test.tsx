@@ -29,7 +29,7 @@ vi.mock('@/mocks/samples', () => {
   });
   return {
     openSlots: [],
-    doctors: [],
+    doctors: ['Dr. Test'],
     patients: [
       {
         id: 'P-001245',
@@ -374,12 +374,23 @@ describe('Appointments table', () => {
 });
 
 describe('Booking from the staff Appointments page', () => {
-  // shortcut: booking moves to the server's free slots in the next change.
-  it('says booking is coming next instead of booking into a list the server never sees', async () => {
+  it('books a found patient into a free time on the server and lists the visit', async () => {
     await renderPage();
     await click(/Book an appointment/);
-    expect(screen.queryByRole('dialog')).toBeNull();
-    expect(screen.getByRole('status')).toHaveTextContent(/come in the next update/);
+    const dialog = within(screen.getByRole('dialog'));
+    await userEvent.type(dialog.getByLabelText('Search patients'), 'Ana');
+    await userEvent.click(await dialog.findByRole('button', { name: /Ana Reyes/ }));
+    await click('Next');
+    // 4:00 PM is held by a visit with no doctor; 2:30 PM has passed (now is 3:00 PM).
+    expect(await dialog.findByLabelText('4:00 PM, booked')).toBeInTheDocument();
+    expect(dialog.getByRole('button', { name: '2:30 PM' })).toBeDisabled();
+    await click('4:30 PM');
+    await click('Next');
+    await click('Book appointment');
+    expect(await dialog.findByText('Appointment booked')).toBeInTheDocument();
+    expect(dialog.getByText('Dr. Test')).toBeInTheDocument();
+    await click('Done');
+    expect(await screen.findByText('Ana Reyes')).toBeInTheDocument();
   });
 });
 

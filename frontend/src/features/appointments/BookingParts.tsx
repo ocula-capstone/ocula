@@ -7,9 +7,7 @@ import { PatientPicker, type PatientChoice } from '@/features/appointments/Patie
 import { CalendarPanel, type DayNote } from '@/components/CalendarPanel';
 import { TimeGrid } from '@/features/appointments/TimeGrid';
 import { formatDay, from24 } from '@/features/appointments/days';
-import { findConflict, VISIT_MINUTES, freeCount, slotTimes } from '@/features/appointments/rules';
-import { manilaMinutes } from '@/lib/dates';
-import type { Appointment } from '@/types/clinic';
+import type { GridTime } from '@/features/appointments/rules';
 
 // The three steps down the left, each with what was chosen under it once it is done. A finished
 // step can be tapped to go back; the steps ahead cannot be jumped to.
@@ -203,49 +201,47 @@ function Pane({ label, children }: { label: string; children: ReactNode }) {
   );
 }
 
-// Step 2 of booking: a day (with how full each day is), then a time (taken times are shown).
+// Step 2 of booking: a day, then a time from `times` (worked out by the booking window). Staff also
+// get a Doctor menu (`doctors`); `notice` stands in for the grid while times load or when there are
+// none.
 export function DateTimeStep({
   today,
   day,
   onDay,
+  dayNote,
+  isDisabled,
+  times,
+  notice,
   time,
   onTime,
-  branch,
-  who,
-  others,
-  self,
+  doctors,
+  doctorId,
+  onDoctor,
   conflict,
   error,
 }: {
   today: string;
   day: string;
   onDay: (day: string) => void;
+  // Under a calendar day: "Full" or "N left" (patient side only).
+  dayNote?: (day: string) => DayNote | null;
+  isDisabled: (day: string) => boolean;
+  times: GridTime[];
+  notice?: string;
   // "HH:MM", or '' while no time is picked.
   time: string;
   onTime: (time: string) => void;
-  branch: string;
-  // The doctor the appointment is for; null is any doctor.
-  who: string | null;
-  // Every other appointment (the one being moved is left out by the caller).
-  others: Appointment[];
-  // A patient booking for themselves cannot pick today's times that have passed.
-  self?: boolean;
-  conflict?: Appointment;
+  doctors?: { id: string; name: string }[];
+  // null is any doctor.
+  doctorId?: string | null;
+  onDoctor?: (id: string | null) => void;
+  // The picked time is no longer free.
+  conflict: boolean;
   error: string;
 }) {
-  const nowMin = self ? manilaMinutes() : 0;
-  const earliestOn = (d: string) => (d === today ? nowMin : 0);
-  const freeOn = (d: string) => freeCount(others, branch, d, who, earliestOn(d));
-  const open = freeOn(day);
-  const taken = slotTimes().filter((t) => findConflict(others, branch, day, t, who)).length;
-
-  // Under each day: "Full", or "N left" when it is nearly full. Anything longer would not fit the cell.
-  const dayNote = (d: string): DayNote | null => {
-    if (d < today) return null;
-    const n = freeOn(d);
-    if (n === 0) return { text: 'Full', tone: 'muted' };
-    return n <= 3 ? { text: `${n} left`, tone: 'warn' } : null;
-  };
+  const open = times.filter((t) => !t.taken && !t.past).length;
+  const taken = times.filter((t) => t.taken && !t.past).length;
+  const doctorName = doctors?.find((d) => d.id === doctorId)?.name;
 
   return (
     <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,22rem)_minmax(0,1fr)]">
@@ -258,26 +254,41 @@ export function DateTimeStep({
           day={day}
           onDay={onDay}
           dayNote={dayNote}
-          isDisabled={(d) => d < today || freeOn(d) === 0}
+          isDisabled={isDisabled}
         />
       </Pane>
       <Pane label="Time">
+        {doctors && onDoctor && (
+          <div className="flex flex-col gap-2 sm:max-w-72">
+            <Label>Doctor</Label>
+            <OptionMenu
+              bare
+              label="Doctor"
+              summary={doctorName ?? 'Any doctor'}
+              options={[
+                { value: '', label: 'Any doctor' },
+                ...doctors.map((d) => ({ value: d.id, label: d.name })),
+              ]}
+              selected={[doctorId ?? '']}
+              onChange={([id]) => onDoctor(id || null)}
+            />
+          </div>
+        )}
         <div className="flex items-baseline justify-between gap-3">
           <h4 className="text-sm font-semibold text-ink">{formatDay(day)}</h4>
-          <p className="text-[13px] text-subtle">
-            {open} open · {taken} booked
-          </p>
+          {!notice && (
+            <p className="text-[13px] text-subtle">
+              {open} open · {taken} booked
+            </p>
+          )}
         </div>
-        <TimeGrid
-          branch={branch}
-          day={day}
-          doctor={who}
-          visits={others}
-          value={time}
-          onChange={onTime}
-          earliest={self && day === today ? nowMin : undefined}
-          hideNames={self}
-        />
+        {notice ? (
+          <p aria-live="polite" className="text-sm text-subtle">
+            {notice}
+          </p>
+        ) : (
+          <TimeGrid times={times} value={time} onChange={onTime} />
+        )}
         {conflict && (
           <p role="alert" className="flex items-start gap-2.5 text-sm text-warning-ink">
             <CircleAlert
@@ -286,8 +297,7 @@ export function DateTimeStep({
               className="mt-px size-5 shrink-0 text-warning"
             />
             <span>
-              <strong className="font-bold">{from24(time)} is taken.</strong> Appointments take{' '}
-              {VISIT_MINUTES} minutes.
+              <strong className="font-bold">{from24(time)} is taken.</strong> Pick another time.
             </span>
           </p>
         )}

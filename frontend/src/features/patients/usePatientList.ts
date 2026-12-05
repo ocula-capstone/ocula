@@ -179,6 +179,23 @@ export function usePatientList(q: string) {
   };
 }
 
+// The first few patients matching a typed name, phone or P-number (the booking window's search),
+// asked once typing pauses. Nothing is asked while the box is empty.
+export function usePatientSearch(q: string) {
+  const searched = useDebounced(q.trim(), 300);
+  const result = useQuery({
+    queryKey: ['patients', 'search', searched],
+    queryFn: () => listPatients({ search: searched, sort: 'name', page: 1, pageSize: 5 }),
+    enabled: searched !== '',
+  });
+  return {
+    matches: result.data?.items ?? [],
+    // True until the server answers for what is typed now (so "No patient found" never flashes).
+    searching: q.trim() !== '' && (q.trim() !== searched || result.isFetching),
+    error: result.error,
+  };
+}
+
 // How many patient files there are in all, for the page heading ("1,248 patients").
 export function usePatientCount(): number | undefined {
   const { data } = useQuery({
