@@ -13,11 +13,14 @@ import {
   rethrowUserConflict,
 } from '../common/conflicts.js';
 import {
+  addDays,
   clinicDateOf,
   clinicDayRange,
   fromDateColumn,
+  pastDateColumn,
 } from '../common/clinic-time.js';
 import { decimalToNumber } from '../common/decimal.js';
+import { phoneSearchDigits } from '../common/phone.js';
 import { Page, pageArgs } from '../common/pagination.js';
 import { hashPassword } from '../common/password.js';
 import { temporaryPassword } from '../common/temporary-password.js';
@@ -84,7 +87,6 @@ const NO_STATS: PatientStats = {
 
 /** A visit counts once the patient checked in. */
 const VISITED = ['checked_in', 'in_exam', 'exam_done', 'completed'] as const;
-const DAY_MS = 24 * 60 * 60 * 1000;
 const cents = (v: unknown) => Math.round((decimalToNumber(v) ?? 0) * 100);
 
 const patientSelect = {
@@ -160,10 +162,8 @@ function toBirthDate(
   value: string | null | undefined,
 ): Date | null | undefined {
   if (value === undefined || value === null) return value;
-  const date = new Date(`${value.slice(0, 10)}T00:00:00Z`);
-  if (Number.isNaN(date.getTime()) || date.getTime() >= Date.now()) {
-    throw fieldError('birthDate', 'Enter a date in the past.');
-  }
+  const date = pastDateColumn(value);
+  if (!date) throw fieldError('birthDate', 'Enter a date in the past.');
   return date;
 }
 
@@ -181,7 +181,9 @@ export class PatientsService {
 
   async list(query: ListPatientsQueryDto): Promise<Page<PatientListItem>> {
     const where: Prisma.PatientWhereInput = {
-      ...(query.homeBranchId ? { homeBranchId: query.homeBranchId } : {}),
+      ...(query.homeBranchId?.length
+        ? { homeBranchId: { in: query.homeBranchId } }
+        : {}),
       ...(query.hasAccount === true ? { userId: { not: null } } : {}),
       ...(query.hasAccount === false ? { userId: null } : {}),
       ...(query.companyName
@@ -231,7 +233,7 @@ export class PatientsService {
     if (query.lastVisit) {
       const daysBack = { today: 0, '7d': 6, '30d': 29 }[query.lastVisit];
       const since = clinicDayRange(
-        clinicDateOf(new Date(Date.now() - daysBack * DAY_MS)),
+        addDays(clinicDateOf(new Date()), -daysBack),
       ).start;
       items = items.filter((p) => p.lastVisit !== null && p.lastVisit >= since);
     }
@@ -565,12 +567,8 @@ function searchConditions(raw: string): Prisma.PatientWhereInput[] {
     { fullName: { contains: text, mode: 'insensitive' } },
     { user: { email: { contains: text, mode: 'insensitive' } } },
   ];
-  const digits = text.replace(/[\s-]/g, '');
-  if (/^\+?\d{4,}$/.test(digits)) {
-    conditions.push({
-      phone: { contains: digits.replace(/^\+?63/, '').replace(/^0/, '') },
-    });
-  }
+  const phone = phoneSearchDigits(text);
+  if (phone) conditions.push({ phone: { contains: phone } });
   const no = /^(?:p-?)?0*(\d{1,9})$/i.exec(text);
   if (no) conditions.push({ patientNo: Number(no[1]) });
   return conditions;

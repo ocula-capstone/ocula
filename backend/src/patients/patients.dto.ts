@@ -185,10 +185,19 @@ export class ListPatientsQueryDto extends PageQueryDto {
   @MaxLength(100)
   search?: string;
 
-  @ApiPropertyOptional({ type: String })
+  @ApiPropertyOptional({
+    type: String,
+    description:
+      'One or more branch ids, comma-separated: files whose home branch is any of them. Files with no home branch are left out.',
+  })
   @IsOptional()
-  @IsUUID()
-  homeBranchId?: string;
+  @Transform(({ value }: { value: unknown }) =>
+    (Array.isArray(value) ? value : String(value).split(','))
+      .map((v) => String(v).trim())
+      .filter(Boolean),
+  )
+  @IsUUID('all', { each: true, message: 'Use branch ids.' })
+  homeBranchId?: string[];
 
   @ApiPropertyOptional({
     type: Boolean,

@@ -13,6 +13,7 @@ import {
 } from '../common/conflicts.js';
 import { Page, pageArgs } from '../common/pagination.js';
 import { hashPassword } from '../common/password.js';
+import { phoneSearchDigits } from '../common/phone.js';
 import { temporaryPassword } from '../common/temporary-password.js';
 import type { Prisma, Role } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
@@ -106,11 +107,9 @@ export class UsersService {
             OR: [
               { fullName: { contains: search, mode: 'insensitive' } },
               { email: { contains: search, mode: 'insensitive' } },
-              {
-                phone: {
-                  contains: search.replace(/[\s-]/g, '').replace(/^0/, ''),
-                },
-              },
+              ...(phoneSearchDigits(search)
+                ? [{ phone: { contains: phoneSearchDigits(search)! } }]
+                : []),
             ],
           }
         : {}),

@@ -15,6 +15,7 @@ import {
   toDateColumn,
 } from '../common/clinic-time.js';
 import { Page, pageArgs } from '../common/pagination.js';
+import { phoneSearchDigits } from '../common/phone.js';
 import type { Prisma } from '../generated/prisma/client.js';
 import { NotificationsService } from '../notifications/notifications.service.js';
 import { patientCode } from '../patients/patients.service.js';
@@ -294,12 +295,9 @@ export class RecallsService {
                     mode: 'insensitive' as const,
                   },
                 },
-                {
-                  phone: {
-                    contains:
-                      query.search.replace(/\D/g, '').slice(-9) || query.search,
-                  },
-                },
+                ...(phoneSearchDigits(query.search)
+                  ? [{ phone: { contains: phoneSearchDigits(query.search)! } }]
+                  : []),
               ],
             },
           }

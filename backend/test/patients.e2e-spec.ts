@@ -7,6 +7,7 @@ import { createFakePrisma, FakePrisma } from './fake-prisma.js';
 import { bearer, createTestApp } from './test-app.js';
 
 const PASAY = '11111111-1111-4111-8111-111111111111';
+const TAGUIG = '22222222-2222-4222-8222-222222222222';
 
 describe('Patients (e2e)', () => {
   let app: INestApplication;
@@ -264,8 +265,32 @@ describe('Patients (e2e)', () => {
     expect((await q('hasAccount=true')).total).toBe(1);
     expect((await q('hasAccount=false')).total).toBe(2);
     expect((await q('companyName=acme')).total).toBe(1);
+    // Phone typed as 63… without the plus.
+    expect((await q('search=639185556666')).items[0].fullName).toBe(
+      'Juan Santos',
+    );
+
+    // Home branch: one or several; files with no home branch are left out.
+    db.addBranch({ id: TAGUIG, code: 'TAGUIG', name: 'MRB Taguig' });
+    await newFile({ fullName: 'Ana Pasay', homeBranchId: PASAY });
+    await newFile({ fullName: 'Ben Taguig', homeBranchId: TAGUIG });
+    const homes = async (ids: string) =>
+      (await q(`homeBranchId=${ids}`)).items.map(
+        (p: { fullName: string }) => p.fullName,
+      );
+    expect(await homes(PASAY)).toEqual(['Ana Pasay']);
+    expect(await homes(`${PASAY},${TAGUIG}`)).toEqual([
+      'Ana Pasay',
+      'Ben Taguig',
+    ]);
+    const badBranch = await http()
+      .get(`/api/patients?homeBranchId=${PASAY},nope`)
+      .set(doctor)
+      .expect(422);
+    expect(Object.keys(badBranch.body.error.fields)).toEqual(['homeBranchId']);
+
     const all = await q('page=1&pageSize=2');
-    expect(all).toMatchObject({ total: 3, page: 1, pageSize: 2 });
+    expect(all).toMatchObject({ total: 5, page: 1, pageSize: 2 });
     expect(all.items).toHaveLength(2);
   });
 
