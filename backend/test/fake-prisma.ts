@@ -63,6 +63,7 @@ interface SettingsRow {
   id: string;
   recallIntervalMonths: number;
   recallWindowDays: number;
+  travelMinutes: number;
   lowStockThreshold: number;
   forcePasswordChange: boolean;
   updatedById: string | null;
@@ -82,7 +83,10 @@ const isObject = (v: unknown): v is Record<string, unknown> =>
   v !== null && typeof v === 'object' && !(v instanceof Date);
 
 function matchValue(value: unknown, condition: unknown): boolean {
-  if (!isObject(condition)) return value === condition;
+  if (!isObject(condition))
+    return value instanceof Date && condition instanceof Date
+      ? value.getTime() === condition.getTime()
+      : value === condition;
   if ('in' in condition) return (condition.in as unknown[]).includes(value);
   if ('not' in condition) return value !== condition.not;
   if ('equals' in condition) {
@@ -176,6 +180,7 @@ export function createFakePrisma() {
     id: 'default',
     recallIntervalMonths: 12,
     recallWindowDays: 30,
+    travelMinutes: 30,
     lowStockThreshold: 3,
     forcePasswordChange: true,
     updatedById: null,
@@ -448,6 +453,20 @@ export function createFakePrisma() {
     readAt: Date | null;
     createdAt: Date;
   })[] = [];
+
+  const scheduleChanges: (Row & {
+    date: Date;
+    branchId: string;
+    optometristId: string;
+    replacesId: string;
+    movedAppointmentIds: string[];
+  })[] = [];
+  const withChangeRelations = (c: (typeof scheduleChanges)[number]) => ({
+    ...c,
+    branch: branchRef(c.branchId),
+    optometrist: userRef(c.optometristId),
+    replaces: userRef(c.replacesId),
+  });
 
   const recalls: (Row & {
     patientId: string;
@@ -839,6 +858,42 @@ export function createFakePrisma() {
         const i = schedules.findIndex((x) => plain(x, where));
         if (i < 0) throw new Error('not found');
         return schedules.splice(i, 1)[0];
+      },
+      count: async ({ where }: { where?: Where } = {}) =>
+        schedules.filter((r) => scheduleMatches(r, where)).length,
+    },
+
+    scheduleChanges,
+    scheduleChange: {
+      findMany: async ({ where }: { where?: Where } = {}) =>
+        scheduleChanges
+          .filter((c) => plain(c, where))
+          .sort((a, b) => a.date.getTime() - b.date.getTime())
+          .map(withChangeRelations),
+      findFirst: async ({ where }: { where?: Where } = {}) => {
+        const c = scheduleChanges.find((x) => plain(x, where));
+        return c ? withChangeRelations(c) : null;
+      },
+      findUnique: async ({ where }: { where: Where }) => {
+        const c = scheduleChanges.find((x) => plain(x, where));
+        return c ? withChangeRelations(c) : null;
+      },
+      create: async ({ data }: { data: Record<string, unknown> }) => {
+        const row = {
+          id: randomUUID(),
+          reason: null,
+          movedAppointmentIds: [],
+          createdById: null,
+          createdAt: new Date(),
+          ...data,
+        } as unknown as (typeof scheduleChanges)[number];
+        scheduleChanges.push(row);
+        return withChangeRelations(row);
+      },
+      delete: async ({ where }: { where: Where }) => {
+        const i = scheduleChanges.findIndex((x) => plain(x, where));
+        if (i < 0) throw new Error('not found');
+        return scheduleChanges.splice(i, 1)[0];
       },
     },
 

@@ -19,6 +19,7 @@ import {
   isValidDate,
   overlaps,
   timeToMinutes,
+  toDateColumn,
 } from '../common/clinic-time.js';
 import { Page, pageArgs } from '../common/pagination.js';
 import { patientCode } from '../patients/patients.service.js';
@@ -27,6 +28,7 @@ import {
   NotificationsService,
 } from '../notifications/notifications.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { SettingsService } from '../settings/settings.service.js';
 import { scheduleSelect, ScheduleRow } from '../schedules/schedules.service.js';
 import {
   APPOINTMENT_STATUSES,
@@ -184,6 +186,26 @@ const slotTaken = () =>
     },
   });
 
+/**
+ * Does a booked visit block [startsAt, endsAt) for a slot at `branchId`?
+ * A visit at another branch also blocks the travel time around it.
+ */
+function blocks(
+  visit: { branchId: string; startsAt: Date; endsAt: Date },
+  branchId: string,
+  travelMs: number,
+  startsAt: Date,
+  endsAt: Date,
+): boolean {
+  const pad = visit.branchId === branchId ? 0 : travelMs;
+  return overlaps(
+    startsAt,
+    endsAt,
+    new Date(visit.startsAt.getTime() - pad),
+    new Date(visit.endsAt.getTime() + pad),
+  );
+}
+
 @Injectable()
 export class AppointmentsService {
   constructor(
@@ -191,6 +213,7 @@ export class AppointmentsService {
     private readonly access: BranchAccessService,
     private readonly audit: AuditService,
     private readonly notifications: NotificationsService,
+    private readonly settings: SettingsService,
   ) {}
 
   // ── Free time slots ─────────────────────────────────────────
@@ -222,29 +245,97 @@ export class AppointmentsService {
     };
   }
 
-  /** Every slot of every active schedule that day, each marked free or taken. */
+  /**
+   * The weekly schedules at a branch on one date, with that date's doctor changes applied:
+   * a replaced doctor's blocks go to the doctor covering for them.
+   */
+  async effectiveSchedules(
+    branchId: string,
+    date: string,
+  ): Promise<ScheduleRow[]> {
+    const [schedules, changes] = await Promise.all([
+      this.prisma.optometristSchedule.findMany({
+        where: {
+          branchId,
+          dayOfWeek: dayOfWeek(date),
+          isActive: true,
+          optometrist: { isActive: true },
+        },
+        select: scheduleSelect,
+      }) as Promise<ScheduleRow[]>,
+      this.prisma.scheduleChange.findMany({
+        where: { branchId, date: toDateColumn(date) },
+        select: {
+          replacesId: true,
+          optometrist: { select: { id: true, fullName: true } },
+        },
+      }) as Promise<
+        { replacesId: string; optometrist: { id: string; fullName: string } }[]
+      >,
+    ]);
+    const coverFor = new Map(changes.map((c) => [c.replacesId, c.optometrist]));
+    return schedules.map((s) => {
+      const cover = coverFor.get(s.optometristId);
+      return cover ? { ...s, optometristId: cover.id, optometrist: cover } : s;
+    });
+  }
+
+  /** Minutes a doctor needs between visits at different branches (clinic setting), in ms. */
+  private async travelMs(): Promise<number> {
+    return (await this.settings.get()).travelMinutes * 60_000;
+  }
+
+  /**
+   * True when the doctor has a visit that overlaps this time. A visit at another branch
+   * also blocks the travel time before and after it.
+   */
+  async doctorBusy(
+    optometristId: string,
+    branchId: string,
+    startsAt: Date,
+    endsAt: Date,
+    exceptIds: string[] = [],
+  ): Promise<boolean> {
+    const travel = await this.travelMs();
+    const near: {
+      id: string;
+      branchId: string;
+      startsAt: Date;
+      endsAt: Date;
+    }[] = await this.prisma.appointment.findMany({
+      where: {
+        optometristId,
+        status: { in: HOLDS_SLOT },
+        startsAt: { lt: new Date(endsAt.getTime() + travel) },
+        endsAt: { gt: new Date(startsAt.getTime() - travel) },
+      },
+      select: { id: true, branchId: true, startsAt: true, endsAt: true },
+    });
+    return near.some(
+      (b) =>
+        !exceptIds.includes(b.id) &&
+        blocks(b, branchId, travel, startsAt, endsAt),
+    );
+  }
+
+  /** Every slot of every schedule that day (doctor changes applied), each marked free or taken. */
   private async computeSlots(
     branchId: string,
     date: string,
     optometristId?: string,
     ignoreAppointmentId?: string,
   ) {
-    const schedules = (await this.prisma.optometristSchedule.findMany({
-      where: {
-        branchId,
-        dayOfWeek: dayOfWeek(date),
-        isActive: true,
-        ...(optometristId ? { optometristId } : {}),
-        optometrist: { isActive: true },
-      },
-      select: scheduleSelect,
-    })) as ScheduleRow[];
+    const schedules = (await this.effectiveSchedules(branchId, date)).filter(
+      (s) => !optometristId || s.optometristId === optometristId,
+    );
     if (schedules.length === 0) return [];
 
+    const travel = await this.travelMs();
     const { start, end } = clinicDayRange(date);
     const busy: {
       id: string;
       optometristId: string | null;
+      branchId: string;
       startsAt: Date;
       endsAt: Date;
     }[] = await this.prisma.appointment.findMany({
@@ -253,13 +344,20 @@ export class AppointmentsService {
           in: [...new Set(schedules.map((s) => s.optometristId))],
         },
         status: { in: HOLDS_SLOT },
-        startsAt: { lt: end },
-        endsAt: { gt: start },
+        startsAt: { lt: new Date(end.getTime() + travel) },
+        endsAt: { gt: new Date(start.getTime() - travel) },
       },
-      select: { id: true, optometristId: true, startsAt: true, endsAt: true },
+      select: {
+        id: true,
+        optometristId: true,
+        branchId: true,
+        startsAt: true,
+        endsAt: true,
+      },
     });
 
     const now = new Date();
+    const seen = new Set<string>();
     const slots: {
       optometrist: { id: string; fullName: string };
       startsAt: Date;
@@ -270,13 +368,16 @@ export class AppointmentsService {
       const from = timeToMinutes(s.startTime);
       const to = timeToMinutes(s.endTime);
       for (let m = from; m + s.slotMinutes <= to; m += s.slotMinutes) {
+        const key = `${s.optometristId}|${m}`;
+        if (seen.has(key)) continue; // covering doctor's own block at the same time
+        seen.add(key);
         const startsAt = clinicInstant(date, m);
         const endsAt = clinicInstant(date, m + s.slotMinutes);
         const taken = busy.some(
           (b) =>
             b.id !== ignoreAppointmentId &&
             b.optometristId === s.optometristId &&
-            overlaps(startsAt, endsAt, b.startsAt, b.endsAt),
+            blocks(b, branchId, travel, startsAt, endsAt),
         );
         slots.push({
           optometrist: s.optometrist,
@@ -407,26 +508,20 @@ export class AppointmentsService {
     if (optometristId) {
       await this.assertOptometristAtBranch(optometristId, branchId);
       const schedule = (
-        (await this.prisma.optometristSchedule.findMany({
-          where: {
-            optometristId,
-            branchId,
-            dayOfWeek: dayOfWeek(clinicDateOf(startsAt)),
-            isActive: true,
-          },
-          select: scheduleSelect,
-        })) as ScheduleRow[]
-      )[0];
+        await this.effectiveSchedules(branchId, clinicDateOf(startsAt))
+      ).find((s) => s.optometristId === optometristId);
       if (schedule) minutes = schedule.slotMinutes;
     }
     const endsAt = new Date(startsAt.getTime() + minutes * 60_000);
     if (optometristId) {
-      await this.assertOptometristFree(
+      const busy = await this.doctorBusy(
         optometristId,
+        branchId,
         startsAt,
         endsAt,
-        ignoreAppointmentId,
+        ignoreAppointmentId ? [ignoreAppointmentId] : [],
       );
+      if (busy) throw slotTaken();
     }
     return { startsAt, endsAt, optometristId: optometristId ?? null };
   }
@@ -870,24 +965,6 @@ export class AppointmentsService {
         optometristId: 'Choose an active optometrist of this branch.',
       });
     }
-  }
-
-  private async assertOptometristFree(
-    optometristId: string,
-    startsAt: Date,
-    endsAt: Date,
-    exceptId?: string,
-  ): Promise<void> {
-    const clash = await this.prisma.appointment.findMany({
-      where: {
-        optometristId,
-        status: { in: HOLDS_SLOT },
-        startsAt: { lt: endsAt },
-        endsAt: { gt: startsAt },
-      },
-      select: { id: true },
-    });
-    if (clash.some((c: { id: string }) => c.id !== exceptId)) throw slotTaken();
   }
 
   private async assertPatientFree(

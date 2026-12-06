@@ -29,4 +29,17 @@ export class UpdateSettingsDto {
   @IsOptional()
   @IsBoolean()
   forcePasswordChange?: boolean;
+
+  @ApiPropertyOptional({
+    type: Number,
+    minimum: 0,
+    maximum: 180,
+    description:
+      "Minutes a doctor needs between visits at different branches. A visit at one branch blocks the doctor's slots at the other this long before and after.",
+  })
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  @Max(180)
+  travelMinutes?: number;
 }

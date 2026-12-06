@@ -8,6 +8,7 @@ export interface ClinicSettings {
   recallWindowDays: number;
   lowStockThreshold: number;
   forcePasswordChange: boolean;
+  travelMinutes: number;
   updatedAt: Date;
 }
 
@@ -16,6 +17,7 @@ const select = {
   recallWindowDays: true,
   lowStockThreshold: true,
   forcePasswordChange: true,
+  travelMinutes: true,
   updatedAt: true,
 } as const;
 
