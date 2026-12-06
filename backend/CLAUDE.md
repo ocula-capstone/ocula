@@ -109,6 +109,7 @@ End with a short summary Renz can paste to his planning chat:
 - **API overview for the frontend:** `docs/api/backend-api.md` (keep it in step with new endpoints).
 - **Next (additional features, in order):**
   1. ~~CRM part 2~~ done Dec 3: recalls + reminders (src/recalls, nightly `/api/cron/daily`), appointment `cancelledBy`, patient history `GET /patients/:id/history` (src/patients/patient-history.service.ts)
+  - Dec 6: two-branch doctors — overlapping hours allowed across branches, travel time (`ClinicSetting.travelMinutes`, `AppointmentsService.doctorBusy`/`effectiveSchedules`), one-date doctor changes (`/schedule-changes`, src/appointments/schedule-changes.*). Next: OCR (needs GEMINI_API_KEY), frame recommendation, EOD.
   2. OCR with Gemini (reads the exam photo into draft readings; optometrist verifies)
   3. Frame recommendation
   4. EOD report (staff must not see revenue)

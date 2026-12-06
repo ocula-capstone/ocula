@@ -49,6 +49,7 @@ describe('Admin extras (e2e)', () => {
       expect(res.body).toMatchObject({
         recallIntervalMonths: 12,
         recallWindowDays: 30,
+        travelMinutes: 30,
         lowStockThreshold: 3,
         forcePasswordChange: true,
       });

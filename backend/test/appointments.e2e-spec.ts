@@ -142,19 +142,19 @@ describe('Schedules and appointments (e2e)', () => {
       expect(list.body).toHaveLength(1);
     });
 
-    it('refuses overlaps for the same optometrist, even across branches', async () => {
+    it('refuses overlaps at the same branch, allows them across branches', async () => {
       await addSchedule({ optometristId: doctorId }).expect(201);
       const res = await addSchedule({
         optometristId: doctorId,
-        branchId: TAGUIG,
         startTime: '10:30',
         endTime: '12:00',
       }).expect(409);
       expect(res.body.error.code).toBe('schedule_overlap');
+      // Taguig hours that overlap his Pasay ones: allowed, first booking wins.
       await addSchedule({
         optometristId: doctorId,
         branchId: TAGUIG,
-        startTime: '11:00',
+        startTime: '10:30',
         endTime: '12:00',
       }).expect(201);
     });

@@ -116,7 +116,13 @@ export class SchedulesService {
     const slotMinutes = dto.slotMinutes ?? 30;
     this.assertHours(start, end, slotMinutes);
     await this.assertOptometristAtBranch(dto.optometristId, dto.branchId);
-    await this.assertNoOverlap(dto.optometristId, dto.dayOfWeek, start, end);
+    await this.assertNoOverlap(
+      dto.optometristId,
+      dto.branchId,
+      dto.dayOfWeek,
+      start,
+      end,
+    );
 
     const row = (await this.prisma.optometristSchedule.create({
       data: {
@@ -153,6 +159,7 @@ export class SchedulesService {
     if (isActive)
       await this.assertNoOverlap(
         current.optometristId,
+        current.branchId,
         dayOfWeek,
         start,
         end,
@@ -221,16 +228,21 @@ export class SchedulesService {
     }
   }
 
-  /** One optometrist can't work two blocks at the same time, in any branch. */
+  /**
+   * One optometrist can't have two overlapping blocks at the same branch. Overlaps across
+   * branches are allowed (e.g. an on-request Pasay morning vs his Taguig day): whichever
+   * gets booked first wins, and travel time blocks the other branch.
+   */
   private async assertNoOverlap(
     optometristId: string,
+    branchId: string,
     dayOfWeek: number,
     start: number,
     end: number,
     exceptId?: string,
   ): Promise<void> {
     const sameDay = (await this.prisma.optometristSchedule.findMany({
-      where: { optometristId, dayOfWeek, isActive: true },
+      where: { optometristId, branchId, dayOfWeek, isActive: true },
       select: scheduleSelect,
     })) as ScheduleRow[];
     const clash = sameDay.find(

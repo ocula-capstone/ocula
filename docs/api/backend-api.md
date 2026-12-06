@@ -43,7 +43,7 @@ This page is the overview: who can call what, the status flows and the error cod
 | POST | `/users/:id/reset-password` | admin | New temporary password. |
 | GET | `/branches` | logged in | Includes `onlineBookingEnabled`, `closingTime`. |
 | PATCH | `/branches/:id` | admin | Name, address, phone, `onlineBookingEnabled`, `closingTime` (`"17:00"`). |
-| GET / PATCH | `/settings` | clinic / admin | Clinic settings (recall interval, low-stock threshold…). |
+| GET / PATCH | `/settings` | clinic / admin | Clinic settings (recall interval, low-stock threshold, `travelMinutes` 0–180, default 30…). |
 | GET | `/audit-logs` | admin | Who did what. |
 
 ## Patients
@@ -69,8 +69,11 @@ This page is the overview: who can call what, the status flows and the error cod
 | Method | Path | Who | Notes |
 |---|---|---|---|
 | GET | `/schedules` | clinic | Weekly hours per optometrist + branch. |
-| POST/PATCH/DELETE | `/schedules[/:id]` | admin, staff | `{ optometristId, branchId, dayOfWeek 0–6, startTime "09:00", endTime "17:00", slotMinutes 15\|20\|30\|45\|60, isActive }`. 409 `schedule_overlap`. |
-| GET | `/appointments/slots?branchId&date&optometristId?` | logged in | Each optometrist's slots with `available`. Patients get 403 `booking_disabled` if the branch's online booking is off. |
+| POST/PATCH/DELETE | `/schedules[/:id]` | admin, staff | `{ optometristId, branchId, dayOfWeek 0–6, startTime "09:00", endTime "17:00", slotMinutes 15\|20\|30\|45\|60, isActive }`. 409 `schedule_overlap` only for overlaps **at the same branch**; overlapping hours at the other branch are allowed (e.g. an on-request Pasay morning vs a Taguig day) and whichever is booked first wins. |
+| GET | `/schedule-changes?date\|from&to&branchId` | clinic | One-date doctor changes, from today on by default. Item: `{ id, date, branch, optometrist (covers), replaces (away), reason, movedAppointments, createdAt }`. |
+| POST | `/schedule-changes` | admin, staff | `{ date, branchId, optometristId, replacesId, reason? }`: on that date the covering doctor gets the away doctor's slots at that branch, and his pending/confirmed visits there move to her (same time; patients get an `appointment_rescheduled` "Doctor changed" notice). 409 `covering_doctor_busy` (nothing moves), 409 `schedule_change_exists`; 422 if the away doctor has no hours there that day or the date is past. |
+| DELETE | `/schedule-changes/:id` | admin, staff | Undo (today or later): the hours and the moved visits go back. 409 `replaced_doctor_busy`. |
+| GET | `/appointments/slots?branchId&date&optometristId?` | logged in | Each optometrist's slots with `available` (doctor changes for that date applied). **Travel time:** a doctor's visit at one branch makes their slots at the other branch unavailable for `travelMinutes` before and after it (Pasay 9:00–9:30 → Taguig from 10:00). Staff bookings follow the same rule (409 `slot_taken`). Patients get 403 `booking_disabled` if the branch's online booking is off. |
 | GET | `/appointments` | clinic | Filters: `date` or `from`/`to`, `branchId`, `optometristId`, `patientId`, **`status=pending,confirmed`** (one or many), **`open=true`** (not completed/cancelled/no-show). |
 | GET | `/appointments/:id` | clinic | |
 | POST | `/appointments` | patient, staff, admin | Patient: `{ branchId, startsAt, optometristId?, reason? }` into an open slot. Staff: add `patientId`; `source: "walk_in"` may leave out `startsAt`. Errors: `slot_taken`, `patient_busy`, `booking_disabled`, **`too_many_upcoming`** (online patients max 2 upcoming pending/confirmed). |
