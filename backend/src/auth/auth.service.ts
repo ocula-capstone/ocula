@@ -14,6 +14,7 @@ import {
   phoneTaken,
   rethrowUserConflict,
 } from '../common/conflicts.js';
+import { pastDateColumn } from '../common/clinic-time.js';
 import { hashPassword, verifyPassword } from '../common/password.js';
 import { normalizePhone } from '../common/phone.js';
 import { EnvironmentVariables } from '../config/env.validation.js';
@@ -170,11 +171,8 @@ export class AuthService {
     const ipKey = `register-ip:${ip}`;
     await this.limits.assertNotLocked(ipKey);
     await this.limits.hit(ipKey, LIMITS.registerIp);
-    const birthDate = new Date(`${dto.birthDate.slice(0, 10)}T00:00:00Z`);
-    if (
-      Number.isNaN(birthDate.getTime()) ||
-      birthDate.getTime() >= Date.now()
-    ) {
+    const birthDate = pastDateColumn(dto.birthDate);
+    if (!birthDate) {
       throw fieldError('birthDate', 'Enter a date in the past.');
     }
     if (

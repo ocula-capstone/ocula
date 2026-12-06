@@ -6,7 +6,13 @@ import {
 import { AuditService } from '../audit/audit.service.js';
 import { BranchAccessService } from '../branches/branch-access.service.js';
 import type { AuthUser } from '../auth/auth.types.js';
-import { clinicDateOf, isValidDate } from '../common/clinic-time.js';
+import {
+  addMonths,
+  clinicDateOf,
+  fromDateColumn,
+  isValidDate,
+  toDateColumn,
+} from '../common/clinic-time.js';
 import { decimalToNumber } from '../common/decimal.js';
 import { Page, pageArgs } from '../common/pagination.js';
 import { axisErrors } from '../common/refraction.js';
@@ -68,16 +74,9 @@ export function sphereErrors(values: {
   return fields;
 }
 
-/** "2026-11-25" (a Manila date) → a value for a DATE column. */
-const toDateColumn = (date: string) => new Date(`${date}T00:00:00.000Z`);
-/** A DATE column value → "2026-11-25". */
-const fromDateColumn = (d: Date) => d.toISOString().slice(0, 10);
-
 /** One year after the exam's Manila date (29 Feb → 28 Feb). */
 export function defaultExpiry(examinedAt: Date): string {
-  const [y, m, d] = clinicDateOf(examinedAt).split('-').map(Number);
-  const next = `${y + 1}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
-  return isValidDate(next) ? next : `${y + 1}-${String(m).padStart(2, '0')}-28`;
+  return addMonths(clinicDateOf(examinedAt), 12);
 }
 
 export function checkExpiry(expiresAt?: string): void {

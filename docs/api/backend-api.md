@@ -18,7 +18,7 @@ This page is the overview: who can call what, the status flows and the error cod
 | Lists | `?page=1&pageSize=20` (max 100) → `{ items, total, page, pageSize }`. `/me/*` lists return plain arrays (except notifications). |
 | Money | JSON numbers in pesos, 2 decimals (`4500.5`). |
 | Dates & times | Clinic time is **Manila**. Query `date`/`from`/`to` are Manila days `YYYY-MM-DD`. Timestamps are ISO with offset, e.g. `2026-12-08T09:30:00+08:00`. |
-| Phones | Send any PH mobile format; stored and returned as `+639XXXXXXXXX`. |
+| Phones | Send any PH mobile format (`09171234567`, `9171234567`, `639171234567`, `+639171234567`; spaces, dashes, dots and brackets are fine); stored and returned as `+639XXXXXXXXX`. Phone search accepts the same formats. |
 | Codes | Patients `P-000123`, orders `OR-000123`, job orders `JO-000123`. Searches accept `P-000123`, `000123` or `123`. |
 
 ## Auth & account
@@ -50,7 +50,7 @@ This page is the overview: who can call what, the status flows and the error cod
 
 | Method | Path | Who | Notes |
 |---|---|---|---|
-| GET | `/patients` | admin, staff, optometrist | Search name/phone/email/code; `homeBranchId`, `hasAccount`, `companyName`. Each item has **`lastVisit`, `visitCount`, `balance`, `nextRecall`** (Manila day of the next open recall, or null). Filters `lastVisit=today\|7d\|30d`, `status=has_balance,overdue_recall,due_today` (one or several, comma-separated; **any** of them matches). Sort `sort=name\|recent\|balance\|next_recall`. |
+| GET | `/patients` | admin, staff, optometrist | Search name/phone/email/code; `homeBranchId` (one or several ids, comma-separated; files with no home branch are left out — send nothing to include them), `hasAccount`, `companyName`. Each item has **`lastVisit`, `visitCount`, `balance`, `nextRecall`** (Manila day of the next open recall, or null). Filters `lastVisit=today\|7d\|30d`, `status=has_balance,overdue_recall,due_today` (one or several, comma-separated; **any** of them matches). Sort `sort=name\|recent\|balance\|next_recall`. |
 | POST | `/patients` | admin, staff, optometrist | A file **without** a login (walk-in). |
 | GET/PATCH | `/patients/:id` | admin, staff, optometrist | `""` clears a field. |
 | GET | `/patients/:id/history` | admin, staff, optometrist | **One call for the patient profile page.** `{ patient, summary, visits, exams, prescriptions, orders, recalls }`. `summary` = `{ visitCount, lastVisit, balance, nextRecall, lastExamAt, currentPrescriptionId }`. Each list is newest first, up to 100, and uses the same item shape as its own endpoint (`/appointments`, `/exams`, `/prescriptions`, `/orders` with payments + job order, `/recalls`). Covers **both branches** (each item has `branch`); exam drafts only from your own branches. Optometrists get `orders: null` and `summary.balance: null`. |

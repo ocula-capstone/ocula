@@ -17,7 +17,6 @@ import { RecallsService } from '../recalls/recalls.service.js';
 /**
  * Called by Vercel Cron (see vercel.json), not by people. Vercel sends
  * "Authorization: Bearer <CRON_SECRET>". Hidden from Swagger.
- * /cron/daily runs every nightly job; /cron/no-shows is kept for older setups.
  */
 @ApiExcludeController()
 @Public()
@@ -50,12 +49,6 @@ export class CronController {
         this.appointments.sendReminders(),
       ),
     };
-  }
-
-  @Get('no-shows')
-  noShows(@Headers('authorization') authorization?: string) {
-    this.assertCron(authorization);
-    return this.appointments.markNoShows();
   }
 
   private assertCron(authorization?: string) {

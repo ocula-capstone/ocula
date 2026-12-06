@@ -310,16 +310,21 @@ describe('Notifications and the no-show job (e2e)', () => {
 
     it('the cron route needs the CRON_SECRET bearer', async () => {
       addAppointment('pending', at(-1, 9 * 60));
-      await http().get('/api/cron/no-shows').expect(401);
+      await http().get('/api/cron/daily').expect(401);
       await http()
-        .get('/api/cron/no-shows')
+        .get('/api/cron/daily')
         .set({ Authorization: 'Bearer nope' })
         .expect(401);
       const res = await http()
-        .get('/api/cron/no-shows')
+        .get('/api/cron/daily')
         .set({ Authorization: 'Bearer e2e-cron-secret' })
         .expect(200);
-      expect(res.body.marked).toBe(1);
+      expect(res.body.noShows.marked).toBe(1);
+      // The old single-job route is gone.
+      await http()
+        .get('/api/cron/no-shows')
+        .set({ Authorization: 'Bearer e2e-cron-secret' })
+        .expect(404);
     });
   });
 });

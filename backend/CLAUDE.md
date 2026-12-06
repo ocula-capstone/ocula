@@ -59,7 +59,7 @@ Migrations don't run on deploy. Run `npm run db:migrate` locally after merging a
   - The clinic runs on Manila time (UTC+8). Schedules store wall-clock TIME values.
   - Query `date` params are Manila dates (`YYYY-MM-DD`). Timestamps are full ISO strings with an offset.
   - Use the helpers in `src/common/clinic-time.ts`.
-- **Phones:** stored as `+639XXXXXXXXX`. Use `normalizePhone` and `@IsPhMobile()` from `src/common/phone.ts`. Phone is required and unique on every login account. Email is optional for patients.
+- **Phones:** stored as `+639XXXXXXXXX`. Use `normalizePhone`, `@IsPhMobile()` and `phoneSearchDigits` (for search) from `src/common/phone.ts`. Date helpers (DATE columns, birth dates, addDays/addMonths) live only in `src/common/clinic-time.ts`. Phone is required and unique on every login account. Email is optional for patients.
 - **Audit:** log important changes with `AuditService` (`src/audit`), with actions like `patient.update` or `appointment.cancel`. Never log passwords, tokens or request bodies.
 - **Decimals:** never return Prisma `Decimal` values. Refraction values and money go out as plain JSON numbers (or `null` when empty) through `decimalToNumber` in `src/common/decimal.ts`, the same way in every module. Refraction ranges and steps live in `src/common/refraction.ts`.
 

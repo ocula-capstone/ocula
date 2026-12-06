@@ -78,6 +78,17 @@ export const overlaps = (aStart: Date, aEnd: Date, bStart: Date, bEnd: Date) =>
 export const toDateColumn = (date: string) => new Date(`${date}T00:00:00.000Z`);
 export const fromDateColumn = (d: Date) => d.toISOString().slice(0, 10);
 
+/**
+ * A birth date ("1985-07-02", extra time ignored) → a DATE column value,
+ * or null when it isn't a real date in the past.
+ */
+export function pastDateColumn(value: string): Date | null {
+  const day = value.slice(0, 10);
+  if (!isValidDate(day)) return null;
+  const date = toDateColumn(day);
+  return date.getTime() < Date.now() ? date : null;
+}
+
 /** "2026-01-31" + 1 month → "2026-02-28" (the day is kept when it exists, else the month's last day). */
 export function addMonths(date: string, months: number): string {
   const [y, m, d] = date.split('-').map(Number);
