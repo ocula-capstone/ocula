@@ -885,9 +885,15 @@ const recallHandlers = [
   }),
 ];
 
-// One patient's whole file, from the stores above. Each final exam stands in for its prescription.
+// What staff changed on a file (PATCH), laid over the sample, and the logins they gave, by patient id.
+const patientEdits = new Map<string, Record<string, unknown>>();
+const patientLogins = new Map<string, { email: string | null; phone: string; isActive: boolean }>();
+const temporaryPassword = () => `Temp-${Math.random().toString(36).slice(2, 8)}`;
+
+// One patient's file: its whole history from the stores above (each final exam stands in for its
+// prescription), and the staff actions on it (edit, give a login, reset its password).
 // shortcut: no orders yet (the fake server has none); doctors get null as on the real server.
-const historyHandlers = [
+const patientFileHandlers = [
   http.get('*/api/patients/:id/history', async ({ request, params }) => {
     await wait();
     const user = authedUser(request);
@@ -923,7 +929,8 @@ const historyHandlers = [
         companyName: null,
         notes: null,
         homeBranch: p.branch ? { name: p.branch } : null,
-        account: null,
+        ...patientEdits.get(p.id),
+        account: patientLogins.get(p.id) ?? null,
       },
       summary: {
         visitCount: p.visits,
@@ -942,6 +949,38 @@ const historyHandlers = [
       recalls: allRecalls().filter(mine).map(toApiRecall),
     });
   }),
+  http.patch('*/api/patients/:id', async ({ request, params }) => {
+    await wait();
+    if (!authedUser(request)) return unauthorized();
+    const id = String(params.id);
+    if (!patients.some((x) => x.id === id)) return error(404, 'not_found', 'Patient not found.');
+    const sent = await body(request);
+    const invalid = validate({ fullName: !str(sent.fullName) && 'Enter the full name.' });
+    if (invalid) return invalid;
+    patientEdits.set(id, { ...patientEdits.get(id), ...sent });
+    return HttpResponse.json({ id });
+  }),
+  http.post('*/api/patients/:id/portal-access', async ({ request, params }) => {
+    await wait();
+    if (!authedUser(request)) return unauthorized();
+    const id = String(params.id);
+    const p = patients.find((x) => x.id === id);
+    if (!p) return error(404, 'not_found', 'Patient not found.');
+    if (patientLogins.has(id))
+      return error(409, 'already_has_account', 'This patient already has a login.');
+    const sent = await body(request);
+    const phone = normalizePhone(sent.phone) ?? p.phone;
+    if (!phone) return validation({ phone: 'Enter the mobile number for the login.' });
+    patientLogins.set(id, { phone, email: str(sent.email) || null, isActive: true });
+    return HttpResponse.json({ id, temporaryPassword: temporaryPassword() }, { status: 201 });
+  }),
+  http.post('*/api/patients/:id/reset-password', async ({ request, params }) => {
+    await wait();
+    if (!authedUser(request)) return unauthorized();
+    if (!patientLogins.has(String(params.id)))
+      return error(409, 'no_account', 'This patient has no login yet.');
+    return HttpResponse.json({ temporaryPassword: temporaryPassword() });
+  }),
 ];
 
 // Every mock endpoint. Later phases add their own handlers and list them here.
@@ -952,5 +991,5 @@ export const handlers = [
   ...appointmentHandlers,
   ...examHandlers,
   ...recallHandlers,
-  ...historyHandlers,
+  ...patientFileHandlers,
 ];

@@ -198,6 +198,8 @@ export function useSaveVisit() {
         queryClient.invalidateQueries({ queryKey: ['slots'] }),
         // Booking a patient with a recall marks it booked on the server.
         queryClient.invalidateQueries({ queryKey: ['recalls'] }),
+        // The patient's record lists the visit.
+        queryClient.invalidateQueries({ queryKey: ['patients'] }),
       ]),
   });
 }

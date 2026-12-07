@@ -4,12 +4,10 @@ import { useForm } from 'react-hook-form';
 import { Link } from 'react-router';
 import { forgotPassword } from '@/api/auth';
 import { Button } from '@/components/ui/button';
-import { AuthCard, FormError, FormField } from '@/features/auth/AuthCard';
-import {
-  handleSubmitError,
-  forgotPasswordSchema,
-  type ForgotPasswordValues,
-} from '@/features/auth/forms';
+import { FormError, FormField } from '@/components/FormField';
+import { AuthCard } from '@/features/auth/AuthCard';
+import { handleSubmitError } from '@/lib/formErrors';
+import { forgotPasswordSchema, type ForgotPasswordValues } from '@/features/auth/forms';
 
 export function ForgotPasswordPage() {
   const [formError, setFormError] = useState('');

@@ -2,7 +2,8 @@ import { formatWeekday } from '@/lib/dates';
 import { daysOrWeeks } from '@/lib/format';
 import type { Recall } from '@/types/clinic';
 
-// How the Recalls screens say a recall: its group on the call list, and when it is due in words.
+// How the screens say a recall: its group on the call list, when it is due, and whether the patient
+// was reached.
 
 export type RecallGroup = 'Overdue' | 'Due today' | 'Upcoming';
 export const RECALL_GROUPS: RecallGroup[] = ['Overdue', 'Due today', 'Upcoming'];
@@ -16,4 +17,11 @@ export function dueWords(r: Recall): string {
   if (late === 0) return 'due today';
   if (late < 0) return `due ${formatWeekday(r.dueDate)}`;
   return `${daysOrWeeks(late)} overdue`;
+}
+
+// Whether the patient was reached yet: called by staff (with the day), or told by the app.
+export function reachedWords(r: Recall): string | undefined {
+  if (r.lastContactedOn) return `Called ${formatWeekday(r.lastContactedOn)}`;
+  if (r.state === 'notified' && r.hasAccount) return 'Notified in the app';
+  return undefined;
 }

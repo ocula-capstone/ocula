@@ -16,7 +16,7 @@ settled (decided 5 Dec 2026).
 
 ## Next up (functionality, in order)
 
-1. CRM: #14 Patient record part 2 (actions), then #31 Notifications and #75 the "To call" list (#30 done).
+1. CRM: #31 Notifications and #75 the "To call" list (#14 and #30 done).
 2. Patients: #15 Book from the patient list, #20 New patient form, #21 Walk-in form.
 3. Exams: #17 Doctor Exams page, #18 Doctor Schedule page, #19 Outside prescription.
 4. Orders and glasses: #32 Billing, #33 Job orders, #34 Inventory.
@@ -127,7 +127,7 @@ scope). A patient with no login gets no message, so staff phone them (#75).
 
 **Part 2: The patient record (the whole history in one place)**
 
-- [ ] **14. Patient record page for staff and doctors** (Phase 1, new): clicking a patient in
+- [x] **14. Patient record page for staff and doctors** (Phase 1, new): clicking a patient in
       Patients (staff) or Patient records (doctor) opens their own record (`/staff/patients/:id`,
       `/doctor/patients/:id`). Renz's single call `GET /patients/:id/history` (live on staging):
       `{ patient, summary, visits, exams, prescriptions, orders, recalls }`, newest first, up to 100
@@ -143,7 +143,7 @@ scope). A patient with no login gets no message, so staff phone them (#75).
       Phone layout: the sections stack, prescriptions first.
       - **Part 1 (7 Dec):** the read-only page, opened from a name, row or card in the patient list
         (`api/orders.ts` added for the order conversion).
-      - **Part 2 (next):** the actions: edit details, reset password, give a login, book for this
+      - **Part 2 (7 Dec):** the actions: edit details, reset password, give a login, book for this
         patient, the recall buttons, the doctor's finalize link; "Open records" on Appointments
         opens this page.
 

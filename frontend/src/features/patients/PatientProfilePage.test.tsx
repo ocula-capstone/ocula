@@ -1,4 +1,5 @@
 import { screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { Route, Routes } from 'react-router';
 import { describe, expect, it, vi } from 'vitest';
 import { configureClient } from '@/api/client';
@@ -6,8 +7,9 @@ import { PatientProfilePage } from '@/features/patients/PatientProfilePage';
 import { startFakeServer } from '@/test/fakeServer';
 import { fakeUser, renderWithProviders } from '@/test/render';
 
-// "Now" is Thursday 26 Nov 2026 in Manila. Ana has a final exam today (so a current prescription),
-// a visit next week, a cancelled one later, a past one and an open recall.
+// "Now" is Thursday 26 Nov 2026 in Manila. Ana has a final exam today (so a current prescription) and
+// a draft, a visit next week, a cancelled one later, a past one and an open recall. The fake server
+// keeps changes for the whole file, so the tests run in order.
 vi.mock('@/mocks/samples', () => ({
   patients: [
     {
@@ -31,6 +33,15 @@ vi.mock('@/mocks/samples', () => ({
       od: ['-1.25', '-0.50', '90'],
       os: ['-1.00', '', ''],
       status: 'Exam done',
+    },
+    {
+      id: 's2',
+      patient: 'Ana Reyes',
+      branch: 'PASAY',
+      time: '10:00 AM',
+      od: ['-1.50', '', ''],
+      os: ['-1.25', '', ''],
+      status: 'Needs review',
     },
   ],
   agenda: [
@@ -90,13 +101,23 @@ vi.useFakeTimers({ toFake: ['Date'] });
 vi.setSystemTime(new Date('2026-11-26T07:00:00Z'));
 startFakeServer();
 
-const open = (id: string, role: 'staff' | 'optometrist' = 'staff') =>
-  renderWithProviders(
+// Signs in as staff or the doctor (the fake server reads the role from the token), then opens the
+// record.
+const SIGNED_IN = {
+  staff: fakeUser({ id: 'u-staff', role: 'staff' }),
+  optometrist: fakeUser({ id: 'u-doctor', role: 'optometrist', fullName: 'Dr. Jun Bueza' }),
+};
+const open = (id: string, role: keyof typeof SIGNED_IN = 'staff') => {
+  const user = SIGNED_IN[role];
+  configureClient({ getAccessToken: () => `access-${user.id}`, refresh: async () => null });
+  return renderWithProviders(
     <Routes>
       <Route path="/staff/patients/:id" element={<PatientProfilePage />} />
     </Routes>,
-    { route: `/staff/patients/${id}`, user: fakeUser({ role }) },
+    { route: `/staff/patients/${id}`, user },
   );
+};
+const heading = () => screen.findByRole('heading', { name: 'Ana Reyes' });
 const section = (name: string) => screen.getByRole('region', { name: new RegExp(`^${name}`) });
 
 describe('Patient record', () => {
@@ -126,10 +147,70 @@ describe('Patient record', () => {
   });
 
   it('hides orders from doctors (the server sends none)', async () => {
-    configureClient({ getAccessToken: () => 'access-u-doctor', refresh: async () => null });
     open('uuid-1', 'optometrist');
-    await screen.findByRole('heading', { name: 'Ana Reyes' });
+    await heading();
     expect(screen.queryByRole('region', { name: /^Orders/ })).toBeNull();
+  });
+
+  it('lets a doctor finish a draft exam, and gives them none of the desk actions', async () => {
+    open('uuid-1', 'optometrist');
+    await heading();
+    expect(screen.queryByRole('button', { name: 'Book appointment' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Edit' })).toBeNull();
+    await userEvent.click(within(section('Exams')).getByRole('button', { name: 'Finish exam' }));
+    expect(screen.getByRole('dialog', { name: 'Final prescription' })).toBeInTheDocument();
+  });
+
+  it('saves edited details and shows them on the record', async () => {
+    open('uuid-1');
+    await heading();
+    await userEvent.click(within(section('Details')).getByRole('button', { name: 'Edit' }));
+    const dialog = screen.getByRole('dialog', { name: 'Edit details' });
+    await userEvent.type(within(dialog).getByLabelText('Occupation'), 'Teacher');
+    await userEvent.clear(within(dialog).getByLabelText('Mobile number'));
+    await userEvent.type(within(dialog).getByLabelText('Mobile number'), '12345');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
+    // Checked before sending: the message sits under its box.
+    expect(within(dialog).getByText(/Enter a valid mobile number/)).toBeInTheDocument();
+    await userEvent.clear(within(dialog).getByLabelText('Mobile number'));
+    await userEvent.type(within(dialog).getByLabelText('Mobile number'), '0917 555 0009');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
+    await vi.waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    const details = section('Details');
+    expect(await within(details).findByText('Teacher')).toBeInTheDocument();
+    expect(within(details).getByText('0917 555 0009')).toBeInTheDocument();
+  });
+
+  it('gives a login once, showing the one-time password, then offers Reset password', async () => {
+    open('uuid-1');
+    await heading();
+    await userEvent.click(screen.getByRole('button', { name: 'Give app login' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Create login' }));
+    const done = await screen.findByRole('dialog', { name: 'Login created' });
+    expect(within(done).getByText(/^Temp-/)).toBeInTheDocument();
+    await userEvent.click(within(done).getByRole('button', { name: 'Done' }));
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Reset password' }));
+    await userEvent.click(
+      within(screen.getByRole('dialog', { name: 'Reset password?' })).getByRole('button', {
+        name: 'Reset password',
+      }),
+    );
+    const reset = await screen.findByRole('dialog', { name: 'Password reset' });
+    expect(within(reset).getByText(/^Temp-/)).toBeInTheDocument();
+  });
+
+  it('works the open recall from the record, as on the Recalls page', async () => {
+    open('uuid-1');
+    await heading();
+    await userEvent.click(
+      within(section('Checkup recalls')).getByRole('button', {
+        name: 'Mark contacted, Ana Reyes',
+      }),
+    );
+    expect(
+      await within(section('Checkup recalls')).findByText(/Called Thu, Nov 26/),
+    ).toBeInTheDocument();
   });
 
   it('says so when the patient does not exist', async () => {

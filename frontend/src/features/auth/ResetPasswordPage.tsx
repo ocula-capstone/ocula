@@ -4,12 +4,10 @@ import { useForm } from 'react-hook-form';
 import { Link, useSearchParams } from 'react-router';
 import { resetPassword } from '@/api/auth';
 import { Button } from '@/components/ui/button';
-import { AuthCard, FormError, FormField } from '@/features/auth/AuthCard';
-import {
-  handleSubmitError,
-  resetPasswordSchema,
-  type ResetPasswordValues,
-} from '@/features/auth/forms';
+import { FormError, FormField } from '@/components/FormField';
+import { AuthCard } from '@/features/auth/AuthCard';
+import { handleSubmitError } from '@/lib/formErrors';
+import { resetPasswordSchema, type ResetPasswordValues } from '@/features/auth/forms';
 
 export function ResetPasswordPage() {
   const token = useSearchParams()[0].get('token');

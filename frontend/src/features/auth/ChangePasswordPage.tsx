@@ -5,12 +5,10 @@ import { useNavigate } from 'react-router';
 import { changePassword } from '@/api/auth';
 import { Button } from '@/components/ui/button';
 import { ROLE_HOME, useAuth } from '@/features/auth/authContext';
-import { AuthCard, FormError, FormField } from '@/features/auth/AuthCard';
-import {
-  handleSubmitError,
-  changePasswordSchema,
-  type ChangePasswordValues,
-} from '@/features/auth/forms';
+import { FormError, FormField } from '@/components/FormField';
+import { AuthCard } from '@/features/auth/AuthCard';
+import { handleSubmitError } from '@/lib/formErrors';
+import { changePasswordSchema, type ChangePasswordValues } from '@/features/auth/forms';
 
 // Rendered under the role guards at /me, /staff, /doctor and /admin change-password.
 export function ChangePasswordPage() {

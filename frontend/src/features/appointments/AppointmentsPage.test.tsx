@@ -68,7 +68,10 @@ vi.mock('@/mocks/samples', () => {
       v('b8', 'Repeat Patient', '7:30 AM', '2026-11-26', { status: 'No-show', patientId: 'P-88' }),
       v('c7', 'Keepshow Patient', '2:30 PM'),
       v('c8', 'Ready Patient', '9:00 AM', '2026-11-26', { status: 'Exam done' }),
-      v('c10', 'Closing Patient', '8:30 AM', '2026-11-26', { status: 'Exam done' }),
+      v('c10', 'Closing Patient', '8:30 AM', '2026-11-26', {
+        status: 'Exam done',
+        patientId: 'P-10',
+      }),
       v('c9', 'Exam Room Patient', '9:30 AM', '2026-11-26', { status: 'In exam' }),
       v('c4', 'Restore Seed', '7:00 AM', '2026-11-26', {
         status: 'Cancelled',
@@ -144,7 +147,7 @@ describe('Appointments (staff)', () => {
     expect(screen.getByRole('heading', { name: 'Appointments' })).toBeInTheDocument();
     expect(within(r).getByRole('link', { name: /Open records/ })).toHaveAttribute(
       'href',
-      '/staff/patients?q=Closing%20Patient',
+      '/staff/patients/P-10',
     );
   });
 

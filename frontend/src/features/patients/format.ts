@@ -56,9 +56,11 @@ export const recallClass = (tone: RecallStatus['tone']): string =>
 // A balance still owed, the same in the table and on the cards.
 export const BALANCE_CLASS = 'font-semibold text-error tabular-nums';
 
-// The patients list already opens filtered by name (?q=), which is how a record is reached today.
-export const recordsLink = (patient: string): string =>
-  `/staff/patients?q=${encodeURIComponent(patient)}`;
+// The patient's record; for a visit not tied to a saved patient, the list searched by their name.
+export const recordsLink = (v: { patient: string; patientId?: string }): string =>
+  v.patientId
+    ? `/staff/patients/${v.patientId}`
+    : `/staff/patients?q=${encodeURIComponent(v.patient)}`;
 
 // shortcut: "Book" opens Appointments until a patient can be booked straight from the list.
 export const BOOK_PATH = '/staff/appointments';

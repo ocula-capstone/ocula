@@ -149,7 +149,7 @@ function MainAction({
     case 'In exam':
     case 'Completed':
       return (
-        <Link to={recordsLink(v.patient)} className={outlineGrey}>
+        <Link to={recordsLink(v)} className={outlineGrey}>
           Open records {hidden}
         </Link>
       );
@@ -181,7 +181,7 @@ function MoreMenu({
   onNoShow: (v: Appointment) => void;
 }) {
   const record = (
-    <DropdownMenuItem key="record" className={item} render={<Link to={recordsLink(v.patient)} />}>
+    <DropdownMenuItem key="record" className={item} render={<Link to={recordsLink(v)} />}>
       Open patient record
     </DropdownMenuItem>
   );

@@ -62,6 +62,8 @@ function useRefresh() {
     Promise.all([
       queryClient.invalidateQueries({ queryKey: ['exams'] }),
       queryClient.invalidateQueries({ queryKey: ['appointments'] }),
+      // The patient's record lists the exam and its prescription.
+      queryClient.invalidateQueries({ queryKey: ['patients'] }),
     ]);
 }
 

@@ -50,7 +50,12 @@ export function useRecallActions() {
       a.kind === 'contacted' ? markContacted(a.r.id) : dismissRecall(a.r.id, a.reason),
     onSuccess: (_, a) => showUndo(DONE[a.kind](a.r)),
     onError: (e) => showUndo(errorMessage(e)),
-    onSettled: () => queryClient.invalidateQueries({ queryKey: ['recalls'] }),
+    onSettled: () =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['recalls'] }),
+        // The patient's record and list show the recall too.
+        queryClient.invalidateQueries({ queryKey: ['patients'] }),
+      ]),
   });
   return {
     contacted: (r: Recall) => mutate({ r, kind: 'contacted' }),

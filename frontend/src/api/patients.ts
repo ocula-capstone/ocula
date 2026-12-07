@@ -7,7 +7,7 @@ import { manilaDayKey } from '@/lib/dates';
 import type { PatientProfile, PatientSummary } from '@/types/clinic';
 
 // GET /patients: the patient list, searched, filtered, sorted and paged by the server. GET
-// /patients/:id/history: one patient's whole file.
+// /patients/:id/history: one patient's whole file. Staff also edit a file and manage its login.
 
 export type LastVisitWithin = 'today' | '7d' | '30d';
 export type PatientSort = 'name' | 'recent' | 'balance' | 'next_recall';
@@ -134,3 +134,33 @@ export async function getPatientHistory(id: string): Promise<PatientProfile> {
     recalls: h.recalls.map(toRecall),
   };
 }
+
+// What staff change on a file. null clears a field; the server checks each one (422 with a message
+// per field).
+export interface PatientChanges {
+  fullName: string;
+  phone: string | null;
+  birthDate: string | null;
+  sex: 'male' | 'female' | null;
+  address: string | null;
+  occupation: string | null;
+  companyName: string | null;
+  notes: string | null;
+}
+
+export const updatePatient = (id: string, changes: PatientChanges) =>
+  api<unknown>(`/patients/${id}`, { method: 'PATCH', body: changes });
+
+// A login for a file without one: the phone (the file's own number when left out) and an optional
+// email. 409 already_has_account, phone_taken or email_taken.
+export const givePortalAccess = (id: string, login: { phone?: string; email?: string }) =>
+  api<{ temporaryPassword: string }>(`/patients/${id}/portal-access`, {
+    method: 'POST',
+    body: login,
+  }).then((res) => res.temporaryPassword);
+
+// A new one-time password; the patient is signed out everywhere. 409 no_account.
+export const resetPatientPassword = (id: string) =>
+  api<{ temporaryPassword: string }>(`/patients/${id}/reset-password`, { method: 'POST' }).then(
+    (res) => res.temporaryPassword,
+  );
