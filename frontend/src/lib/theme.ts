@@ -1,4 +1,5 @@
 import { useLayoutEffect, useSyncExternalStore } from 'react';
+import { readSaved, writeSaved } from '@/lib/storage';
 
 type Theme = 'light' | 'dark';
 
@@ -10,28 +11,18 @@ let chosen: Theme | null = null;
 // The saved choice, or else the computer's own light/dark setting. Storage can be blocked
 // (private windows), so a failure there just means "nothing saved".
 export function readTheme(): Theme {
-  try {
-    const saved = localStorage.getItem(KEY);
-    if (saved === 'light' || saved === 'dark') return saved;
-  } catch {
-    // no storage: fall through
-  }
+  const saved = readSaved(KEY);
+  if (saved === 'light' || saved === 'dark') return saved;
   if (chosen) return chosen;
   return window.matchMedia?.('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
 }
 
 export function setTheme(theme: Theme) {
-  try {
-    localStorage.setItem(KEY, theme);
-  } catch {
-    // not saved, but it still changes for this visit
+  if (!writeSaved(KEY, theme)) {
+    // Not saved, but it still changes for this visit. Storage that reads but will not write (old
+    // Safari private mode) would keep the old choice, so that is removed.
     chosen = theme;
-    try {
-      // Storage that reads but will not write (old Safari private mode) would keep the old choice.
-      localStorage.removeItem(KEY);
-    } catch {
-      // no storage at all: nothing saved to hide
-    }
+    writeSaved(KEY, null);
   }
   listeners.forEach((listener) => listener());
 }

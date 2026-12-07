@@ -1,0 +1,87 @@
+import { describe, expect, it, vi } from 'vitest';
+import {
+  type ApiExam,
+  type ApiPrescription,
+  saveFinalPrescription,
+  toPrescription,
+  toScan,
+} from '@/api/exams';
+
+// The request is caught here, so the test sees exactly what would be sent.
+const sent = vi.hoisted(() => ({ calls: [] as { path: string; body: unknown }[] }));
+vi.mock('@/api/client', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/api/client')>()),
+  api: async (path: string, init?: { body?: unknown }) => {
+    sent.calls.push({ path, body: init?.body });
+    return {};
+  },
+}));
+
+const numbers = {
+  odSphere: 1.25,
+  odCylinder: -0.5,
+  odAxis: 90,
+  odAdd: 2,
+  osSphere: 0,
+  osCylinder: null,
+  osAxis: null,
+  osAdd: null,
+  pd: 62.5,
+};
+
+const exam: ApiExam = {
+  ...numbers,
+  id: 'e1',
+  status: 'draft',
+  examinedAt: '2026-11-26T01:30:00Z', // 9:30 AM in Manila
+  appointmentId: null,
+  patient: { id: 'p1', code: 'P-000001', fullName: 'Ana Reyes' },
+  branch: { id: 'b1', code: 'PASAY', name: 'MRB Optical Clinic Pasay' },
+  optometrist: { id: 'd1', fullName: 'Dr. Jun Bueza' },
+  ocrImagePath: null,
+};
+
+describe('reading numbers from the server', () => {
+  it('signs powers, keeps two decimals, shows 0.00, and leaves unmeasured boxes empty', () => {
+    const scan = toScan(exam);
+    expect(scan.od).toEqual(['+1.25', '-0.50', '90']);
+    expect(scan.os).toEqual(['0.00', '', '']);
+    expect(scan.add).toEqual(['+2.00', '']);
+    expect(scan.pd).toBe('62.5');
+  });
+
+  it('reads a prescription the same way, outside when it has no exam', () => {
+    const rx: ApiPrescription = {
+      ...numbers,
+      id: 'rx1',
+      type: 'contact_lens',
+      examId: null,
+      prescribedBy: null,
+      issuedAt: '2026-11-25T17:00:00Z', // Nov 26 in Manila
+      expiresAt: '2027-11-26',
+      isExpired: false,
+    };
+    expect(toPrescription(rx)).toMatchObject({
+      day: '2026-11-26',
+      outside: true,
+      contactLens: true,
+      doctor: null,
+      od: ['+1.25', '-0.50', '90'],
+      add: ['+2.00', ''],
+    });
+  });
+});
+
+describe('sending numbers to the server', () => {
+  it('drops the + sign and sends an empty box as null (not measured)', async () => {
+    await saveFinalPrescription(
+      'e1',
+      { od: ['+1.25', '-0.50', '90'], os: ['0.00', ' ', ''], add: ['+2.00', ''], pd: '62.5' },
+      'd1',
+    );
+    expect(sent.calls.at(-1)).toEqual({
+      path: '/prescriptions',
+      body: { examId: 'e1', prescribedById: 'd1', ...numbers },
+    });
+  });
+});

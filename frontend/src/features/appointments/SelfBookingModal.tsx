@@ -1,15 +1,12 @@
-import { useQuery } from '@tanstack/react-query';
-import { listBranches } from '@/api/branches';
 import { ErrorState } from '@/components/EmptyState';
 import { Modal } from '@/components/Modal';
 import { BookingModal } from '@/features/appointments/BookingModal';
 import type { BookingPick, BookingStart } from '@/features/appointments/booking';
 import { useSlotBooking } from '@/features/appointments/useVisits';
 import { useAuth } from '@/features/auth/authContext';
+import { useBranches } from '@/features/branches/branchContext';
 import { manilaToday } from '@/lib/dates';
 import type { Appointment } from '@/types/clinic';
-
-const useBranches = () => useQuery({ queryKey: ['branches'], queryFn: listBranches });
 
 // A patient booking a new visit for themselves, or moving one of theirs (`visit`), on the server's
 // free times at the branch they choose. The server saves a new booking as pending until the clinic
