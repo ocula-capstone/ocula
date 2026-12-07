@@ -234,11 +234,3 @@ export interface Exam {
   rx: { eye: string; reading: Reading }[];
   pd: string;
 }
-
-export interface NextVisit {
-  month: string;
-  day: string;
-  when: string;
-  title: string;
-  branch: string;
-}

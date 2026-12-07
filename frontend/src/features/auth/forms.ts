@@ -1,5 +1,6 @@
 import { useNavigate } from 'react-router';
-import { landingFor, useAuth, useFromState } from '@/features/auth/authContext';
+import { changePassword, forgotPassword, resetPassword } from '@/api/auth';
+import { landingFor, ROLE_HOME, useAuth, useFromState } from '@/features/auth/authContext';
 import { useState, type ChangeEvent } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -8,7 +9,7 @@ import { z } from 'zod';
 import { handleSubmitError } from '@/lib/formErrors';
 import { normalizePhone } from '@/lib/phone';
 
-// Form state and submit logic for the login and register screens: validation, the API call,
+// Form state and submit logic for the sign-in and password screens: validation, the API call,
 // server errors shown under the right field, and where to go after. The pages only lay them out.
 
 const LOGIN_FIELDS = ['identifier', 'password'] as const;
@@ -102,6 +103,86 @@ export function useRegisterForm() {
 
 export type RegisterForm = ReturnType<typeof useRegisterForm>;
 
+// Asks for a reset link. `sentMessage` holds the server's answer once sent.
+export function useForgotPasswordForm() {
+  const [formError, setFormError] = useState('');
+  const [sentMessage, setSentMessage] = useState('');
+  const form = useForm<ForgotPasswordValues>({ resolver: zodResolver(forgotPasswordSchema) });
+
+  const onSubmit = form.handleSubmit(async ({ email }) => {
+    setFormError('');
+    try {
+      setSentMessage((await forgotPassword(email)).message);
+    } catch (err) {
+      handleSubmitError(err, { setError: form.setError, setFormError, fields: ['email'] });
+    }
+  });
+
+  return { ...form, formError, onSubmit, sentMessage };
+}
+
+// Sets a new password with the token from the emailed link. `done` once it is saved.
+export function useResetPasswordForm(token: string) {
+  const [formError, setFormError] = useState('');
+  const [done, setDone] = useState(false);
+  const form = useForm<ResetPasswordValues>({ resolver: zodResolver(resetPasswordSchema) });
+
+  const onSubmit = form.handleSubmit(async ({ newPassword }) => {
+    setFormError('');
+    try {
+      await resetPassword({ token, newPassword });
+      setDone(true);
+    } catch (err) {
+      handleSubmitError(err, {
+        setError: form.setError,
+        setFormError,
+        fields: ['newPassword', 'confirmPassword'],
+        byCode: {
+          invalid_or_expired_token: 'This reset link is invalid or has expired. Request a new one.',
+        },
+      });
+    }
+  });
+
+  return { ...form, formError, onSubmit, done };
+}
+
+// Changes the signed-in user's password. A user forced to change it (a temporary password) goes to
+// their home once done; anyone else stays, with `done` set and the boxes cleared.
+export function useChangePasswordForm() {
+  const { user, passwordChanged } = useAuth();
+  const navigate = useNavigate();
+  const [formError, setFormError] = useState('');
+  const [done, setDone] = useState(false);
+  const form = useForm<ChangePasswordValues>({ resolver: zodResolver(changePasswordSchema) });
+
+  const onSubmit = form.handleSubmit(async ({ currentPassword, newPassword }) => {
+    setFormError('');
+    setDone(false);
+    try {
+      await changePassword({ currentPassword, newPassword });
+      passwordChanged();
+      // `user` is this render's snapshot, so it still shows the old flag here. A forced user has
+      // no menu to leave this page with, so send them to their home.
+      if (user?.mustChangePassword) {
+        navigate(ROLE_HOME[user.role], { replace: true });
+        return;
+      }
+      form.reset();
+      setDone(true);
+    } catch (err) {
+      handleSubmitError(err, {
+        setError: form.setError,
+        setFormError,
+        fields: ['currentPassword', 'newPassword', 'confirmPassword'],
+        byCode: { wrong_current_password: ['currentPassword', 'Current password is incorrect'] },
+      });
+    }
+  });
+
+  return { ...form, formError, onSubmit, done };
+}
+
 // Same wording as the backend, so a mistake reads the same whichever page or server shows it.
 // Trimmed first: phone keyboards often add a space after an autocompleted address.
 const email = z.string().trim().pipe(z.email('Enter a valid email address'));
@@ -164,6 +245,6 @@ export const changePasswordSchema = z
 type LoginValues = z.infer<typeof loginSchema>;
 type RegisterInput = z.input<typeof registerSchema>;
 type RegisterValues = z.output<typeof registerSchema>;
-export type ForgotPasswordValues = z.infer<typeof forgotPasswordSchema>;
-export type ResetPasswordValues = z.infer<typeof resetPasswordSchema>;
-export type ChangePasswordValues = z.infer<typeof changePasswordSchema>;
+type ForgotPasswordValues = z.infer<typeof forgotPasswordSchema>;
+type ResetPasswordValues = z.infer<typeof resetPasswordSchema>;
+type ChangePasswordValues = z.infer<typeof changePasswordSchema>;

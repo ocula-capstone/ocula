@@ -1,7 +1,5 @@
-import { outlineButton } from '@/components/buttons';
-import { PageHeader, PrimaryAction } from '@/components/PageHeader';
+import { PageHeader } from '@/components/PageHeader';
 import { plural } from '@/lib/format';
-import { cn } from '@/lib/utils';
 import { JOB_STAGES } from '@/api/orders';
 import { jobOrders } from '@/mocks/samples';
 
@@ -12,11 +10,7 @@ export function JobOrdersPage() {
 
   return (
     <>
-      <PageHeader
-        title="Job orders"
-        description="Glasses being made, from order to pickup"
-        actions={<PrimaryAction label="New job order" />}
-      />
+      <PageHeader title="Job orders" description="Glasses being made, from order to pickup" />
       <div className="flex flex-wrap items-center gap-3">
         <p role="status" className="text-sm text-subtle">
           {plural(jobOrders.length, 'order')} · {ready} ready for pickup
@@ -43,11 +37,6 @@ export function JobOrdersPage() {
                     <p className="mt-2 text-[13px] text-subtle">
                       {j.id} · Due {j.due}
                     </p>
-                    {stage === 'Ready' && (
-                      <button type="button" className={cn(outlineButton, 'mt-3 w-full')}>
-                        Mark picked up<span className="sr-only"> for {j.patient}</span>
-                      </button>
-                    )}
                   </li>
                 ))}
                 {orders.length === 0 && <li className="px-1 text-sm text-subtle">Nothing here.</li>}

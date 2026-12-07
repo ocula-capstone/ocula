@@ -2,12 +2,11 @@ import { plural } from '@/lib/format';
 import { useState } from 'react';
 import { DataTable, type Column } from '@/components/DataTable';
 import { FilterTabs } from '@/components/FilterTabs';
-import { PrimaryAction, PageHeader } from '@/components/PageHeader';
+import { PageHeader } from '@/components/PageHeader';
 import { SearchBox } from '@/components/SearchBox';
 import { matchesSearch } from '@/lib/search';
 import { StatusBadge } from '@/components/Status';
 import { statusTone } from '@/components/statusTone';
-import { useAuth } from '@/features/auth/authContext';
 import { useBranch } from '@/features/branches/branchContext';
 import { needsRestock, stockLevel } from '@/features/inventory/rules';
 import { stock } from '@/mocks/samples';
@@ -32,7 +31,6 @@ const CATEGORIES = ['All', 'Frames', 'Lenses', 'Contact lenses', 'Solutions'];
 
 // What is running out comes first. Doctors can read stock; staff and admin can add items.
 export function InventoryPage() {
-  const { user } = useAuth();
   const { current } = useBranch();
   const [query, setQuery] = useState('');
   const [category, setCategory] = useState('All');
@@ -40,15 +38,10 @@ export function InventoryPage() {
   const rows = stock.filter(
     (s) => (category === 'All' || s.category === category) && matchesSearch(query, s.item, s.sku),
   );
-  const canEdit = user?.role === 'staff' || user?.role === 'admin';
 
   return (
     <>
-      <PageHeader
-        title="Inventory"
-        description={current ? `Stock at ${current.name}` : 'Stock'}
-        actions={canEdit && <PrimaryAction label="Add item" />}
-      />
+      <PageHeader title="Inventory" description={current ? `Stock at ${current.name}` : 'Stock'} />
       {restock.length > 0 && (
         <section
           aria-labelledby="restock"

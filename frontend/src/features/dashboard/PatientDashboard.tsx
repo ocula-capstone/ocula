@@ -5,24 +5,28 @@ import {
   CalendarDays,
   Eye,
   FileText,
-  Glasses,
   History,
   IdCard,
   type LucideIcon,
 } from 'lucide-react';
-import { lightButton, outlineButton, primaryButton, textLink } from '@/components/buttons';
+import { errorMessage } from '@/api/client';
+import { outlineButton, primaryButton, textLink } from '@/components/buttons';
 import { PageHeader } from '@/components/PageHeader';
 import { Panel } from '@/components/Panel';
+import { upcomingOf } from '@/features/appointments/rules';
 import { SelfBookingModal } from '@/features/appointments/SelfBookingModal';
+import { useMyVisits } from '@/features/appointments/useVisits';
 import { useAuth } from '@/features/auth/authContext';
 import { greetingFor } from '@/features/dashboard/format';
+import { codePlace } from '@/lib/branchName';
+import { formatLongDay, manilaToday } from '@/lib/dates';
 import { cn } from '@/lib/utils';
-import { myExams, myNextVisit, myPatientNumber } from '@/mocks/samples';
+import { myExams, myPatientNumber } from '@/mocks/samples';
 
 const EYE_NAME: Record<string, string> = { OD: 'Right', OS: 'Left' };
 
-// The patient's home, top to bottom: their next visit, three facts about them, their latest
-// prescription beside their visit history, and the frame finder.
+// The patient's home, top to bottom: their next visit, three facts about them, and their latest
+// prescription beside their visit history.
 export function PatientDashboard() {
   const { user } = useAuth();
   const latest = myExams.at(0); // undefined until their first exam
@@ -144,36 +148,36 @@ export function PatientDashboard() {
           )}
         </Panel>
       </div>
-
-      <section
-        aria-labelledby="frame-finder"
-        className="flex flex-wrap items-center gap-4 rounded-2xl bg-navy-900 p-5 lg:px-6"
-      >
-        <IconTile icon={Glasses} className="bg-navy-700 text-brand-on-dark" />
-        <div className="min-w-0 flex-1 basis-64">
-          <h2 id="frame-finder" className="font-bold text-white">
-            Find frames that suit you
-          </h2>
-          <p className="text-sm text-navy-muted">
-            Upload a photo and see matching styles from our catalog.
-          </p>
-        </div>
-        <Link to="/me/frame-finder" className={cn(lightButton, 'w-full sm:w-auto')}>
-          Find my frames
-        </Link>
-      </section>
     </>
   );
 }
 
-// The next booked visit, or an invitation to book the first one.
+// The soonest upcoming visit from the server (GET /me/appointments), or an invitation to book one.
 function NextVisit() {
-  const v = myNextVisit;
+  const { visits, isLoading, error, retry } = useMyVisits();
+  // The server sends upcoming visits soonest first.
+  const v = upcomingOf(visits, manilaToday())[0];
   // The booking window opens right here, so the patient never leaves their dashboard.
   const [booking, setBooking] = useState(false);
-  // "Saturday · 10:00 AM" and "DEC", "05" become "Saturday, Dec 5 · 10:00 AM".
-  const [weekday, time] = v?.when.split(' · ') ?? [];
-  const date = v && `${v.month[0]}${v.month.slice(1).toLowerCase()} ${Number(v.day)}`;
+  const title = v
+    ? v.service
+    : isLoading
+      ? 'Checking your appointments…'
+      : error
+        ? 'Could not load your appointments'
+        : 'No appointment booked';
+  const line = v
+    ? [
+        formatLongDay(v.day),
+        v.time,
+        codePlace(v.branch),
+        v.status === 'Pending' && 'Waiting for the clinic to confirm',
+      ]
+        .filter(Boolean)
+        .join(' · ')
+    : error
+      ? errorMessage(error)
+      : 'Book your eye exam. It takes less than a minute.';
 
   return (
     <section
@@ -184,15 +188,15 @@ function NextVisit() {
       <div className="min-w-0 flex-1 basis-48">
         <p className="text-xs font-bold tracking-[0.12em] text-brand-text uppercase">Next visit</p>
         <h2 id="next-visit" className="mt-0.5 text-xl font-bold tracking-tight text-ink">
-          {v ? v.title : 'No appointment booked'}
+          {title}
         </h2>
-        <p className="text-subtle">
-          {v
-            ? `${weekday}, ${date} · ${time} · ${v.branch}`
-            : 'Book your first eye exam. It takes less than a minute.'}
-        </p>
+        {!isLoading && <p className="text-subtle">{line}</p>}
       </div>
-      {v ? (
+      {isLoading ? null : error && !v ? (
+        <button type="button" onClick={retry} className={cn(outlineButton, 'w-full sm:w-auto')}>
+          Try again
+        </button>
+      ) : v ? (
         <Link to="/me/appointments" className={cn(outlineButton, 'w-full sm:w-auto')}>
           Reschedule or cancel
         </Link>

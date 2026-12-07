@@ -40,5 +40,7 @@ describe('ChangePasswordPage', () => {
     await changePasswordAs(false);
     expect(await screen.findByText('Your password has been changed.')).toBeTruthy();
     expect(screen.queryByText('staff home')).toBeNull();
+    // It sits inside the signed-in frame, which owns the page's one <main>.
+    expect(screen.queryByRole('main')).toBeNull();
   });
 });

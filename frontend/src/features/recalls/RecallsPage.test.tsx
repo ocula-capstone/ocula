@@ -34,7 +34,11 @@ vi.mock('@/mocks/samples', () => {
       rc('r4', 'Moved Away', 3, { dueDate: '2026-11-23' }),
     ],
     agenda: [],
-    patients: [],
+    // Each recall's patient lives at Pasay (the fake server files a recall under its patient's branch).
+    patients: ['r1', 'r2', 'r3', 'r4'].map((id) => ({
+      id: `P-${id}`,
+      branch: 'MRB Optical Clinic Pasay',
+    })),
     doctors: [],
     openSlots: [],
   };
