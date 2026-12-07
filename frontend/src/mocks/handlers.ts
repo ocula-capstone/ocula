@@ -885,6 +885,65 @@ const recallHandlers = [
   }),
 ];
 
+// One patient's whole file, from the stores above. Each final exam stands in for its prescription.
+// shortcut: no orders yet (the fake server has none); doctors get null as on the real server.
+const historyHandlers = [
+  http.get('*/api/patients/:id/history', async ({ request, params }) => {
+    await wait();
+    const user = authedUser(request);
+    if (!user) return unauthorized();
+    const p = patients.find((x) => x.id === params.id);
+    if (!p) return error(404, 'not_found', 'Patient not found.');
+    const mine = (v: { patientId?: string; patient: string }) =>
+      v.patientId === p.id || v.patient === p.name;
+    const exams = allExams().filter(mine).reverse();
+    const prescriptions = exams
+      .filter((e) => e.status === 'final')
+      .map((e) => ({
+        ...Object.fromEntries(RX.map((k) => [k, e[k]])),
+        id: `rx-${e.id}`,
+        type: 'spectacles',
+        examId: e.id,
+        prescribedBy: { id: e.doctor, fullName: e.doctor },
+        issuedAt: instant(e.day, e.time),
+        expiresAt: null,
+        isExpired: false,
+      }));
+    const seesMoney = user.role !== 'optometrist';
+    return HttpResponse.json({
+      patient: {
+        id: p.id,
+        code: p.code,
+        fullName: p.name,
+        phone: p.phone,
+        birthDate: null,
+        sex: null,
+        address: null,
+        occupation: null,
+        companyName: null,
+        notes: null,
+        homeBranch: p.branch ? { name: p.branch } : null,
+        account: null,
+      },
+      summary: {
+        visitCount: p.visits,
+        lastVisit: p.lastVisit && `${p.lastVisit}T09:00:00+08:00`,
+        balance: seesMoney ? p.balance : null,
+        nextRecall: p.nextRecall,
+        currentPrescriptionId: prescriptions[0]?.id ?? null,
+      },
+      visits: visits
+        .filter(mine)
+        .sort((a, b) => (b.day + to24(b.time)).localeCompare(a.day + to24(a.time)))
+        .map(toApiAppointment),
+      exams: exams.map(toApiExam),
+      prescriptions,
+      orders: seesMoney ? [] : null,
+      recalls: allRecalls().filter(mine).map(toApiRecall),
+    });
+  }),
+];
+
 // Every mock endpoint. Later phases add their own handlers and list them here.
 export const handlers = [
   ...authHandlers,
@@ -893,4 +952,5 @@ export const handlers = [
   ...appointmentHandlers,
   ...examHandlers,
   ...recallHandlers,
+  ...historyHandlers,
 ];

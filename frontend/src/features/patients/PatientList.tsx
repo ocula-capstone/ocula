@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { CalendarPlus } from 'lucide-react';
-import { Link } from 'react-router';
+import { Link, useNavigate } from 'react-router';
 import { Avatar } from '@/components/Avatar';
 import { iconOutlineButton, outlineButton } from '@/components/buttons';
 import { DataTable, type Column } from '@/components/DataTable';
@@ -12,11 +12,16 @@ import {
   BOOK_PATH,
 } from '@/features/patients/format';
 import { branchPlace } from '@/lib/branchName';
+import { rowClick } from '@/lib/rowClick';
 import { formatPesoShort } from '@/lib/money';
 import { formatPhone } from '@/lib/phone';
 import type { PatientSummary } from '@/types/clinic';
 import { StatusBadge, type StatusTone } from '@/components/Status';
 import { cn } from '@/lib/utils';
+
+// A patient's name opens their record (patients/:id); so does a click anywhere on the row or card.
+const NAME_LINK =
+  'block rounded text-sm font-semibold text-ink underline-offset-4 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-brand-link';
 
 // The columns of the patient table. Staff also get a button at the end of each row.
 function patientColumns(today: string, isStaff: boolean): Column<PatientSummary>[] {
@@ -28,7 +33,9 @@ function patientColumns(today: string, isStaff: boolean): Column<PatientSummary>
         <span className="flex items-center gap-3">
           <Avatar name={p.name} />
           <span>
-            <span className="block text-sm font-semibold text-ink">{p.name}</span>
+            <Link to={p.id} className={NAME_LINK}>
+              {p.name}
+            </Link>
             <span className="block text-[13px] font-normal text-subtle">{p.code}</span>
           </span>
         </span>
@@ -112,6 +119,7 @@ export function PatientCards({
   today: string;
   isStaff: boolean;
 }) {
+  const navigate = useNavigate();
   return (
     <ul
       aria-label="Patients"
@@ -123,12 +131,15 @@ export function PatientCards({
         return (
           <li
             key={p.id}
-            className="flex min-w-0 flex-col gap-4 rounded-2xl border border-line bg-surface p-5"
+            onClick={rowClick(() => navigate(p.id))}
+            className="flex min-w-0 cursor-pointer flex-col gap-4 rounded-2xl border border-line bg-surface p-5 hover:border-brand-link"
           >
             <div className="flex items-start gap-3">
               <Avatar name={p.name} className="size-11" />
               <div className="min-w-0 flex-1">
-                <p className="truncate text-base font-semibold text-ink">{p.name}</p>
+                <Link to={p.id} className={cn(NAME_LINK, 'truncate text-base')}>
+                  {p.name}
+                </Link>
                 <p className="text-[13px] text-subtle tabular-nums">{p.code}</p>
               </div>
               <StatusBadge tone={badge.tone}>{badge.text}</StatusBadge>
@@ -190,6 +201,7 @@ export function PatientTable({
   emptyTitle: string;
   emptyDescription?: string;
 }) {
+  const navigate = useNavigate();
   return (
     <DataTable
       columns={patientColumns(today, isStaff)}
@@ -199,6 +211,7 @@ export function PatientTable({
       error={error}
       onRetry={onRetry}
       rowClassName="h-[60px]"
+      onRowClick={(p) => navigate(p.id)}
       footer={footer}
       emptyTitle={emptyTitle}
       emptyDescription={emptyDescription}

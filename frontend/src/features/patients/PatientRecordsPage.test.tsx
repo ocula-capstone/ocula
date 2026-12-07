@@ -84,6 +84,7 @@ const render = (user = staff, route = '/staff/patients') =>
           </>
         }
       />
+      <Route path="/staff/patients/:id" element={<p>Record page</p>} />
     </Routes>,
     { user, route },
   );
@@ -105,6 +106,17 @@ describe('Patient records', () => {
     expect(within(row).getByText('Nov 20')).toBeInTheDocument();
     expect(within(row).getByText('Taguig')).toBeInTheDocument();
     expect(within(row).getByText('₱3,200')).toBeInTheDocument();
+  });
+
+  it('opens the record from anywhere on the row, but Book stays a Book button', async () => {
+    render();
+    await userEvent.click(
+      await screen.findByRole('link', { name: 'Book an appointment for Dina Tan' }),
+    );
+    expect(screen.queryByText('Record page')).toBeNull();
+    render();
+    await userEvent.click(await screen.findByText('0917 555 0004'));
+    expect(await screen.findByText('Record page')).toBeInTheDocument();
   });
 
   it('shows a patient with no phone, visit or branch yet without breaking', async () => {

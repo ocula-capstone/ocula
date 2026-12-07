@@ -16,7 +16,7 @@ export type ApiStatus =
   | 'no_show';
 export type CancelledBy = 'patient' | 'clinic' | 'other';
 
-interface ApiAppointment {
+export interface ApiAppointment {
   id: string;
   status: ApiStatus;
   startsAt: string;

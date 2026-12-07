@@ -5,7 +5,7 @@ import type { Recall, RecallState } from '@/types/clinic';
 // The recalls endpoints (yearly checkup reminders, the backend's CRM), and the one place a server
 // recall becomes the Recall the screens draw.
 
-interface ApiRecall {
+export interface ApiRecall {
   id: string;
   patient: { id: string; fullName: string; phone: string | null; hasAccount: boolean };
   dueDate: string;
@@ -15,7 +15,7 @@ interface ApiRecall {
   lastContactedAt: string | null;
 }
 
-const toRecall = (r: ApiRecall): Recall => ({
+export const toRecall = (r: ApiRecall): Recall => ({
   id: r.id,
   patientId: r.patient.id,
   patient: r.patient.fullName,

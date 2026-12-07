@@ -16,7 +16,7 @@ settled (decided 5 Dec 2026).
 
 ## Next up (functionality, in order)
 
-1. CRM: #14 Patient record, then #31 Notifications and #75 the "To call" list (#30 done).
+1. CRM: #14 Patient record part 2 (actions), then #31 Notifications and #75 the "To call" list (#30 done).
 2. Patients: #15 Book from the patient list, #20 New patient form, #21 Walk-in form.
 3. Exams: #17 Doctor Exams page, #18 Doctor Schedule page, #19 Outside prescription.
 4. Orders and glasses: #32 Billing, #33 Job orders, #34 Inventory.
@@ -141,6 +141,11 @@ scope). A patient with no login gets no message, so staff phone them (#75).
       - **orders and balance**: orders, payments and job order stage;
       - **recall**: next checkup date and status, with the Recalls actions (#30).
       Phone layout: the sections stack, prescriptions first.
+      - **Part 1 (7 Dec):** the read-only page, opened from a name, row or card in the patient list
+        (`api/orders.ts` added for the order conversion).
+      - **Part 2 (next):** the actions: edit details, reset password, give a login, book for this
+        patient, the recall buttons, the doctor's finalize link; "Open records" on Appointments
+        opens this page.
 
 **Part 3: Reminders and pickup notices**
 

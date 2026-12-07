@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   daysSince,
+  formatBirthDate,
   formatVisitDate,
   formatLastVisit,
   recallStatus,
@@ -62,5 +63,13 @@ describe('formatVisitDate', () => {
     expect(formatVisitDate('2026-11-25', TODAY)).toBe('Nov 25');
     expect(formatVisitDate('2026-11-18', TODAY)).toBe('Nov 18');
     expect(formatVisitDate('2025-10-14', TODAY)).toBe('Oct 14, 2025');
+  });
+});
+
+describe('formatBirthDate', () => {
+  it('counts a birthday not reached yet this year as one year less', () => {
+    expect(formatBirthDate('1992-11-26', TODAY)).toBe('Nov 26, 1992 · 33 years old');
+    expect(formatBirthDate('1992-11-25', TODAY)).toBe('Nov 25, 1992 · 34 years old');
+    expect(formatBirthDate('2025-03-01', TODAY)).toBe('Mar 1, 2025 · 1 year old');
   });
 });

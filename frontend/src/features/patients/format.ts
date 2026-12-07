@@ -22,6 +22,14 @@ export const formatVisitDate = (day: string, today: string): string =>
     ? formatShortDate(day)
     : `${formatShortDate(day)}, ${parts(day).y}`;
 
+// "Mar 12, 1992 · 34 years old": always with the year, and the age on `today`.
+export function formatBirthDate(day: string, today: string): string {
+  const b = parts(day);
+  const t = parts(today);
+  const age = t.y - b.y - (t.m < b.m || (t.m === b.m && t.d < b.d) ? 1 : 0);
+  return `${formatShortDate(day)}, ${b.y} · ${age} ${age === 1 ? 'year' : 'years'} old`;
+}
+
 // "Today", the day as above, or "No visit yet".
 export const formatLastVisit = (day: string | null, today: string): string =>
   !day ? 'No visit yet' : day === today ? 'Today' : formatVisitDate(day, today);

@@ -97,6 +97,72 @@ export interface PatientSummary {
   visits: number;
 }
 
+// One patient's whole file, both branches, newest first (GET /patients/:id/history). Doctors get
+// orders and balance as null (no access to money).
+export interface PatientProfile {
+  patient: PatientDetails;
+  summary: {
+    visits: number;
+    // Manila days ("YYYY-MM-DD").
+    lastVisit: string | null;
+    nextRecall: string | null;
+    balance: number | null;
+    // The newest prescription that has not expired.
+    currentPrescriptionId: string | null;
+  };
+  visits: Appointment[];
+  exams: Scan[];
+  prescriptions: Prescription[];
+  orders: PatientOrder[] | null;
+  recalls: Recall[];
+}
+
+export interface PatientDetails {
+  id: string;
+  code: string;
+  name: string;
+  phone: string | null;
+  birthDate: string | null;
+  sex: 'Male' | 'Female' | null;
+  address: string | null;
+  occupation: string | null;
+  company: string | null;
+  notes: string | null;
+  // The home branch's full name.
+  branch: string | null;
+  // The portal login, or null when the patient has none.
+  account: { email: string | null; phone: string | null; isActive: boolean } | null;
+}
+
+export interface Prescription {
+  id: string;
+  // Manila day it was issued, and the day it expires (null: no expiry set).
+  day: string;
+  expiresOn: string | null;
+  isExpired: boolean;
+  // Brought in from another clinic (not from one of our exams).
+  outside: boolean;
+  contactLens: boolean;
+  doctor: string | null;
+  od: Reading;
+  os: Reading;
+  add: AddPair;
+  pd: string;
+}
+
+export interface PatientOrder {
+  id: string;
+  code: string;
+  status: 'Draft' | 'Confirmed' | 'Completed' | 'Cancelled';
+  // Manila day it was made.
+  day: string;
+  total: number;
+  paid: number;
+  balance: number;
+  // Where the glasses are, or null when the order has no job order.
+  job: JobStage | 'Cancelled' | null;
+}
+
 type ReceiptStatus = 'Paid' | 'Unpaid' | 'Partial';
 
 export interface Receipt {

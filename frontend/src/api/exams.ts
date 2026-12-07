@@ -1,14 +1,14 @@
 import { api, ApiError, NETWORK_ERROR } from '@/api/client';
 import { formatManilaTime, manilaDayKey } from '@/lib/dates';
-import type { AddPair, Reading, Scan } from '@/types/clinic';
+import type { AddPair, Prescription, Reading, Scan } from '@/types/clinic';
 
 // The exams and prescriptions endpoints, and the one place a server exam becomes the Scan the
-// Auto-refractor draws.
+// Auto-refractor draws (and a server prescription the Prescription the patient record draws).
 
 type Eye = 'od' | 'os';
 type Numbers = Record<`${Eye}${'Sphere' | 'Cylinder' | 'Axis' | 'Add'}` | 'pd', number | null>;
 
-interface ApiExam extends Numbers {
+export interface ApiExam extends Numbers {
   id: string;
   status: 'draft' | 'final';
   examinedAt: string;
@@ -37,7 +37,7 @@ const reading = (e: Numbers, eye: Eye): Reading => [
   plain(e[`${eye}Axis`]),
 ];
 
-const toScan = (e: ApiExam): Scan => ({
+export const toScan = (e: ApiExam): Scan => ({
   id: e.id,
   ...(e.appointmentId && { visitId: e.appointmentId }),
   patient: e.patient.fullName,
@@ -52,6 +52,30 @@ const toScan = (e: ApiExam): Scan => ({
   doctorId: e.optometrist.id,
   doctor: e.optometrist.fullName,
   hasPhoto: e.ocrImagePath !== null,
+});
+
+export interface ApiPrescription extends Numbers {
+  id: string;
+  type: 'spectacles' | 'contact_lens';
+  examId: string | null;
+  prescribedBy: { id: string; fullName: string } | null;
+  issuedAt: string;
+  expiresAt: string | null;
+  isExpired: boolean;
+}
+
+export const toPrescription = (p: ApiPrescription): Prescription => ({
+  id: p.id,
+  day: manilaDayKey(p.issuedAt),
+  expiresOn: p.expiresAt,
+  isExpired: p.isExpired,
+  outside: p.examId === null,
+  contactLens: p.type === 'contact_lens',
+  doctor: p.prescribedBy?.fullName ?? null,
+  od: reading(p, 'od'),
+  os: reading(p, 'os'),
+  add: [power(p.odAdd), power(p.osAdd)],
+  pd: plain(p.pd),
 });
 
 // A typed box back to the number the server wants; an empty box is "not measured". The server checks

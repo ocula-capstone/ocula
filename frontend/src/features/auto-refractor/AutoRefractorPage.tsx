@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { PHOTO_TYPES } from '@/api/exams';
 import { outlineButton } from '@/components/buttons';
 import { EmptyState, ErrorState } from '@/components/EmptyState';
-import { EyeReading } from '@/components/EyeReading';
+import { AddAndPd, EyeReading } from '@/components/EyeReading';
 import { FilterTabs } from '@/components/FilterTabs';
 import { PageHeader, PrimaryAction } from '@/components/PageHeader';
 import { StatusBadge } from '@/components/Status';
@@ -85,7 +85,7 @@ export function AutoRefractorPage() {
               <EyeReading label="Right eye (OD)" reading={scan.od} />
               <EyeReading label="Left eye (OS)" reading={scan.os} />
             </div>
-            <AddAndPd scan={scan} />
+            <AddAndPd add={scan.add} pd={scan.pd} />
             {scan.status === 'Needs review' && (
               <div className="mt-4 flex flex-wrap gap-2">
                 <button
@@ -114,18 +114,6 @@ export function AutoRefractorPage() {
       )}
     </>
   );
-}
-
-// The reading add and PD under the eyes, when they were measured.
-function AddAndPd({ scan }: { scan: Scan }) {
-  const [od, os] = scan.add ?? ['', ''];
-  const parts = [
-    (od || os) && `Add ${od || '—'} (OD) · ${os || '—'} (OS)`,
-    scan.pd && `PD ${scan.pd} mm`,
-  ].filter(Boolean);
-  return parts.length > 0 ? (
-    <p className="mt-3 text-sm text-subtle tabular-nums">{parts.join(' · ')}</p>
-  ) : null;
 }
 
 // Adds the slip photo to an exam under review, or replaces it. capture opens the camera on a phone.
