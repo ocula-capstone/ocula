@@ -2,7 +2,7 @@ import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { AutoRefractorPage } from '@/features/auto-refractor/AutoRefractorPage';
-import { startFakeServer } from '@/test/fake-server';
+import { startFakeServer } from '@/test/fakeServer';
 import { fakeUser, renderWithProviders } from '@/test/render';
 
 // "Now" is Thursday 26 Nov 2026 in Manila. Visits and exams come from the fake server and stay

@@ -1,6 +1,6 @@
 import { act, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { AuthContextValue } from '@/features/auth/auth-context';
+import type { AuthContextValue } from '@/features/auth/authContext';
 
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
@@ -57,7 +57,7 @@ async function openTab() {
   const { act } = await import('react');
   const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
   const { AuthProvider } = await import('@/features/auth/AuthProvider');
-  const { useAuth } = await import('@/features/auth/auth-context');
+  const { useAuth } = await import('@/features/auth/authContext');
   const { api } = await import('@/api/client');
   const tab: { auth?: AuthContextValue; api: typeof api } = { api };
   function Probe() {

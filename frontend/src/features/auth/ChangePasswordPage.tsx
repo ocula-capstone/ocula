@@ -4,7 +4,7 @@ import { useForm } from 'react-hook-form';
 import { useNavigate } from 'react-router';
 import { changePassword } from '@/api/auth';
 import { Button } from '@/components/ui/button';
-import { ROLE_HOME, useAuth } from '@/features/auth/auth-context';
+import { ROLE_HOME, useAuth } from '@/features/auth/authContext';
 import { AuthCard, FormError, FormField } from '@/features/auth/AuthCard';
 import {
   handleSubmitError,

@@ -7,7 +7,6 @@ import type {
   Appointment,
   Exam,
   JobOrder,
-  JobStage,
   NextVisit,
   OpenSlot,
   PatientSummary,
@@ -42,8 +41,6 @@ export const doctors: string[] = ['Dr. Jun Bueza', 'Dr. Daisie Bueza'];
 
 export const receipts: Receipt[] = demo?.receipts ?? [];
 
-// The job-order board's columns, left to right. Not sample data: this is how the board works.
-export const jobStages: JobStage[] = ['Ordered', 'In lab', 'Ready', 'Picked up'];
 export const jobOrders: JobOrder[] = demo?.jobOrders ?? [];
 
 export const scans: Scan[] = demo?.scans ?? [];

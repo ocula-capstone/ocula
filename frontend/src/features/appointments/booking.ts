@@ -1,9 +1,8 @@
 import type { PatientChoice } from '@/features/appointments/PatientPicker';
 import type { GridTime } from '@/features/appointments/rules';
-import { dayToDate } from '@/lib/dates';
 
 // What a booking offers and how it is laid out: the services, the three steps, the shape of what a
-// screen hands the modal to open it, where its times come from, and the long date in the review.
+// screen hands the modal to open it and where its times come from.
 
 export const SERVICES = [
   'Eye exam',
@@ -68,8 +67,3 @@ export interface BookingSource {
   reset: () => void;
 }
 export type UseBookingSource = (start: BookingStart, pick: BookingPick) => BookingSource;
-
-export const longDay = (day: string) =>
-  new Intl.DateTimeFormat('en-US', { weekday: 'long', month: 'short', day: 'numeric' }).format(
-    dayToDate(day),
-  );

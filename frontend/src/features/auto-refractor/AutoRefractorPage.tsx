@@ -7,7 +7,6 @@ import { FilterTabs } from '@/components/FilterTabs';
 import { PageHeader, PrimaryAction } from '@/components/PageHeader';
 import { StatusBadge } from '@/components/Status';
 import { statusTone } from '@/components/statusTone';
-import { formatDay } from '@/features/appointments/days';
 import { useVisits } from '@/features/appointments/useVisits';
 import {
   FinalPrescriptionModal,
@@ -16,8 +15,8 @@ import {
 } from '@/features/auto-refractor/ExamModals';
 import { photoProblem } from '@/features/auto-refractor/rules';
 import { useAttachPhoto, useExams } from '@/features/auto-refractor/useExams';
-import { useBranch } from '@/features/branches/branch-context';
-import { manilaToday } from '@/lib/dates';
+import { useBranch } from '@/features/branches/branchContext';
+import { formatWeekday, manilaToday } from '@/lib/dates';
 import { cn } from '@/lib/utils';
 import { showUndo } from '@/lib/undoToast';
 import type { Scan } from '@/types/clinic';
@@ -74,7 +73,7 @@ export function AutoRefractorPage() {
               <div>
                 <h2 className="text-base font-semibold text-ink">{scan.patient}</h2>
                 <p className="text-sm text-subtle">
-                  {scan.day && scan.day !== today && `${formatDay(scan.day)}, `}
+                  {scan.day && scan.day !== today && `${formatWeekday(scan.day)}, `}
                   {scan.time}
                   {scan.doctor && ` · ${scan.doctor}`}
                   {scan.hasPhoto && ' · Slip photo'}

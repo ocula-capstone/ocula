@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AuthProvider } from '@/features/auth/AuthProvider';
-import { useAuth, type AuthContextValue } from '@/features/auth/auth-context';
+import { useAuth, type AuthContextValue } from '@/features/auth/authContext';
 
 // A fake server answer in the API's error format: { error: { code, message } }.
 const rejected = (code: string) =>

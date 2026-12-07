@@ -3,11 +3,30 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { StaffDashboard } from '@/features/dashboard/StaffDashboard';
 import { jobOrders } from '@/mocks/samples';
-import { startFakeServer } from '@/test/fake-server';
+import { startFakeServer } from '@/test/fakeServer';
 import { fakeUser, renderWithProviders } from '@/test/render';
 
 // Test-only rows, in the order the comp shows them. The numbers below follow from these.
 vi.mock('@/mocks/samples', () => {
+  const rc = (
+    id: string,
+    patient: string,
+    reason: string,
+    dueDate: string,
+    daysOverdue: number,
+    phone: string,
+  ) => ({
+    id,
+    patientId: id,
+    patient,
+    phone,
+    hasAccount: false,
+    reason,
+    dueDate,
+    daysOverdue,
+    state: 'pending',
+    lastContactedOn: null,
+  });
   const day = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Manila' }).format(new Date());
   const today = { day, branch: 'PASAY', doctor: null };
   return {
@@ -64,39 +83,12 @@ vi.mock('@/mocks/samples', () => {
       },
     ],
     openSlots: [],
+    // Due dates against "now" (26 Nov 2026): two overdue, one today, one later.
     recalls: [
-      {
-        id: 'r1',
-        patient: 'Miguel Santos',
-        reason: 'Annual exam',
-        due: '3 weeks overdue',
-        phone: '09171234567',
-        status: 'Overdue',
-      },
-      {
-        id: 'r2',
-        patient: 'Old Overdue',
-        reason: 'Follow-up',
-        due: '2 weeks overdue',
-        phone: '09170000001',
-        status: 'Overdue',
-      },
-      {
-        id: 'r3',
-        patient: 'Liza Mendoza',
-        reason: 'Contact lens check',
-        due: 'due today',
-        phone: '09179876543',
-        status: 'Due today',
-      },
-      {
-        id: 'r4',
-        patient: 'Later Person',
-        reason: 'Check',
-        due: 'due Dec 1',
-        phone: '09170000002',
-        status: 'Upcoming',
-      },
+      rc('r1', 'Miguel Santos', 'Annual exam', '2026-11-05', 21, '09171234567'),
+      rc('r2', 'Old Overdue', 'Follow-up', '2026-11-12', 14, '09170000001'),
+      rc('r3', 'Liza Mendoza', 'Contact lens check', '2026-11-26', 0, '09179876543'),
+      rc('r4', 'Later Person', 'Check', '2026-12-01', -5, '09170000002'),
     ],
     jobOrders: [
       {
@@ -216,10 +208,10 @@ describe('StaffDashboard stat cards', () => {
     );
   });
 
-  it('overdue recalls: the amber card with the due-today count and the call list', () => {
+  it('overdue recalls: the amber card with the due-today count and the call list', async () => {
     renderPage();
     const card = screen.getByRole('group', { name: 'Overdue recalls' });
-    expect(within(card).getByText('2')).toBeInTheDocument();
+    expect(await within(card).findByText('2')).toBeInTheDocument();
     expect(within(card).getByText('+1 due today')).toBeInTheDocument();
     expect(within(card).getByRole('link', { name: /Call list ready/ })).toHaveAttribute(
       'href',
@@ -327,10 +319,10 @@ describe('StaffDashboard side panels', () => {
     expect(within(panel).getByText('₱3,200 · 5 days')).toBeInTheDocument();
   });
 
-  it('recalls to call: overdue and due today only, each with a call button', () => {
+  it('recalls to call: overdue and due today only, each with a call button', async () => {
     renderPage();
     const panel = screen.getByRole('region', { name: 'Recalls to call' });
-    expect(within(panel).getByText('Miguel Santos')).toBeInTheDocument();
+    expect(await within(panel).findByText('Miguel Santos')).toBeInTheDocument();
     expect(within(panel).getByText('Annual exam · 3 weeks overdue')).toBeInTheDocument();
     expect(within(panel).getByText('Liza Mendoza')).toBeInTheDocument();
     expect(within(panel).queryByText('Later Person')).toBeNull();

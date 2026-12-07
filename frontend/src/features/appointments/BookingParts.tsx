@@ -1,12 +1,13 @@
 import { Check, CircleAlert } from 'lucide-react';
 import { STEPS, SERVICES } from '@/features/appointments/booking';
+import { formatWeekday } from '@/lib/dates';
 import { cn } from '@/lib/utils';
 import type { ReactNode } from 'react';
 import { OptionMenu } from '@/components/OptionMenu';
 import { PatientPicker, type PatientChoice } from '@/features/appointments/PatientPicker';
 import { CalendarPanel } from '@/components/CalendarPanel';
 import { TimeGrid } from '@/features/appointments/TimeGrid';
-import { formatDay, from24 } from '@/features/appointments/days';
+import { from24 } from '@/features/appointments/days';
 import type { GridTime } from '@/features/appointments/rules';
 
 // The three steps down the left, each with what was chosen under it once it is done. A finished
@@ -272,7 +273,7 @@ export function DateTimeStep({
           </div>
         )}
         <div className="flex items-baseline justify-between gap-3">
-          <h4 className="text-sm font-semibold text-ink">{formatDay(day)}</h4>
+          <h4 className="text-sm font-semibold text-ink">{formatWeekday(day)}</h4>
           {!notice && (
             <p className="text-[13px] text-subtle">
               {open} open · {taken} booked

@@ -4,7 +4,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { PatientPicker, type PatientChoice } from '@/features/appointments/PatientPicker';
-import { startFakeServer } from '@/test/fake-server';
+import { startFakeServer } from '@/test/fakeServer';
 
 vi.mock('@/mocks/samples', () => ({
   agenda: [],

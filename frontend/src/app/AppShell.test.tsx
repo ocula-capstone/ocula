@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { Route, Routes } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AppShell } from '@/app/AppShell';
-import type { AuthContextValue } from '@/features/auth/auth-context';
+import type { AuthContextValue } from '@/features/auth/authContext';
 import { fakeUser, renderWithProviders } from '@/test/render';
 import type { AuthUser } from '@/types/auth';
 

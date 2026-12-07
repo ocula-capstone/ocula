@@ -16,7 +16,7 @@ settled (decided 5 Dec 2026).
 
 ## Next up (functionality, in order)
 
-1. CRM: #30 Recalls, then #14 Patient record, then #31 Notifications and #75 the "To call" list.
+1. CRM: #14 Patient record, then #31 Notifications and #75 the "To call" list (#30 done).
 2. Patients: #15 Book from the patient list, #20 New patient form, #21 Walk-in form.
 3. Exams: #17 Doctor Exams page, #18 Doctor Schedule page, #19 Outside prescription.
 4. Orders and glasses: #32 Billing, #33 Job orders, #34 Inventory.
@@ -110,7 +110,8 @@ scope). A patient with no login gets no message, so staff phone them (#75).
 
 **Part 1: Recalls (yearly checkups)**
 
-- [ ] **30. Recalls on the real API** (Phase 9). A patient is due for a checkup
+- [x] **30. Recalls on the real API** (Phase 9, done 7 Dec; "Mark booked" left out: booking closes a
+      recall by itself). A patient is due for a checkup
       `recallIntervalMonths` (default 12) after their last final exam; statuses
       pending → notified → booked | dismissed; the nightly job keeps the list up to date and notifies
       patients with a login once when due.

@@ -7,7 +7,7 @@ import { FilterTabs } from '@/components/FilterTabs';
 import { OptionMenu } from '@/components/OptionMenu';
 import { PageHeader, PrimaryAction } from '@/components/PageHeader';
 import { Pagination } from '@/components/Pagination';
-import { useAuth } from '@/features/auth/auth-context';
+import { useAuth } from '@/features/auth/authContext';
 import { PatientCards, PatientTable } from '@/features/patients/PatientList';
 import { PAGE_SIZES, usePatientCount, usePatientList } from '@/features/patients/usePatientList';
 import { useIsTablet } from '@/lib/useMediaQuery';

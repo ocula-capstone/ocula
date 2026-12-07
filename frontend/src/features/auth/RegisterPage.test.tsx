@@ -4,7 +4,7 @@ import { Route, Routes, useLocation } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { useRegisterForm } from '@/features/auth/forms';
 import { RegisterMobile, RegisterPage } from '@/features/auth/RegisterPage';
-import { landingFor } from '@/features/auth/auth-context';
+import { landingFor } from '@/features/auth/authContext';
 import { fakeUser, renderWithProviders } from '@/test/render';
 
 // Shows where the visitor ended up, and the return page that came with them.

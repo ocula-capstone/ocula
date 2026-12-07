@@ -8,6 +8,10 @@ export const plural = (n: number, one: string, many = `${one}s`): string =>
   `${n.toLocaleString('en-US')} ${n === 1 ? one : many}`;
 
 // "Dr. Olivia Optometrist" -> "OO". The title is skipped so doctors do not all read "DO".
+// How long ago, the way the desk says it: days under a week, then whole weeks ("5 days", "2 weeks").
+export const daysOrWeeks = (days: number): string =>
+  days < 7 ? plural(days, 'day') : plural(Math.floor(days / 7), 'week');
+
 export const initials = (fullName: string): string =>
   fullName
     .replace(/^dr\.?\s+/i, '')

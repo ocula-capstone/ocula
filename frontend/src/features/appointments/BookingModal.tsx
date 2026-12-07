@@ -9,15 +9,15 @@ import {
   PatientStep,
 } from '@/features/appointments/BookingParts';
 import {
-  longDay,
   SERVICES,
   STEPS,
   type BookingStart,
   type UseBookingSource,
 } from '@/features/appointments/booking';
 import type { PatientChoice } from '@/features/appointments/PatientPicker';
-import { formatDay, from24, to24 } from '@/features/appointments/days';
-import { useBranch } from '@/features/branches/branch-context';
+import { from24, to24 } from '@/features/appointments/days';
+import { useBranch } from '@/features/branches/branchContext';
+import { formatLongDay, formatWeekday } from '@/lib/dates';
 import { cn } from '@/lib/utils';
 
 // The booking window: books a visit, or moves one (`start.rescheduleId`), in three steps: who and
@@ -78,7 +78,7 @@ export function BookingModal({
     ...(branchName ? ([['Branch', branchName]] as [string, string][]) : []),
     ...(source.who ? ([['Doctor', source.who]] as [string, string][]) : []),
   ];
-  const when = `${longDay(day)} · ${time ? from24(time) : ''}`;
+  const when = `${formatLongDay(day)} · ${time ? from24(time) : ''}`;
 
   async function book() {
     if (!patient || !time) return;
@@ -159,7 +159,7 @@ export function BookingModal({
               }}
               summaries={[
                 [patient?.name, service].filter(Boolean).join(' · '),
-                time ? `${formatDay(day)} · ${from24(time)}` : '',
+                time ? `${formatWeekday(day)} · ${from24(time)}` : '',
                 '',
               ]}
             />

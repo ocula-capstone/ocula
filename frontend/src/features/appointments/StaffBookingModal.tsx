@@ -1,7 +1,7 @@
 import { BookingModal } from '@/features/appointments/BookingModal';
 import type { BookingPick, BookingStart } from '@/features/appointments/booking';
 import { useSlotBooking } from '@/features/appointments/useVisits';
-import { useBranch } from '@/features/branches/branch-context';
+import { useBranch } from '@/features/branches/branchContext';
 import { manilaToday } from '@/lib/dates';
 
 // Staff booking or moving a visit at the branch they work in, on the doctors' free times from the

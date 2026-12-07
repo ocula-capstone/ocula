@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { daysSince, formatDay, formatLastVisit, recallStatus } from '@/features/patients/format';
+import {
+  daysSince,
+  formatVisitDate,
+  formatLastVisit,
+  recallStatus,
+} from '@/features/patients/format';
 
 const TODAY = '2026-11-25';
 
@@ -52,10 +57,10 @@ describe('daysSince', () => {
   });
 });
 
-describe('formatDay', () => {
+describe('formatVisitDate', () => {
   it('prints a day without the word Today, with the year only for an earlier year', () => {
-    expect(formatDay('2026-11-25', TODAY)).toBe('Nov 25');
-    expect(formatDay('2026-11-18', TODAY)).toBe('Nov 18');
-    expect(formatDay('2025-10-14', TODAY)).toBe('Oct 14, 2025');
+    expect(formatVisitDate('2026-11-25', TODAY)).toBe('Nov 25');
+    expect(formatVisitDate('2026-11-18', TODAY)).toBe('Nov 18');
+    expect(formatVisitDate('2025-10-14', TODAY)).toBe('Oct 14, 2025');
   });
 });

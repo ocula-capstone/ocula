@@ -12,7 +12,8 @@ import { isInactive } from '@/features/appointments/rules';
 import { needsRestock, stockLevel } from '@/features/inventory/stock';
 import { useTodayLine } from '@/features/branches/useTodayLine';
 import { manilaToday } from '@/lib/dates';
-import { jobOrders, jobStages, stock } from '@/mocks/samples';
+import { JOB_STAGES } from '@/features/job-orders/rules';
+import { jobOrders, stock } from '@/mocks/samples';
 
 // The day in one page, to read or print. No money totals by decision.
 export function EodReportPage() {
@@ -90,7 +91,7 @@ export function EodReportPage() {
         <div className="space-y-4 lg:col-span-2">
           <Panel title="Job orders by stage">
             <dl className="divide-y divide-line">
-              {jobStages.map((stage) => (
+              {JOB_STAGES.map((stage) => (
                 <div key={stage} className="flex items-center justify-between py-3">
                   <dt className="text-sm text-ink">{stage}</dt>
                   <dd className="text-sm font-semibold text-ink tabular-nums">

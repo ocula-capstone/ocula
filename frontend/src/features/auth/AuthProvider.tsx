@@ -2,7 +2,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import * as authApi from '@/api/auth';
 import { ApiError, configureClient } from '@/api/client';
-import { AuthContext, type AuthContextValue } from '@/features/auth/auth-context';
+import { AuthContext, type AuthContextValue } from '@/features/auth/authContext';
 import {
   endsThisLogin,
   forgetLogin,
@@ -11,7 +11,7 @@ import {
   readLogin,
   saveLogin,
   tabAccount,
-} from '@/features/auth/saved-login';
+} from '@/features/auth/savedLogin';
 import type { AuthResponse, AuthTokens, AuthUser } from '@/types/auth';
 
 export function AuthProvider({ children }: { children: ReactNode }) {

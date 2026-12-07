@@ -7,12 +7,13 @@ import { EmptyState } from '@/components/EmptyState';
 import { UndoToastHost } from '@/components/UndoToast';
 import { UserMenu } from '@/app/UserMenu';
 import { Sheet, SheetClose, SheetContent, SheetTitle, SheetTrigger } from '@/components/ui/sheet';
-import { ROLE_HOME, useAuth } from '@/features/auth/auth-context';
+import { ROLE_HOME, useAuth } from '@/features/auth/authContext';
 import { useIsDesktop } from '@/lib/useMediaQuery';
-import { useBranch } from '@/features/branches/branch-context';
+import { useBranch } from '@/features/branches/branchContext';
 import { useApplyTheme } from '@/lib/theme';
 import { cn } from '@/lib/utils';
-import { recalls, unreadNotifications } from '@/mocks/samples';
+import { useOverdueCount } from '@/features/recalls/useRecalls';
+import { unreadNotifications } from '@/mocks/samples';
 import { PatientBottomBar } from '@/app/PatientBottomBar';
 import { SidebarBody } from '@/app/Sidebar';
 
@@ -39,6 +40,8 @@ export function AppShell() {
 
   const role = user?.role;
   const title = role ? pageTitle(role, pathname) : '';
+  // Staff see how many recalls are overdue right on the menu (asked only for staff).
+  const overdue = useOverdueCount(role === 'staff' && Boolean(current)) ?? 0;
 
   // The browser tab, history and screen readers say which page this is: "Patients · OCULA".
   useEffect(() => {
@@ -57,8 +60,6 @@ export function AppShell() {
     !pathname.endsWith('/change-password');
   const isPatientPhone = role === 'patient' && !isDesktop;
   const isStaff = role === 'staff';
-  // Staff see how many recalls are overdue right on the menu.
-  const overdue = recalls.filter((r) => r.status === 'Overdue').length;
   const badges: Record<string, number> = isStaff ? { '/staff/recalls': overdue } : {};
 
   return (

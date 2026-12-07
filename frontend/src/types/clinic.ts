@@ -54,16 +54,26 @@ export interface OpenSlot {
   minutes: number;
 }
 
-export type RecallStatus = 'Overdue' | 'Due today' | 'Upcoming';
+// Where a recall stands on the server: still to do (pending), told by the app or a call (notified),
+// a visit booked (booked), or closed without one (dismissed).
+export type RecallState = 'pending' | 'notified' | 'booked' | 'dismissed';
 
+// A patient due for a checkup, as GET /recalls sends it.
 export interface Recall {
   id: string;
+  patientId: string;
   patient: string;
+  phone: string | null;
+  // The patient has a login, so the server tells them in the app.
+  hasAccount: boolean;
   reason: string;
-  // Said the way the desk says it: "3 weeks overdue", "due today", "due Dec 1".
-  due: string;
-  phone: string;
-  status: RecallStatus;
+  // The Manila day the checkup is due ("YYYY-MM-DD"), and how many days ago that was (negative when
+  // still ahead).
+  dueDate: string;
+  daysOverdue: number;
+  state: RecallState;
+  // The Manila day staff last called or messaged them.
+  lastContactedOn: string | null;
 }
 
 // One patient as the patient list shows it (built from GET /patients).

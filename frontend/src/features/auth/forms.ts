@@ -1,5 +1,5 @@
 import { useNavigate } from 'react-router';
-import { landingFor, useAuth, useFromState } from '@/features/auth/auth-context';
+import { landingFor, useAuth, useFromState } from '@/features/auth/authContext';
 import { useState, type ChangeEvent } from 'react';
 import { useForm, type FieldValues, type Path, type UseFormSetError } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';

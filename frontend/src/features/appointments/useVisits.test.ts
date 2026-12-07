@@ -3,7 +3,7 @@ import { renderHook, waitFor } from '@testing-library/react';
 import { createElement, type ReactNode } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { useSlotTimes } from '@/features/appointments/useVisits';
-import { startFakeServer } from '@/test/fake-server';
+import { startFakeServer } from '@/test/fakeServer';
 
 vi.mock('@/mocks/samples', () => ({
   agenda: [],

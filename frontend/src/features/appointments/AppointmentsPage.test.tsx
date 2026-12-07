@@ -5,7 +5,7 @@ import { Route, Routes } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { UndoToastHost } from '@/components/UndoToast';
 import { AppointmentsPage } from '@/features/appointments/AppointmentsPage';
-import { startFakeServer } from '@/test/fake-server';
+import { startFakeServer } from '@/test/fakeServer';
 import { fakeUser, renderWithProviders } from '@/test/render';
 
 // One patient per test: the fake server keeps the visits for the whole file.
@@ -29,6 +29,7 @@ vi.mock('@/mocks/samples', () => {
   });
   return {
     openSlots: [],
+    recalls: [],
     doctors: ['Dr. Jun Test', 'Dr. Daisie Test'],
     patients: [
       {

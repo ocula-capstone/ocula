@@ -3,8 +3,7 @@ import { cancelNote, canMarkNoShow } from '@/features/appointments/groups';
 import { isInactive } from '@/features/appointments/rules';
 import { cn } from '@/lib/utils';
 import type { Appointment, VisitStatus } from '@/types/clinic';
-import type { StatusTone } from '@/components/Status';
-import { statusTone } from '@/components/statusTone';
+import { statusTone, TONE_FILL } from '@/components/statusTone';
 import { MoreHorizontal } from 'lucide-react';
 import { Link } from 'react-router';
 import {
@@ -91,26 +90,18 @@ export function VisitRow({
   );
 }
 
-// The status of a visit as one plain word in a pill. Always the word alone: waits and times belong
-// under the patient's name. Every pill is the same size, so a column of them lines up; the colour
-// backs the word up and is never the only cue.
-const LOOK: Record<StatusTone, string> = {
-  neutral: 'bg-neutral-soft text-subtle',
-  warning: 'bg-warning-soft text-warning-ink',
-  info: 'bg-info-soft text-info-ink',
-  success: 'bg-success-soft text-success-ink',
-  brand: 'bg-brand/10 text-ink',
-  danger: 'bg-danger-soft text-danger-ink',
-};
 // A cancelled visit is outlined and empty, so it reads as gone next to the filled Booked pill.
 const CANCELLED = 'border border-neutral-line bg-surface text-subtle';
 
+// The status of a visit as one plain word in a pill, in the shared tone colours (TONE_FILL). Always
+// the word alone: waits and times belong under the patient's name. Every pill is the same size, so a
+// column of them lines up; the colour backs the word up and is never the only cue.
 function VisitStatusPill({ status }: { status: VisitStatus }) {
   return (
     <span
       className={cn(
         'inline-flex h-[30px] min-w-[104px] items-center justify-center rounded-full px-3.5 text-[13px] font-semibold whitespace-nowrap',
-        status === 'Cancelled' ? CANCELLED : LOOK[statusTone(status)],
+        status === 'Cancelled' ? CANCELLED : TONE_FILL[statusTone(status)],
       )}
     >
       {status}

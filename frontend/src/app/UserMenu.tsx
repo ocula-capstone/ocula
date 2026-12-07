@@ -9,7 +9,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import { ROLE_HOME, useAuth, useSignOut, useSwitchAccount } from '@/features/auth/auth-context';
+import { ROLE_HOME, useAuth, useSignOut, useSwitchAccount } from '@/features/auth/authContext';
 import { useTheme } from '@/lib/theme';
 
 const menuItemClass =

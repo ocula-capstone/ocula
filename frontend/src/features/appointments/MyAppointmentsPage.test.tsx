@@ -2,7 +2,7 @@ import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MyAppointmentsPage } from '@/features/appointments/MyAppointmentsPage';
-import { startFakeServer } from '@/test/fake-server';
+import { startFakeServer } from '@/test/fakeServer';
 import { fakeUser, renderWithProviders } from '@/test/render';
 
 // Pat Patient (P-001013, the fake server's patient@ocula.test) on the fake server. The visits live
@@ -28,6 +28,7 @@ vi.mock('@/mocks/samples', () => {
   });
   return {
     openSlots: [],
+    recalls: [],
     doctors: ['Dr. Jun Test', 'Dr. Daisie Test'],
     patients: [
       {

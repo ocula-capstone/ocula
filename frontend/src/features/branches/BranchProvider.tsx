@@ -1,8 +1,8 @@
 import { useQuery } from '@tanstack/react-query';
 import { useCallback, useMemo, useState, type ReactNode } from 'react';
 import { listBranches } from '@/api/branches';
-import { useAuth } from '@/features/auth/auth-context';
-import { BranchContext, type BranchContextValue } from '@/features/branches/branch-context';
+import { useAuth } from '@/features/auth/authContext';
+import { BranchContext, type BranchContextValue } from '@/features/branches/branchContext';
 import type { BranchRef } from '@/types/branch';
 
 const storageKey = (userId: string) => `ocula.branch.${userId}`;

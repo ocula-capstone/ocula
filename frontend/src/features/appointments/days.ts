@@ -1,16 +1,6 @@
-import { dateToDay, dayToDate } from '@/lib/dates';
+import { addDays, dateToDay, dayToDate, formatShortDate, formatWeekday, weekOf } from '@/lib/dates';
 
-export const addDays = (day: string, n: number): string => {
-  const d = dayToDate(day);
-  d.setDate(d.getDate() + n);
-  return dateToDay(d);
-};
-
-// The Sunday-to-Saturday days around `day`, the same week the calendar draws on one row.
-export function weekOf(day: string): string[] {
-  const sunday = addDays(day, -dayToDate(day).getDay());
-  return Array.from({ length: 7 }, (_, i) => addDays(sunday, i));
-}
+// The Appointments page's date ranges (Day, Week, Month, the next 7 days) and its clock times.
 
 export type Tab = 'Day' | 'Week' | 'Month';
 export interface Range {
@@ -42,21 +32,9 @@ export function daysIn({ from, to }: Range): string[] {
   return days;
 }
 
-const short = new Intl.DateTimeFormat('en-US', {
-  weekday: 'short',
-  month: 'short',
-  day: 'numeric',
-});
-const month = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric' });
-
-// "Wed, Nov 25"
-export const formatDay = (day: string): string => short.format(dayToDate(day));
-
 // "Wed, Nov 25" for one day, "Nov 23 – Nov 29" for a span.
 export const formatRange = ({ from, to }: Range): string =>
-  from === to
-    ? formatDay(from)
-    : `${month.format(dayToDate(from))} – ${month.format(dayToDate(to))}`;
+  from === to ? formatWeekday(from) : `${formatShortDate(from)} – ${formatShortDate(to)}`;
 
 // "4:30 PM" <-> "16:30", the value of <input type="time">.
 export function to24(time: string): string {

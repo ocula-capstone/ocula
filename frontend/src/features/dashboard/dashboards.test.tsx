@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { DoctorDashboard } from '@/features/dashboard/DoctorDashboard';
 import { PatientDashboard } from '@/features/dashboard/PatientDashboard';
 import { StaffDashboard } from '@/features/dashboard/StaffDashboard';
-import { startFakeServer } from '@/test/fake-server';
+import { startFakeServer } from '@/test/fakeServer';
 import { fakeUser, renderWithProviders } from '@/test/render';
 
 // A clinic with no records yet: every dashboard must still render and say so. StaffDashboard.test
@@ -19,7 +19,6 @@ vi.mock('@/mocks/samples', () => ({
   doctors: [],
   openSlots: [],
   receipts: [],
-  jobStages: ['Ordered', 'In lab', 'Ready', 'Picked up'],
   jobOrders: [],
   scans: [],
   stock: [],

@@ -1,9 +1,8 @@
-import { plural } from '@/lib/format';
+import { formatMonthYear, formatShortDate } from '@/lib/dates';
+import { daysOrWeeks } from '@/lib/format';
 
 // Dates as the patient list prints them. Days are "YYYY-MM-DD" in Manila time; `today` is passed
 // in (see manilaToday) so the wording can be tested.
-
-const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
 const parts = (day: string) => {
   const [y, m, d] = day.split('-').map(Number);
@@ -18,15 +17,14 @@ const dayNumber = (day: string) => {
 export const daysSince = (day: string, today: string): number => dayNumber(today) - dayNumber(day);
 
 // "Nov 20" (this year) or "Oct 14, 2025" (an earlier year).
-export const formatDay = (day: string, today: string): string => {
-  const { y, m, d } = parts(day);
-  const label = `${MONTHS[m - 1]} ${d}`;
-  return y === parts(today).y ? label : `${label}, ${y}`;
-};
+export const formatVisitDate = (day: string, today: string): string =>
+  parts(day).y === parts(today).y
+    ? formatShortDate(day)
+    : `${formatShortDate(day)}, ${parts(day).y}`;
 
 // "Today", the day as above, or "No visit yet".
 export const formatLastVisit = (day: string | null, today: string): string =>
-  !day ? 'No visit yet' : day === today ? 'Today' : formatDay(day, today);
+  !day ? 'No visit yet' : day === today ? 'Today' : formatVisitDate(day, today);
 
 export interface RecallStatus {
   text: string;
@@ -38,13 +36,9 @@ export interface RecallStatus {
 export function recallStatus(day: string | null, today: string): RecallStatus {
   if (!day) return { text: '—', tone: 'none' };
   const late = dayNumber(today) - dayNumber(day);
-  if (late > 0) {
-    const text = late < 7 ? plural(late, 'day') : plural(Math.floor(late / 7), 'week');
-    return { text: `${text} overdue`, tone: 'overdue' };
-  }
+  if (late > 0) return { text: `${daysOrWeeks(late)} overdue`, tone: 'overdue' };
   if (late === 0) return { text: 'Due today', tone: 'today' };
-  const { y, m } = parts(day);
-  return { text: `${MONTHS[m - 1]} ${y}`, tone: 'later' };
+  return { text: formatMonthYear(day), tone: 'later' };
 }
 
 // A recall that is overdue or due today stands out in gold; the rest read as plain text.

@@ -1,18 +1,11 @@
 import type { ReactNode } from 'react';
+import { TONE_FILL } from '@/components/statusTone';
 import { cn } from '@/lib/utils';
 
 export type StatusTone = 'neutral' | 'info' | 'success' | 'warning' | 'danger' | 'brand';
 
-// A status chip: a quiet tinted fill (no border), a small dot of the tone's colour and dark ink,
-// all from the status tokens in index.css. Brand is the navy tint for what is closed and done.
-const TONES: Record<StatusTone, string> = {
-  neutral: 'bg-neutral-soft text-ink',
-  info: 'bg-info-soft text-info-ink',
-  success: 'bg-success-soft text-success-ink',
-  warning: 'bg-warning-soft text-warning-ink',
-  danger: 'bg-danger-soft text-danger-ink',
-  brand: 'bg-brand/10 text-ink',
-};
+// A status chip: a quiet tinted fill (no border, TONE_FILL), a small dot of the tone's colour and dark
+// ink.
 
 // A coloured label for a status such as "Confirmed" or "Paid": 30px tall, 13px text.
 export function StatusBadge({ tone, children }: { tone: StatusTone; children: ReactNode }) {
@@ -20,7 +13,7 @@ export function StatusBadge({ tone, children }: { tone: StatusTone; children: Re
     <span
       className={cn(
         'inline-flex h-[30px] shrink-0 items-center gap-2 rounded-lg px-3 text-[13px] font-medium whitespace-nowrap',
-        TONES[tone],
+        TONE_FILL[tone],
       )}
     >
       <span aria-hidden className={cn('size-2 rounded-full', DOT[tone])} />

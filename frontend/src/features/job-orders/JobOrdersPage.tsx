@@ -2,7 +2,8 @@ import { outlineButton } from '@/components/buttons';
 import { PageHeader, PrimaryAction } from '@/components/PageHeader';
 import { plural } from '@/lib/format';
 import { cn } from '@/lib/utils';
-import { jobOrders, jobStages } from '@/mocks/samples';
+import { JOB_STAGES } from '@/features/job-orders/rules';
+import { jobOrders } from '@/mocks/samples';
 
 // A board, because glasses move left to right: ordered, in the lab, ready, picked up.
 // Four columns on wide screens, two on tablets, stacked on phones.
@@ -22,7 +23,7 @@ export function JobOrdersPage() {
         </p>
       </div>
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
-        {jobStages.map((stage) => {
+        {JOB_STAGES.map((stage) => {
           const orders = jobOrders.filter((j) => j.stage === stage);
           const headingId = `stage-${stage.replace(/\s+/g, '-').toLowerCase()}`;
           return (

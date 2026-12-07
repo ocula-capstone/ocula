@@ -1,4 +1,4 @@
-import { useBranch } from '@/features/branches/branch-context';
+import { useBranch } from '@/features/branches/branchContext';
 import { shortBranchName } from '@/lib/branchName';
 import { cn } from '@/lib/utils';
 

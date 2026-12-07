@@ -6,7 +6,7 @@ import { PageHeader } from '@/components/PageHeader';
 import { Panel, PanelEmpty } from '@/components/Panel';
 import { StatCard } from '@/components/StatCard';
 import { useTodayVisits } from '@/features/appointments/useVisits';
-import { useAuth } from '@/features/auth/auth-context';
+import { useAuth } from '@/features/auth/authContext';
 import { greetingFor } from '@/features/dashboard/summary';
 import { formatLastVisit } from '@/features/patients/format';
 import { manilaToday } from '@/lib/dates';

@@ -12,7 +12,7 @@ import {
 } from '@/features/auto-refractor/useExams';
 import { ReadingFields } from '@/features/auto-refractor/ReadingFields';
 import { photoProblem, toSaved } from '@/features/auto-refractor/rules';
-import { useBranch } from '@/features/branches/branch-context';
+import { useBranch } from '@/features/branches/branchContext';
 import { cn } from '@/lib/utils';
 import type { Appointment, Scan } from '@/types/clinic';
 

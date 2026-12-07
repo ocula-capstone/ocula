@@ -15,10 +15,9 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { SelfBookingModal } from '@/features/appointments/SelfBookingModal';
-import { formatDay } from '@/features/appointments/days';
 import { MAX_UPCOMING, upcomingOf } from '@/features/appointments/rules';
 import { useMyVisits, useVisitActions } from '@/features/appointments/useVisits';
-import { manilaToday } from '@/lib/dates';
+import { formatWeekday, manilaToday } from '@/lib/dates';
 import type { Appointment } from '@/types/clinic';
 
 // The patient's own visits (GET /me/appointments), and where they book online. A new booking is
@@ -46,7 +45,7 @@ export function MyAppointmentsPage() {
         key={v.id}
         avatar={false}
         name={v.service}
-        detail={`${formatDay(v.day)} · ${v.time} · ${v.doctor ?? 'Any doctor'}`}
+        detail={`${formatWeekday(v.day)} · ${v.time} · ${v.doctor ?? 'Any doctor'}`}
         status={open ? undefined : v.status}
         action={
           open && (
@@ -164,7 +163,7 @@ function CancelDialog({ visit, onClose }: { visit: Appointment; onClose: () => v
       open
       onOpenChange={(open) => !open && onClose()}
       title="Cancel this visit?"
-      description={`${visit.service}, ${formatDay(visit.day)} at ${visit.time}. To come another time, book again.`}
+      description={`${visit.service}, ${formatWeekday(visit.day)} at ${visit.time}. To come another time, book again.`}
     >
       <div className="mt-2 flex flex-wrap justify-end gap-2">
         <button type="button" onClick={onClose} className={outlineButton}>

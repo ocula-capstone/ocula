@@ -8,9 +8,8 @@ import {
   type NewExam,
   type Readings,
 } from '@/api/exams';
-import { ApiError } from '@/api/client';
-import { failure } from '@/features/appointments/useVisits';
-import { useBranch } from '@/features/branches/branch-context';
+import { ApiError, errorMessage } from '@/api/client';
+import { useBranch } from '@/features/branches/branchContext';
 import { manilaToday } from '@/lib/dates';
 import { showUndo } from '@/lib/undoToast';
 import type { Scan } from '@/types/clinic';
@@ -51,7 +50,7 @@ export function useExams() {
 // What to show when the server refused a save: the field messages for numbers out of range (422),
 // otherwise its own message.
 export const examError = (e: unknown) =>
-  e instanceof ApiError && e.fields ? Object.values(e.fields).join(' ') : failure(e);
+  e instanceof ApiError && e.fields ? Object.values(e.fields).join(' ') : errorMessage(e);
 
 // The server's reason for each refused box (odSphere, pd, …), shown under that box.
 export const boxErrors = (e: unknown): Record<string, string> =>

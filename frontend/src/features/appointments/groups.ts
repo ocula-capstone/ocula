@@ -1,6 +1,6 @@
-import { formatDay, minutesOf } from '@/features/appointments/days';
+import { minutesOf } from '@/features/appointments/days';
 import { isInactive } from '@/features/appointments/rules';
-import { dayToDate, manilaMinutes, manilaToday } from '@/lib/dates';
+import { formatShortDate, formatWeekday, manilaMinutes, manilaToday } from '@/lib/dates';
 import { plural } from '@/lib/format';
 import type { Appointment } from '@/types/clinic';
 
@@ -87,15 +87,14 @@ export function canMarkNoShow(v: Appointment, now: Date = new Date()): boolean {
 }
 
 const WHO = { patient: ' by patient', clinic: ' by clinic', other: '' } as const;
-const SHORT = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric' });
 
 // "Cancelled by patient, Nov 25".
 export function cancelNote(v: Appointment): string {
   const who = v.cancelledBy ? WHO[v.cancelledBy] : '';
-  const when = v.cancelledOn ? `, ${SHORT.format(dayToDate(v.cancelledOn))}` : '';
+  const when = v.cancelledOn ? `, ${formatShortDate(v.cancelledOn)}` : '';
   return `Cancelled${who}${when}`;
 }
 
 // "today" for today, else "on Fri, Nov 27".
 export const dayWords = (day: string, today: string): string =>
-  day === today ? 'today' : `on ${formatDay(day)}`;
+  day === today ? 'today' : `on ${formatWeekday(day)}`;

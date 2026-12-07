@@ -8,8 +8,8 @@ import { formatPhone, normalizePhone } from '@/lib/phone';
 import { readSavedList, writeSavedList } from '@/mocks/storage';
 import { branches } from '@/mocks/branches';
 import { from24, to24 } from '@/features/appointments/days';
-import { agenda, doctors, scans } from '@/mocks/samples';
-import type { Appointment, Reading, VisitStatus } from '@/types/clinic';
+import { agenda, doctors, recalls as seededRecalls, scans } from '@/mocks/samples';
+import type { Appointment, Reading, Recall, VisitStatus } from '@/types/clinic';
 
 // Helpers shared by every mock handler file.
 
@@ -482,6 +482,7 @@ export const appointmentHandlers = [
       status: self ? 'Pending' : 'Booked',
     };
     visits = [...visits, visit];
+    bookRecallOf(patient.id);
     return HttpResponse.json(toApiAppointment(visit), { status: 201 });
   }),
   // Moves a Pending or Booked visit at its own branch, keeping its status; the doctor stays unless
@@ -804,6 +805,86 @@ const examHandlers = [
   }),
 ];
 
+// Recalls as the server keeps them: the demo ones to begin with, built when first asked (tests replace
+// the samples). The call list is the open ones (pending or notified), overdue or due within 30 days.
+let recallList: Recall[] | null = null;
+const allRecalls = () => (recallList ??= [...seededRecalls]);
+const RECALL_WINDOW = 30;
+const toApiRecall = (r: Recall) => ({
+  id: r.id,
+  patient: {
+    id: r.patientId,
+    code: r.patientId,
+    fullName: r.patient,
+    phone: r.phone,
+    email: null,
+    hasAccount: r.hasAccount,
+  },
+  branch: null,
+  dueDate: r.dueDate,
+  daysOverdue: r.daysOverdue,
+  reason: r.reason,
+  status: r.state,
+  lastContactedAt: r.lastContactedOn && `${r.lastContactedOn}T09:00:00+08:00`,
+});
+const setRecall = (id: string, change: Partial<Recall>) => {
+  recallList = allRecalls().map((r) => (r.id === id ? { ...r, ...change } : r));
+  return allRecalls().find((r) => r.id === id);
+};
+// Booking a patient marks their open recall booked, as the server does.
+const bookRecallOf = (patientId: string) => {
+  recallList = allRecalls().map((r) =>
+    r.patientId === patientId && (r.state === 'pending' || r.state === 'notified')
+      ? { ...r, state: 'booked' }
+      : r,
+  );
+};
+
+const recallHandlers = [
+  http.get('*/api/recalls', async ({ request }) => {
+    await wait();
+    if (!authedUser(request)) return unauthorized();
+    const q = new URL(request.url).searchParams;
+    const due = q.get('due');
+    const search = q.get('search') ?? '';
+    const pageSize = Number(q.get('pageSize') ?? 20);
+    const items = allRecalls()
+      .filter((r) => r.state === 'pending' || r.state === 'notified')
+      .filter((r) =>
+        due === 'overdue'
+          ? r.daysOverdue > 0
+          : due === 'today'
+            ? r.daysOverdue === 0
+            : r.daysOverdue >= -RECALL_WINDOW,
+      )
+      .filter((r) => matchesSearch(search, r.patient, r.phone ?? ''))
+      .sort((a, b) => a.dueDate.localeCompare(b.dueDate));
+    return HttpResponse.json({
+      items: items.slice(0, pageSize).map(toApiRecall),
+      total: items.length,
+      page: 1,
+      pageSize,
+    });
+  }),
+  http.post('*/api/recalls/:id/:action', async ({ request, params }) => {
+    await wait();
+    if (!authedUser(request)) return unauthorized();
+    const r = allRecalls().find((x) => x.id === params.id);
+    if (!r) return error(404, 'not_found', 'Recall not found.');
+    if (r.state === 'booked' || r.state === 'dismissed')
+      return error(409, 'invalid_status', 'This recall is already closed.');
+    const next =
+      params.action === 'contacted'
+        ? setRecall(r.id, { state: 'notified', lastContactedOn: manilaToday() })
+        : params.action === 'booked'
+          ? setRecall(r.id, { state: 'booked' })
+          : params.action === 'dismiss'
+            ? setRecall(r.id, { state: 'dismissed' })
+            : undefined;
+    return next ? HttpResponse.json(toApiRecall(next)) : error(404, 'not_found', 'Not found.');
+  }),
+];
+
 // Every mock endpoint. Later phases add their own handlers and list them here.
 export const handlers = [
   ...authHandlers,
@@ -811,4 +892,5 @@ export const handlers = [
   ...patientHandlers,
   ...appointmentHandlers,
   ...examHandlers,
+  ...recallHandlers,
 ];

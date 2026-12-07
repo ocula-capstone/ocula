@@ -1,5 +1,5 @@
 import { Navigate } from 'react-router';
-import { ROLE_HOME, useAuth } from '@/features/auth/auth-context';
+import { ROLE_HOME, useAuth } from '@/features/auth/authContext';
 
 // The public "Book an appointment" link. Booking online needs an account, so a signed-out visitor is sent
 // to the register form (which brings them back to their appointments once they are in). A patient

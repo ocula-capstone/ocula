@@ -12,12 +12,12 @@ import {
   type NewAppointment,
   type VisitAction,
 } from '@/api/appointments';
-import { ApiError } from '@/api/client';
+import { ApiError, errorMessage } from '@/api/client';
 import type { BookingPick, BookingSource, BookingStart } from '@/features/appointments/booking';
-import { addDays, minutesOf } from '@/features/appointments/days';
+import { minutesOf } from '@/features/appointments/days';
 import { isInactive, pickSlot, slotGridTimes, STEP_TO } from '@/features/appointments/rules';
-import { useBranch } from '@/features/branches/branch-context';
-import { manilaToday } from '@/lib/dates';
+import { useBranch } from '@/features/branches/branchContext';
+import { addDays, manilaToday } from '@/lib/dates';
 import { showUndo } from '@/lib/undoToast';
 import type { Appointment } from '@/types/clinic';
 
@@ -82,15 +82,12 @@ const DONE: Record<VisitAction | 'cancel', (v: Appointment) => string> = {
   cancel: (v) => `${v.patient}'s visit cancelled`,
 };
 
-// What to tell the desk when the server refused: a step, a booking or a reschedule (the server's
-// own message for slot_taken, patient_busy and the rest).
-export const failure = (e: unknown) =>
-  // 409: someone else already moved this visit, so the change no longer fits.
+// What to tell the desk when the server refused a step, a booking or a reschedule: the shared rule,
+// except a 409 invalid_status (someone else already moved this visit), said in the desk's words.
+const failure = (e: unknown) =>
   e instanceof ApiError && e.code === 'invalid_status'
     ? 'That visit has changed, so this was not saved. The list was refreshed.'
-    : e instanceof ApiError
-      ? e.message
-      : 'Something went wrong. Please try again.';
+    : errorMessage(e);
 
 type StepInput = { v: Appointment; action: VisitAction | 'cancel'; by?: CancelledBy };
 
@@ -178,9 +175,7 @@ export function useSlotTimes(
         ? 'Loading times…'
         : result.error
           ? // The server's reason when it gave one (booking_disabled: "Online booking is closed…").
-            result.error instanceof ApiError && result.error.status !== 0
-            ? result.error.message
-            : 'Could not load the free times. Check the connection and try again.'
+            errorMessage(result.error)
           : slots.length === 0
             ? 'No doctors are scheduled at this branch on this day.'
             : undefined,
@@ -201,6 +196,8 @@ export function useSaveVisit() {
       Promise.all([
         queryClient.invalidateQueries({ queryKey: ['appointments'] }),
         queryClient.invalidateQueries({ queryKey: ['slots'] }),
+        // Booking a patient with a recall marks it booked on the server.
+        queryClient.invalidateQueries({ queryKey: ['recalls'] }),
       ]),
   });
 }
