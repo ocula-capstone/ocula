@@ -60,6 +60,15 @@ describe('text colours stay readable (4.5:1) on the backgrounds they sit on', ()
     it(`dark: ${where}`, () => expect(contrast(dark[fg], dark[bg])).toBeGreaterThanOrEqual(4.5));
   }
 
+  // shadcn's --destructive is the text of form errors and red menu items: follow it to our token.
+  it('the red of form errors and red menu items, in both themes', () => {
+    const [lightRed, darkRed] = [...css.matchAll(/--destructive:\s*var\(--color-([\w-]+)\)/g)].map(
+      (m) => m[1],
+    );
+    expect(contrast(light[lightRed], light.surface)).toBeGreaterThanOrEqual(4.5);
+    expect(contrast(dark[darkRed], dark.surface)).toBeGreaterThanOrEqual(4.5);
+  });
+
   it('white text on the solid buttons: brand blue, its hover, and the sidebar navy', () => {
     for (const bg of ['brand', 'brand-hover', 'navy-900', 'navy-800', 'danger', 'danger-hover']) {
       expect(contrast(white, light[bg]), bg).toBeGreaterThanOrEqual(4.5);

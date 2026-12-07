@@ -110,7 +110,6 @@ const recordsLink = (v: Appointment): string =>
     : `/staff/patients?q=${encodeURIComponent(v.patient)}`;
 
 // The main action of a row: one button, in the same column on every row.
-
 function MainAction({
   visit: v,
   onRebook,

@@ -184,7 +184,8 @@
   --muted-foreground: #b0bbd2;
   --accent: #394868;
   --accent-foreground: #e7ecf6;
-  --destructive: var(--color-danger);
+  /* Used as text (form errors, red menu items), so it takes the red made for text. */
+  --destructive: var(--color-danger-ink);
   --border: #4a5b7e;
   --input: #6c7ea6;
   --ring: var(--color-brand-link);
