@@ -1,8 +1,8 @@
-import { useState, type ReactNode } from 'react';
+import { useState } from 'react';
 import { errorMessage } from '@/api/client';
-import { dangerButton, outlineButton, primaryButton } from '@/components/buttons';
+import { outlineButton, primaryButton } from '@/components/buttons';
 import { FormError, FormField, FormSelect, FormTextArea } from '@/components/FormField';
-import { Modal } from '@/components/Modal';
+import { ConfirmDialog, Modal, ModalFooter } from '@/components/Modal';
 import { useEditDetailsForm, useGiveLoginForm } from '@/features/patients/forms';
 import { useResetPassword } from '@/features/patients/usePatientProfile';
 import type { PatientDetails } from '@/types/clinic';
@@ -12,28 +12,6 @@ import type { PatientDetails } from '@/types/clinic';
 
 type DialogProps = { patient: PatientDetails; onClose: () => void };
 
-function Window({
-  title,
-  description,
-  onClose,
-  children,
-}: {
-  title: string;
-  description?: string;
-  onClose: () => void;
-  children: ReactNode;
-}) {
-  return (
-    <Modal open onOpenChange={(open) => !open && onClose()} title={title} description={description}>
-      {children}
-    </Modal>
-  );
-}
-
-function Footer({ children }: { children: ReactNode }) {
-  return <div className="mt-6 flex flex-wrap justify-end gap-2">{children}</div>;
-}
-
 export function EditDetailsDialog({ patient, onClose }: DialogProps) {
   const {
     register,
@@ -42,7 +20,7 @@ export function EditDetailsDialog({ patient, onClose }: DialogProps) {
     formState: { errors, isSubmitting },
   } = useEditDetailsForm(patient, onClose);
   return (
-    <Window title="Edit details" description={patient.code} onClose={onClose}>
+    <Modal title="Edit details" description={patient.code} onClose={onClose}>
       <form onSubmit={onSubmit} noValidate className="space-y-4">
         <FormError message={formError} />
         <FormField label="Full name" error={errors.fullName?.message} {...register('fullName')} />
@@ -78,16 +56,16 @@ export function EditDetailsDialog({ patient, onClose }: DialogProps) {
         />
         <FormTextArea label="Address" error={errors.address?.message} {...register('address')} />
         <FormTextArea label="Notes" error={errors.notes?.message} {...register('notes')} />
-        <Footer>
+        <ModalFooter>
           <button type="button" onClick={onClose} className={outlineButton}>
             Cancel
           </button>
           <button type="submit" disabled={isSubmitting} className={primaryButton}>
             {isSubmitting ? 'Saving…' : 'Save'}
           </button>
-        </Footer>
+        </ModalFooter>
       </form>
-    </Window>
+    </Modal>
   );
 }
 
@@ -101,12 +79,12 @@ export function GiveLoginDialog({ patient, onClose }: DialogProps) {
   } = useGiveLoginForm(patient);
   if (password)
     return (
-      <Window title="Login created" onClose={onClose}>
+      <Modal title="Login created" onClose={onClose}>
         <TemporaryPassword patient={patient} password={password} onClose={onClose} />
-      </Window>
+      </Modal>
     );
   return (
-    <Window
+    <Modal
       title="Give app login"
       description={`${patient.name} signs in with this mobile number and a one-time password.`}
       onClose={onClose}
@@ -126,16 +104,16 @@ export function GiveLoginDialog({ patient, onClose }: DialogProps) {
           error={errors.email?.message}
           {...register('email')}
         />
-        <Footer>
+        <ModalFooter>
           <button type="button" onClick={onClose} className={outlineButton}>
             Cancel
           </button>
           <button type="submit" disabled={isSubmitting} className={primaryButton}>
             {isSubmitting ? 'Creating…' : 'Create login'}
           </button>
-        </Footer>
+        </ModalFooter>
       </form>
-    </Window>
+    </Modal>
   );
 }
 
@@ -144,31 +122,21 @@ export function ResetPasswordDialog({ patient, onClose }: DialogProps) {
   const reset = useResetPassword(patient.id);
   if (reset.data)
     return (
-      <Window title="Password reset" onClose={onClose}>
+      <Modal title="Password reset" onClose={onClose}>
         <TemporaryPassword patient={patient} password={reset.data} onClose={onClose} />
-      </Window>
+      </Modal>
     );
   return (
-    <Window
+    <ConfirmDialog
       title="Reset password?"
       description={`${patient.name} is signed out and gets a one-time password to sign in with.`}
+      confirmLabel={reset.isPending ? 'Resetting…' : 'Reset password'}
+      disabled={reset.isPending}
+      onConfirm={() => reset.mutate()}
       onClose={onClose}
     >
       {reset.error && <FormError message={errorMessage(reset.error)} />}
-      <Footer>
-        <button type="button" onClick={onClose} className={outlineButton}>
-          Keep
-        </button>
-        <button
-          type="button"
-          disabled={reset.isPending}
-          onClick={() => reset.mutate()}
-          className={dangerButton}
-        >
-          {reset.isPending ? 'Resetting…' : 'Reset password'}
-        </button>
-      </Footer>
-    </Window>
+    </ConfirmDialog>
   );
 }
 
@@ -192,10 +160,16 @@ function TemporaryPassword({
       <p className="mt-4 rounded-xl bg-page p-4 text-center font-mono text-2xl font-bold tracking-wider text-ink select-all">
         {password}
       </p>
-      <Footer>
+      <ModalFooter>
         <button
           type="button"
-          onClick={() => void navigator.clipboard.writeText(password).then(() => setCopied(true))}
+          // No clipboard on plain http, and the browser may refuse: the password stays selectable.
+          onClick={() =>
+            void navigator.clipboard
+              ?.writeText(password)
+              .then(() => setCopied(true))
+              .catch(() => {})
+          }
           className={outlineButton}
         >
           {copied ? 'Copied' : 'Copy'}
@@ -203,7 +177,7 @@ function TemporaryPassword({
         <button type="button" onClick={onClose} className={primaryButton}>
           Done
         </button>
-      </Footer>
+      </ModalFooter>
     </>
   );
 }

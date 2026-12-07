@@ -22,6 +22,14 @@ const rowBase =
 export const rowAction = `${rowBase} w-28 shrink-0 gap-1.5 bg-brand/10 text-brand-text hover:bg-brand/15`;
 export const rowActionSolid = `${rowBase} w-28 shrink-0 gap-1.5 bg-brand text-white hover:bg-brand-hover focus-visible:ring-offset-2`;
 
+// The main action of an appointment table row (Confirm, Check in, Open records, Rebook): as wide as
+// its cell, 44px tall. Solid for the step waiting on you, outlined in blue for the rest, grey to open.
+const tableBase =
+  'inline-flex h-11 w-full items-center justify-center rounded-[10px] text-sm font-semibold outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2';
+export const tableActionSolid = `${tableBase} bg-brand text-white hover:bg-brand-hover`;
+export const tableAction = `${tableBase} border border-brand bg-surface text-brand-text hover:bg-brand/5`;
+export const tableActionQuiet = `${tableBase} border border-field-border bg-surface text-ink hover:bg-page`;
+
 // A square outline button holding one icon (call, book a visit): 44px on phones, 40px on desktop.
 export const iconOutlineButton = cn(
   outlineButton,

@@ -301,7 +301,7 @@ export function DateTimeStep({
           </p>
         )}
         {error && (
-          <p role="alert" className="text-sm font-medium text-error">
+          <p role="alert" className="text-sm font-medium text-danger-ink">
             {error}
           </p>
         )}

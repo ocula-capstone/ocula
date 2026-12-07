@@ -1,19 +1,12 @@
-import { MoreHorizontal } from 'lucide-react';
 import { useState } from 'react';
-import { dangerButton, outlineButton, primaryButton } from '@/components/buttons';
+import { primaryButton } from '@/components/buttons';
 import { EmptyState, ErrorState } from '@/components/EmptyState';
 import { ListRow } from '@/components/ListRow';
-import { Modal } from '@/components/Modal';
+import { ConfirmDialog } from '@/components/Modal';
+import { MoreMenu, MoreMenuItem, MoreMenuSeparator } from '@/components/MoreMenu';
 import { PageHeader } from '@/components/PageHeader';
 import { Panel } from '@/components/Panel';
 import { StatusBadge } from '@/components/Status';
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu';
 import { SelfBookingModal } from '@/features/appointments/SelfBookingModal';
 import { MAX_UPCOMING, upcomingOf } from '@/features/appointments/rules';
 import { useMyVisits, useVisitActions } from '@/features/appointments/useVisits';
@@ -130,27 +123,13 @@ function VisitMenu({
   onCancel: () => void;
 }) {
   return (
-    <DropdownMenu>
-      <DropdownMenuTrigger
-        aria-label={`More actions for ${visit.service}`}
-        className="grid size-11 place-items-center rounded-[10px] text-subtle outline-none hover:bg-page hover:text-ink focus-visible:ring-2 focus-visible:ring-brand-link"
-      >
-        <MoreHorizontal aria-hidden className="size-5" />
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="min-w-44 p-1.5">
-        <DropdownMenuItem className="min-h-11 px-3 text-sm" onClick={onReschedule}>
-          Reschedule
-        </DropdownMenuItem>
-        <DropdownMenuSeparator />
-        <DropdownMenuItem
-          className="min-h-11 px-3 text-sm"
-          variant="destructive"
-          onClick={onCancel}
-        >
-          Cancel visit
-        </DropdownMenuItem>
-      </DropdownMenuContent>
-    </DropdownMenu>
+    <MoreMenu label={`More actions for ${visit.service}`}>
+      <MoreMenuItem onClick={onReschedule}>Reschedule</MoreMenuItem>
+      <MoreMenuSeparator />
+      <MoreMenuItem danger onClick={onCancel}>
+        Cancel visit
+      </MoreMenuItem>
+    </MoreMenu>
   );
 }
 
@@ -159,27 +138,16 @@ function VisitMenu({
 function CancelDialog({ visit, onClose }: { visit: Appointment; onClose: () => void }) {
   const { cancel } = useVisitActions();
   return (
-    <Modal
-      open
-      onOpenChange={(open) => !open && onClose()}
+    <ConfirmDialog
       title="Cancel this visit?"
       description={`${visit.service}, ${formatWeekday(visit.day)} at ${visit.time}. To come another time, book again.`}
-    >
-      <div className="mt-2 flex flex-wrap justify-end gap-2">
-        <button type="button" onClick={onClose} className={outlineButton}>
-          Keep visit
-        </button>
-        <button
-          type="button"
-          onClick={() => {
-            cancel(visit, 'patient');
-            onClose();
-          }}
-          className={dangerButton}
-        >
-          Cancel visit
-        </button>
-      </div>
-    </Modal>
+      keepLabel="Keep visit"
+      confirmLabel="Cancel visit"
+      onConfirm={() => {
+        cancel(visit, 'patient');
+        onClose();
+      }}
+      onClose={onClose}
+    />
   );
 }

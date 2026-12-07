@@ -1,14 +1,7 @@
-import { MoreHorizontal } from 'lucide-react';
 import { useState } from 'react';
-import { dangerButton, outlineButton } from '@/components/buttons';
-import { Modal } from '@/components/Modal';
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu';
+import { outlineButton } from '@/components/buttons';
+import { ConfirmDialog } from '@/components/Modal';
+import { MoreMenu, MoreMenuItem, MoreMenuSeparator } from '@/components/MoreMenu';
 import type { BookingStart } from '@/features/appointments/booking';
 import { useRecallActions } from '@/features/recalls/useRecalls';
 import { manilaToday } from '@/lib/dates';
@@ -24,50 +17,37 @@ export function RecallActions({
   recall: Recall;
   onBook: (start: BookingStart) => void;
 }) {
-  const { contacted } = useRecallActions();
+  const { contacted, isPending } = useRecallActions();
   const [dismissing, setDismissing] = useState(false);
-  const item = 'min-h-11 px-3 text-sm';
   return (
     <div className="flex items-center gap-2">
       <button
         type="button"
         aria-label={`Mark contacted, ${recall.patient}`}
+        disabled={isPending}
         onClick={() => contacted(recall)}
         className={outlineButton}
       >
         Mark contacted
       </button>
-      <DropdownMenu>
-        <DropdownMenuTrigger
-          aria-label={`More actions for ${recall.patient}`}
-          className="grid size-11 place-items-center rounded-[10px] text-subtle outline-none hover:bg-page hover:text-ink focus-visible:ring-2 focus-visible:ring-brand-link"
+      <MoreMenu label={`More actions for ${recall.patient}`}>
+        <MoreMenuItem
+          onClick={() =>
+            onBook({
+              day: manilaToday(),
+              patient: recall.patient,
+              patientId: recall.patientId,
+              service: recall.reason,
+            })
+          }
         >
-          <MoreHorizontal aria-hidden className="size-5" />
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="end" className="min-w-48 p-1.5">
-          <DropdownMenuItem
-            className={item}
-            onClick={() =>
-              onBook({
-                day: manilaToday(),
-                patient: recall.patient,
-                patientId: recall.patientId,
-                service: recall.reason,
-              })
-            }
-          >
-            Book appointment
-          </DropdownMenuItem>
-          <DropdownMenuSeparator />
-          <DropdownMenuItem
-            className={item}
-            variant="destructive"
-            onClick={() => setDismissing(true)}
-          >
-            Dismiss
-          </DropdownMenuItem>
-        </DropdownMenuContent>
-      </DropdownMenu>
+          Book appointment
+        </MoreMenuItem>
+        <MoreMenuSeparator />
+        <MoreMenuItem danger onClick={() => setDismissing(true)}>
+          Dismiss
+        </MoreMenuItem>
+      </MoreMenu>
       {dismissing && <DismissDialog recall={recall} onClose={() => setDismissing(false)} />}
     </div>
   );
@@ -78,11 +58,15 @@ function DismissDialog({ recall, onClose }: { recall: Recall; onClose: () => voi
   const [reason, setReason] = useState('');
   const { dismiss } = useRecallActions();
   return (
-    <Modal
-      open
-      onOpenChange={(open) => !open && onClose()}
+    <ConfirmDialog
       title="Dismiss this recall?"
       description={`${recall.patient} leaves the call list until their next exam.`}
+      confirmLabel="Dismiss"
+      onConfirm={() => {
+        dismiss(recall, reason.trim());
+        onClose();
+      }}
+      onClose={onClose}
     >
       <label className="flex flex-col gap-2 text-sm font-semibold text-ink">
         Reason (optional)
@@ -94,21 +78,6 @@ function DismissDialog({ recall, onClose }: { recall: Recall; onClose: () => voi
           className="h-11 rounded-xl border border-field-border bg-surface px-3 text-sm font-normal text-ink outline-none focus-visible:ring-2 focus-visible:ring-brand-link"
         />
       </label>
-      <div className="mt-6 flex flex-wrap justify-end gap-2">
-        <button type="button" onClick={onClose} className={outlineButton}>
-          Keep
-        </button>
-        <button
-          type="button"
-          onClick={() => {
-            dismiss(recall, reason.trim());
-            onClose();
-          }}
-          className={dangerButton}
-        >
-          Dismiss
-        </button>
-      </div>
-    </Modal>
+    </ConfirmDialog>
   );
 }

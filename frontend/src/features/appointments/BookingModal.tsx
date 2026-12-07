@@ -116,8 +116,7 @@ export function BookingModal({
   return (
     <Modal
       flush
-      open
-      onOpenChange={(next) => !next && onClose()}
+      onClose={onClose}
       title={moving ? 'Reschedule appointment' : 'Book an appointment'}
       description={description}
       compact={booked}

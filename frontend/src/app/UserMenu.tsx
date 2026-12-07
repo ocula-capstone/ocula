@@ -83,7 +83,7 @@ export function UserMenu() {
             <UserPlus aria-hidden /> Sign in with another account
           </DropdownMenuItem>
           <DropdownMenuItem
-            className={`${menuItemClass} text-error focus:text-error`}
+            className={`${menuItemClass} text-danger-ink focus:text-danger-ink`}
             onClick={signOut}
           >
             <LogOut aria-hidden /> Sign out

@@ -151,7 +151,7 @@ export function AppShell() {
               {unreadNotifications > 0 && (
                 <span
                   aria-hidden
-                  className="absolute top-2.5 right-2.5 size-2 rounded-full bg-error ring-2 ring-surface"
+                  className="absolute top-2.5 right-2.5 size-2 rounded-full bg-danger ring-2 ring-surface"
                 />
               )}
             </Link>

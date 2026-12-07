@@ -54,13 +54,7 @@ export const recallClass = (tone: RecallStatus['tone']): string =>
   tone === 'overdue' || tone === 'today' ? 'font-semibold text-warning-ink' : '';
 
 // A balance still owed, the same in the table and on the cards.
-export const BALANCE_CLASS = 'font-semibold text-error tabular-nums';
-
-// The patient's record; for a visit not tied to a saved patient, the list searched by their name.
-export const recordsLink = (v: { patient: string; patientId?: string }): string =>
-  v.patientId
-    ? `/staff/patients/${v.patientId}`
-    : `/staff/patients?q=${encodeURIComponent(v.patient)}`;
+export const BALANCE_CLASS = 'font-semibold text-danger-ink tabular-nums';
 
 // shortcut: "Book" opens Appointments until a patient can be booked straight from the list.
 export const BOOK_PATH = '/staff/appointments';
