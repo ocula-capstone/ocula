@@ -256,15 +256,15 @@ describe('Patient records', () => {
     expect(await screen.findByText('Ana Reyes')).toBeInTheDocument();
   });
 
-  it('staff get New patient and a book button on every row; doctors only read the list', async () => {
+  it('staff get a book button on every row; doctors only read the list', async () => {
     const view = render();
     await screen.findByText('Ana Reyes');
-    expect(screen.getByRole('button', { name: /New patient/ })).toBeInTheDocument();
+    // New patient waits for its form (#20): no button that does nothing.
+    expect(screen.queryByRole('button', { name: /New patient/ })).toBeNull();
     expect(screen.getAllByRole('link', { name: /Book an appointment for/ })).toHaveLength(3);
     view.unmount();
     render(fakeUser({ role: 'optometrist' }));
     await screen.findByText('Ana Reyes');
-    expect(screen.queryByRole('button', { name: /New patient/ })).toBeNull();
     expect(screen.queryByRole('link', { name: /Book an appointment for/ })).toBeNull();
   });
 

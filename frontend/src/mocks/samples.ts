@@ -7,7 +7,6 @@ import type {
   Appointment,
   Exam,
   JobOrder,
-  NextVisit,
   OpenSlot,
   PatientSummary,
   Receipt,
@@ -49,5 +48,4 @@ export const stock: StockItem[] = demo?.stock ?? [];
 
 // The signed-in patient's own records. null means none yet.
 export const myPatientNumber: string | null = demo?.myPatientNumber ?? null;
-export const myNextVisit: NextVisit | null = demo?.myNextVisit ?? null;
 export const myExams: Exam[] = demo?.myExams ?? [];

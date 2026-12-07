@@ -4,7 +4,6 @@ import type {
   Appointment,
   Exam,
   JobOrder,
-  NextVisit,
   OpenSlot,
   PatientSummary,
   Receipt,
@@ -305,15 +304,6 @@ export function buildDemo(now: Date = new Date()) {
       pd: `${62 + (k % 2)} mm`,
     };
   });
-  const mine = agenda.find((a) => a.patient === 'Pat Patient')!;
-  const mineDate = dayToDate(mine.day);
-  const myNextVisit: NextVisit = {
-    month: new Intl.DateTimeFormat('en-US', { month: 'short' }).format(mineDate).toUpperCase(),
-    day: String(mineDate.getDate()).padStart(2, '0'),
-    when: `${new Intl.DateTimeFormat('en-US', { weekday: 'long' }).format(mineDate)} · ${mine.time}`,
-    title: mine.service,
-    branch: 'Pasay',
-  };
 
   return {
     clinicClosesAt: '8:00 PM',
@@ -329,7 +319,6 @@ export function buildDemo(now: Date = new Date()) {
     stock,
     scans,
     myPatientNumber: patients[patients.length - 1].id,
-    myNextVisit,
     myExams,
   };
 }

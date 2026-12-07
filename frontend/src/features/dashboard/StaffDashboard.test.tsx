@@ -90,6 +90,8 @@ vi.mock('@/mocks/samples', () => {
       rc('r3', 'Liza Mendoza', 'Contact lens check', '2026-11-26', 0, '09179876543'),
       rc('r4', 'Later Person', 'Check', '2026-12-01', -5, '09170000002'),
     ],
+    // Each recall's patient lives at Pasay (the fake server files a recall under its patient's branch).
+    patients: ['r1', 'r2', 'r3', 'r4'].map((id) => ({ id, branch: 'MRB Optical Clinic Pasay' })),
     jobOrders: [
       {
         id: 'JO-1042',

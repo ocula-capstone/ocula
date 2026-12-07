@@ -1,4 +1,4 @@
-import { Calendar, FileText, Search, type LucideIcon } from 'lucide-react';
+import { Bell, Calendar, FileText, type LucideIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
 
 // The Ocula logo: the same image as the browser-tab icon.
@@ -16,9 +16,9 @@ const features: { icon: LucideIcon; title: string; text: string }[] = [
     text: 'Book appointments at Pasay or Taguig branches.',
   },
   {
-    icon: Search,
-    title: 'Find the Right Frames',
-    text: 'Get AI-powered frame recommendations.',
+    icon: Bell,
+    title: 'Get Reminders',
+    text: 'Hear from us before your visit and when your glasses are ready.',
   },
 ];
 

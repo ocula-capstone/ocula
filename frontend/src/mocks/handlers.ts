@@ -810,6 +810,13 @@ const examHandlers = [
 let recallList: Recall[] | null = null;
 const allRecalls = () => (recallList ??= [...seededRecalls]);
 const RECALL_WINDOW = 30;
+// The mock's recalls carry no branch, so each belongs to its patient's home branch (the real server
+// stores the branch on the recall).
+const recallBranch = (r: Recall) => {
+  const home = patients.find((p) => p.id === r.patientId)?.branch;
+  const b = branches.find((x) => x.name === home);
+  return b ? { id: b.id, code: b.code, name: b.name } : null;
+};
 const toApiRecall = (r: Recall) => ({
   id: r.id,
   patient: {
@@ -820,7 +827,7 @@ const toApiRecall = (r: Recall) => ({
     email: null,
     hasAccount: r.hasAccount,
   },
-  branch: null,
+  branch: recallBranch(r),
   dueDate: r.dueDate,
   daysOverdue: r.daysOverdue,
   reason: r.reason,
@@ -847,9 +854,11 @@ const recallHandlers = [
     const q = new URL(request.url).searchParams;
     const due = q.get('due');
     const search = q.get('search') ?? '';
+    const branchId = q.get('branchId');
     const pageSize = Number(q.get('pageSize') ?? 20);
     const items = allRecalls()
       .filter((r) => r.state === 'pending' || r.state === 'notified')
+      .filter((r) => !branchId || recallBranch(r)?.id === branchId)
       .filter((r) =>
         due === 'overdue'
           ? r.daysOverdue > 0
@@ -971,6 +980,11 @@ const patientFileHandlers = [
     const sent = await body(request);
     const phone = normalizePhone(sent.phone) ?? p.phone;
     if (!phone) return validation({ phone: 'Enter the mobile number for the login.' });
+    // A login phone is unique across every account, as on the real server.
+    const taken =
+      users.some((u) => u.phone === phone) ||
+      [...patientLogins.values()].some((l) => l.phone === phone);
+    if (taken) return error(409, 'phone_taken', 'Mobile number is already registered');
     patientLogins.set(id, { phone, email: str(sent.email) || null, isActive: true });
     return HttpResponse.json({ id, temporaryPassword: temporaryPassword() }, { status: 201 });
   }),

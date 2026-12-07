@@ -23,7 +23,8 @@ vi.mock('@/mocks/samples', () => {
     recalls: [rc('a', 7), rc('b', 14), rc('c', 21), rc('d', 0)],
     // The fake server reads these when it loads.
     agenda: [],
-    patients: [],
+    // Each recall's patient lives at Pasay (the fake server files a recall under its patient's branch).
+    patients: ['a', 'b', 'c', 'd'].map((id) => ({ id, branch: 'MRB Optical Clinic Pasay' })),
     doctors: [],
     unreadNotifications: 2,
   };
