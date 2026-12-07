@@ -9,7 +9,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import { ROLE_HOME, useAuth, useSignOut, useSwitchAccount } from '@/features/auth/auth-context';
+import { ROLE_HOME, useAuth, useSignOut, useSwitchAccount } from '@/features/auth/authContext';
 import { useTheme } from '@/lib/theme';
 
 const menuItemClass =
@@ -83,7 +83,7 @@ export function UserMenu() {
             <UserPlus aria-hidden /> Sign in with another account
           </DropdownMenuItem>
           <DropdownMenuItem
-            className={`${menuItemClass} text-error focus:text-error`}
+            className={`${menuItemClass} text-danger-ink focus:text-danger-ink`}
             onClick={signOut}
           >
             <LogOut aria-hidden /> Sign out

@@ -18,13 +18,15 @@ import {
 import { PageHeader } from '@/components/PageHeader';
 import { StatCard } from '@/components/StatCard';
 import { useTodayVisits, useVisitActions } from '@/features/appointments/useVisits';
-import { useAuth } from '@/features/auth/auth-context';
-import { greetingFor, needsAttention } from '@/features/dashboard/summary';
+import { useAuth } from '@/features/auth/authContext';
+import { greetingFor, needsAttention } from '@/features/dashboard/format';
 import { formatManilaTodayShort } from '@/lib/dates';
 import { plural } from '@/lib/format';
 import { formatPesoShort, sumCentavos } from '@/lib/money';
 import { cn } from '@/lib/utils';
-import { clinicClosesAt, jobOrders, receipts, recalls, stock } from '@/mocks/samples';
+import { dueWords, recallGroup } from '@/features/recalls/format';
+import { useOverdueCount, useRecalls } from '@/features/recalls/useRecalls';
+import { clinicClosesAt, jobOrders, receipts, stock } from '@/mocks/samples';
 import { useState } from 'react';
 import { FilterTabs } from '@/components/FilterTabs';
 import { ListRow } from '@/components/ListRow';
@@ -50,8 +52,11 @@ export function StaffDashboard() {
 
   const done = todayQueue.filter((v) => v.status === 'Completed').length;
   const next = todayQueue.find((v) => v.status === 'Booked');
-  const recallCount = (status: string) => recalls.filter((r) => r.status === status).length;
-  const overdue = recallCount('Overdue');
+  // The same call list as the Recalls page: due today counts here, the first five below. Overdue is
+  // the server's total, as on the menu badge (the list holds at most 100).
+  const { recalls } = useRecalls('');
+  const recallCount = (group: string) => recalls.filter((r) => recallGroup(r) === group).length;
+  const overdue = useOverdueCount() ?? 0;
   const ready = jobOrders.filter((j) => j.stage === 'Ready').length;
   const owed = receipts.filter((r) => r.status !== 'Paid');
   const owedTotal = sumCentavos(owed.map((r) => r.amount)) / 100;
@@ -281,10 +286,8 @@ function NeedsAttention({ data }: { data: Parameters<typeof needsAttention>[0] }
 // People to phone today: overdue first, then due today. Later ones stay on the Recalls page.
 function RecallsToCall({ recalls }: { recalls: Recall[] }) {
   // At most five; "View all" opens the rest.
-  const toCall = recalls
-    .filter((r) => r.status !== 'Upcoming')
-    .sort((a, b) => Number(a.status !== 'Overdue') - Number(b.status !== 'Overdue'))
-    .slice(0, 5);
+  // The list comes soonest due first, so the most overdue lead.
+  const toCall = recalls.filter((r) => recallGroup(r) !== 'Upcoming').slice(0, 5);
   return (
     <Panel
       title="Recalls to call"
@@ -302,11 +305,11 @@ function RecallsToCall({ recalls }: { recalls: Recall[] }) {
             avatar={false}
             name={r.patient}
             detail={
-              <span className={cn(r.status === 'Overdue' && 'text-warning-ink')}>
-                {`${r.reason} · ${r.due}`}
+              <span className={cn(recallGroup(r) === 'Overdue' && 'text-warning-ink')}>
+                {`${r.reason} · ${dueWords(r)}`}
               </span>
             }
-            action={<CallLink icon phone={r.phone} name={r.patient} />}
+            action={r.phone && <CallLink icon phone={r.phone} name={r.patient} />}
           />
         ))}
       </ul>

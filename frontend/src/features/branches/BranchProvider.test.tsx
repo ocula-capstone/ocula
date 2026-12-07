@@ -2,7 +2,7 @@ import { act, screen, waitFor } from '@testing-library/react';
 import { useEffect } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import * as branchesApi from '@/api/branches';
-import { useBranch, type BranchContextValue } from '@/features/branches/branch-context';
+import { useBranch, type BranchContextValue } from '@/features/branches/branchContext';
 import { fakeUser, renderWithProviders } from '@/test/render';
 import type { Branch } from '@/types/branch';
 

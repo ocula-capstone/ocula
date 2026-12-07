@@ -1,22 +1,20 @@
-import { useState } from 'react';
-import { primaryButton, dangerButton, outlineButton } from '@/components/buttons';
+import { useEffect, useState } from 'react';
+import { primaryButton } from '@/components/buttons';
 import { GRID, ROW } from '@/features/appointments/grid';
 import { VisitRow } from '@/features/appointments/VisitRow';
 import { addMinutes, minutesOf } from '@/features/appointments/days';
+import { dayWords, summaryLine } from '@/features/appointments/format';
 import {
   countNoShows,
   countThatDidNot,
   countThatHappened,
-  dayWords,
   groupVisits,
-  summaryLine,
   type VisitGroup,
-} from '@/features/appointments/groups';
+} from '@/features/appointments/rules';
 import { useVisitActions } from '@/features/appointments/useVisits';
-import { useNow } from '@/lib/useNow';
 import { cn } from '@/lib/utils';
 import type { Appointment, OpenSlot } from '@/types/clinic';
-import { Modal } from '@/components/Modal';
+import { ConfirmDialog } from '@/components/Modal';
 
 const BAR =
   'flex items-center justify-between border-y border-line bg-page px-4 py-2.5 text-xs font-semibold tracking-[0.04em] text-subtle uppercase md:px-6';
@@ -196,11 +194,18 @@ function CancelVisitDialog({ visit, onClose }: { visit: Appointment; onClose: ()
   const [by, setBy] = useState<(typeof REASONS)[number]['by'] | null>(null);
   const { cancel } = useVisitActions();
   return (
-    <Modal
-      open
-      onOpenChange={(open) => !open && onClose()}
+    <ConfirmDialog
       title="Cancel this visit?"
       description={`${visit.patient}, ${visit.time}. Its time becomes free to book again.`}
+      keepLabel="Keep visit"
+      confirmLabel="Cancel visit"
+      disabled={!by}
+      onConfirm={() => {
+        if (!by) return;
+        cancel(visit, by);
+        onClose();
+      }}
+      onClose={onClose}
     >
       <fieldset className="flex flex-col gap-2">
         <legend className="mb-2 text-sm font-semibold text-ink">Why is it cancelled?</legend>
@@ -223,24 +228,7 @@ function CancelVisitDialog({ visit, onClose }: { visit: Appointment; onClose: ()
           </label>
         ))}
       </fieldset>
-      <div className="mt-6 flex flex-wrap justify-end gap-2">
-        <button type="button" onClick={onClose} className={outlineButton}>
-          Keep visit
-        </button>
-        <button
-          type="button"
-          disabled={!by}
-          onClick={() => {
-            if (!by) return;
-            cancel(visit, by);
-            onClose();
-          }}
-          className={dangerButton}
-        >
-          Cancel visit
-        </button>
-      </div>
-    </Modal>
+    </ConfirmDialog>
   );
 }
 
@@ -249,27 +237,26 @@ function CancelVisitDialog({ visit, onClose }: { visit: Appointment; onClose: ()
 function NoShowDialog({ visit, onClose }: { visit: Appointment; onClose: () => void }) {
   const { noShow } = useVisitActions();
   return (
-    <Modal
-      open
-      onOpenChange={(open) => !open && onClose()}
+    <ConfirmDialog
       title="Mark as no-show?"
       description={`${visit.patient}, ${visit.time}. This cannot be undone.`}
-    >
-      <div className="mt-2 flex flex-wrap justify-end gap-2">
-        <button type="button" onClick={onClose} className={outlineButton}>
-          Keep visit
-        </button>
-        <button
-          type="button"
-          onClick={() => {
-            noShow(visit);
-            onClose();
-          }}
-          className={dangerButton}
-        >
-          Mark as no-show
-        </button>
-      </div>
-    </Modal>
+      keepLabel="Keep visit"
+      confirmLabel="Mark as no-show"
+      onConfirm={() => {
+        noShow(visit);
+        onClose();
+      }}
+      onClose={onClose}
+    />
   );
+}
+
+// The current time, refreshed every `everyMs` so live wait times keep counting.
+function useNow(everyMs = 30_000): number {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const id = setInterval(() => setNow(Date.now()), everyMs);
+    return () => clearInterval(id);
+  }, [everyMs]);
+  return now;
 }

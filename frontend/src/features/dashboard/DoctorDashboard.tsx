@@ -6,11 +6,11 @@ import { PageHeader } from '@/components/PageHeader';
 import { Panel, PanelEmpty } from '@/components/Panel';
 import { StatCard } from '@/components/StatCard';
 import { useTodayVisits } from '@/features/appointments/useVisits';
-import { useAuth } from '@/features/auth/auth-context';
-import { greetingFor } from '@/features/dashboard/summary';
+import { useAuth } from '@/features/auth/authContext';
+import { greetingFor } from '@/features/dashboard/format';
 import { formatLastVisit } from '@/features/patients/format';
 import { manilaToday } from '@/lib/dates';
-import { useTodayLine } from '@/features/branches/useTodayLine';
+import { useTodayLine } from '@/features/branches/branchContext';
 import { examinationsThisWeek, patients, recentPatients } from '@/mocks/samples';
 
 // The optometrist's day: the schedule, with the patient being seen now outlined.

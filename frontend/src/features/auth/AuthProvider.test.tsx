@@ -4,7 +4,7 @@ import { useEffect } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import * as authApi from '@/api/auth';
 import { AuthProvider } from '@/features/auth/AuthProvider';
-import { useAuth, type AuthContextValue } from '@/features/auth/auth-context';
+import { useAuth, type AuthContextValue } from '@/features/auth/authContext';
 import { fakeUser } from '@/test/render';
 
 // The real API is replaced so the test never touches the network.

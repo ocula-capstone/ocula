@@ -8,6 +8,9 @@ function splitBranch(name: string): { clinic: string; place: string } | null {
 // "MRB Optical Clinic Pasay" -> "Pasay": the place alone, for lists and filters.
 export const branchPlace = (name: string): string => /(\S+)$/.exec(name)?.[1] ?? name;
 
+// "PASAY" -> "Pasay": a branch code (as visits and exams carry it) read as its place.
+export const codePlace = (code: string): string => code[0] + code.slice(1).toLowerCase();
+
 // "MRB Optical · Pasay", short enough for the top bar.
 export function shortBranchName(name: string): string {
   const parts = splitBranch(name);

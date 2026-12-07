@@ -1,64 +1,55 @@
-import { MoreHorizontal } from 'lucide-react';
 import { useState } from 'react';
-import { EmptyState } from '@/components/EmptyState';
-import { ListRow } from '@/components/ListRow';
 import { primaryButton } from '@/components/buttons';
+import { EmptyState, ErrorState } from '@/components/EmptyState';
+import { ListRow } from '@/components/ListRow';
+import { ConfirmDialog } from '@/components/Modal';
+import { MoreMenu, MoreMenuItem, MoreMenuSeparator } from '@/components/MoreMenu';
 import { PageHeader } from '@/components/PageHeader';
 import { Panel } from '@/components/Panel';
 import { StatusBadge } from '@/components/Status';
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu';
 import { SelfBookingModal } from '@/features/appointments/SelfBookingModal';
-import { formatDay, minutesOf } from '@/features/appointments/days';
-import { MAX_UPCOMING, upcomingFor } from '@/features/appointments/rules';
-import { cancelVisit, useAppointments } from '@/features/appointments/store';
-import { useAuth } from '@/features/auth/auth-context';
-import { manilaToday } from '@/lib/dates';
+import { MAX_UPCOMING } from '@/features/appointments/rules';
+import { useMyVisits, useVisitActions } from '@/features/appointments/useVisits';
+import { formatWeekday } from '@/lib/dates';
 import type { Appointment } from '@/types/clinic';
 
-// The patient's own visits, and where they book online. A visit is confirmed the moment it is
-// booked. To limit what a fake account can tie up, a patient holds at most MAX_UPCOMING upcoming
-// visits at a time; at the limit the Book button explains why instead of opening.
+// The patient's own visits (GET /me/appointments), and where they book online. A new booking is
+// Pending until the clinic confirms it. The server lets a patient hold MAX_UPCOMING pending or
+// confirmed visits at once; at the limit the Book button explains why instead of opening.
 export function MyAppointmentsPage() {
-  const { user } = useAuth();
-  const { visits } = useAppointments();
-  const today = manilaToday();
+  const { upcoming, past: ended, isLoading, error, retry } = useMyVisits();
   // A visit being moved, or 'new' for a new booking.
   const [booking, setBooking] = useState<Appointment | 'new' | null>(null);
-  // Visits are matched on the record id, never the name: two patients can share a name.
-  const patientId = user?.patientId ?? user?.id ?? '';
+  const [cancelling, setCancelling] = useState<Appointment | null>(null);
 
-  const mine = visits.filter((v) => v.patientId === patientId && v.status !== 'Cancelled');
-  const upcoming = upcomingFor(visits, patientId, today).sort(
-    (a, b) => a.day.localeCompare(b.day) || minutesOf(a.time) - minutesOf(b.time),
-  );
-  const past = mine.filter((v) => !upcoming.includes(v)).sort((a, b) => b.day.localeCompare(a.day));
-  const full = upcoming.length >= MAX_UPCOMING;
+  // The server sends upcoming soonest first and past latest first; cancelled ones stay hidden.
+  const past = ended.filter((v) => v.status !== 'Cancelled');
+  const holding = upcoming.filter((v) => v.status === 'Pending' || v.status === 'Booked');
+  const full = holding.length >= MAX_UPCOMING;
 
-  // An upcoming visit shows a green Confirmed badge with its actions in a ⋯ menu; a past one just
-  // says what happened.
+  // An upcoming visit shows Pending (waiting for the clinic) or a green Confirmed badge, with its
+  // actions in a ⋯ menu; a past one just says what happened.
   const row = (v: Appointment, upcoming: boolean) => {
-    const open = upcoming && v.status === 'Booked';
+    const open = upcoming && holding.includes(v);
     return (
       <ListRow
         key={v.id}
         avatar={false}
         name={v.service}
-        detail={`${formatDay(v.day)} · ${v.time} · ${v.doctor ?? 'Any doctor'}`}
+        detail={`${formatWeekday(v.day)} · ${v.time} · ${v.doctor ?? 'Any doctor'}`}
         status={open ? undefined : v.status}
         action={
           open && (
             <>
-              <StatusBadge tone="success">Confirmed</StatusBadge>
+              {v.status === 'Pending' ? (
+                <StatusBadge tone="warning">Pending</StatusBadge>
+              ) : (
+                <StatusBadge tone="success">Confirmed</StatusBadge>
+              )}
               <VisitMenu
                 visit={v}
                 onReschedule={() => setBooking(v)}
-                onCancel={() => cancelVisit(v.id, 'patient')}
+                onCancel={() => setCancelling(v)}
               />
             </>
           )
@@ -91,10 +82,13 @@ export function MyAppointmentsPage() {
           come to your visit, to book another.
         </p>
       )}
-      {mine.length === 0 && (
+      {error && upcoming.length + ended.length === 0 && (
+        <ErrorState error={error} onRetry={retry} />
+      )}
+      {!error && !isLoading && upcoming.length === 0 && past.length === 0 && (
         <EmptyState
           title="No visits yet"
-          description="Book an appointment and pick a day and time. It is confirmed right away."
+          description="Book an appointment and pick a day and time. The clinic will confirm it."
         />
       )}
       {upcoming.length > 0 && (
@@ -113,6 +107,7 @@ export function MyAppointmentsPage() {
           onClose={() => setBooking(null)}
         />
       )}
+      {cancelling && <CancelDialog visit={cancelling} onClose={() => setCancelling(null)} />}
     </>
   );
 }
@@ -128,26 +123,31 @@ function VisitMenu({
   onCancel: () => void;
 }) {
   return (
-    <DropdownMenu>
-      <DropdownMenuTrigger
-        aria-label={`More actions for ${visit.service}`}
-        className="grid size-11 place-items-center rounded-[10px] text-subtle outline-none hover:bg-page hover:text-ink focus-visible:ring-2 focus-visible:ring-brand-link"
-      >
-        <MoreHorizontal aria-hidden className="size-5" />
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="min-w-44 p-1.5">
-        <DropdownMenuItem className="min-h-11 px-3 text-sm" onClick={onReschedule}>
-          Reschedule
-        </DropdownMenuItem>
-        <DropdownMenuSeparator />
-        <DropdownMenuItem
-          className="min-h-11 px-3 text-sm"
-          variant="destructive"
-          onClick={onCancel}
-        >
-          Cancel visit
-        </DropdownMenuItem>
-      </DropdownMenuContent>
-    </DropdownMenu>
+    <MoreMenu label={`More actions for ${visit.service}`}>
+      <MoreMenuItem onClick={onReschedule}>Reschedule</MoreMenuItem>
+      <MoreMenuSeparator />
+      <MoreMenuItem danger onClick={onCancel}>
+        Cancel visit
+      </MoreMenuItem>
+    </MoreMenu>
+  );
+}
+
+// "Cancel this visit?": one confirm, since a cancel cannot be taken back. Mount it only for the visit
+// being cancelled.
+function CancelDialog({ visit, onClose }: { visit: Appointment; onClose: () => void }) {
+  const { cancel } = useVisitActions();
+  return (
+    <ConfirmDialog
+      title="Cancel this visit?"
+      description={`${visit.service}, ${formatWeekday(visit.day)} at ${visit.time}. To come another time, book again.`}
+      keepLabel="Keep visit"
+      confirmLabel="Cancel visit"
+      onConfirm={() => {
+        cancel(visit, 'patient');
+        onClose();
+      }}
+      onClose={onClose}
+    />
   );
 }

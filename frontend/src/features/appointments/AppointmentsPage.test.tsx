@@ -5,7 +5,7 @@ import { Route, Routes } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { UndoToastHost } from '@/components/UndoToast';
 import { AppointmentsPage } from '@/features/appointments/AppointmentsPage';
-import { startFakeServer } from '@/test/fake-server';
+import { startFakeServer } from '@/test/fakeServer';
 import { fakeUser, renderWithProviders } from '@/test/render';
 
 // One patient per test: the fake server keeps the visits for the whole file.
@@ -29,6 +29,7 @@ vi.mock('@/mocks/samples', () => {
   });
   return {
     openSlots: [],
+    recalls: [],
     doctors: ['Dr. Jun Test', 'Dr. Daisie Test'],
     patients: [
       {
@@ -67,7 +68,10 @@ vi.mock('@/mocks/samples', () => {
       v('b8', 'Repeat Patient', '7:30 AM', '2026-11-26', { status: 'No-show', patientId: 'P-88' }),
       v('c7', 'Keepshow Patient', '2:30 PM'),
       v('c8', 'Ready Patient', '9:00 AM', '2026-11-26', { status: 'Exam done' }),
-      v('c10', 'Closing Patient', '8:30 AM', '2026-11-26', { status: 'Exam done' }),
+      v('c10', 'Closing Patient', '8:30 AM', '2026-11-26', {
+        status: 'Exam done',
+        patientId: 'P-10',
+      }),
       v('c9', 'Exam Room Patient', '9:30 AM', '2026-11-26', { status: 'In exam' }),
       v('c4', 'Restore Seed', '7:00 AM', '2026-11-26', {
         status: 'Cancelled',
@@ -143,7 +147,7 @@ describe('Appointments (staff)', () => {
     expect(screen.getByRole('heading', { name: 'Appointments' })).toBeInTheDocument();
     expect(within(r).getByRole('link', { name: /Open records/ })).toHaveAttribute(
       'href',
-      '/staff/patients?q=Closing%20Patient',
+      '/staff/patients/P-10',
     );
   });
 
@@ -341,9 +345,9 @@ describe('Appointments table', () => {
     ).toBeInTheDocument();
   });
 
-  it('every row has a "more actions" menu named for its patient', async () => {
+  it('rows with more to do have a "more actions" menu named for their patient', async () => {
     await renderPage();
-    for (const name of ['Menu Booked', 'Menu Waiting', 'Menu Cancelled', 'Menu Missed']) {
+    for (const name of ['Menu Booked', 'Menu Cancelled', 'Menu Missed']) {
       expect(screen.getByRole('button', { name: `More actions for ${name}` })).toBeInTheDocument();
     }
   });
@@ -361,18 +365,15 @@ describe('Appointments table', () => {
       'Open patient record',
       'Cancel visit',
     ]);
-    expect(await menuItems('Menu Waiting')).toEqual(['Open patient record']);
+    // The main button already opens the records, so these rows have no ⋯ menu.
+    expect(screen.queryByRole('button', { name: 'More actions for Menu Waiting' })).toBeNull();
     expect(await menuItems('Menu Cancelled')).toEqual(['Open patient record']);
-    expect(await menuItems('Menu Missed')).toEqual(['Open patient record', 'Add to recalls']);
+    expect(await menuItems('Menu Missed')).toEqual(['Open patient record']);
     await click('Show');
-    expect(await menuItems('Finished Patient')).toEqual(['Open patient record']);
-  });
-
-  it('Add to recalls says so', async () => {
-    await renderPage();
-    await click('More actions for Recall Seed');
-    await userEvent.click(await screen.findByRole('menuitem', { name: 'Add to recalls' }));
-    expect(screen.getByRole('status')).toHaveTextContent('Recall Seed added to recalls');
+    expect(screen.queryByRole('button', { name: 'More actions for Finished Patient' })).toBeNull();
+    expect(
+      screen.getByRole('link', { name: /Open records for Finished Patient/ }),
+    ).toBeInTheDocument();
   });
 
   it('says how many visits there are today and how many did not happen', async () => {

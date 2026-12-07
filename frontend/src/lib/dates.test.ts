@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import {
+  addDays,
+  formatLongDay,
+  formatShortDate,
+  formatWeekday,
+  weekOf,
   formatDateInput,
   formatManilaTime,
   isBirthDate,
@@ -128,5 +133,21 @@ describe('formatManilaTodayShort', () => {
   it('uses the Manila day, not the UTC day', () => {
     // 18:00Z on the 25th is already 2 AM on Thursday the 26th in Manila.
     expect(formatManilaTodayShort(new Date('2026-11-25T18:00:00Z'))).toBe('Thursday, Nov 26');
+  });
+});
+
+describe('day maths and formats', () => {
+  it('steps across a month end', () => {
+    expect(addDays('2026-11-30', 1)).toBe('2026-12-01');
+    expect(addDays('2026-03-01', -1)).toBe('2026-02-28');
+  });
+  it('gives Sunday to Saturday, also when the day is a Sunday or Saturday', () => {
+    expect(weekOf('2026-11-26')[0]).toBe('2026-11-22');
+    expect(weekOf('2026-11-22')).toEqual(weekOf('2026-11-28'));
+  });
+  it('says a day three ways', () => {
+    expect(formatWeekday('2026-11-25')).toBe('Wed, Nov 25');
+    expect(formatShortDate('2026-11-25')).toBe('Nov 25');
+    expect(formatLongDay('2026-11-25')).toBe('Wednesday, Nov 25');
   });
 });

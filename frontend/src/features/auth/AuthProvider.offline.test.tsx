@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, render, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AuthProvider } from '@/features/auth/AuthProvider';
-import { useAuth, type AuthContextValue } from '@/features/auth/auth-context';
+import { useAuth, type AuthContextValue } from '@/features/auth/authContext';
 
 afterEach(() => {
   vi.unstubAllGlobals();

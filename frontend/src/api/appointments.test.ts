@@ -1,5 +1,10 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cancelAppointment, listAppointments, stepAppointment } from '@/api/appointments';
+import {
+  cancelAppointment,
+  listAppointments,
+  listMyAppointments,
+  stepAppointment,
+} from '@/api/appointments';
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -84,5 +89,18 @@ describe('appointments api', () => {
     expect(visits).toHaveLength(101);
     expect(visits.at(-1)?.id).toBe('a-last');
     expect(fetch).toHaveBeenCalledTimes(2);
+  });
+
+  it("keeps the patient's visits as the server splits them: an ended visit today stays past", async () => {
+    // The server decides by end time: this morning's visit, still confirmed, has ended.
+    const ended = row({ id: 'a-ended', startsAt: '2026-11-25T01:00:00.000Z' });
+    const later = row({ id: 'a-later', startsAt: '2026-11-27T01:00:00.000Z' });
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => Response.json({ upcoming: [later], past: [ended] })),
+    );
+    const { upcoming, past } = await listMyAppointments();
+    expect(upcoming.map((v) => v.id)).toEqual(['a-later']);
+    expect(past.map((v) => v.id)).toEqual(['a-ended']);
   });
 });

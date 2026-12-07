@@ -84,6 +84,7 @@ const render = (user = staff, route = '/staff/patients') =>
           </>
         }
       />
+      <Route path="/staff/patients/:id" element={<p>Record page</p>} />
     </Routes>,
     { user, route },
   );
@@ -105,6 +106,17 @@ describe('Patient records', () => {
     expect(within(row).getByText('Nov 20')).toBeInTheDocument();
     expect(within(row).getByText('Taguig')).toBeInTheDocument();
     expect(within(row).getByText('₱3,200')).toBeInTheDocument();
+  });
+
+  it('opens the record from anywhere on the row, but Book stays a Book button', async () => {
+    render();
+    await userEvent.click(
+      await screen.findByRole('link', { name: 'Book an appointment for Dina Tan' }),
+    );
+    expect(screen.queryByText('Record page')).toBeNull();
+    render();
+    await userEvent.click(await screen.findByText('0917 555 0004'));
+    expect(await screen.findByText('Record page')).toBeInTheDocument();
   });
 
   it('shows a patient with no phone, visit or branch yet without breaking', async () => {
@@ -244,15 +256,15 @@ describe('Patient records', () => {
     expect(await screen.findByText('Ana Reyes')).toBeInTheDocument();
   });
 
-  it('staff get New patient and a book button on every row; doctors only read the list', async () => {
+  it('staff get a book button on every row; doctors only read the list', async () => {
     const view = render();
     await screen.findByText('Ana Reyes');
-    expect(screen.getByRole('button', { name: /New patient/ })).toBeInTheDocument();
+    // New patient waits for its form (#20): no button that does nothing.
+    expect(screen.queryByRole('button', { name: /New patient/ })).toBeNull();
     expect(screen.getAllByRole('link', { name: /Book an appointment for/ })).toHaveLength(3);
     view.unmount();
     render(fakeUser({ role: 'optometrist' }));
     await screen.findByText('Ana Reyes');
-    expect(screen.queryByRole('button', { name: /New patient/ })).toBeNull();
     expect(screen.queryByRole('link', { name: /Book an appointment for/ })).toBeNull();
   });
 

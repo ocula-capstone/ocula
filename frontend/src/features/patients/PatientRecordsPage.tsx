@@ -5,9 +5,9 @@ import { FilterField } from '@/components/FilterField';
 import { FilterSearch } from '@/components/SearchBox';
 import { FilterTabs } from '@/components/FilterTabs';
 import { OptionMenu } from '@/components/OptionMenu';
-import { PageHeader, PrimaryAction } from '@/components/PageHeader';
+import { PageHeader } from '@/components/PageHeader';
 import { Pagination } from '@/components/Pagination';
-import { useAuth } from '@/features/auth/auth-context';
+import { useAuth } from '@/features/auth/authContext';
 import { PatientCards, PatientTable } from '@/features/patients/PatientList';
 import { PAGE_SIZES, usePatientCount, usePatientList } from '@/features/patients/usePatientList';
 import { useIsTablet } from '@/lib/useMediaQuery';
@@ -76,7 +76,6 @@ export function PatientRecordsPage() {
               ? 'Patients from Pasay and Taguig will appear here'
               : `${plural(count, 'patient')} across Pasay and Taguig`
         }
-        actions={isStaff && <PrimaryAction label="New patient" />}
       />
 
       <section

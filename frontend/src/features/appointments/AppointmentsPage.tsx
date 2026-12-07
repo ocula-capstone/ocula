@@ -11,7 +11,6 @@ import { DateRangePicker, type DateChoice } from '@/features/appointments/DateRa
 import { VisitTable } from '@/features/appointments/VisitTable';
 import {
   daysIn,
-  formatDay,
   formatRange,
   nextSevenDays,
   rangeFor,
@@ -19,11 +18,10 @@ import {
 } from '@/features/appointments/days';
 import { isInactive, openStretches } from '@/features/appointments/rules';
 import { useSlotTimes, useVisits } from '@/features/appointments/useVisits';
-import { useBranch } from '@/features/branches/branch-context';
-import { manilaToday } from '@/lib/dates';
+import { useBranch } from '@/features/branches/branchContext';
+import { formatWeekday, manilaToday } from '@/lib/dates';
 import { plural } from '@/lib/format';
 import { matchesSearch } from '@/lib/search';
-import { doctors as knownDoctors } from '@/mocks/samples';
 import type { VisitStatus } from '@/types/clinic';
 
 const TABS: Tab[] = ['Day', 'Week', 'Month'];
@@ -69,7 +67,8 @@ export function AppointmentsPage() {
   const booked = visits.filter((v) => v.day === days[0] && !isInactive(v)).map((v) => v.time);
   const openSlots = openStretches(times, booked, current?.id ?? '', days[0] ?? today);
 
-  const doctorNames = [...new Set([...knownDoctors, ...visits.flatMap((v) => v.doctor ?? [])])];
+  // The doctors with visits in the loaded days (the server's schedules decide who works where).
+  const doctorNames = [...new Set(visits.flatMap((v) => v.doctor ?? []))];
   const inRange = visits.filter((v) => inDates(v.day));
   const byDoctor = inRange.filter((v) => !doctor.length || (v.doctor && doctor.includes(v.doctor)));
   const shown = byDoctor
@@ -211,7 +210,7 @@ export function AppointmentsPage() {
               key={d}
               day={d}
               today={today}
-              title={single ? undefined : formatDay(d) + (d === today ? ' · Today' : '')}
+              title={single ? undefined : formatWeekday(d) + (d === today ? ' · Today' : '')}
               visits={dayVisits}
               history={visits}
               filtering={narrowed}

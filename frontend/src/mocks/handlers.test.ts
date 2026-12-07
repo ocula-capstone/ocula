@@ -5,6 +5,7 @@ import { authedUser, handlers } from '@/mocks/handlers';
 // Two patient rows for GET /patients; the demo data is off in tests.
 vi.mock('@/mocks/samples', () => ({
   doctors: ['Dr. Jun Bueza', 'Dr. Daisie Bueza'],
+  recalls: [],
   agenda: [
     {
       id: 'a-pending',

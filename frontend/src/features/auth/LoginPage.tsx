@@ -1,6 +1,6 @@
 import { useLoginForm, type LoginForm } from '@/features/auth/forms';
 import { Navigate, Link, useLocation } from 'react-router';
-import { landingFor, useAuth, useFromState } from '@/features/auth/auth-context';
+import { landingFor, useAuth, useFromState } from '@/features/auth/authContext';
 import { useIsDesktop } from '@/lib/useMediaQuery';
 import { useState } from 'react';
 import { LoaderCircle, Lock, Mail } from 'lucide-react';

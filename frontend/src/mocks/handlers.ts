@@ -8,8 +8,8 @@ import { formatPhone, normalizePhone } from '@/lib/phone';
 import { readSavedList, writeSavedList } from '@/mocks/storage';
 import { branches } from '@/mocks/branches';
 import { from24, to24 } from '@/features/appointments/days';
-import { agenda, doctors } from '@/mocks/samples';
-import type { Appointment, VisitStatus } from '@/types/clinic';
+import { agenda, doctors, recalls as seededRecalls, scans } from '@/mocks/samples';
+import type { Appointment, Reading, Recall, VisitStatus } from '@/types/clinic';
 
 // Helpers shared by every mock handler file.
 
@@ -386,6 +386,8 @@ function clash(
   );
   return busy ? error(409, 'patient_busy', 'This patient already has a visit at that time.') : null;
 }
+// The server's cap on a patient's own pending or confirmed visits.
+const ONLINE_CAP = 2;
 const instant = (day: string, time: string) => `${day}T${to24(time)}:00+08:00`;
 
 // Every scheduled doctor's slots at `branch` that day, each free or taken, soonest first.
@@ -430,12 +432,17 @@ export const appointmentHandlers = [
     if (!branch) return error(422, 'validation_failed', 'Choose a branch.');
     return HttpResponse.json({ date, branch, slots: slotsOn(branch.code, date) });
   }),
-  // Staff booking: saved as confirmed. 409 slot_taken when the doctor is busy then, patient_busy
-  // when the patient already has a visit then.
+  // Staff booking: saved as confirmed. A patient books themselves (whatever patientId says), saved
+  // as pending, at most ONLINE_CAP pending or confirmed visits from today (409 too_many_upcoming).
+  // 409 slot_taken when the doctor is busy then, patient_busy when the patient has a visit then.
   http.post('*/api/appointments', async ({ request }) => {
     await wait();
-    if (!authedUser(request)) return unauthorized();
-    const { patientId, branchId, startsAt, optometristId, reason } = await body(request);
+    const user = authedUser(request);
+    if (!user) return unauthorized();
+    const self = user.role === 'patient';
+    const sent = await body(request);
+    const { branchId, startsAt, optometristId, reason } = sent;
+    const patientId = self ? user.patientId : sent.patientId;
     const patient = patients.find((p) => p.id === patientId);
     const branch = branches.find((b) => b.id === branchId);
     const invalid = validate({
@@ -451,6 +458,18 @@ export const appointmentHandlers = [
     const doctor = typeof optometristId === 'string' ? optometristId : null;
     const refused = clash(branch.code, day, time, doctor, patient.id);
     if (refused) return refused;
+    const holding = visits.filter(
+      (v) =>
+        v.patientId === patient.id &&
+        v.day >= manilaToday() &&
+        (v.status === 'Pending' || v.status === 'Booked'),
+    ).length;
+    if (self && holding >= ONLINE_CAP)
+      return error(
+        409,
+        'too_many_upcoming',
+        `You already have ${holding} upcoming appointments. Cancel or finish one before booking another, or call the clinic.`,
+      );
     const visit: Appointment = {
       id: `a-${Date.now()}-${visits.length}`,
       patient: patient.name,
@@ -460,7 +479,7 @@ export const appointmentHandlers = [
       time,
       service: typeof reason === 'string' && reason ? reason : 'Eye exam',
       doctor,
-      status: 'Booked',
+      status: self ? 'Pending' : 'Booked',
     };
     visits = [...visits, visit];
     return HttpResponse.json(toApiAppointment(visit), { status: 201 });
@@ -487,6 +506,30 @@ export const appointmentHandlers = [
     const moved: Appointment = { ...visit, day, time, doctor };
     visits = visits.map((v) => (v.id === visit.id ? moved : v));
     return HttpResponse.json(toApiAppointment(moved));
+  }),
+  // The signed-in patient's own visits: upcoming (still to come and open) soonest first, then past
+  // latest first, the last 50.
+  http.get('*/api/me/appointments', async ({ request }) => {
+    await wait();
+    const user = authedUser(request);
+    if (!user) return unauthorized();
+    if (user.role !== 'patient') return error(403, 'forbidden', 'Patients only.');
+    const today = manilaToday();
+    const open: VisitStatus[] = ['Pending', 'Booked', 'Waiting', 'In exam', 'Exam done'];
+    const at = (v: Appointment) => instant(v.day, v.time);
+    const mine = visits.filter((v) => v.patientId === user.patientId);
+    const isUpcoming = (v: Appointment) => v.day >= today && open.includes(v.status);
+    return HttpResponse.json({
+      upcoming: mine
+        .filter(isUpcoming)
+        .sort((a, b) => at(a).localeCompare(at(b)))
+        .map(toApiAppointment),
+      past: mine
+        .filter((v) => !isUpcoming(v))
+        .sort((a, b) => at(b).localeCompare(at(a)))
+        .slice(0, 50)
+        .map(toApiAppointment),
+    });
   }),
   http.get('*/api/appointments', async ({ request }) => {
     await wait();
@@ -523,10 +566,435 @@ export const appointmentHandlers = [
   }),
 ];
 
+// Exams as the server keeps them: today's demo scans to begin with. Start exam adds a draft, and the
+// final prescription makes it final; each moves its visit on (In exam, then Exam done), as the server
+// does. The doctor's id is the name, as for the slots.
+const RX = [
+  'odSphere',
+  'odCylinder',
+  'odAxis',
+  'odAdd',
+  'osSphere',
+  'osCylinder',
+  'osAxis',
+  'osAdd',
+  'pd',
+] as const;
+type Rx = Record<(typeof RX)[number], number | null>;
+interface MockExam extends Rx {
+  id: string;
+  status: 'draft' | 'final';
+  day: string;
+  time: string;
+  appointmentId: string | null;
+  patientId: string;
+  patient: string;
+  branch: string;
+  doctor: string;
+  // The slip photo's storage path, once attached.
+  photo?: string;
+}
+const fromReading = (od: Reading, os: Reading): Rx => {
+  const n = (s: string) => (s.trim() === '' ? null : Number(s));
+  return {
+    odSphere: n(od[0]),
+    odCylinder: n(od[1]),
+    odAxis: n(od[2]),
+    odAdd: null,
+    osSphere: n(os[0]),
+    osCylinder: n(os[1]),
+    osAxis: n(os[2]),
+    osAdd: null,
+    pd: null,
+  };
+};
+// Built when first asked, not on load: tests replace the samples with their own.
+let examList: MockExam[] | null = null;
+const seedExams = (): MockExam[] =>
+  scans.map((s) => ({
+    id: s.id,
+    status: s.status === 'Exam done' ? 'final' : 'draft',
+    day: manilaToday(),
+    time: s.time,
+    appointmentId: s.visitId ?? null,
+    patientId: patients.find((p) => p.name === s.patient)?.id ?? s.patient,
+    patient: s.patient,
+    branch: s.branch,
+    doctor: doctors[0] ?? 'Dr. Demo',
+    ...fromReading(s.od, s.os),
+  }));
+const allExams = () => (examList ??= seedExams());
+const toApiExam = (e: MockExam) => ({
+  ...Object.fromEntries(RX.map((k) => [k, e[k]])),
+  id: e.id,
+  status: e.status,
+  examinedAt: instant(e.day, e.time),
+  appointmentId: e.appointmentId,
+  patient: { id: e.patientId, code: e.patientId, fullName: e.patient },
+  branch: branches.find((b) => b.code === e.branch) ?? branches[0],
+  optometrist: { id: e.doctor, fullName: e.doctor },
+  ocrImagePath: e.photo ?? null,
+});
+// Photos sent to the fake file storage, by path, as links the browser can show.
+const stored = new Map<string, string>();
+// The numbers sent, checked as the server does (422 with a message per field). Missing ones are left
+// out, so a prescription keeps the exam's.
+function rxFrom(sent: Record<string, unknown>) {
+  const fields: Record<string, string> = {};
+  const out: Partial<Rx> = {};
+  for (const k of RX) {
+    const v = sent[k];
+    if (v === undefined) continue;
+    if (v !== null && (typeof v !== 'number' || Number.isNaN(v))) {
+      fields[k] = 'Enter a number.';
+      continue;
+    }
+    if (typeof v === 'number') {
+      const quarter = Number.isInteger(v * 4);
+      if (k.endsWith('Sphere') && (v < -30 || v > 30 || !quarter))
+        fields[k] = 'Use -30.00 to +30.00 in 0.25 steps.';
+      if (k.endsWith('Cylinder') && (v < -10 || v > 0 || !quarter))
+        fields[k] = 'Use -10.00 to 0.00 in 0.25 steps.';
+      if (k.endsWith('Axis') && (!Number.isInteger(v) || v < 1 || v > 180))
+        fields[k] = 'Use a whole number from 1 to 180.';
+      if (k.endsWith('Add') && (v < 0.75 || v > 4 || !quarter))
+        fields[k] = 'Use +0.75 to +4.00 in 0.25 steps.';
+      if (k === 'pd' && (v < 50 || v > 75 || !Number.isInteger(Math.round(v * 1000) / 100)))
+        fields[k] = 'Use +50.0 to +75.0 mm in 0.1 steps.';
+    }
+    out[k] = v;
+  }
+  return { fields, out };
+}
+const moveVisit = (id: string | null, from: VisitStatus[], to: VisitStatus) => {
+  visits = visits.map((v) => (v.id === id && from.includes(v.status) ? { ...v, status: to } : v));
+};
+
+const examHandlers = [
+  http.get('*/api/exams', async ({ request }) => {
+    await wait();
+    if (!authedUser(request)) return unauthorized();
+    const q = new URL(request.url).searchParams;
+    const from = q.get('from') ?? '0000-00-00';
+    const to = q.get('to') ?? '9999-99-99';
+    const code = branches.find((b) => b.id === q.get('branchId'))?.code;
+    const status = q.get('status');
+    const items = allExams()
+      .filter(
+        (e) =>
+          e.day >= from &&
+          e.day <= to &&
+          (!code || e.branch === code) &&
+          (!status || e.status === status),
+      )
+      .map(toApiExam);
+    return HttpResponse.json({ items, total: items.length, page: 1, pageSize: 100 });
+  }),
+  // A draft exam for a checked-in visit. 409 appointment_has_exam or invalid_status.
+  http.post('*/api/exams', async ({ request }) => {
+    await wait();
+    if (!authedUser(request)) return unauthorized();
+    const sent = await body(request);
+    const visit = visits.find((v) => v.id === sent.appointmentId);
+    const branch = branches.find((b) => b.id === sent.branchId);
+    const invalid = validate({
+      appointmentId: !visit && 'Choose a checked-in visit.',
+      branchId: !branch && 'Choose a branch.',
+      optometristId: typeof sent.optometristId !== 'string' && 'Choose the optometrist.',
+    });
+    if (invalid) return invalid;
+    if (!visit || !branch) return error(422, 'validation_failed', 'Validation failed');
+    if (allExams().some((e) => e.appointmentId === visit.id))
+      return error(409, 'appointment_has_exam', 'This visit already has an exam.');
+    if (visit.status !== 'Waiting' && visit.status !== 'In exam')
+      return error(409, 'invalid_status', 'Only a checked-in visit can be examined.');
+    const { fields, out } = rxFrom(sent);
+    if (Object.keys(fields).length)
+      return error(422, 'validation_failed', 'Please check the highlighted fields.', fields);
+    const exam: MockExam = {
+      ...fromReading(['', '', ''], ['', '', '']),
+      ...out,
+      id: `ex-${Date.now()}-${allExams().length}`,
+      status: 'draft',
+      day: manilaToday(),
+      time: formatManilaTime(new Date().toISOString()),
+      appointmentId: visit.id,
+      patientId: visit.patientId ?? visit.patient,
+      patient: visit.patient,
+      branch: branch.code,
+      doctor: String(sent.optometristId),
+    };
+    examList = [exam, ...allExams()];
+    if (RX.some((k) => exam[k] !== null)) moveVisit(visit.id, ['Waiting'], 'In exam');
+    return HttpResponse.json(toApiExam(exam), { status: 201 });
+  }),
+  // Slip photo, step 1: a link to send the photo to (the fake storage below).
+  http.post('*/api/exams/:id/image/upload-url', async ({ request, params }) => {
+    await wait();
+    if (!authedUser(request)) return unauthorized();
+    const exam = allExams().find((e) => e.id === params.id);
+    if (!exam) return error(404, 'not_found', 'Exam not found.');
+    if (exam.status === 'final') return error(409, 'exam_final', 'This exam is final.');
+    const { contentType } = await body(request);
+    const ext = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' }[
+      String(contentType)
+    ];
+    if (!ext)
+      return error(422, 'validation_failed', 'Please check the highlighted fields.', {
+        contentType: 'Use a JPEG, PNG or WebP photo.',
+      });
+    const path = `exams/${exam.id}/${crypto.randomUUID()}.${ext}`;
+    return HttpResponse.json({
+      path,
+      uploadUrl: `${new URL(request.url).origin}/mock-storage/${path}`,
+      contentType,
+    });
+  }),
+  // The fake file storage: keeps the photo as a link the browser can show.
+  http.put('*/mock-storage/*', async ({ request }) => {
+    const path = new URL(request.url).pathname.replace(/^\/mock-storage\//, '');
+    const photo = await request.blob();
+    // Tests run without a browser, where object links do not exist.
+    stored.set(path, typeof URL.createObjectURL === 'function' ? URL.createObjectURL(photo) : path);
+    return new HttpResponse(null, { status: 200 });
+  }),
+  // Slip photo, step 2: attach it. The visit moves to In exam, as with a first reading.
+  http.put('*/api/exams/:id/image', async ({ request, params }) => {
+    await wait();
+    if (!authedUser(request)) return unauthorized();
+    const exam = allExams().find((e) => e.id === params.id);
+    if (!exam) return error(404, 'not_found', 'Exam not found.');
+    const { path } = await body(request);
+    if (typeof path !== 'string' || !stored.has(path))
+      return error(422, 'validation_failed', 'Please check the highlighted fields.', {
+        path: 'The photo has not been uploaded yet.',
+      });
+    const next = { ...exam, photo: path };
+    examList = allExams().map((e) => (e.id === exam.id ? next : e));
+    moveVisit(exam.appointmentId, ['Waiting'], 'In exam');
+    return HttpResponse.json(toApiExam(next));
+  }),
+  http.get('*/api/exams/:id/image', async ({ request, params }) => {
+    await wait();
+    if (!authedUser(request)) return unauthorized();
+    const url = stored.get(allExams().find((e) => e.id === params.id)?.photo ?? '');
+    return url
+      ? HttpResponse.json({ url, expiresIn: 300 })
+      : error(404, 'not_found', 'This exam has no photo.');
+  }),
+  // The final prescription for an exam: numbers left out come from the exam. It finalizes the exam.
+  http.post('*/api/prescriptions', async ({ request }) => {
+    await wait();
+    if (!authedUser(request)) return unauthorized();
+    const sent = await body(request);
+    const exam = allExams().find((e) => e.id === sent.examId);
+    if (!exam) return error(404, 'not_found', 'Exam not found.');
+    if (exam.status === 'final')
+      return error(409, 'exam_final', 'This exam already has its final prescription.');
+    const { fields, out } = rxFrom(sent);
+    if (Object.keys(fields).length)
+      return error(422, 'validation_failed', 'Please check the highlighted fields.', fields);
+    const done: MockExam = { ...exam, ...out, status: 'final' };
+    examList = allExams().map((e) => (e.id === exam.id ? done : e));
+    moveVisit(exam.appointmentId, ['Waiting', 'In exam'], 'Exam done');
+    return HttpResponse.json(
+      { id: `rx-${exam.id}`, examId: exam.id, ...Object.fromEntries(RX.map((k) => [k, done[k]])) },
+      { status: 201 },
+    );
+  }),
+];
+
+// Recalls as the server keeps them: the demo ones to begin with, built when first asked (tests replace
+// the samples). The call list is the open ones (pending or notified), overdue or due within 30 days.
+let recallList: Recall[] | null = null;
+const allRecalls = () => (recallList ??= [...seededRecalls]);
+const RECALL_WINDOW = 30;
+// The mock's recalls carry no branch, so each belongs to its patient's home branch (the real server
+// stores the branch on the recall).
+const recallBranch = (r: Recall) => {
+  const home = patients.find((p) => p.id === r.patientId)?.branch;
+  const b = branches.find((x) => x.name === home);
+  return b ? { id: b.id, code: b.code, name: b.name } : null;
+};
+const toApiRecall = (r: Recall) => ({
+  id: r.id,
+  patient: {
+    id: r.patientId,
+    code: r.patientId,
+    fullName: r.patient,
+    phone: r.phone,
+    email: null,
+    hasAccount: r.hasAccount,
+  },
+  branch: recallBranch(r),
+  dueDate: r.dueDate,
+  daysOverdue: r.daysOverdue,
+  reason: r.reason,
+  status: r.state,
+  lastContactedAt: r.lastContactedOn && `${r.lastContactedOn}T09:00:00+08:00`,
+});
+const setRecall = (id: string, change: Partial<Recall>) => {
+  recallList = allRecalls().map((r) => (r.id === id ? { ...r, ...change } : r));
+  return allRecalls().find((r) => r.id === id);
+};
+
+const recallHandlers = [
+  http.get('*/api/recalls', async ({ request }) => {
+    await wait();
+    if (!authedUser(request)) return unauthorized();
+    const q = new URL(request.url).searchParams;
+    const due = q.get('due');
+    const search = q.get('search') ?? '';
+    const branchId = q.get('branchId');
+    const pageSize = Number(q.get('pageSize') ?? 20);
+    const items = allRecalls()
+      .filter((r) => r.state === 'pending' || r.state === 'notified')
+      .filter((r) => !branchId || recallBranch(r)?.id === branchId)
+      .filter((r) =>
+        due === 'overdue'
+          ? r.daysOverdue > 0
+          : due === 'today'
+            ? r.daysOverdue === 0
+            : r.daysOverdue >= -RECALL_WINDOW,
+      )
+      .filter((r) => matchesSearch(search, r.patient, r.phone ?? ''))
+      .sort((a, b) => a.dueDate.localeCompare(b.dueDate));
+    return HttpResponse.json({
+      items: items.slice(0, pageSize).map(toApiRecall),
+      total: items.length,
+      page: 1,
+      pageSize,
+    });
+  }),
+  http.post('*/api/recalls/:id/:action', async ({ request, params }) => {
+    await wait();
+    if (!authedUser(request)) return unauthorized();
+    const r = allRecalls().find((x) => x.id === params.id);
+    if (!r) return error(404, 'not_found', 'Recall not found.');
+    if (r.state === 'booked' || r.state === 'dismissed')
+      return error(409, 'invalid_status', 'This recall is already closed.');
+    const next =
+      params.action === 'contacted'
+        ? setRecall(r.id, { state: 'notified', lastContactedOn: manilaToday() })
+        : params.action === 'booked'
+          ? setRecall(r.id, { state: 'booked' })
+          : params.action === 'dismiss'
+            ? setRecall(r.id, { state: 'dismissed' })
+            : undefined;
+    return next ? HttpResponse.json(toApiRecall(next)) : error(404, 'not_found', 'Not found.');
+  }),
+];
+
+// What staff changed on a file (PATCH), laid over the sample, and the logins they gave, by patient id.
+const patientEdits = new Map<string, Record<string, unknown>>();
+const patientLogins = new Map<string, { email: string | null; phone: string; isActive: boolean }>();
+const temporaryPassword = () => `Temp-${Math.random().toString(36).slice(2, 8)}`;
+
+// One patient's file: its whole history from the stores above (each final exam stands in for its
+// prescription), and the staff actions on it (edit, give a login, reset its password).
+// shortcut: no orders yet (the fake server has none); doctors get null as on the real server.
+const patientFileHandlers = [
+  http.get('*/api/patients/:id/history', async ({ request, params }) => {
+    await wait();
+    const user = authedUser(request);
+    if (!user) return unauthorized();
+    const p = patients.find((x) => x.id === params.id);
+    if (!p) return error(404, 'not_found', 'Patient not found.');
+    const mine = (v: { patientId?: string; patient: string }) =>
+      v.patientId === p.id || v.patient === p.name;
+    const exams = allExams().filter(mine).reverse();
+    const prescriptions = exams
+      .filter((e) => e.status === 'final')
+      .map((e) => ({
+        ...Object.fromEntries(RX.map((k) => [k, e[k]])),
+        id: `rx-${e.id}`,
+        type: 'spectacles',
+        examId: e.id,
+        prescribedBy: { id: e.doctor, fullName: e.doctor },
+        issuedAt: instant(e.day, e.time),
+        expiresAt: null,
+        isExpired: false,
+      }));
+    const seesMoney = user.role !== 'optometrist';
+    return HttpResponse.json({
+      patient: {
+        id: p.id,
+        code: p.code,
+        fullName: p.name,
+        phone: p.phone,
+        birthDate: null,
+        sex: null,
+        address: null,
+        occupation: null,
+        companyName: null,
+        notes: null,
+        homeBranch: p.branch ? { name: p.branch } : null,
+        ...patientEdits.get(p.id),
+        account: patientLogins.get(p.id) ?? null,
+      },
+      summary: {
+        visitCount: p.visits,
+        lastVisit: p.lastVisit && `${p.lastVisit}T09:00:00+08:00`,
+        balance: seesMoney ? p.balance : null,
+        nextRecall: p.nextRecall,
+        currentPrescriptionId: prescriptions[0]?.id ?? null,
+      },
+      visits: visits
+        .filter(mine)
+        .sort((a, b) => (b.day + to24(b.time)).localeCompare(a.day + to24(a.time)))
+        .map(toApiAppointment),
+      exams: exams.map(toApiExam),
+      prescriptions,
+      orders: seesMoney ? [] : null,
+      recalls: allRecalls().filter(mine).map(toApiRecall),
+    });
+  }),
+  http.patch('*/api/patients/:id', async ({ request, params }) => {
+    await wait();
+    if (!authedUser(request)) return unauthorized();
+    const id = String(params.id);
+    if (!patients.some((x) => x.id === id)) return error(404, 'not_found', 'Patient not found.');
+    const sent = await body(request);
+    const invalid = validate({ fullName: !str(sent.fullName) && 'Enter the full name.' });
+    if (invalid) return invalid;
+    patientEdits.set(id, { ...patientEdits.get(id), ...sent });
+    return HttpResponse.json({ id });
+  }),
+  http.post('*/api/patients/:id/portal-access', async ({ request, params }) => {
+    await wait();
+    if (!authedUser(request)) return unauthorized();
+    const id = String(params.id);
+    const p = patients.find((x) => x.id === id);
+    if (!p) return error(404, 'not_found', 'Patient not found.');
+    if (patientLogins.has(id))
+      return error(409, 'already_has_account', 'This patient already has a login.');
+    const sent = await body(request);
+    const phone = normalizePhone(sent.phone) ?? p.phone;
+    if (!phone) return validation({ phone: 'Enter the mobile number for the login.' });
+    // A login phone is unique across every account, as on the real server.
+    const taken =
+      users.some((u) => u.phone === phone) ||
+      [...patientLogins.values()].some((l) => l.phone === phone);
+    if (taken) return error(409, 'phone_taken', 'Mobile number is already registered');
+    patientLogins.set(id, { phone, email: str(sent.email) || null, isActive: true });
+    return HttpResponse.json({ id, temporaryPassword: temporaryPassword() }, { status: 201 });
+  }),
+  http.post('*/api/patients/:id/reset-password', async ({ request, params }) => {
+    await wait();
+    if (!authedUser(request)) return unauthorized();
+    if (!patientLogins.has(String(params.id)))
+      return error(409, 'no_account', 'This patient has no login yet.');
+    return HttpResponse.json({ temporaryPassword: temporaryPassword() });
+  }),
+];
+
 // Every mock endpoint. Later phases add their own handlers and list them here.
 export const handlers = [
   ...authHandlers,
   ...branchHandlers,
   ...patientHandlers,
   ...appointmentHandlers,
+  ...examHandlers,
+  ...recallHandlers,
+  ...patientFileHandlers,
 ];

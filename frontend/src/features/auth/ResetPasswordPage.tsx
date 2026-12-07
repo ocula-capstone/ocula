@@ -1,43 +1,18 @@
-import { useState } from 'react';
-import { zodResolver } from '@hookform/resolvers/zod';
-import { useForm } from 'react-hook-form';
 import { Link, useSearchParams } from 'react-router';
-import { resetPassword } from '@/api/auth';
 import { Button } from '@/components/ui/button';
-import { AuthCard, FormError, FormField } from '@/features/auth/AuthCard';
-import {
-  handleSubmitError,
-  resetPasswordSchema,
-  type ResetPasswordValues,
-} from '@/features/auth/forms';
+import { FormError, FormField } from '@/components/FormField';
+import { AuthCard } from '@/features/auth/AuthCard';
+import { useResetPasswordForm } from '@/features/auth/forms';
 
 export function ResetPasswordPage() {
   const token = useSearchParams()[0].get('token');
-  const [formError, setFormError] = useState('');
-  const [done, setDone] = useState(false);
   const {
     register,
-    handleSubmit,
-    setError,
+    onSubmit,
+    formError,
+    done,
     formState: { errors, isSubmitting },
-  } = useForm<ResetPasswordValues>({ resolver: zodResolver(resetPasswordSchema) });
-
-  const onSubmit = handleSubmit(async ({ newPassword }) => {
-    setFormError('');
-    try {
-      await resetPassword({ token: token ?? '', newPassword });
-      setDone(true);
-    } catch (err) {
-      handleSubmitError(err, {
-        setError,
-        setFormError,
-        fields: ['newPassword', 'confirmPassword'],
-        byCode: {
-          invalid_or_expired_token: 'This reset link is invalid or has expired. Request a new one.',
-        },
-      });
-    }
-  });
+  } = useResetPasswordForm(token ?? '');
 
   const footer = (
     <Link to={done ? '/login' : '/forgot-password'} className="underline">

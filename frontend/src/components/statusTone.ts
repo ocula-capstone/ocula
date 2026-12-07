@@ -23,3 +23,14 @@ const STATUS_TONES: Record<string, StatusTone> = {
 };
 
 export const statusTone = (status: string): StatusTone => STATUS_TONES[status] ?? 'neutral';
+
+// The tinted fill and ink of each tone, from the status tokens in index.css: shared by every status
+// pill, so a colour changes in one place. Brand is the navy tint for what is closed and done.
+export const TONE_FILL: Record<StatusTone, string> = {
+  neutral: 'bg-neutral-soft text-ink',
+  info: 'bg-info-soft text-info-ink',
+  success: 'bg-success-soft text-success-ink',
+  warning: 'bg-warning-soft text-warning-ink',
+  danger: 'bg-danger-soft text-danger-ink',
+  brand: 'bg-brand/10 text-ink',
+};

@@ -7,11 +7,8 @@ import type {
   Appointment,
   Exam,
   JobOrder,
-  JobStage,
-  NextVisit,
   OpenSlot,
   PatientSummary,
-  Reading,
   Receipt,
   Recall,
   Scan,
@@ -43,20 +40,12 @@ export const doctors: string[] = ['Dr. Jun Bueza', 'Dr. Daisie Bueza'];
 
 export const receipts: Receipt[] = demo?.receipts ?? [];
 
-// The job-order board's columns, left to right. Not sample data: this is how the board works.
-export const jobStages: JobStage[] = ['Ordered', 'In lab', 'Ready', 'Picked up'];
 export const jobOrders: JobOrder[] = demo?.jobOrders ?? [];
 
 export const scans: Scan[] = demo?.scans ?? [];
-// The made-up machine reading the Auto-refractor's "Demo only" button adds, as if read from the slip.
-export const sampleReading: { od: Reading; os: Reading } = {
-  od: ['-1.75', '-0.50', '180'],
-  os: ['-2.00', '-0.75', '175'],
-};
 
 export const stock: StockItem[] = demo?.stock ?? [];
 
 // The signed-in patient's own records. null means none yet.
 export const myPatientNumber: string | null = demo?.myPatientNumber ?? null;
-export const myNextVisit: NextVisit | null = demo?.myNextVisit ?? null;
 export const myExams: Exam[] = demo?.myExams ?? [];

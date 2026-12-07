@@ -119,10 +119,8 @@ describe('demo data: every filter has something to find', () => {
     for (const s of demo.openSlots) expect(taken.has(s.time), s.time).toBe(false);
   });
 
-  it('recalls: every status', () => {
-    expect(new Set(demo.recalls.map((r) => r.status))).toEqual(
-      new Set(['Overdue', 'Due today', 'Upcoming']),
-    );
+  it('recalls: overdue, due today and upcoming', () => {
+    expect(new Set(demo.recalls.map((r) => Math.sign(r.daysOverdue)))).toEqual(new Set([1, 0, -1]));
   });
 
   it('billing: every status, with some owed for a while', () => {

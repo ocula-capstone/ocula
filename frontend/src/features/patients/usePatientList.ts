@@ -1,6 +1,5 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
-import { listBranches } from '@/api/branches';
 import {
   listPatients,
   type LastVisitWithin,
@@ -9,6 +8,7 @@ import {
   type PatientStatus,
 } from '@/api/patients';
 import type { MenuOption } from '@/components/OptionMenu';
+import { useBranches } from '@/features/branches/branchContext';
 import { groupRows, thenBy, widestVisit } from '@/features/patients/rules';
 import { branchPlace } from '@/lib/branchName';
 import { manilaToday } from '@/lib/dates';
@@ -82,7 +82,7 @@ export function usePatientList(q: string) {
   }
 
   // Patients belong to both branches, so every branch is offered whoever is signed in.
-  const { data: allBranches = [] } = useQuery({ queryKey: ['branches'], queryFn: listBranches });
+  const { data: allBranches = [] } = useBranches();
   const picked = branches.filter((b) => b !== ALL_BRANCHES);
   const pickedStatuses = statuses.filter((s) => isOneOf(STATUS_LABELS, s));
   const pickedVisits = visits.filter((v) => isOneOf(VISIT_LABELS, v));

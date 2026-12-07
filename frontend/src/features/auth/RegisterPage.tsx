@@ -1,6 +1,6 @@
 import { useRegisterForm, type RegisterForm } from '@/features/auth/forms';
 import { Navigate, Link, useLocation } from 'react-router';
-import { landingFor, useAuth, useFromState } from '@/features/auth/auth-context';
+import { landingFor, useAuth, useFromState } from '@/features/auth/authContext';
 import { useIsDesktop } from '@/lib/useMediaQuery';
 import { useState } from 'react';
 import { CalendarDays, Check, LoaderCircle, Lock, Mail, Phone, User } from 'lucide-react';

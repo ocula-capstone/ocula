@@ -1,34 +1,17 @@
-import { useState } from 'react';
-import { zodResolver } from '@hookform/resolvers/zod';
-import { useForm } from 'react-hook-form';
 import { Link } from 'react-router';
-import { forgotPassword } from '@/api/auth';
 import { Button } from '@/components/ui/button';
-import { AuthCard, FormError, FormField } from '@/features/auth/AuthCard';
-import {
-  handleSubmitError,
-  forgotPasswordSchema,
-  type ForgotPasswordValues,
-} from '@/features/auth/forms';
+import { FormError, FormField } from '@/components/FormField';
+import { AuthCard } from '@/features/auth/AuthCard';
+import { useForgotPasswordForm } from '@/features/auth/forms';
 
 export function ForgotPasswordPage() {
-  const [formError, setFormError] = useState('');
-  const [sentMessage, setSentMessage] = useState('');
   const {
     register,
-    handleSubmit,
-    setError,
+    onSubmit,
+    formError,
+    sentMessage,
     formState: { errors, isSubmitting },
-  } = useForm<ForgotPasswordValues>({ resolver: zodResolver(forgotPasswordSchema) });
-
-  const onSubmit = handleSubmit(async ({ email }) => {
-    setFormError('');
-    try {
-      setSentMessage((await forgotPassword(email)).message);
-    } catch (err) {
-      handleSubmitError(err, { setError, setFormError, fields: ['email'] });
-    }
-  });
+  } = useForgotPasswordForm();
 
   return (
     <AuthCard

@@ -10,17 +10,18 @@ import { ForgotPasswordPage } from '@/features/auth/ForgotPasswordPage';
 import { LoginPage } from '@/features/auth/LoginPage';
 import { RegisterPage } from '@/features/auth/RegisterPage';
 import { ResetPasswordPage } from '@/features/auth/ResetPasswordPage';
-import { AutoRefractorPage } from '@/features/auto-refractor/AutoRefractorPage';
-import { BillingPage } from '@/features/billing/BillingPage';
+import { AutoRefractorPage } from '@/features/exams/AutoRefractorPage';
+import { BillingPage } from '@/features/orders/BillingPage';
 import { DoctorDashboard } from '@/features/dashboard/DoctorDashboard';
 import { PatientDashboard } from '@/features/dashboard/PatientDashboard';
 import { StaffDashboard } from '@/features/dashboard/StaffDashboard';
 import { FrameFinderPage } from '@/features/frame-finder/FrameFinderPage';
 import { InventoryPage } from '@/features/inventory/InventoryPage';
-import { JobOrdersPage } from '@/features/job-orders/JobOrdersPage';
+import { JobOrdersPage } from '@/features/orders/JobOrdersPage';
+import { PatientProfilePage } from '@/features/patients/PatientProfilePage';
 import { PatientRecordsPage } from '@/features/patients/PatientRecordsPage';
 import { RecallsPage } from '@/features/recalls/RecallsPage';
-import { MyRecordsPage } from '@/features/records/MyRecordsPage';
+import { MyRecordsPage } from '@/features/exams/MyRecordsPage';
 import { EodReportPage } from '@/features/reports/EodReportPage';
 import { SettingsPage } from '@/features/settings/SettingsPage';
 
@@ -55,6 +56,7 @@ export const router = createBrowserRouter([
         children: [
           { index: true, element: <StaffDashboard /> },
           { path: 'patients', element: <PatientRecordsPage /> },
+          { path: 'patients/:id', element: <PatientProfilePage /> },
           { path: 'appointments', element: <AppointmentsPage /> },
           { path: 'billing', element: <BillingPage /> },
           { path: 'job-orders', element: <JobOrdersPage /> },
@@ -77,6 +79,7 @@ export const router = createBrowserRouter([
         children: [
           { index: true, element: <DoctorDashboard /> },
           { path: 'patients', element: <PatientRecordsPage /> },
+          { path: 'patients/:id', element: <PatientProfilePage /> },
           { path: 'auto-refractor', element: <AutoRefractorPage /> },
           { path: 'inventory', element: <InventoryPage /> },
           { path: 'reports', element: <EodReportPage /> },

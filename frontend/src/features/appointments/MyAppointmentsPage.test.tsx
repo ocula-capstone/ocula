@@ -2,52 +2,58 @@ import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MyAppointmentsPage } from '@/features/appointments/MyAppointmentsPage';
+import { startFakeServer } from '@/test/fakeServer';
 import { fakeUser, renderWithProviders } from '@/test/render';
 
-// Each test has its own patient: the visits live in memory for the whole file, so sharing a
-// patient would let one test change what the next one sees. Days are in 2027, always upcoming
-// and inside the calendar's range.
+// Pat Patient (P-001013, the fake server's patient@ocula.test) on the fake server. The visits live
+// on the server for the whole file, so the tests run in order: cancel, then book, then move.
 vi.mock('@/mocks/samples', () => {
   const v = (
     id: string,
-    patient: string,
     day: string,
     time: string,
     service: string,
     status = 'Booked',
+    patientId = 'P-001013',
   ) => ({
     id,
-    patient,
-    patientId: patient, // each test patient is their own record
+    patient: 'Pat Patient', // the same name on both records
+    patientId,
     branch: 'PASAY',
     day,
     time,
     service,
-    doctor: null,
+    doctor: 'Dr. Jun Test',
     status,
   });
   return {
     openSlots: [],
-    doctors: [],
-    patients: [],
+    recalls: [],
+    doctors: ['Dr. Jun Test', 'Dr. Daisie Test'],
+    patients: [
+      {
+        id: 'P-001013',
+        name: 'Pat Patient',
+        phone: null,
+        lastVisit: null,
+        nextRecall: null,
+        branch: 'Pasay',
+        balance: 0,
+      },
+    ],
     agenda: [
-      v('c1', 'Capped Patient', '2027-03-01', '9:00 AM', 'Eye exam'),
-      v('c2', 'Capped Patient', '2027-03-02', '9:00 AM', 'Frame fitting'),
-      v('c3', 'Capped Patient', '2027-03-03', '9:00 AM', 'Glasses pickup', 'Cancelled'),
-      v('o1', 'Test User', '2027-03-01', '10:00 AM', 'Eye exam'),
-      v('x1', 'Cancel Patient', '2027-03-01', '9:00 AM', 'Eye exam'),
-      v('x2', 'Cancel Patient', '2027-03-02', '9:00 AM', 'Frame fitting'),
-      v('t1', 'Twin Patient', '2027-03-01', '9:00 AM', 'Frame fitting'),
-      // Same name, a different person (another record id).
-      { ...v('t2', 'Twin Patient', '2027-03-02', '9:00 AM', 'Glasses pickup'), patientId: 'other' },
-      v('s1', 'Sort Patient', '2027-03-05', '10:00 AM', 'Frame fitting'),
-      v('s2', 'Sort Patient', '2027-03-05', '9:00 AM', 'Eye exam'),
-      v('m1', 'Move Patient', '2027-03-01', '9:00 AM', 'Eye exam'),
+      v('a1', '2027-03-01', '9:00 AM', 'Eye exam'),
+      v('a2', '2027-03-02', '9:00 AM', 'Frame fitting', 'Pending'),
+      v('a3', '2027-03-03', '9:00 AM', 'Glasses pickup', 'Cancelled'),
+      // Same name, another person's record: never shown.
+      v('b1', '2027-03-04', '9:00 AM', 'Contact lens fitting', 'Booked', 'P-009999'),
     ],
   };
 });
 
-const patient = (fullName: string) => fakeUser({ role: 'patient', fullName, id: fullName });
+startFakeServer('u-patient');
+const pat = fakeUser({ id: 'u-patient', role: 'patient', fullName: 'Pat Patient' });
+const show = () => renderWithProviders(<MyAppointmentsPage />, { user: pat });
 const open = () => userEvent.click(screen.getByRole('button', { name: /Book an appointment/ }));
 
 // "Now" is Thursday 26 Nov 2026, 3:00 PM in Manila.
@@ -58,103 +64,67 @@ beforeEach(() => {
 afterEach(() => vi.useRealTimers());
 
 describe('My appointments', () => {
-  it('shows only the patient’s own visits, as Confirmed, and hides cancelled ones', () => {
-    renderWithProviders(<MyAppointmentsPage />, { user: patient('Capped Patient') });
-    expect(screen.getByText('Eye exam', { selector: 'p' })).toBeInTheDocument();
-    expect(screen.getByText('Frame fitting', { selector: 'p' })).toBeInTheDocument();
+  it('lists only the patient’s own visits, Pending or Confirmed, without cancelled ones', async () => {
+    show();
+    expect(await screen.findByText('Eye exam', { selector: 'p' })).toBeInTheDocument();
+    expect(screen.getByText('Confirmed').className).toMatch(/bg-success-soft/);
+    expect(screen.getByText('Pending')).toBeInTheDocument();
     expect(screen.queryByText('Glasses pickup', { selector: 'p' })).not.toBeInTheDocument();
-    expect(screen.getAllByText('Confirmed')).toHaveLength(2);
+    expect(screen.queryByText('Contact lens fitting', { selector: 'p' })).not.toBeInTheDocument();
   });
 
-  it('does not show or let a patient touch another patient’s visits with the same name', () => {
-    renderWithProviders(<MyAppointmentsPage />, { user: patient('Twin Patient') });
-    expect(screen.getByText('Frame fitting', { selector: 'p' })).toBeInTheDocument();
-    expect(screen.queryByText('Glasses pickup', { selector: 'p' })).not.toBeInTheDocument();
-  });
-
-  it('lists upcoming visits by real time: 9:00 AM before 10:00 AM on the same day', () => {
-    renderWithProviders(<MyAppointmentsPage />, { user: patient('Sort Patient') });
-    const services = screen.getAllByText(/^(Eye exam|Frame fitting)$/, { selector: 'p' });
-    expect(services.map((n) => n.textContent)).toEqual(['Eye exam', 'Frame fitting']);
-  });
-
-  it('at the limit, explains why and does not open the booking box', async () => {
-    renderWithProviders(<MyAppointmentsPage />, { user: patient('Capped Patient') });
-    expect(screen.getByRole('status')).toHaveTextContent(/2 upcoming visits/);
+  it('at the limit, explains why and does not open the booking window', async () => {
+    show();
+    expect(await screen.findByRole('status')).toHaveTextContent(/2 upcoming visits/);
     await open();
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
-  it('under the limit, opens the booking box with the patient’s name fixed', async () => {
-    renderWithProviders(<MyAppointmentsPage />, { user: patient('Test User') });
-    expect(screen.queryByRole('status')).not.toBeInTheDocument();
-    await open();
-    expect(screen.getByRole('dialog')).toBeInTheDocument();
-    expect(screen.getByText('Your visit is confirmed as soon as you book.')).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Change' })).not.toBeInTheDocument();
-  });
-
-  it('an upcoming visit shows a green Confirmed badge and keeps its actions in a ⋯ menu', async () => {
-    renderWithProviders(<MyAppointmentsPage />, { user: patient('Move Patient') });
-    const badge = screen.getByText('Confirmed');
-    expect(badge.className).toMatch(/bg-success-soft/);
-    expect(screen.queryByRole('button', { name: /^Reschedule/ })).toBeNull();
-    await userEvent.click(screen.getByRole('button', { name: 'More actions for Eye exam' }));
-    expect(await screen.findByRole('menuitem', { name: 'Reschedule' })).toBeInTheDocument();
-    expect(screen.getByRole('menuitem', { name: 'Cancel visit' })).toHaveAttribute(
-      'data-variant',
-      'destructive',
+  it('cancelling asks first, then frees a place on the server', async () => {
+    show();
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'More actions for Frame fitting' }),
     );
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Cancel visit' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Cancel visit' }));
+    await vi.waitFor(() =>
+      expect(screen.queryByText('Frame fitting', { selector: 'p' })).not.toBeInTheDocument(),
+    );
+    expect(screen.queryByText(/2 upcoming visits/)).not.toBeInTheDocument();
   });
 
-  it('cancelling a visit frees a place, so the patient can book again', async () => {
-    renderWithProviders(<MyAppointmentsPage />, { user: patient('Cancel Patient') });
-    expect(screen.getByRole('status')).toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: 'More actions for Frame fitting' }));
-    await userEvent.click(await screen.findByRole('menuitem', { name: 'Cancel visit' }));
-    expect(screen.queryByText('Frame fitting', { selector: 'p' })).not.toBeInTheDocument();
-    expect(screen.queryByRole('status')).not.toBeInTheDocument();
+  it('booking sends a request that waits as Pending; passed times cannot be picked', async () => {
+    show();
+    await screen.findByText('Eye exam', { selector: 'p' });
     await open();
-    expect(screen.getByRole('dialog')).toBeInTheDocument();
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByText('The clinic will confirm your visit.')).toBeInTheDocument();
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Next' }));
+    // Pasay on a Thursday: Dr. Jun's 9:00 AM has passed; the evening is open.
+    expect(await within(dialog).findByRole('button', { name: '9:00 AM' })).toBeDisabled();
+    await userEvent.click(within(dialog).getByRole('button', { name: '5:00 PM' }));
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Next' }));
+    await userEvent.click(within(dialog).getByRole('button', { name: /^Book appointment/ }));
+    await userEvent.click(await within(dialog).findByRole('button', { name: 'Done' }));
+    expect(await screen.findByText(/Thu, Nov 26 · 5:00 PM/)).toBeInTheDocument();
+    expect(screen.getByText('Pending')).toBeInTheDocument();
   });
 
   it('rescheduling moves the visit to the new time instead of adding another', async () => {
-    renderWithProviders(<MyAppointmentsPage />, { user: patient('Move Patient') });
-    await userEvent.click(screen.getByRole('button', { name: 'More actions for Eye exam' }));
+    show();
+    // Soonest first: the visit booked above (26 Nov), then the one to move (1 Mar).
+    const menus = await screen.findAllByRole('button', { name: 'More actions for Eye exam' });
+    await userEvent.click(menus[1]);
     await userEvent.click(await screen.findByRole('menuitem', { name: 'Reschedule' }));
     const dialog = screen.getByRole('dialog');
-    expect(within(dialog).getByText('Reschedule appointment')).toBeInTheDocument();
-    await userEvent.click(within(dialog).getByRole('button', { name: '11:00 AM' }));
+    await userEvent.click(await within(dialog).findByRole('button', { name: '9:30 AM' }));
     await userEvent.click(within(dialog).getByRole('button', { name: 'Next' }));
     await userEvent.click(within(dialog).getByRole('button', { name: /^Save new time/ }));
-    expect(within(dialog).getByRole('heading', { name: 'Appointment moved' })).toBeInTheDocument();
+    expect(
+      await within(dialog).findByRole('heading', { name: 'Appointment moved' }),
+    ).toBeInTheDocument();
     await userEvent.click(within(dialog).getByRole('button', { name: 'Done' }));
-    expect(screen.getByText(/11:00 AM/)).toBeInTheDocument();
-    expect(screen.queryByText(/ 9:00 AM/)).not.toBeInTheDocument();
-    expect(screen.getAllByText('Confirmed')).toHaveLength(1);
-  });
-
-  it('booking confirms at once and lists the visit under Upcoming', async () => {
-    renderWithProviders(<MyAppointmentsPage />, { user: patient('Book Patient') });
-    expect(screen.getByText('No visits yet')).toBeInTheDocument();
-    await open();
-    const dialog = screen.getByRole('dialog');
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Next' }));
-    await userEvent.click(within(dialog).getByRole('button', { name: '4:00 PM' }));
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Next' }));
-    await userEvent.click(within(dialog).getByRole('button', { name: /^Book appointment/ }));
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Done' }));
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-    expect(screen.getByText(/Thu, Nov 26 · 4:00 PM/)).toBeInTheDocument();
-    expect(screen.getByText('Confirmed')).toBeInTheDocument();
-  });
-
-  it('does not let a patient pick a time that has already passed today', async () => {
-    renderWithProviders(<MyAppointmentsPage />, { user: patient('Past Patient') });
-    await open();
-    const dialog = screen.getByRole('dialog');
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Next' }));
-    expect(within(dialog).getByRole('button', { name: '2:30 PM' })).toBeDisabled();
-    expect(within(dialog).getByRole('button', { name: '3:30 PM' })).toBeEnabled();
+    expect(await screen.findByText(/Mon, Mar 1 · 9:30 AM/)).toBeInTheDocument();
+    expect(screen.queryByText(/Mon, Mar 1 · 9:00 AM/)).not.toBeInTheDocument();
   });
 });

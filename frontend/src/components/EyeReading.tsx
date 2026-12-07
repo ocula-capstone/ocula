@@ -1,4 +1,4 @@
-import type { Reading } from '@/types/clinic';
+import type { AddPair, Reading } from '@/types/clinic';
 
 // One eye's prescription: sphere, cylinder and axis.
 export function EyeReading({ label, reading }: { label: string; reading: Reading }) {
@@ -22,4 +22,16 @@ export function EyeReading({ label, reading }: { label: string; reading: Reading
       </dl>
     </div>
   );
+}
+
+// The reading add and PD under the eyes, when they were measured.
+export function AddAndPd({ add, pd }: { add?: AddPair; pd?: string }) {
+  const [od, os] = add ?? ['', ''];
+  const parts = [
+    (od || os) && `Add ${od || '—'} (OD) · ${os || '—'} (OS)`,
+    pd && `PD ${pd} mm`,
+  ].filter(Boolean);
+  return parts.length > 0 ? (
+    <p className="mt-3 text-sm text-subtle tabular-nums">{parts.join(' · ')}</p>
+  ) : null;
 }

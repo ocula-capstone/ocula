@@ -9,6 +9,7 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
+import { rowClick } from '@/lib/rowClick';
 import { useIsTablet } from '@/lib/useMediaQuery';
 import { cn } from '@/lib/utils';
 
@@ -35,6 +36,8 @@ interface DataTableProps<T> {
   label?: string;
   // Classes for each body row, e.g. a taller row for two-line cells (default 40px).
   rowClassName?: string;
+  // Opens a row when it is clicked anywhere (keep a link in the row for keyboard users).
+  onRowClick?: (row: T) => void;
   // Shown under the rows inside the same card, e.g. "Showing 1–8 of 37" and page buttons.
   footer?: ReactNode;
 }
@@ -69,7 +72,15 @@ type RowsProps<T> = Omit<
 
 // Phone: one card per row. The first column is the card's title; the others are small
 // "label, value" lines.
-function RowCards<T>({ columns, rows, getRowId, isLoading, label, footer }: RowsProps<T>) {
+function RowCards<T>({
+  columns,
+  rows,
+  getRowId,
+  isLoading,
+  label,
+  onRowClick,
+  footer,
+}: RowsProps<T>) {
   const [title, ...details] = columns;
   return (
     <>
@@ -82,7 +93,14 @@ function RowCards<T>({ columns, rows, getRowId, isLoading, label, footer }: Rows
               </li>
             ))
           : rows?.map((row) => (
-              <li key={getRowId(row)} className="rounded-xl border border-line bg-surface p-4">
+              <li
+                key={getRowId(row)}
+                onClick={onRowClick && rowClick(() => onRowClick(row))}
+                className={cn(
+                  'rounded-xl border border-line bg-surface p-4',
+                  onRowClick && 'cursor-pointer hover:border-brand-link',
+                )}
+              >
                 <div className="text-sm font-semibold text-ink">{title?.cell(row)}</div>
                 <dl className="mt-2 space-y-1.5 text-sm">
                   {details.map((column) =>
@@ -114,6 +132,7 @@ function RowTable<T>({
   isLoading,
   label,
   rowClassName,
+  onRowClick,
   footer,
 }: RowsProps<T>) {
   return (
@@ -150,7 +169,11 @@ function RowTable<T>({
                 </TableRow>
               ))
             : rows?.map((row) => (
-                <TableRow key={getRowId(row)} className={cn('h-10', rowClassName)}>
+                <TableRow
+                  key={getRowId(row)}
+                  onClick={onRowClick && rowClick(() => onRowClick(row))}
+                  className={cn('h-10', onRowClick && 'cursor-pointer', rowClassName)}
+                >
                   {columns.map((column) => (
                     <TableCell key={column.key} className={column.className}>
                       {column.cell(row)}

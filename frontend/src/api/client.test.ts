@@ -1,5 +1,13 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { api, ApiError, apiUrl, NETWORK_ERROR } from '@/api/client';
+import {
+  api,
+  ApiError,
+  apiUrl,
+  errorMessage,
+  NETWORK_ERROR,
+  NO_ACCESS,
+  UNEXPECTED_ERROR,
+} from '@/api/client';
 
 afterEach(() => {
   vi.unstubAllEnvs();
@@ -34,5 +42,20 @@ describe('apiUrl', () => {
   it('falls back to the same origin when it is empty', () => {
     vi.stubEnv('VITE_API_URL', '');
     expect(apiUrl('/branches')).toBe('/api/branches');
+  });
+});
+
+describe('errorMessage', () => {
+  it('says no access for forbidden, the server message for other answers, offline for none', () => {
+    expect(errorMessage(new ApiError(403, 'forbidden', 'You do not have access.'))).toBe(NO_ACCESS);
+    // Another 403 carries its own reason.
+    expect(errorMessage(new ApiError(403, 'booking_disabled', 'Online booking is closed.'))).toBe(
+      'Online booking is closed.',
+    );
+    expect(errorMessage(new ApiError(409, 'slot_taken', 'That time is taken.'))).toBe(
+      'That time is taken.',
+    );
+    expect(errorMessage(null)).toBe(NETWORK_ERROR);
+    expect(errorMessage(new TypeError('x is undefined'))).toBe(UNEXPECTED_ERROR);
   });
 });

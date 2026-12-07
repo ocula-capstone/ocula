@@ -1,6 +1,6 @@
 import { Navigate, Outlet, useLocation } from 'react-router';
 import { ErrorState } from '@/components/EmptyState';
-import { ROLE_HOME, useAuth } from '@/features/auth/auth-context';
+import { ROLE_HOME, useAuth } from '@/features/auth/authContext';
 import type { Role } from '@/types/auth';
 
 export function RequireRole({ role }: { role: Role }) {

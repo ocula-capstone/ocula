@@ -1,61 +1,27 @@
-import { useState } from 'react';
-import { zodResolver } from '@hookform/resolvers/zod';
-import { useForm } from 'react-hook-form';
-import { useNavigate } from 'react-router';
-import { changePassword } from '@/api/auth';
-import { Button } from '@/components/ui/button';
-import { ROLE_HOME, useAuth } from '@/features/auth/auth-context';
-import { AuthCard, FormError, FormField } from '@/features/auth/AuthCard';
-import {
-  handleSubmitError,
-  changePasswordSchema,
-  type ChangePasswordValues,
-} from '@/features/auth/forms';
+import { primaryButton } from '@/components/buttons';
+import { FormError, FormField } from '@/components/FormField';
+import { PageHeader } from '@/components/PageHeader';
+import { useChangePasswordForm } from '@/features/auth/forms';
 
-// Rendered under the role guards at /me, /staff, /doctor and /admin change-password.
+// Rendered inside the signed-in frame at /me, /staff, /doctor and /admin change-password (the frame
+// already holds the page's <main>). A user with a temporary password is held here until they change it.
 export function ChangePasswordPage() {
-  const { user, passwordChanged } = useAuth();
-  const navigate = useNavigate();
-  const [formError, setFormError] = useState('');
-  const [done, setDone] = useState(false);
   const {
     register,
-    handleSubmit,
-    reset,
-    setError,
+    onSubmit,
+    formError,
+    done,
     formState: { errors, isSubmitting },
-  } = useForm<ChangePasswordValues>({ resolver: zodResolver(changePasswordSchema) });
-
-  const onSubmit = handleSubmit(async (values) => {
-    setFormError('');
-    setDone(false);
-    try {
-      await changePassword({
-        currentPassword: values.currentPassword,
-        newPassword: values.newPassword,
-      });
-      passwordChanged();
-      // `user` is this render's snapshot, so it still shows the old flag here. A forced user has
-      // no menu to leave this page with, so send them to their home.
-      if (user?.mustChangePassword) {
-        navigate(ROLE_HOME[user.role], { replace: true });
-        return;
-      }
-      reset();
-      setDone(true);
-    } catch (err) {
-      handleSubmitError(err, {
-        setError,
-        setFormError,
-        fields: ['currentPassword', 'newPassword', 'confirmPassword'],
-        byCode: { wrong_current_password: ['currentPassword', 'Current password is incorrect'] },
-      });
-    }
-  });
+  } = useChangePasswordForm();
 
   return (
-    <AuthCard title="Change your password">
-      <form onSubmit={onSubmit} noValidate className="space-y-4">
+    <>
+      <PageHeader title="Change your password" />
+      <form
+        onSubmit={onSubmit}
+        noValidate
+        className="max-w-md space-y-4 rounded-2xl border border-line bg-surface p-5 lg:p-6"
+      >
         <FormError message={formError} />
         {done && <p role="status">Your password has been changed.</p>}
         <FormField
@@ -79,10 +45,10 @@ export function ChangePasswordPage() {
           error={errors.confirmPassword?.message}
           {...register('confirmPassword')}
         />
-        <Button type="submit" disabled={isSubmitting} className="w-full">
+        <button type="submit" disabled={isSubmitting} className={`${primaryButton} w-full`}>
           {isSubmitting ? 'Saving…' : 'Change password'}
-        </Button>
+        </button>
       </form>
-    </AuthCard>
+    </>
   );
 }

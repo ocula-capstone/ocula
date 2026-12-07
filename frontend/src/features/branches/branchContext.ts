@@ -1,4 +1,7 @@
+import { useQuery } from '@tanstack/react-query';
 import { createContext, useContext } from 'react';
+import { listBranches } from '@/api/branches';
+import { formatManilaToday } from '@/lib/dates';
 import type { BranchRef } from '@/types/branch';
 
 export interface BranchContextValue {
@@ -17,3 +20,13 @@ export function useBranch() {
   if (!ctx) throw new Error('useBranch must be used inside <BranchProvider>');
   return ctx;
 }
+
+// "Wednesday, November 25 · MRB Optical Clinic Pasay" for page headers; the date alone without a branch.
+export function useTodayLine(): string {
+  const { current } = useBranch();
+  return [formatManilaToday(), current?.name].filter(Boolean).join(' · ');
+}
+
+// Every branch of the clinic (GET /branches), cached under one key for all the screens that list them.
+export const useBranches = (enabled = true) =>
+  useQuery({ queryKey: ['branches'], queryFn: listBranches, enabled });

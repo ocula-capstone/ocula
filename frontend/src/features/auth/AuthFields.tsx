@@ -38,7 +38,7 @@ export function IconField({
         className={cn(
           'flex h-11 items-center gap-3 rounded-xl border bg-surface px-3.5 transition-shadow focus-within:ring-[3px]',
           error
-            ? 'border-error focus-within:ring-error/15'
+            ? 'border-danger focus-within:ring-danger/15'
             : 'border-field-border focus-within:border-brand-link focus-within:ring-brand-link/15',
         )}
       >
@@ -72,7 +72,7 @@ export function IconField({
         id={messageId}
         className={cn(
           '-mt-1 flex min-h-4 items-start gap-1 text-xs leading-4',
-          error ? 'text-error' : 'text-subtle',
+          error ? 'text-danger-ink' : 'text-subtle',
         )}
       >
         {error ? (
@@ -148,7 +148,7 @@ export function MobileField({
         className={cn(
           'flex h-[54px] items-center gap-3 rounded-2xl border-[1.5px] bg-surface px-4 text-field-border transition focus-within:ring-4',
           error
-            ? 'border-error focus-within:ring-error/15'
+            ? 'border-danger focus-within:ring-danger/15'
             : 'border-field-border focus-within:border-brand-link focus-within:ring-brand-link/15',
         )}
       >
@@ -175,7 +175,7 @@ export function MobileField({
         id={messageId}
         className={cn(
           '-mt-1 flex min-h-4 items-start gap-1 text-[13px] leading-4',
-          error ? 'font-semibold text-error' : 'text-subtle',
+          error ? 'font-semibold text-danger-ink' : 'text-subtle',
         )}
       >
         {error ? (

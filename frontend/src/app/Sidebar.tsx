@@ -3,7 +3,7 @@ import { NavLink, useLocation } from 'react-router';
 import { NAV } from '@/app/nav';
 import { BranchSwitcher } from '@/app/BranchSwitcher';
 import { useSlideTo } from '@/lib/useSlideTo';
-import { useBranch } from '@/features/branches/branch-context';
+import { useBranch } from '@/features/branches/branchContext';
 import { branchCardText } from '@/lib/branchName';
 import { cn } from '@/lib/utils';
 import type { Role } from '@/types/auth';

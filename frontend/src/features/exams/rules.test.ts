@@ -1,0 +1,86 @@
+import { describe, expect, it } from 'vitest';
+import type { Readings } from '@/api/exams';
+import {
+  formatPower,
+  hasPlusCylinder,
+  MAX_POWER,
+  photoProblem,
+  toSaved,
+} from '@/features/exams/rules';
+
+const rx = (over: Partial<Readings>): Readings => ({
+  od: ['', '', ''],
+  os: ['', '', ''],
+  add: ['', ''],
+  pd: '',
+  ...over,
+});
+
+describe('toSaved', () => {
+  it('writes a plus cylinder in minus form: the same lens', () => {
+    const out = toSaved(rx({ od: ['+2.00', '+2.00', '175'], os: ['-1.25', '+3.00', '45'] }));
+    expect(out.od).toEqual(['+4.00', '-2.00', '85']);
+    expect(out.os).toEqual(['+1.75', '-3.00', '135']);
+  });
+
+  it('keeps a minus cylinder, and reads Plano, DS and a padded axis', () => {
+    expect(toSaved(rx({ od: ['-2.00', '-0.75', '090'] })).od).toEqual(['-2.00', '-0.75', '90']);
+    expect(toSaved(rx({ od: ['Plano', 'DS', ''] })).od).toEqual(['0.00', '', '']);
+    expect(toSaved(rx({ od: ['PL', '+1.00', '180'] })).od).toEqual(['+1.00', '-1.00', '90']);
+  });
+
+  it('leaves what it cannot read as typed, for the server to explain', () => {
+    expect(toSaved(rx({ od: ['abc', '+1.00', '90'] })).od).toEqual(['abc', '+1.00', '90']);
+  });
+});
+
+describe('hasPlusCylinder', () => {
+  it('spots a plus cylinder in either eye', () => {
+    expect(hasPlusCylinder(rx({ os: ['-1.00', '+0.50', '90'] }))).toBe(true);
+    expect(hasPlusCylinder(rx({ od: ['-1.00', '-0.50', '90'] }))).toBe(false);
+  });
+});
+
+describe('formatPower', () => {
+  const sphere = (t: string) => formatPower(t, MAX_POWER.sphere);
+  it('writes a typed power with its sign and two decimals', () => {
+    expect(['1', '-1', '0', '.5', '-1.2', '+2', ' 3 '].map(sphere)).toEqual([
+      '+1.00',
+      '-1.00',
+      '0.00',
+      '+0.50',
+      '-1.20',
+      '+2.00',
+      '+3.00',
+    ]);
+  });
+
+  it('reads a whole number past any real grade as hundredths: -350 is -3.50', () => {
+    expect(['-350', '-550', '125', '-1000', '-25', '3.5'].map(sphere)).toEqual([
+      '-3.50',
+      '-5.50',
+      '+1.25',
+      '-10.00',
+      '-25.00',
+      '+3.50',
+    ]);
+    // A cylinder tops out at 10 and an add at 4, so smaller numbers are hundredths there.
+    expect(formatPower('-25', MAX_POWER.cylinder)).toBe('-0.25');
+    expect(formatPower('-10', MAX_POWER.cylinder)).toBe('-10.00');
+    expect(formatPower('75', MAX_POWER.add)).toBe('+0.75');
+    expect(formatPower('2', MAX_POWER.add)).toBe('+2.00');
+  });
+
+  it('leaves words, blanks and anything unreadable as typed', () => {
+    expect(['Plano', 'DS', '', 'abc'].map(sphere)).toEqual(['Plano', 'DS', '', 'abc']);
+  });
+});
+
+describe('photoProblem', () => {
+  it('takes a JPEG, PNG or WebP up to 10 MB, nothing else', () => {
+    expect(photoProblem(new File(['x'], 'a.jpg', { type: 'image/jpeg' }))).toBeNull();
+    expect(photoProblem(new File(['x'], 'a.gif', { type: 'image/gif' }))).toMatch(/JPEG, PNG/);
+    const big = new File([new Uint8Array(10 * 1024 * 1024 + 1)], 'b.png', { type: 'image/png' });
+    expect(photoProblem(big)).toMatch(/10 MB/);
+  });
+});

@@ -31,6 +31,18 @@ export class ApiError extends Error {
   }
 }
 
+// The one rule for what to tell the person when something failed: the account may not do this (403
+// forbidden); the server's own message for any other answer (slot_taken, booking_disabled…); offline
+// when there was no answer at all (null: the session could not be restored); anything else is a bug.
+export const errorMessage = (e: unknown): string =>
+  e instanceof ApiError
+    ? e.code === 'forbidden'
+      ? NO_ACCESS
+      : e.message
+    : e == null
+      ? NETWORK_ERROR
+      : UNEXPECTED_ERROR;
+
 interface AuthHooks {
   getAccessToken: () => string | null;
   // Refreshes the session and returns the new access token, or null if it could not.

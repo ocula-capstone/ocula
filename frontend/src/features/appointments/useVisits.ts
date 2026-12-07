@@ -1,9 +1,10 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import {
   bookAppointment,
   cancelAppointment,
   listAppointments,
+  listMyAppointments,
   listSlots,
   rescheduleAppointment,
   stepAppointment,
@@ -11,11 +12,13 @@ import {
   type NewAppointment,
   type VisitAction,
 } from '@/api/appointments';
-import { ApiError } from '@/api/client';
-import { addDays, minutesOf } from '@/features/appointments/days';
+import { ApiError, errorMessage } from '@/api/client';
+import { markBooked } from '@/api/recalls';
+import type { BookingPick, BookingSource, BookingStart } from '@/features/appointments/booking';
+import { minutesOf } from '@/features/appointments/days';
 import { isInactive, pickSlot, slotGridTimes, STEP_TO } from '@/features/appointments/rules';
-import { useBranch } from '@/features/branches/branch-context';
-import { manilaToday } from '@/lib/dates';
+import { useBranch } from '@/features/branches/branchContext';
+import { addDays, manilaToday } from '@/lib/dates';
 import { showUndo } from '@/lib/undoToast';
 import type { Appointment } from '@/types/clinic';
 
@@ -46,6 +49,19 @@ export function useVisits(range: VisitRange) {
   };
 }
 
+// The signed-in patient's own visits (GET /me/appointments): upcoming soonest first, then past. Kept
+// under 'appointments' so a cancel, booking or move refreshes it like the staff lists.
+export function useMyVisits() {
+  const result = useQuery({ queryKey: ['appointments', 'mine'], queryFn: listMyAppointments });
+  return {
+    upcoming: result.data?.upcoming ?? [],
+    past: result.data?.past ?? [],
+    isLoading: result.isPending,
+    error: result.error,
+    retry: () => void result.refetch(),
+  };
+}
+
 // Today's visits at this branch that are still happening or happened (not cancelled or missed), in
 // time order: the front desk queue, the doctor's schedule and the day's report.
 export function useTodayVisits() {
@@ -68,15 +84,12 @@ const DONE: Record<VisitAction | 'cancel', (v: Appointment) => string> = {
   cancel: (v) => `${v.patient}'s visit cancelled`,
 };
 
-// What to tell the desk when the server refused: a step, a booking or a reschedule (the server's
-// own message for slot_taken, patient_busy and the rest).
-export const failure = (e: unknown) =>
-  // 409: someone else already moved this visit, so the change no longer fits.
+// What to tell the desk when the server refused a step, a booking or a reschedule: the shared rule,
+// except a 409 invalid_status (someone else already moved this visit), said in the desk's words.
+const failure = (e: unknown) =>
   e instanceof ApiError && e.code === 'invalid_status'
     ? 'That visit has changed, so this was not saved. The list was refreshed.'
-    : e instanceof ApiError
-      ? e.message
-      : 'Something went wrong. Please try again.';
+    : errorMessage(e);
 
 type StepInput = { v: Appointment; action: VisitAction | 'cancel'; by?: CancelledBy };
 
@@ -96,8 +109,9 @@ export function useVisitActions() {
         status: STEP_TO[action],
         ...(action === 'cancel' && { cancelledBy: by ?? 'clinic', cancelledOn: manilaToday() }),
       };
+      // Only the visit lists move at once; the patient's own (upcoming and past) refetches after.
       queryClient.setQueriesData<Appointment[]>({ queryKey: ['appointments'] }, (list) =>
-        list?.map((x) => (x.id === v.id ? { ...x, ...moved } : x)),
+        Array.isArray(list) ? list.map((x) => (x.id === v.id ? { ...x, ...moved } : x)) : list,
       );
       return { before };
     },
@@ -106,7 +120,12 @@ export function useVisitActions() {
       ctx?.before.forEach(([key, list]) => queryClient.setQueryData(key, list));
       showUndo(failure(e));
     },
-    onSettled: () => queryClient.invalidateQueries({ queryKey: ['appointments'] }),
+    onSettled: () =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['appointments'] }),
+        // The patient's record lists the visit.
+        queryClient.invalidateQueries({ queryKey: ['patients'] }),
+      ]),
   });
   const step = (action: VisitAction) => (v: Appointment) => mutate({ v, action });
   return {
@@ -118,11 +137,11 @@ export function useVisitActions() {
   };
 }
 
-// Staff booking: the free times at `branchId` on `day` (GET /appointments/slots) for one doctor or
+// The free times at `branchId` on `day` (GET /appointments/slots) for one doctor or
 // any doctor (null), the doctors scheduled that day, the slot `time` ("9:30 AM") would book, and
 // what to show instead of the grid while the times load or when there are none. A doctor who is not
 // scheduled that day counts as any doctor, so a reschedule onto another day still shows times.
-// Nothing is asked without a branch (a patient booking, in memory until task #12).
+// Nothing is asked without a branch.
 export function useSlotTimes(
   branchId: string | undefined,
   day: string,
@@ -163,7 +182,8 @@ export function useSlotTimes(
       : result.isLoading
         ? 'Loading times…'
         : result.error
-          ? 'Could not load the free times. Check the connection and try again.'
+          ? // The server's reason when it gave one (booking_disabled: "Online booking is closed…").
+            errorMessage(result.error)
           : slots.length === 0
             ? 'No doctors are scheduled at this branch on this day.'
             : undefined,
@@ -176,14 +196,71 @@ export function useSlotTimes(
 export function useSaveVisit() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: ({ rescheduleId, ...input }: NewAppointment & { rescheduleId?: string }) =>
-      rescheduleId
-        ? rescheduleAppointment(rescheduleId, input.startsAt, input.optometristId)
-        : bookAppointment(input),
+    mutationFn: async ({
+      rescheduleId,
+      recallId,
+      ...input
+    }: NewAppointment & { rescheduleId?: string; recallId?: string }) => {
+      if (rescheduleId)
+        return rescheduleAppointment(rescheduleId, input.startsAt, input.optometristId);
+      const visit = await bookAppointment(input);
+      // The server does not close the recall on a booking (only its nightly job does). If this fails
+      // the visit is still booked, and that job closes the recall tonight.
+      if (recallId) await markBooked(recallId).catch(() => undefined);
+      return visit;
+    },
     onSettled: () =>
       Promise.all([
         queryClient.invalidateQueries({ queryKey: ['appointments'] }),
         queryClient.invalidateQueries({ queryKey: ['slots'] }),
+        // A booking from a recall closes it.
+        queryClient.invalidateQueries({ queryKey: ['recalls'] }),
+        // The patient's record lists the visit.
+        queryClient.invalidateQueries({ queryKey: ['patients'] }),
       ]),
   });
+}
+
+// The booking window's times and save, on the server's free slots at `branchId`: one doctor or any
+// doctor (a visit being moved starts on its own), days before today closed. Saving books (POST) or
+// moves (PATCH) the visit; the server's refusal comes back as the message to show.
+export function useSlotBooking(
+  branchId: string | undefined,
+  start: BookingStart,
+  pick: BookingPick,
+): BookingSource {
+  const [doctorId, setDoctorId] = useState<string | null>(start.doctorId ?? null);
+  const slots = useSlotTimes(branchId, pick.day, doctorId, pick.time);
+  const saving = useSaveVisit();
+  return {
+    times: slots.times,
+    conflict: Boolean(pick.time && !slots.isLoading && !slots.chosen),
+    notice: slots.notice,
+    isDisabled: (d) => d < pick.today,
+    doctors: slots.doctors,
+    doctorId: slots.doctor,
+    onDoctor: setDoctorId,
+    // Once saved, the doctor the server gave the visit (the slot itself is no longer free).
+    who: saving.data?.doctor ?? slots.chosen?.doctor ?? null,
+    saving: saving.isPending,
+    save: async (patient, service) => {
+      const slot = slots.chosen;
+      if (!patient.id || !branchId || !slot) return 'Pick a time to continue.';
+      try {
+        await saving.mutateAsync({
+          rescheduleId: start.rescheduleId,
+          recallId: start.recallId,
+          patientId: patient.id,
+          branchId,
+          startsAt: slot.startsAt,
+          optometristId: slot.doctorId,
+          reason: service,
+        });
+        return null;
+      } catch (e) {
+        return failure(e);
+      }
+    },
+    reset: saving.reset,
+  };
 }

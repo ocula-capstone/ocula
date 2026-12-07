@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { DataTable, type Column } from '@/components/DataTable';
 import { FilterTabs } from '@/components/FilterTabs';
-import { PrimaryAction, PageHeader } from '@/components/PageHeader';
+import { PageHeader } from '@/components/PageHeader';
 import { SearchBox } from '@/components/SearchBox';
 import { matchesSearch } from '@/lib/search';
 import { StatusBadge } from '@/components/Status';
@@ -37,11 +37,7 @@ export function BillingPage() {
 
   return (
     <>
-      <PageHeader
-        title="Billing"
-        description="Receipts and balances"
-        actions={<PrimaryAction label="New bill" />}
-      />
+      <PageHeader title="Billing" description="Receipts and balances" />
       <div className="flex flex-wrap items-center gap-3">
         <SearchBox label="Search patient or receipt" value={query} onChange={setQuery} />
         <FilterTabs

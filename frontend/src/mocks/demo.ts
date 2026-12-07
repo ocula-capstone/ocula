@@ -1,11 +1,9 @@
 import { dateToDay, dayToDate, manilaToday } from '@/lib/dates';
-import { formatDocNo, plural } from '@/lib/format';
-import { formatPhone } from '@/lib/phone';
+import { formatDocNo } from '@/lib/format';
 import type {
   Appointment,
   Exam,
   JobOrder,
-  NextVisit,
   OpenSlot,
   PatientSummary,
   Receipt,
@@ -176,26 +174,19 @@ export function buildDemo(now: Date = new Date()) {
   ];
   const recalls: Recall[] = patients.flatMap((p, i) => {
     if (p.nextRecall === null) return [];
-    const offset = Math.round((Date.parse(p.nextRecall) - Date.parse(today)) / 86_400_000);
-    const late = -offset;
+    const daysOverdue = Math.round((Date.parse(today) - Date.parse(p.nextRecall)) / 86_400_000);
     return [
       {
         id: `demo-r${i + 1}`,
+        patientId: p.id,
         patient: p.name,
+        phone: p.phone,
+        hasAccount: i % 3 === 0,
         reason: REASONS[i % REASONS.length],
-        due:
-          offset < 0
-            ? `${late < 7 ? plural(late, 'day') : plural(Math.floor(late / 7), 'week')} overdue`
-            : offset === 0
-              ? 'due today'
-              : `due ${monthDay.format(dayToDate(p.nextRecall))}`,
-        phone: formatPhone(p.phone),
-        status:
-          offset < 0
-            ? ('Overdue' as const)
-            : offset === 0
-              ? ('Due today' as const)
-              : ('Upcoming' as const),
+        dueDate: p.nextRecall,
+        daysOverdue,
+        state: 'pending' as const,
+        lastContactedOn: null,
       },
     ];
   });
@@ -313,15 +304,6 @@ export function buildDemo(now: Date = new Date()) {
       pd: `${62 + (k % 2)} mm`,
     };
   });
-  const mine = agenda.find((a) => a.patient === 'Pat Patient')!;
-  const mineDate = dayToDate(mine.day);
-  const myNextVisit: NextVisit = {
-    month: new Intl.DateTimeFormat('en-US', { month: 'short' }).format(mineDate).toUpperCase(),
-    day: String(mineDate.getDate()).padStart(2, '0'),
-    when: `${new Intl.DateTimeFormat('en-US', { weekday: 'long' }).format(mineDate)} · ${mine.time}`,
-    title: mine.service,
-    branch: 'Pasay',
-  };
 
   return {
     clinicClosesAt: '8:00 PM',
@@ -337,7 +319,6 @@ export function buildDemo(now: Date = new Date()) {
     stock,
     scans,
     myPatientNumber: patients[patients.length - 1].id,
-    myNextVisit,
     myExams,
   };
 }

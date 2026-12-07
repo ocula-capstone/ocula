@@ -54,16 +54,26 @@ export interface OpenSlot {
   minutes: number;
 }
 
-export type RecallStatus = 'Overdue' | 'Due today' | 'Upcoming';
+// Where a recall stands on the server: still to do (pending), told by the app or a call (notified),
+// a visit booked (booked), or closed without one (dismissed).
+export type RecallState = 'pending' | 'notified' | 'booked' | 'dismissed';
 
+// A patient due for a checkup, as GET /recalls sends it.
 export interface Recall {
   id: string;
+  patientId: string;
   patient: string;
+  phone: string | null;
+  // The patient has a login, so the server tells them in the app.
+  hasAccount: boolean;
   reason: string;
-  // Said the way the desk says it: "3 weeks overdue", "due today", "due Dec 1".
-  due: string;
-  phone: string;
-  status: RecallStatus;
+  // The Manila day the checkup is due ("YYYY-MM-DD"), and how many days ago that was (negative when
+  // still ahead).
+  dueDate: string;
+  daysOverdue: number;
+  state: RecallState;
+  // The Manila day staff last called or messaged them.
+  lastContactedOn: string | null;
 }
 
 // One patient as the patient list shows it (built from GET /patients).
@@ -85,6 +95,72 @@ export interface PatientSummary {
   balance: number;
   // Total visits to the clinic so far.
   visits: number;
+}
+
+// One patient's whole file, both branches, newest first (GET /patients/:id/history). Doctors get
+// orders and balance as null (no access to money).
+export interface PatientProfile {
+  patient: PatientDetails;
+  summary: {
+    visits: number;
+    // Manila days ("YYYY-MM-DD").
+    lastVisit: string | null;
+    nextRecall: string | null;
+    balance: number | null;
+    // The newest prescription that has not expired.
+    currentPrescriptionId: string | null;
+  };
+  visits: Appointment[];
+  exams: Scan[];
+  prescriptions: Prescription[];
+  orders: PatientOrder[] | null;
+  recalls: Recall[];
+}
+
+export interface PatientDetails {
+  id: string;
+  code: string;
+  name: string;
+  phone: string | null;
+  birthDate: string | null;
+  sex: 'Male' | 'Female' | null;
+  address: string | null;
+  occupation: string | null;
+  company: string | null;
+  notes: string | null;
+  // The home branch's full name.
+  branch: string | null;
+  // The portal login, or null when the patient has none.
+  account: { email: string | null; phone: string | null; isActive: boolean } | null;
+}
+
+export interface Prescription {
+  id: string;
+  // Manila day it was issued, and the day it expires (null: no expiry set).
+  day: string;
+  expiresOn: string | null;
+  isExpired: boolean;
+  // Brought in from another clinic (not from one of our exams).
+  outside: boolean;
+  contactLens: boolean;
+  doctor: string | null;
+  od: Reading;
+  os: Reading;
+  add: AddPair;
+  pd: string;
+}
+
+export interface PatientOrder {
+  id: string;
+  code: string;
+  status: 'Draft' | 'Confirmed' | 'Completed' | 'Cancelled';
+  // Manila day it was made.
+  day: string;
+  total: number;
+  paid: number;
+  balance: number;
+  // Where the glasses are, or null when the order has no job order.
+  job: JobStage | 'Cancelled' | null;
 }
 
 type ReceiptStatus = 'Paid' | 'Unpaid' | 'Partial';
@@ -115,6 +191,8 @@ export interface JobOrder {
 
 // One eye: sphere, cylinder, axis.
 export type Reading = [sphere: string, cylinder: string, axis: string];
+// The reading add for each eye.
+export type AddPair = [od: string, os: string];
 
 export interface Scan {
   id: string;
@@ -123,10 +201,19 @@ export interface Scan {
   patient: string;
   // The branch the scan was taken at, by code ("PASAY").
   branch: string;
+  // The Manila day it was taken ("YYYY-MM-DD"), for an exam from the server.
+  day?: string;
   time: string;
   od: Reading;
   os: Reading;
+  add?: AddPair;
+  pd?: string;
   status: 'Needs review' | 'Exam done';
+  // The optometrist responsible for the exam (named on its prescription unless another is chosen).
+  doctorId?: string;
+  doctor?: string;
+  // A photo of the machine slip is attached.
+  hasPhoto?: boolean;
 }
 
 export interface StockItem {
@@ -146,12 +233,4 @@ export interface Exam {
   diagnosis: string;
   rx: { eye: string; reading: Reading }[];
   pd: string;
-}
-
-export interface NextVisit {
-  month: string;
-  day: string;
-  when: string;
-  title: string;
-  branch: string;
 }

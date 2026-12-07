@@ -1,13 +1,13 @@
 import type { VisitAction } from '@/api/appointments';
-import { minutesOf, from24 } from '@/features/appointments/days';
+import { minutesOf } from '@/features/appointments/days';
+import { manilaMinutes, manilaToday } from '@/lib/dates';
 import type { Appointment, OpenSlot, Slot, VisitStatus } from '@/types/clinic';
 
-// The booking rules, as pure functions of a list of visits or the server's free slots: no state, no
-// I/O. The store applies
-// them to the live list, the screens use them to show what is free, and the tests call them directly.
+// The appointment rules, as pure functions of a list of visits or the server's free slots: no state,
+// no I/O. The screens use them to show what is free, and the tests call them directly.
 
-// A patient booking online can hold this many upcoming visits at once; it limits what a fake
-// account can tie up. Staff booking at the desk are not limited.
+// A patient booking online can hold this many pending or confirmed visits at once (the server's
+// ONLINE_UPCOMING_CAP; it answers too_many_upcoming past it). Staff booking at the desk are not limited.
 export const MAX_UPCOMING = 2;
 
 // shortcut: every visit lasts this long until services carry their own length.
@@ -29,54 +29,12 @@ export const STEP_TO: Record<VisitAction | 'cancel', VisitStatus> = {
 export const isInactive = (v: Appointment): boolean =>
   v.status === 'Cancelled' || v.status === 'No-show';
 
-// The visits a patient still has ahead: today or later, and not finished, cancelled or missed.
-export const upcomingFor = (
-  visits: Appointment[],
-  patientId: string,
-  today: string,
-): Appointment[] =>
-  visits.filter(
-    (v) => v.patientId === patientId && v.day >= today && OPEN_STATUSES.includes(v.status),
-  );
+// The visits still ahead: today or later, and not finished, cancelled or missed (a patient's own
+// list holds only their visits).
+export const upcomingOf = (visits: Appointment[], today: string): Appointment[] =>
+  visits.filter((v) => v.day >= today && OPEN_STATUSES.includes(v.status));
 
 const overlaps = (a: string, b: string) => Math.abs(minutesOf(a) - minutesOf(b)) < VISIT_MINUTES;
-
-// The booked visits on `day` that overlap a visit starting at `time`.
-const overlapping = (visits: Appointment[], day: string, time: string): Appointment[] =>
-  visits.filter((v) => v.day === day && !isInactive(v) && overlaps(v.time, time));
-
-// Does `v` block `doctor`? The same time is fine with a different doctor; "Any doctor" (null)
-// clashes with everyone, since it could land on any of them.
-const blocks = (v: Appointment, doctor: string | null): boolean =>
-  v.doctor === null || doctor === null || v.doctor === doctor;
-
-// The visit that makes `time` on `day` unavailable for `doctor` at `branch`, if any. Only visits at
-// the same branch can clash: Pasay's 10:00 does not block Taguig's.
-export const findConflict = (
-  visits: Appointment[],
-  branch: string,
-  day: string,
-  time: string,
-  doctor: string | null,
-): Appointment | undefined =>
-  overlapping(visits, day, time).find((v) => v.branch === branch && blocks(v, doctor));
-
-// shortcut: the clinic day shown in the picker, until branch opening hours exist.
-const FIRST = '9:00 AM';
-const LAST = '7:30 PM';
-
-// The half-hour times of the clinic day, plus `extra` when a time off the grid was prefilled (an
-// open slot at 7:45 PM, or a visit being moved).
-export function slotTimes(extra = ''): string[] {
-  const out: string[] = [];
-  for (let m = minutesOf(FIRST); m <= minutesOf(LAST); m += VISIT_MINUTES) {
-    out.push(
-      from24(`${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`),
-    );
-  }
-  if (extra && !out.includes(extra)) out.push(extra);
-  return out.sort((a, b) => minutesOf(a) - minutesOf(b));
-}
 
 // One cell of the booking window's time grid: "9:30 AM", and whether it can be picked.
 export interface GridTime {
@@ -86,23 +44,7 @@ export interface GridTime {
   past?: boolean;
 }
 
-// Patient side (in memory until task #12): the fixed clinic day, a time taken when a visit clashes.
-// `earliest` (minutes since midnight) marks today's passed times.
-export const visitGridTimes = (
-  visits: Appointment[],
-  branch: string,
-  day: string,
-  doctor: string | null,
-  extra = '',
-  earliest?: number,
-): GridTime[] =>
-  slotTimes(extra).map((time) => ({
-    time,
-    taken: Boolean(findConflict(visits, branch, day, time, doctor)),
-    past: earliest !== undefined && minutesOf(time) < earliest,
-  }));
-
-// Staff side: the server's slots for one doctor, or for any doctor (null), where a time stays free
+// The server's slots for one doctor, or for any doctor (null), where a time stays free
 // while one of them is free there. The slots come soonest first, so the times do too.
 export function slotGridTimes(slots: Slot[], doctorId: string | null, now: Date): GridTime[] {
   const mine = slots.filter((s) => !doctorId || s.doctorId === doctorId);
@@ -150,15 +92,77 @@ export function openStretches(
 export const pickSlot = (slots: Slot[], time: string, doctorId: string | null): Slot | undefined =>
   slots.find((s) => s.time === time && s.available && (!doctorId || s.doctorId === doctorId));
 
-// How many half-hour times are still free on `day` for `doctor` (null = any doctor). Times before
-// `earliest` (minutes since midnight; today's past, for a patient booking online) are not counted.
-export const freeCount = (
+export interface VisitGroup {
+  key: 'attention' | 'confirm' | 'ready' | 'exam' | 'later' | 'done' | 'away';
+  title: string;
+  visits: Appointment[];
+}
+
+const byTime = (a: Appointment, b: Appointment) => minutesOf(a.time) - minutesOf(b.time);
+
+// One day's visits in seven groups, each in its own order: who needs attention now (patients who
+// are waiting, by appointment time), which online bookings still need confirming, who is ready to complete (exam done, staff close the visit),
+// who is in the exam, who is still to come, who is completed, and who is not attending (cancelled
+// and missed). Each group holds one kind of visit, and a group with
+// nothing in it is left out.
+// `keepLater` keeps the "later" group even when empty, so open slots (shown inside it) still have a place.
+export function groupVisits(
   visits: Appointment[],
-  branch: string,
   day: string,
-  doctor: string | null,
-  earliest = 0,
-): number =>
-  slotTimes().filter(
-    (t) => minutesOf(t) >= earliest && !findConflict(visits, branch, day, t, doctor),
-  ).length;
+  today: string,
+  keepLater = false,
+): VisitGroup[] {
+  const waiting = visits.filter((v) => v.status === 'Waiting').sort(byTime);
+  const groups: VisitGroup[] = [
+    { key: 'attention', title: 'Needs attention now', visits: waiting },
+    {
+      key: 'confirm',
+      title: 'Needs confirming',
+      visits: visits.filter((v) => v.status === 'Pending').sort(byTime),
+    },
+    {
+      key: 'ready',
+      title: 'Ready to complete',
+      visits: visits.filter((v) => v.status === 'Exam done').sort(byTime),
+    },
+    {
+      key: 'exam',
+      title: 'In exam',
+      visits: visits.filter((v) => v.status === 'In exam').sort(byTime),
+    },
+    {
+      key: 'later',
+      title: day === today ? 'Later today' : 'Scheduled',
+      visits: visits.filter((v) => v.status === 'Booked').sort(byTime),
+    },
+    {
+      key: 'done',
+      title: 'Completed',
+      visits: visits.filter((v) => v.status === 'Completed').sort(byTime),
+    },
+    { key: 'away', title: 'Not attending', visits: visits.filter(isInactive).sort(byTime) },
+  ];
+  return groups.filter((g) => g.visits.length > 0 || (keepLater && g.key === 'later'));
+}
+
+export const countThatHappened = (visits: Appointment[]) =>
+  visits.filter((v) => !isInactive(v)).length;
+export const countThatDidNot = (visits: Appointment[]) => visits.filter(isInactive).length;
+
+// How many times this patient has missed a visit among the visits given (the days on screen): by
+// record id, or by name when a visit has none.
+// shortcut: counts only the loaded range, not the patient's whole history; read the full count from
+// the patient history (GET /patients/:id/history) if the desk needs it.
+export function countNoShows(all: Appointment[], of: Appointment): number {
+  const same = (v: Appointment) =>
+    of.patientId && v.patientId ? v.patientId === of.patientId : v.patient === of.patient;
+  return all.filter((v) => v.status === 'No-show' && same(v)).length;
+}
+
+// "Mark as no-show" is offered from 15 minutes after the visit starts. Always on an earlier day,
+// never on a later one.
+export function canMarkNoShow(v: Appointment, now: Date = new Date()): boolean {
+  const today = manilaToday(now);
+  if (v.day !== today) return v.day < today;
+  return manilaMinutes(now) >= minutesOf(v.time) + 15;
+}

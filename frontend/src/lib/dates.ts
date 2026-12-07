@@ -120,3 +120,38 @@ export const dateToDay = (date?: Date): string =>
   date
     ? `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
     : '';
+
+// A "YYYY-MM-DD" day moved by `n` days (negative goes back).
+export const addDays = (day: string, n: number): string => {
+  const d = dayToDate(day);
+  d.setDate(d.getDate() + n);
+  return dateToDay(d);
+};
+
+// The Sunday-to-Saturday days around `day`, the same week the calendar draws on one row.
+export function weekOf(day: string): string[] {
+  const sunday = addDays(day, -dayToDate(day).getDay());
+  return Array.from({ length: 7 }, (_, i) => addDays(sunday, i));
+}
+
+// A day said three ways. Each has its own name, so a screen cannot pick the wrong one.
+const weekdayFormat = new Intl.DateTimeFormat('en-US', {
+  weekday: 'short',
+  month: 'short',
+  day: 'numeric',
+});
+const shortFormat = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric' });
+const longFormat = new Intl.DateTimeFormat('en-US', {
+  weekday: 'long',
+  month: 'short',
+  day: 'numeric',
+});
+// "Wed, Nov 25"
+export const formatWeekday = (day: string): string => weekdayFormat.format(dayToDate(day));
+// "Nov 25"
+export const formatShortDate = (day: string): string => shortFormat.format(dayToDate(day));
+// "Wednesday, Nov 25"
+export const formatLongDay = (day: string): string => longFormat.format(dayToDate(day));
+const monthYearFormat = new Intl.DateTimeFormat('en-US', { month: 'short', year: 'numeric' });
+// "Nov 2027"
+export const formatMonthYear = (day: string): string => monthYearFormat.format(dayToDate(day));

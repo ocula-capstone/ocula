@@ -4,8 +4,8 @@ import { ROLE_LABEL } from '@/app/nav';
 import { outlineButton } from '@/components/buttons';
 import { PageHeader } from '@/components/PageHeader';
 import { Panel } from '@/components/Panel';
-import { ROLE_HOME, useAuth } from '@/features/auth/auth-context';
-import { useBranch } from '@/features/branches/branch-context';
+import { ROLE_HOME, useAuth } from '@/features/auth/authContext';
+import { useBranch } from '@/features/branches/branchContext';
 import { cn } from '@/lib/utils';
 import type { Role } from '@/types/auth';
 

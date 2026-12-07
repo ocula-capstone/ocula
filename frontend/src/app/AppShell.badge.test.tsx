@@ -2,18 +2,36 @@ import { screen, within } from '@testing-library/react';
 import { Route, Routes } from 'react-router';
 import { describe, expect, it, vi } from 'vitest';
 import { AppShell } from '@/app/AppShell';
+import { startFakeServer } from '@/test/fakeServer';
 import { fakeUser, renderWithProviders } from '@/test/render';
 
 // Three overdue recalls and one due today: only the overdue ones count on the badge.
-vi.mock('@/mocks/samples', () => ({
-  recalls: [
-    { id: 'a', patient: 'A', reason: 'x', due: '1 week overdue', phone: '1', status: 'Overdue' },
-    { id: 'b', patient: 'B', reason: 'x', due: '2 weeks overdue', phone: '1', status: 'Overdue' },
-    { id: 'c', patient: 'C', reason: 'x', due: '3 weeks overdue', phone: '1', status: 'Overdue' },
-    { id: 'd', patient: 'D', reason: 'x', due: 'due today', phone: '1', status: 'Due today' },
-  ],
-  unreadNotifications: 2,
-}));
+vi.mock('@/mocks/samples', () => {
+  const rc = (id: string, daysOverdue: number) => ({
+    id,
+    patientId: id,
+    patient: id,
+    phone: null,
+    hasAccount: false,
+    reason: 'Annual eye exam',
+    dueDate: '2026-11-01',
+    daysOverdue,
+    state: 'pending',
+    lastContactedOn: null,
+  });
+  return {
+    recalls: [rc('a', 7), rc('b', 14), rc('c', 21), rc('d', 0)],
+    // The fake server reads these when it loads.
+    agenda: [],
+    // Each recall's patient lives at Pasay (the fake server files a recall under its patient's branch).
+    patients: ['a', 'b', 'c', 'd'].map((id) => ({ id, branch: 'MRB Optical Clinic Pasay' })),
+    doctors: [],
+    unreadNotifications: 2,
+  };
+});
+
+// The overdue count comes from the fake server (GET /recalls?due=overdue).
+startFakeServer();
 
 function renderStaff() {
   return renderWithProviders(
@@ -33,10 +51,12 @@ function renderStaff() {
 }
 
 describe('AppShell badges', () => {
-  it('Recalls shows how many recalls are overdue, readable by screen readers', () => {
+  it('Recalls shows how many recalls are overdue, readable by screen readers', async () => {
     renderStaff();
     const nav = screen.getByRole('navigation', { name: 'Main' });
-    expect(within(nav).getByRole('link', { name: 'Recalls (3 overdue)' })).toBeInTheDocument();
+    expect(
+      await within(nav).findByRole('link', { name: 'Recalls (3 overdue)' }),
+    ).toBeInTheDocument();
   });
 
   it('the bell says how many notifications are unread', () => {

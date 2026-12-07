@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ApiError } from '@/api/client';
-import { shouldRetry } from '@/app/query-client';
+import { shouldRetry } from '@/app/queryClient';
 
 describe('shouldRetry', () => {
   it('does not retry 4xx errors, which will fail the same way again', () => {
