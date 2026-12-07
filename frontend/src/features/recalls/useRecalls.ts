@@ -14,7 +14,7 @@ export function useRecalls(search: string) {
   // The server searches once typing pauses, not on every key.
   const searched = useDebounced(search.trim(), 300);
   const result = useQuery({
-    queryKey: ['recalls', current?.id ?? 'all', searched],
+    queryKey: ['recalls', current?.id ?? 'all', 'list', searched],
     queryFn: () => listRecalls(current?.id, searched),
     // The rows on screen stay while a search loads.
     placeholderData: keepPreviousData,

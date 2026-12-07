@@ -52,6 +52,10 @@ export const countOverdue = (branchId: string | undefined) =>
 export const markContacted = (id: string) =>
   api<ApiRecall>(`/recalls/${id}/contacted`, { method: 'POST' }).then(toRecall);
 
+// The patient booked their checkup: the recall closes as booked. 409 invalid_status once closed.
+export const markBooked = (id: string) =>
+  api<ApiRecall>(`/recalls/${id}/booked`, { method: 'POST' }).then(toRecall);
+
 // Closes the recall without a visit (moved away, has another clinic…). 409 invalid_status once closed.
 export const dismissRecall = (id: string, reason: string) =>
   api<ApiRecall>(`/recalls/${id}/dismiss`, {

@@ -13,13 +13,12 @@ import { errorMessage } from '@/api/client';
 import { outlineButton, primaryButton, textLink } from '@/components/buttons';
 import { PageHeader } from '@/components/PageHeader';
 import { Panel } from '@/components/Panel';
-import { upcomingOf } from '@/features/appointments/rules';
 import { SelfBookingModal } from '@/features/appointments/SelfBookingModal';
 import { useMyVisits } from '@/features/appointments/useVisits';
 import { useAuth } from '@/features/auth/authContext';
 import { greetingFor } from '@/features/dashboard/format';
 import { codePlace } from '@/lib/branchName';
-import { formatLongDay, manilaToday } from '@/lib/dates';
+import { formatLongDay } from '@/lib/dates';
 import { cn } from '@/lib/utils';
 import { myExams, myPatientNumber } from '@/mocks/samples';
 
@@ -154,9 +153,9 @@ export function PatientDashboard() {
 
 // The soonest upcoming visit from the server (GET /me/appointments), or an invitation to book one.
 function NextVisit() {
-  const { visits, isLoading, error, retry } = useMyVisits();
+  const { upcoming, isLoading, error, retry } = useMyVisits();
   // The server sends upcoming visits soonest first.
-  const v = upcomingOf(visits, manilaToday())[0];
+  const v = upcoming[0];
   // The booking window opens right here, so the patient never leaves their dashboard.
   const [booking, setBooking] = useState(false);
   const title = v

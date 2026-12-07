@@ -1,5 +1,5 @@
 import type { FieldValues, Path, UseFormSetError } from 'react-hook-form';
-import { ApiError, UNEXPECTED_ERROR } from '@/api/client';
+import { ApiError, errorMessage, UNEXPECTED_ERROR } from '@/api/client';
 
 // A refused form submit, shown where it belongs: the server's field errors under their boxes, a known
 // error code as its own message, anything else at the top of the form.
@@ -55,5 +55,5 @@ export function handleSubmitError<T extends FieldValues>(
   const known = Object.hasOwn(byCode, err.code) ? byCode[err.code] : undefined;
   if (typeof known === 'string') setFormError(known);
   else if (known) setError(known[0], { message: known[1] }, { shouldFocus: true });
-  else setFormError(err.message);
+  else setFormError(errorMessage(err));
 }

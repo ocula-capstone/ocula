@@ -13,6 +13,7 @@ import {
   type VisitAction,
 } from '@/api/appointments';
 import { ApiError, errorMessage } from '@/api/client';
+import { markBooked } from '@/api/recalls';
 import type { BookingPick, BookingSource, BookingStart } from '@/features/appointments/booking';
 import { minutesOf } from '@/features/appointments/days';
 import { isInactive, pickSlot, slotGridTimes, STEP_TO } from '@/features/appointments/rules';
@@ -53,7 +54,8 @@ export function useVisits(range: VisitRange) {
 export function useMyVisits() {
   const result = useQuery({ queryKey: ['appointments', 'mine'], queryFn: listMyAppointments });
   return {
-    visits: result.data ?? [],
+    upcoming: result.data?.upcoming ?? [],
+    past: result.data?.past ?? [],
     isLoading: result.isPending,
     error: result.error,
     retry: () => void result.refetch(),
@@ -107,8 +109,9 @@ export function useVisitActions() {
         status: STEP_TO[action],
         ...(action === 'cancel' && { cancelledBy: by ?? 'clinic', cancelledOn: manilaToday() }),
       };
+      // Only the visit lists move at once; the patient's own (upcoming and past) refetches after.
       queryClient.setQueriesData<Appointment[]>({ queryKey: ['appointments'] }, (list) =>
-        list?.map((x) => (x.id === v.id ? { ...x, ...moved } : x)),
+        Array.isArray(list) ? list.map((x) => (x.id === v.id ? { ...x, ...moved } : x)) : list,
       );
       return { before };
     },
@@ -117,7 +120,12 @@ export function useVisitActions() {
       ctx?.before.forEach(([key, list]) => queryClient.setQueryData(key, list));
       showUndo(failure(e));
     },
-    onSettled: () => queryClient.invalidateQueries({ queryKey: ['appointments'] }),
+    onSettled: () =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['appointments'] }),
+        // The patient's record lists the visit.
+        queryClient.invalidateQueries({ queryKey: ['patients'] }),
+      ]),
   });
   const step = (action: VisitAction) => (v: Appointment) => mutate({ v, action });
   return {
@@ -188,15 +196,24 @@ export function useSlotTimes(
 export function useSaveVisit() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: ({ rescheduleId, ...input }: NewAppointment & { rescheduleId?: string }) =>
-      rescheduleId
-        ? rescheduleAppointment(rescheduleId, input.startsAt, input.optometristId)
-        : bookAppointment(input),
+    mutationFn: async ({
+      rescheduleId,
+      recallId,
+      ...input
+    }: NewAppointment & { rescheduleId?: string; recallId?: string }) => {
+      if (rescheduleId)
+        return rescheduleAppointment(rescheduleId, input.startsAt, input.optometristId);
+      const visit = await bookAppointment(input);
+      // The server does not close the recall on a booking (only its nightly job does). If this fails
+      // the visit is still booked, and that job closes the recall tonight.
+      if (recallId) await markBooked(recallId).catch(() => undefined);
+      return visit;
+    },
     onSettled: () =>
       Promise.all([
         queryClient.invalidateQueries({ queryKey: ['appointments'] }),
         queryClient.invalidateQueries({ queryKey: ['slots'] }),
-        // Booking a patient with a recall marks it booked on the server.
+        // A booking from a recall closes it.
         queryClient.invalidateQueries({ queryKey: ['recalls'] }),
         // The patient's record lists the visit.
         queryClient.invalidateQueries({ queryKey: ['patients'] }),
@@ -232,6 +249,7 @@ export function useSlotBooking(
       try {
         await saving.mutateAsync({
           rescheduleId: start.rescheduleId,
+          recallId: start.recallId,
           patientId: patient.id,
           branchId,
           startsAt: slot.startsAt,

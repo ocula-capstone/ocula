@@ -84,4 +84,13 @@ describe('sending numbers to the server', () => {
       body: { examId: 'e1', prescribedById: 'd1', ...numbers },
     });
   });
+
+  it('sends a box that is not a number as typed, for the server to refuse', async () => {
+    await saveFinalPrescription(
+      'e1',
+      { od: ['1.25x', '', '90°'], os: ['', '', ''], add: ['', ''], pd: '62mm' },
+      'd1',
+    );
+    expect(sent.calls.at(-1)?.body).toMatchObject({ odSphere: '1.25x', odAxis: '90°', pd: '62mm' });
+  });
 });

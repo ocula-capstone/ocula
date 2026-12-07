@@ -25,7 +25,7 @@ import { plural } from '@/lib/format';
 import { formatPesoShort, sumCentavos } from '@/lib/money';
 import { cn } from '@/lib/utils';
 import { dueWords, recallGroup } from '@/features/recalls/format';
-import { useRecalls } from '@/features/recalls/useRecalls';
+import { useOverdueCount, useRecalls } from '@/features/recalls/useRecalls';
 import { clinicClosesAt, jobOrders, receipts, stock } from '@/mocks/samples';
 import { useState } from 'react';
 import { FilterTabs } from '@/components/FilterTabs';
@@ -52,10 +52,11 @@ export function StaffDashboard() {
 
   const done = todayQueue.filter((v) => v.status === 'Completed').length;
   const next = todayQueue.find((v) => v.status === 'Booked');
-  // The same call list as the Recalls page: overdue and due today count here, the first five below.
+  // The same call list as the Recalls page: due today counts here, the first five below. Overdue is
+  // the server's total, as on the menu badge (the list holds at most 100).
   const { recalls } = useRecalls('');
   const recallCount = (group: string) => recalls.filter((r) => recallGroup(r) === group).length;
-  const overdue = recallCount('Overdue');
+  const overdue = useOverdueCount() ?? 0;
   const ready = jobOrders.filter((j) => j.stage === 'Ready').length;
   const owed = receipts.filter((r) => r.status !== 'Paid');
   const owedTotal = sumCentavos(owed.map((r) => r.amount)) / 100;

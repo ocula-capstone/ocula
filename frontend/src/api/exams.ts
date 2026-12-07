@@ -80,9 +80,19 @@ export const toPrescription = (p: ApiPrescription): Prescription => ({
 
 // A typed box back to the number the server wants; an empty box is "not measured". The server checks
 // the ranges and steps (sphere ±30 in 0.25 steps, cylinder −10 to 0, axis 1–180 with a cylinder,
-// add +0.75 to +4.00, PD 50 to 75 mm).
-const num = (s: string) => (s.trim() === '' ? null : Number(s.replace(/^\+/, '')));
-const toNumbers = ({ od, os, add, pd }: Readings): Numbers => ({
+// add +0.75 to +4.00, PD 50 to 75 mm). Text that is not a number ("1.25x") goes as typed, so the
+// server refuses it under its box instead of it being saved as not measured.
+const num = (s: string): number | string | null => {
+  if (s.trim() === '') return null;
+  const n = Number(s.replace(/^\+/, ''));
+  return Number.isNaN(n) ? s : n;
+};
+const toNumbers = ({
+  od,
+  os,
+  add,
+  pd,
+}: Readings): Record<keyof Numbers, number | string | null> => ({
   odSphere: num(od[0]),
   odCylinder: num(od[1]),
   odAxis: num(od[2]),

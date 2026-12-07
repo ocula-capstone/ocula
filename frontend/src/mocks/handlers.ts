@@ -482,7 +482,6 @@ export const appointmentHandlers = [
       status: self ? 'Pending' : 'Booked',
     };
     visits = [...visits, visit];
-    bookRecallOf(patient.id);
     return HttpResponse.json(toApiAppointment(visit), { status: 201 });
   }),
   // Moves a Pending or Booked visit at its own branch, keeping its status; the doctor stays unless
@@ -837,14 +836,6 @@ const toApiRecall = (r: Recall) => ({
 const setRecall = (id: string, change: Partial<Recall>) => {
   recallList = allRecalls().map((r) => (r.id === id ? { ...r, ...change } : r));
   return allRecalls().find((r) => r.id === id);
-};
-// Booking a patient marks their open recall booked, as the server does.
-const bookRecallOf = (patientId: string) => {
-  recallList = allRecalls().map((r) =>
-    r.patientId === patientId && (r.state === 'pending' || r.state === 'notified')
-      ? { ...r, state: 'booked' }
-      : r,
-  );
 };
 
 const recallHandlers = [

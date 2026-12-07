@@ -101,4 +101,14 @@ describe('Recalls call list', () => {
     );
     expect(screen.getByText('Liza Mendoza', { selector: 'p' })).toBeInTheDocument();
   });
+
+  it('searches for the word "overdue" like any other (it once shared the badge count\'s cache)', async () => {
+    renderPage();
+    await screen.findByText('Miguel Santos', { selector: 'p' });
+    await userEvent.type(
+      screen.getByRole('searchbox', { name: /Search name or phone/ }),
+      'overdue',
+    );
+    expect(await screen.findByText('No one matches')).toBeInTheDocument();
+  });
 });

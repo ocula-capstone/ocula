@@ -12,7 +12,7 @@ import { RecallActions } from '@/features/recalls/RecallActions';
 import { useRecalls } from '@/features/recalls/useRecalls';
 
 // The call list (GET /recalls): patients due for their yearly checkup, most urgent first. Staff call,
-// mark them contacted, book their visit (the server then marks the recall booked) or dismiss it.
+// mark them contacted, book their visit (saving it closes the recall as booked) or dismiss it.
 export function RecallsPage() {
   const [query, setQuery] = useState('');
   const { recalls, isLoading, error, retry } = useRecalls(query);

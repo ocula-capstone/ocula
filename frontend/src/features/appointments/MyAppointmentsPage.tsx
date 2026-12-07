@@ -8,24 +8,22 @@ import { PageHeader } from '@/components/PageHeader';
 import { Panel } from '@/components/Panel';
 import { StatusBadge } from '@/components/Status';
 import { SelfBookingModal } from '@/features/appointments/SelfBookingModal';
-import { MAX_UPCOMING, upcomingOf } from '@/features/appointments/rules';
+import { MAX_UPCOMING } from '@/features/appointments/rules';
 import { useMyVisits, useVisitActions } from '@/features/appointments/useVisits';
-import { formatWeekday, manilaToday } from '@/lib/dates';
+import { formatWeekday } from '@/lib/dates';
 import type { Appointment } from '@/types/clinic';
 
 // The patient's own visits (GET /me/appointments), and where they book online. A new booking is
 // Pending until the clinic confirms it. The server lets a patient hold MAX_UPCOMING pending or
 // confirmed visits at once; at the limit the Book button explains why instead of opening.
 export function MyAppointmentsPage() {
-  const { visits, isLoading, error, retry } = useMyVisits();
-  const today = manilaToday();
+  const { upcoming, past: ended, isLoading, error, retry } = useMyVisits();
   // A visit being moved, or 'new' for a new booking.
   const [booking, setBooking] = useState<Appointment | 'new' | null>(null);
   const [cancelling, setCancelling] = useState<Appointment | null>(null);
 
-  // The server sends upcoming soonest first, then past latest first; cancelled ones stay hidden.
-  const upcoming = upcomingOf(visits, today);
-  const past = visits.filter((v) => !upcoming.includes(v) && v.status !== 'Cancelled');
+  // The server sends upcoming soonest first and past latest first; cancelled ones stay hidden.
+  const past = ended.filter((v) => v.status !== 'Cancelled');
   const holding = upcoming.filter((v) => v.status === 'Pending' || v.status === 'Booked');
   const full = holding.length >= MAX_UPCOMING;
 
@@ -84,7 +82,9 @@ export function MyAppointmentsPage() {
           come to your visit, to book another.
         </p>
       )}
-      {error && visits.length === 0 && <ErrorState error={error} onRetry={retry} />}
+      {error && upcoming.length + ended.length === 0 && (
+        <ErrorState error={error} onRetry={retry} />
+      )}
       {!error && !isLoading && upcoming.length === 0 && past.length === 0 && (
         <EmptyState
           title="No visits yet"

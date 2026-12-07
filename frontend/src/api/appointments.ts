@@ -129,10 +129,12 @@ export const rescheduleAppointment = (id: string, startsAt: string, optometristI
   }).then(toAppointment);
 
 // The signed-in patient's own visits: upcoming soonest first, then past latest first (the last 50).
+// The server splits them: upcoming (not ended yet, soonest first) and past (latest first).
 export const listMyAppointments = () =>
-  api<{ upcoming: ApiAppointment[]; past: ApiAppointment[] }>('/me/appointments').then((res) =>
-    [...res.upcoming, ...res.past].map(toAppointment),
-  );
+  api<{ upcoming: ApiAppointment[]; past: ApiAppointment[] }>('/me/appointments').then((res) => ({
+    upcoming: res.upcoming.map(toAppointment),
+    past: res.past.map(toAppointment),
+  }));
 
 // The step buttons: each is one POST, and the server refuses a wrong step with 409 invalid_status.
 export type VisitAction = 'confirm' | 'check-in' | 'complete' | 'no-show';

@@ -110,8 +110,9 @@ scope). A patient with no login gets no message, so staff phone them (#75).
 
 **Part 1: Recalls (yearly checkups)**
 
-- [x] **30. Recalls on the real API** (Phase 9, done 7 Dec; "Mark booked" left out: booking closes a
-      recall by itself). A patient is due for a checkup
+- [x] **30. Recalls on the real API** (Phase 9, done 7 Dec). The server does not close a recall when
+      a visit is booked (only its nightly job does), so booking from a recall calls `/booked` itself
+      (fixed 8 Dec; a separate Mark booked button is not needed). A patient is due for a checkup
       `recallIntervalMonths` (default 12) after their last final exam; statuses
       pending → notified → booked | dismissed; the nightly job keeps the list up to date and notifies
       patients with a login once when due.
@@ -119,11 +120,10 @@ scope). A patient with no login gets no message, so staff phone them (#75).
         search by name or phone; each row shows due date, days overdue, the reason, phone (tap to
         call), whether the patient has a login, and when they were last contacted.
       - **Actions:** Mark contacted (`/contacted`), Book an appointment from the recall (the booking
-        window with the patient filled in; the server marks the recall booked once a visit is
-        booked), Mark booked, Dismiss with a reason (`/dismiss`); a closed recall answers 409
+        window with the patient filled in; saving the visit closes the recall as booked), Dismiss with a reason (`/dismiss`); a closed recall answers 409
         `invalid_status`.
-      - **Overdue badge** in the menu, and the staff dashboard's "Overdue recalls" (#39), from the same
-        list.
+      - **Overdue badge** in the menu, and the staff dashboard's "Overdue recalls" (#39), from the
+        server's overdue total.
 
 **Part 2: The patient record (the whole history in one place)**
 
@@ -303,3 +303,6 @@ Still open:
 6. Companies and field visits: sent 3 Dec (see "Company field work" in `frontend-roadmap.md`).
 7. OCR for the slip photo (#52): sent 6 Dec.
 8. For the "To call" list (#75): `patient.hasAccount` on appointments and job orders, and a "called" mark on both.
+9. Booking a visit (`POST /appointments`) leaves the patient's open recall pending until the nightly job.
+   Could the booking close it (as booked) right away? The frontend calls `/recalls/:id/booked` after a
+   booking from the Recalls list for now; bookings made elsewhere wait for the night.
