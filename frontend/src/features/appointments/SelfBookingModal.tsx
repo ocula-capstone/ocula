@@ -19,7 +19,7 @@ export function SelfBookingModal({ visit, onClose }: { visit?: Appointment; onCl
   // so when it cannot be loaded.
   if (error)
     return (
-      <Modal open onOpenChange={(open) => !open && onClose()} title="Book an appointment">
+      <Modal onClose={onClose} title="Book an appointment">
         <ErrorState error={error} onRetry={() => void refetch()} />
       </Modal>
     );

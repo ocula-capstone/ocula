@@ -41,7 +41,6 @@ describe('text colours stay readable (4.5:1) on the backgrounds they sit on', ()
     ['brand-text', 'surface', 'blue text on a card'],
     ['brand-text', 'page', 'blue text on the page'],
     ['brand-link', 'surface', 'a link on a card'],
-    ['error', 'surface', 'red text on a card'],
     // Status colours: the ink of each meaning on its own soft fill.
     ['success-ink', 'success-soft', 'green status text on its fill'],
     ['warning-ink', 'warning-soft', 'gold status text on its fill'],

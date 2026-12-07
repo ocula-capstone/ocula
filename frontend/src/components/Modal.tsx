@@ -1,13 +1,14 @@
 import { Dialog } from '@base-ui/react/dialog';
 import { X } from 'lucide-react';
 import type { ReactNode } from 'react';
+import { dangerButton, outlineButton } from '@/components/buttons';
 import { cn } from '@/lib/utils';
 
 // A padded box in the middle of the screen over a dimmed page. Focus stays inside it; Escape, the
-// close button or a click outside close it. For a task that needs the desk's full attention.
+// close button or a click outside call `onClose`. Mount it only while it is open. For a task that
+// needs the desk's full attention.
 export function Modal({
-  open,
-  onOpenChange,
+  onClose,
   title,
   description,
   className,
@@ -15,8 +16,7 @@ export function Modal({
   compact,
   children,
 }: {
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
+  onClose: () => void;
   title: string;
   description?: string;
   className?: string;
@@ -29,7 +29,7 @@ export function Modal({
   children: ReactNode;
 }) {
   return (
-    <Dialog.Root open={open} onOpenChange={onOpenChange}>
+    <Dialog.Root open onOpenChange={(open) => !open && onClose()}>
       <Dialog.Portal>
         <Dialog.Backdrop className="fixed inset-0 z-50 bg-navy-900/50 transition-opacity duration-150 data-ending-style:opacity-0 data-starting-style:opacity-0 motion-reduce:transition-none" />
         <Dialog.Popup
@@ -80,5 +80,48 @@ export function Modal({
         </Dialog.Popup>
       </Dialog.Portal>
     </Dialog.Root>
+  );
+}
+
+// The buttons under a modal's content, at the right.
+export function ModalFooter({ children }: { children: ReactNode }) {
+  return <div className="mt-6 flex flex-wrap justify-end gap-2">{children}</div>;
+}
+
+// A question before a step that cannot be taken back ("Cancel this visit?"): Keep, or the red
+// confirm. `children` go above the buttons (a reason to pick or type). The caller closes it after
+// confirming, or keeps it open to show the outcome.
+export function ConfirmDialog({
+  title,
+  description,
+  confirmLabel,
+  keepLabel = 'Keep',
+  disabled,
+  onConfirm,
+  onClose,
+  children,
+}: {
+  title: string;
+  description: string;
+  confirmLabel: string;
+  keepLabel?: string;
+  // The confirm cannot be pressed yet (nothing picked, or the request is on its way).
+  disabled?: boolean;
+  onConfirm: () => void;
+  onClose: () => void;
+  children?: ReactNode;
+}) {
+  return (
+    <Modal title={title} description={description} onClose={onClose}>
+      {children}
+      <ModalFooter>
+        <button type="button" onClick={onClose} className={outlineButton}>
+          {keepLabel}
+        </button>
+        <button type="button" disabled={disabled} onClick={onConfirm} className={dangerButton}>
+          {confirmLabel}
+        </button>
+      </ModalFooter>
+    </Modal>
   );
 }

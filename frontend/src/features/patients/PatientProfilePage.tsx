@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Link, useParams } from 'react-router';
+import { textLink } from '@/components/buttons';
 import { ErrorState } from '@/components/EmptyState';
 import { PageHeader, PrimaryAction } from '@/components/PageHeader';
 import type { BookingStart } from '@/features/appointments/booking';
@@ -23,6 +24,7 @@ import {
 import { usePatientProfile } from '@/features/patients/usePatientProfile';
 import { manilaToday } from '@/lib/dates';
 import { plural } from '@/lib/format';
+import { cn } from '@/lib/utils';
 import type { Scan } from '@/types/clinic';
 
 // The window open over the record, one at a time.
@@ -43,11 +45,7 @@ export function PatientProfilePage() {
   const close = () => setOpen(null);
 
   const back = (
-    <Link
-      to=".."
-      relative="path"
-      className="text-sm font-medium text-brand-link underline-offset-4 hover:underline"
-    >
+    <Link to=".." relative="path" className={cn(textLink, 'self-start')}>
       ← Patient records
     </Link>
   );

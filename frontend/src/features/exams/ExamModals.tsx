@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { outlineButton, primaryButton } from '@/components/buttons';
-import { Modal } from '@/components/Modal';
+import { Modal, ModalFooter } from '@/components/Modal';
 import { OptionMenu } from '@/components/OptionMenu';
 import { PHOTO_TYPES, type Readings } from '@/api/exams';
 import {
@@ -83,7 +83,7 @@ function FormFooter({
           {error}
         </p>
       )}
-      <div className="mt-6 flex flex-wrap justify-end gap-2">
+      <ModalFooter>
         <button type="button" onClick={onCancel} className={outlineButton}>
           Cancel
         </button>
@@ -95,7 +95,7 @@ function FormFooter({
         >
           {label}
         </button>
-      </div>
+      </ModalFooter>
     </>
   );
 }
@@ -123,8 +123,7 @@ export function StartExamModal({
   const hasReading = Boolean(photo) || [...od, ...os, ...add, pd].some((x) => x.trim() !== '');
   return (
     <Modal
-      open
-      onOpenChange={(open) => !open && onClose()}
+      onClose={onClose}
       title="Start exam"
       description="Take a photo of the machine slip and type its numbers. Leave a box empty if it was not measured."
     >
@@ -218,12 +217,7 @@ export function FinalPrescriptionModal({
   const finish = useFinishExam();
   const photoUrl = useSlipPhoto(scan);
   return (
-    <Modal
-      open
-      onOpenChange={(open) => !open && onClose()}
-      title="Final prescription"
-      description={scan.patient}
-    >
+    <Modal onClose={onClose} title="Final prescription" description={scan.patient}>
       {scan.hasPhoto && (
         <div className="mb-5 overflow-hidden rounded-xl border border-line bg-page">
           {photoUrl ? (
