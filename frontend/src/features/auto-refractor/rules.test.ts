@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import type { Readings } from '@/api/exams';
-import { formatPower, hasPlusCylinder, MAX_POWER, toSaved } from '@/features/auto-refractor/rules';
+import {
+  formatPower,
+  hasPlusCylinder,
+  MAX_POWER,
+  photoProblem,
+  toSaved,
+} from '@/features/auto-refractor/rules';
 
 const rx = (over: Partial<Readings>): Readings => ({
   od: ['', '', ''],
@@ -67,5 +73,14 @@ describe('formatPower', () => {
 
   it('leaves words, blanks and anything unreadable as typed', () => {
     expect(['Plano', 'DS', '', 'abc'].map(sphere)).toEqual(['Plano', 'DS', '', 'abc']);
+  });
+});
+
+describe('photoProblem', () => {
+  it('takes a JPEG, PNG or WebP up to 10 MB, nothing else', () => {
+    expect(photoProblem(new File(['x'], 'a.jpg', { type: 'image/jpeg' }))).toBeNull();
+    expect(photoProblem(new File(['x'], 'a.gif', { type: 'image/gif' }))).toMatch(/JPEG, PNG/);
+    const big = new File([new Uint8Array(10 * 1024 * 1024 + 1)], 'b.png', { type: 'image/png' });
+    expect(photoProblem(big)).toMatch(/10 MB/);
   });
 });

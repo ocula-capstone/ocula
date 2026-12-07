@@ -1,5 +1,5 @@
 import { api, ApiError, NETWORK_ERROR } from '@/api/client';
-import { formatManilaTime } from '@/lib/dates';
+import { formatManilaTime, manilaDayKey } from '@/lib/dates';
 import type { AddPair, Reading, Scan } from '@/types/clinic';
 
 // The exams and prescriptions endpoints, and the one place a server exam becomes the Scan the
@@ -42,6 +42,7 @@ const toScan = (e: ApiExam): Scan => ({
   ...(e.appointmentId && { visitId: e.appointmentId }),
   patient: e.patient.fullName,
   branch: e.branch.code,
+  day: manilaDayKey(e.examinedAt),
   time: formatManilaTime(e.examinedAt),
   od: reading(e, 'od'),
   os: reading(e, 'os'),
@@ -69,10 +70,20 @@ const toNumbers = ({ od, os, add, pd }: Readings): Numbers => ({
   pd: num(pd),
 });
 
-// shortcut: one page of 100 is a day of exams at one branch; page through it if a day ever has more.
-export const listExams = (branchId: string | undefined, day: string) =>
+// The exams at a branch (every branch without one), either on one Manila day or still under review
+// (drafts, whatever their day).
+// shortcut: one page of 100 is a day's exams, or the open drafts, at one branch; page through it if a
+// branch ever has more.
+export const listExams = (
+  branchId: string | undefined,
+  filter: { day: string } | { status: 'draft' },
+) =>
   api<{ items: ApiExam[] }>(
-    `/exams?${new URLSearchParams({ from: day, to: day, pageSize: '100', ...(branchId && { branchId }) })}`,
+    `/exams?${new URLSearchParams({
+      pageSize: '100',
+      ...('day' in filter ? { from: filter.day, to: filter.day } : filter),
+      ...(branchId && { branchId }),
+    })}`,
   ).then((res) => res.items.map(toScan));
 
 export interface NewExam {

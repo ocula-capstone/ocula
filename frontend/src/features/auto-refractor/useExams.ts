@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   attachSlipPhoto,
   createExam,
@@ -15,22 +15,36 @@ import { manilaToday } from '@/lib/dates';
 import { showUndo } from '@/lib/undoToast';
 import type { Scan } from '@/types/clinic';
 
-// Today's exams at the branch being worked in (GET /exams), and the two saves that move a visit on:
+// The exams at the branch being worked in (GET /exams), and the two saves that move a visit on:
 // starting the exam with its readings (the visit becomes In exam) and the final prescription (Exam
 // done). Both refresh the exams and the visit lists.
 
+// Today's exams, plus any exam still under review from an earlier day (one left unfinished at
+// closing), so its visit can still reach Exam done. Newest first.
 export function useExams() {
   const { current } = useBranch();
   const today = manilaToday();
-  const result = useQuery({
-    queryKey: ['exams', current?.id ?? 'all', today],
-    queryFn: () => listExams(current?.id, today),
+  const [day, drafts] = useQueries({
+    queries: [
+      {
+        queryKey: ['exams', current?.id ?? 'all', today],
+        queryFn: () => listExams(current?.id, { day: today }),
+      },
+      {
+        queryKey: ['exams', current?.id ?? 'all', 'drafts'],
+        queryFn: () => listExams(current?.id, { status: 'draft' }),
+      },
+    ],
   });
+  const earlier = (drafts.data ?? []).filter((e) => e.day !== today);
   return {
-    exams: result.data ?? [],
-    isLoading: result.isPending,
-    error: result.error,
-    retry: () => void result.refetch(),
+    exams: [...(day.data ?? []), ...earlier],
+    isLoading: day.isPending || drafts.isPending,
+    error: day.error ?? drafts.error,
+    retry: () => {
+      void day.refetch();
+      void drafts.refetch();
+    },
   };
 }
 

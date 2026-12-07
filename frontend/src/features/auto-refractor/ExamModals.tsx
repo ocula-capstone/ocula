@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { outlineButton, primaryButton } from '@/components/buttons';
 import { Modal } from '@/components/Modal';
 import { OptionMenu } from '@/components/OptionMenu';
-import { PHOTO_MAX_BYTES, PHOTO_TYPES, type Readings } from '@/api/exams';
+import { PHOTO_TYPES, type Readings } from '@/api/exams';
 import {
   boxErrors,
   examError,
@@ -10,143 +10,17 @@ import {
   useSlipPhoto,
   useStartExam,
 } from '@/features/auto-refractor/useExams';
-import { formatPower, hasPlusCylinder, MAX_POWER, toSaved } from '@/features/auto-refractor/rules';
+import { ReadingFields } from '@/features/auto-refractor/ReadingFields';
+import { photoProblem, toSaved } from '@/features/auto-refractor/rules';
 import { useBranch } from '@/features/branches/branch-context';
 import { cn } from '@/lib/utils';
-import type { AddPair, Appointment, Reading, Scan } from '@/types/clinic';
+import type { Appointment, Scan } from '@/types/clinic';
 
 // The Auto-refractor's two forms: starting an exam with the machine readings, and its final
 // prescription.
 
 export type Doctor = { id: string; name: string };
 const EMPTY: Readings = { od: ['', '', ''], os: ['', '', ''], add: ['', ''], pd: '' };
-
-const field =
-  'h-11 w-full rounded-xl border border-field-border bg-surface px-3 text-sm text-ink tabular-nums outline-none focus-visible:ring-2 focus-visible:ring-brand-link';
-
-// One number box. With a `machine` value, a box the doctor changed gets a "Changed" mark, so the
-// difference from the machine can be seen.
-function Box({
-  label,
-  name,
-  value,
-  machine,
-  error,
-  format,
-  onChange,
-}: {
-  label: string;
-  name: string;
-  value: string;
-  machine?: string;
-  // Tidies the number once the box is left ("1" → "+1.00").
-  format?: (typed: string) => string;
-  // The server's reason this number was refused.
-  error?: string;
-  onChange: (next: string) => void;
-}) {
-  return (
-    <label className="flex flex-col gap-1 text-[13px] text-subtle">
-      <span className="flex items-center justify-between">
-        {name}
-        {machine !== undefined && value !== machine && (
-          <span className="rounded-full bg-warning-soft px-1.5 text-[11px] font-semibold text-warning-ink">
-            Changed
-          </span>
-        )}
-      </span>
-      <input
-        aria-label={`${label} ${name}`}
-        value={value}
-        inputMode="decimal"
-        onChange={(e) => onChange(e.target.value)}
-        onBlur={() => format && format(value) !== value && onChange(format(value))}
-        aria-invalid={Boolean(error)}
-        className={cn(field, error && 'border-danger')}
-      />
-      {error && <span className="text-[12px] font-medium text-danger-ink">{error}</span>}
-    </label>
-  );
-}
-
-// Every box of an exam or prescription: each eye's sphere, cylinder, axis and add, then the PD.
-function ReadingFields({
-  value,
-  machine,
-  errors,
-  onChange,
-}: {
-  value: Readings;
-  machine?: Readings;
-  // The server's reasons, by its field name (odSphere, osAdd, pd, …).
-  errors: Record<string, string>;
-  onChange: (next: Readings) => void;
-}) {
-  const eyes = [
-    { eye: 'od', label: 'Right eye (OD)', at: 0 },
-    { eye: 'os', label: 'Left eye (OS)', at: 1 },
-  ] as const;
-  return (
-    <>
-      {eyes.map(({ eye, label, at }) => (
-        <fieldset key={eye} className="flex flex-col gap-2">
-          <legend className="mb-1 text-sm font-semibold text-ink">{label}</legend>
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-            {(['Sphere', 'Cylinder', 'Axis'] as const).map((name, i) => (
-              <Box
-                key={name}
-                label={label}
-                name={name}
-                value={value[eye][i]}
-                machine={machine?.[eye][i]}
-                error={errors[`${eye}${name}`]}
-                format={
-                  name === 'Axis'
-                    ? undefined
-                    : (t) =>
-                        formatPower(t, name === 'Sphere' ? MAX_POWER.sphere : MAX_POWER.cylinder)
-                }
-                onChange={(v) => {
-                  const next = [...value[eye]] as Reading;
-                  next[i] = v;
-                  onChange({ ...value, [eye]: next });
-                }}
-              />
-            ))}
-            <Box
-              label={label}
-              name="Add"
-              value={value.add[at]}
-              machine={machine?.add[at]}
-              error={errors[`${eye}Add`]}
-              format={(t) => formatPower(t, MAX_POWER.add)}
-              onChange={(v) => {
-                const add = [...value.add] as AddPair;
-                add[at] = v;
-                onChange({ ...value, add });
-              }}
-            />
-          </div>
-        </fieldset>
-      ))}
-      <div className="w-1/2 sm:w-1/4">
-        <Box
-          label="Both eyes"
-          name="PD (mm)"
-          value={value.pd}
-          machine={machine?.pd}
-          error={errors.pd}
-          onChange={(pd) => onChange({ ...value, pd })}
-        />
-      </div>
-      {hasPlusCylinder(value) && (
-        <p className="text-[13px] text-subtle">
-          Plus cylinder is saved in minus form: the same lens, written the other way.
-        </p>
-      )}
-    </>
-  );
-}
 
 // "Prescribed by" or "Doctor": who is responsible, from the doctors seen today.
 function DoctorMenu({
@@ -286,9 +160,9 @@ export function StartExamModal({
             capture="environment"
             onChange={(e) => {
               const file = e.target.files?.[0] ?? null;
-              const bad = file && (!PHOTO_TYPES.includes(file.type) || file.size > PHOTO_MAX_BYTES);
-              setError(bad ? 'Use a JPEG, PNG or WebP photo of at most 10 MB.' : '');
-              setPhoto(bad ? null : file);
+              const problem = file && photoProblem(file);
+              setError(problem ?? '');
+              setPhoto(problem ? null : file);
             }}
             className="text-sm font-normal text-subtle file:mr-3 file:h-11 file:rounded-xl file:border file:border-field-border file:bg-surface file:px-4 file:text-sm file:font-semibold file:text-ink"
           />

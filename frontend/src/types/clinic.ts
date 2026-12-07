@@ -125,6 +125,8 @@ export interface Scan {
   patient: string;
   // The branch the scan was taken at, by code ("PASAY").
   branch: string;
+  // The Manila day it was taken ("YYYY-MM-DD"), for an exam from the server.
+  day?: string;
   time: string;
   od: Reading;
   os: Reading;

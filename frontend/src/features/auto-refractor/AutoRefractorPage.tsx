@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { PHOTO_MAX_BYTES, PHOTO_TYPES } from '@/api/exams';
+import { PHOTO_TYPES } from '@/api/exams';
 import { outlineButton } from '@/components/buttons';
 import { EmptyState, ErrorState } from '@/components/EmptyState';
 import { EyeReading } from '@/components/EyeReading';
@@ -7,12 +7,14 @@ import { FilterTabs } from '@/components/FilterTabs';
 import { PageHeader, PrimaryAction } from '@/components/PageHeader';
 import { StatusBadge } from '@/components/Status';
 import { statusTone } from '@/components/statusTone';
+import { formatDay } from '@/features/appointments/days';
 import { useVisits } from '@/features/appointments/useVisits';
 import {
   FinalPrescriptionModal,
   StartExamModal,
   type Doctor,
 } from '@/features/auto-refractor/ExamModals';
+import { photoProblem } from '@/features/auto-refractor/rules';
 import { useAttachPhoto, useExams } from '@/features/auto-refractor/useExams';
 import { useBranch } from '@/features/branches/branch-context';
 import { manilaToday } from '@/lib/dates';
@@ -22,7 +24,7 @@ import type { Scan } from '@/types/clinic';
 
 const TABS = ['All', 'Needs review', 'Exam done'];
 
-// Today's exams at this branch, one card each (GET /exams). Start exam takes the readings for a
+// Today's exams at this branch, and any still under review from an earlier day, one card each. Start exam takes the readings for a
 // checked-in visit (it becomes In exam); the final prescription finishes the exam (Exam done).
 export function AutoRefractorPage() {
   const { current } = useBranch();
@@ -72,6 +74,7 @@ export function AutoRefractorPage() {
               <div>
                 <h2 className="text-base font-semibold text-ink">{scan.patient}</h2>
                 <p className="text-sm text-subtle">
+                  {scan.day && scan.day !== today && `${formatDay(scan.day)}, `}
                   {scan.time}
                   {scan.doctor && ` · ${scan.doctor}`}
                   {scan.hasPhoto && ' · Slip photo'}
@@ -149,8 +152,8 @@ function PhotoButton({ scan }: { scan: Scan }) {
           const photo = e.target.files?.[0];
           e.target.value = '';
           if (!photo) return;
-          if (!PHOTO_TYPES.includes(photo.type) || photo.size > PHOTO_MAX_BYTES)
-            showUndo('Use a JPEG, PNG or WebP photo of at most 10 MB.');
+          const problem = photoProblem(photo);
+          if (problem) showUndo(problem);
           else attach.mutate({ scan, photo });
         }}
       />

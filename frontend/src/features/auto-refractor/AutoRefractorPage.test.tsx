@@ -165,4 +165,16 @@ describe('Auto-refractor', () => {
     expect(within(card).queryByText('-1.75')).toBeNull();
     expect(within(card).getAllByText('-2.00')).toHaveLength(2);
   });
+
+  it('the next day, an exam still under review stays listed with its day', async () => {
+    // Waiting Two's exam (photo test above) was never finished.
+    vi.setSystemTime(new Date('2026-11-27T01:00:00Z'));
+    renderPage();
+    const card = (await screen.findByRole('heading', { name: 'Waiting Two' })).closest(
+      'li',
+    ) as HTMLElement;
+    expect(within(card).getByText(/Thu, Nov 26/)).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Waiting One' })).toBeNull();
+    vi.setSystemTime(new Date('2026-11-26T07:00:00Z'));
+  });
 });

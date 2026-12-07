@@ -1,4 +1,4 @@
-import type { Readings } from '@/api/exams';
+import { PHOTO_MAX_BYTES, PHOTO_TYPES, type Readings } from '@/api/exams';
 import type { Reading } from '@/types/clinic';
 
 // The prescription-writing rules, as pure functions: no state, no I/O.
@@ -59,3 +59,9 @@ export const hasPlusCylinder = (r: Readings) =>
     const v = power(c);
     return typeof v === 'number' && v > 0;
   });
+
+// Why a slip photo cannot be saved (the server takes JPEG, PNG or WebP up to 10 MB), or null.
+export const photoProblem = (file: File): string | null =>
+  PHOTO_TYPES.includes(file.type) && file.size <= PHOTO_MAX_BYTES
+    ? null
+    : 'Use a JPEG, PNG or WebP photo of at most 10 MB.';
