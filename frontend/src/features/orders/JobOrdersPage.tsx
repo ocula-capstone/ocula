@@ -2,7 +2,7 @@ import { outlineButton } from '@/components/buttons';
 import { PageHeader, PrimaryAction } from '@/components/PageHeader';
 import { plural } from '@/lib/format';
 import { cn } from '@/lib/utils';
-import { JOB_STAGES } from '@/features/job-orders/rules';
+import { JOB_STAGES } from '@/api/orders';
 import { jobOrders } from '@/mocks/samples';
 
 // A board, because glasses move left to right: ordered, in the lab, ready, picked up.

@@ -9,7 +9,7 @@ import { StatusBadge } from '@/components/Status';
 import { statusTone } from '@/components/statusTone';
 import { useAuth } from '@/features/auth/authContext';
 import { useBranch } from '@/features/branches/branchContext';
-import { needsRestock, stockLevel } from '@/features/inventory/stock';
+import { needsRestock, stockLevel } from '@/features/inventory/rules';
 import { stock } from '@/mocks/samples';
 import type { StockItem } from '@/types/clinic';
 

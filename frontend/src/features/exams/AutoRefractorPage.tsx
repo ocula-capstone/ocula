@@ -8,13 +8,9 @@ import { PageHeader, PrimaryAction } from '@/components/PageHeader';
 import { StatusBadge } from '@/components/Status';
 import { statusTone } from '@/components/statusTone';
 import { useVisits } from '@/features/appointments/useVisits';
-import {
-  FinalPrescriptionModal,
-  StartExamModal,
-  type Doctor,
-} from '@/features/auto-refractor/ExamModals';
-import { photoProblem } from '@/features/auto-refractor/rules';
-import { useAttachPhoto, useExams } from '@/features/auto-refractor/useExams';
+import { FinalPrescriptionModal, StartExamModal, type Doctor } from '@/features/exams/ExamModals';
+import { photoProblem } from '@/features/exams/rules';
+import { useAttachPhoto, useExams } from '@/features/exams/useExams';
 import { useBranch } from '@/features/branches/branchContext';
 import { formatWeekday, manilaToday } from '@/lib/dates';
 import { cn } from '@/lib/utils';

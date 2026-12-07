@@ -1,5 +1,5 @@
 import type { Readings } from '@/api/exams';
-import { formatPower, hasPlusCylinder, MAX_POWER } from '@/features/auto-refractor/rules';
+import { formatPower, hasPlusCylinder, MAX_POWER } from '@/features/exams/rules';
 import { cn } from '@/lib/utils';
 import type { AddPair, Reading } from '@/types/clinic';
 

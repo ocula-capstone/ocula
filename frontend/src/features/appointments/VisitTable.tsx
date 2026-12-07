@@ -1,19 +1,17 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { primaryButton, dangerButton, outlineButton } from '@/components/buttons';
 import { GRID, ROW } from '@/features/appointments/grid';
 import { VisitRow } from '@/features/appointments/VisitRow';
 import { addMinutes, minutesOf } from '@/features/appointments/days';
+import { dayWords, summaryLine } from '@/features/appointments/format';
 import {
   countNoShows,
   countThatDidNot,
   countThatHappened,
-  dayWords,
   groupVisits,
-  summaryLine,
   type VisitGroup,
-} from '@/features/appointments/groups';
+} from '@/features/appointments/rules';
 import { useVisitActions } from '@/features/appointments/useVisits';
-import { useNow } from '@/lib/useNow';
 import { cn } from '@/lib/utils';
 import type { Appointment, OpenSlot } from '@/types/clinic';
 import { Modal } from '@/components/Modal';
@@ -272,4 +270,14 @@ function NoShowDialog({ visit, onClose }: { visit: Appointment; onClose: () => v
       </div>
     </Modal>
   );
+}
+
+// The current time, refreshed every `everyMs` so live wait times keep counting.
+function useNow(everyMs = 30_000): number {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const id = setInterval(() => setNow(Date.now()), everyMs);
+    return () => clearInterval(id);
+  }, [everyMs]);
+  return now;
 }

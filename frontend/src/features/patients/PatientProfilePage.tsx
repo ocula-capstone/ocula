@@ -5,7 +5,7 @@ import { PageHeader, PrimaryAction } from '@/components/PageHeader';
 import type { BookingStart } from '@/features/appointments/booking';
 import { StaffBookingModal } from '@/features/appointments/StaffBookingModal';
 import { useAuth } from '@/features/auth/authContext';
-import { FinalPrescriptionModal } from '@/features/auto-refractor/ExamModals';
+import { FinalPrescriptionModal } from '@/features/exams/ExamModals';
 import { formatLastVisit } from '@/features/patients/format';
 import {
   EditDetailsDialog,

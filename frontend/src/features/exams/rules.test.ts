@@ -6,7 +6,7 @@ import {
   MAX_POWER,
   photoProblem,
   toSaved,
-} from '@/features/auto-refractor/rules';
+} from '@/features/exams/rules';
 
 const rx = (over: Partial<Readings>): Readings => ({
   od: ['', '', ''],

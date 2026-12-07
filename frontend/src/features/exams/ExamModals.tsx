@@ -9,9 +9,9 @@ import {
   useFinishExam,
   useSlipPhoto,
   useStartExam,
-} from '@/features/auto-refractor/useExams';
-import { ReadingFields } from '@/features/auto-refractor/ReadingFields';
-import { photoProblem, toSaved } from '@/features/auto-refractor/rules';
+} from '@/features/exams/useExams';
+import { ReadingFields } from '@/features/exams/ReadingFields';
+import { photoProblem, toSaved } from '@/features/exams/rules';
 import { useBranch } from '@/features/branches/branchContext';
 import { cn } from '@/lib/utils';
 import type { Appointment, Scan } from '@/types/clinic';

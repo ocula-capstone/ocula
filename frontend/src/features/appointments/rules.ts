@@ -1,5 +1,6 @@
 import type { VisitAction } from '@/api/appointments';
 import { minutesOf } from '@/features/appointments/days';
+import { manilaMinutes, manilaToday } from '@/lib/dates';
 import type { Appointment, OpenSlot, Slot, VisitStatus } from '@/types/clinic';
 
 // The appointment rules, as pure functions of a list of visits or the server's free slots: no state,
@@ -90,3 +91,78 @@ export function openStretches(
 // The slot to book at `time`: that doctor's, or the first free doctor's for "any doctor" (null).
 export const pickSlot = (slots: Slot[], time: string, doctorId: string | null): Slot | undefined =>
   slots.find((s) => s.time === time && s.available && (!doctorId || s.doctorId === doctorId));
+
+export interface VisitGroup {
+  key: 'attention' | 'confirm' | 'ready' | 'exam' | 'later' | 'done' | 'away';
+  title: string;
+  visits: Appointment[];
+}
+
+const byTime = (a: Appointment, b: Appointment) => minutesOf(a.time) - minutesOf(b.time);
+
+// One day's visits in seven groups, each in its own order: who needs attention now (patients who
+// are waiting, by appointment time), which online bookings still need confirming, who is ready to complete (exam done, staff close the visit),
+// who is in the exam, who is still to come, who is completed, and who is not attending (cancelled
+// and missed). Each group holds one kind of visit, and a group with
+// nothing in it is left out.
+// `keepLater` keeps the "later" group even when empty, so open slots (shown inside it) still have a place.
+export function groupVisits(
+  visits: Appointment[],
+  day: string,
+  today: string,
+  keepLater = false,
+): VisitGroup[] {
+  const waiting = visits.filter((v) => v.status === 'Waiting').sort(byTime);
+  const groups: VisitGroup[] = [
+    { key: 'attention', title: 'Needs attention now', visits: waiting },
+    {
+      key: 'confirm',
+      title: 'Needs confirming',
+      visits: visits.filter((v) => v.status === 'Pending').sort(byTime),
+    },
+    {
+      key: 'ready',
+      title: 'Ready to complete',
+      visits: visits.filter((v) => v.status === 'Exam done').sort(byTime),
+    },
+    {
+      key: 'exam',
+      title: 'In exam',
+      visits: visits.filter((v) => v.status === 'In exam').sort(byTime),
+    },
+    {
+      key: 'later',
+      title: day === today ? 'Later today' : 'Scheduled',
+      visits: visits.filter((v) => v.status === 'Booked').sort(byTime),
+    },
+    {
+      key: 'done',
+      title: 'Completed',
+      visits: visits.filter((v) => v.status === 'Completed').sort(byTime),
+    },
+    { key: 'away', title: 'Not attending', visits: visits.filter(isInactive).sort(byTime) },
+  ];
+  return groups.filter((g) => g.visits.length > 0 || (keepLater && g.key === 'later'));
+}
+
+export const countThatHappened = (visits: Appointment[]) =>
+  visits.filter((v) => !isInactive(v)).length;
+export const countThatDidNot = (visits: Appointment[]) => visits.filter(isInactive).length;
+
+// How many times this patient has missed a visit among the visits given (the days on screen): by
+// record id, or by name when a visit has none.
+// shortcut: counts only the loaded range, not the patient's whole history; read the full count from
+// the patient history (GET /patients/:id/history) if the desk needs it.
+export function countNoShows(all: Appointment[], of: Appointment): number {
+  const same = (v: Appointment) =>
+    of.patientId && v.patientId ? v.patientId === of.patientId : v.patient === of.patient;
+  return all.filter((v) => v.status === 'No-show' && same(v)).length;
+}
+
+// "Mark as no-show" is offered from 15 minutes after the visit starts. Always on an earlier day,
+// never on a later one.
+export function canMarkNoShow(v: Appointment, now: Date = new Date()): boolean {
+  const today = manilaToday(now);
+  if (v.day !== today) return v.day < today;
+  return manilaMinutes(now) >= minutesOf(v.time) + 15;
+}

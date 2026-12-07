@@ -2,7 +2,7 @@ import { manilaHour } from '@/lib/dates';
 import { plural } from '@/lib/format';
 import { formatPesoShort } from '@/lib/money';
 import type { JobOrder, Receipt, StockItem } from '@/types/clinic';
-import { stockLevel } from '@/features/inventory/stock';
+import { stockLevel } from '@/features/inventory/rules';
 
 export function greeting(now: Date = new Date()): string {
   const hour = manilaHour(now);

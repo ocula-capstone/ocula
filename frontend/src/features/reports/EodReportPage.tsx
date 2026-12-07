@@ -9,10 +9,10 @@ import { StatusBadge } from '@/components/Status';
 import { statusTone } from '@/components/statusTone';
 import { useVisits } from '@/features/appointments/useVisits';
 import { isInactive } from '@/features/appointments/rules';
-import { needsRestock, stockLevel } from '@/features/inventory/stock';
-import { useTodayLine } from '@/features/branches/useTodayLine';
+import { needsRestock, stockLevel } from '@/features/inventory/rules';
+import { useTodayLine } from '@/features/branches/branchContext';
 import { manilaToday } from '@/lib/dates';
-import { JOB_STAGES } from '@/features/job-orders/rules';
+import { JOB_STAGES } from '@/api/orders';
 import { jobOrders, stock } from '@/mocks/samples';
 
 // The day in one page, to read or print. No money totals by decision.

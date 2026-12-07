@@ -19,7 +19,7 @@ import { PageHeader } from '@/components/PageHeader';
 import { StatCard } from '@/components/StatCard';
 import { useTodayVisits, useVisitActions } from '@/features/appointments/useVisits';
 import { useAuth } from '@/features/auth/authContext';
-import { greetingFor, needsAttention } from '@/features/dashboard/summary';
+import { greetingFor, needsAttention } from '@/features/dashboard/format';
 import { formatManilaTodayShort } from '@/lib/dates';
 import { plural } from '@/lib/format';
 import { formatPesoShort, sumCentavos } from '@/lib/money';

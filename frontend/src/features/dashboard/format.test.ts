@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { greeting, greetingFor, greetingName, needsAttention } from '@/features/dashboard/summary';
+import { greeting, greetingFor, greetingName, needsAttention } from '@/features/dashboard/format';
 import type { JobOrder, Receipt, StockItem } from '@/types/clinic';
 
 describe('greeting', () => {

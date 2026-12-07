@@ -1,5 +1,6 @@
 import { Avatar } from '@/components/Avatar';
-import { cancelNote, canMarkNoShow } from '@/features/appointments/groups';
+import { cancelNote } from '@/features/appointments/format';
+import { canMarkNoShow } from '@/features/appointments/rules';
 import { isInactive } from '@/features/appointments/rules';
 import { cn } from '@/lib/utils';
 import type { Appointment, VisitStatus } from '@/types/clinic';

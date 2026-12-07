@@ -15,7 +15,7 @@ import { PageHeader } from '@/components/PageHeader';
 import { Panel } from '@/components/Panel';
 import { SelfBookingModal } from '@/features/appointments/SelfBookingModal';
 import { useAuth } from '@/features/auth/authContext';
-import { greetingFor } from '@/features/dashboard/summary';
+import { greetingFor } from '@/features/dashboard/format';
 import { cn } from '@/lib/utils';
 import { myExams, myNextVisit, myPatientNumber } from '@/mocks/samples';
 

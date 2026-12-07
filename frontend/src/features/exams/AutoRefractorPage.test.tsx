@@ -1,7 +1,7 @@
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
-import { AutoRefractorPage } from '@/features/auto-refractor/AutoRefractorPage';
+import { AutoRefractorPage } from '@/features/exams/AutoRefractorPage';
 import { startFakeServer } from '@/test/fakeServer';
 import { fakeUser, renderWithProviders } from '@/test/render';
 
