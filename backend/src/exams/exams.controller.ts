@@ -18,7 +18,9 @@ import {
   ApiForbiddenResponse,
   ApiNoContentResponse,
   ApiOkResponse,
+  ApiServiceUnavailableResponse,
   ApiTags,
+  ApiUnprocessableEntityResponse,
 } from '@nestjs/swagger';
 import type { AuthUser } from '../auth/auth.types.js';
 import { CurrentUser } from '../auth/decorators/current-user.decorator.js';
@@ -124,6 +126,29 @@ export class ExamsController {
     @CurrentUser() user: AuthUser,
   ) {
     return this.exams.setImage(id, dto, user);
+  }
+
+  @Post(':id/ocr')
+  @Roles('staff', 'optometrist')
+  @HttpCode(200)
+  @ApiOkResponse({
+    description:
+      'Reads the attached slip photo and fills the empty readings (never overwrites typed ones). Sets source "ocr" and saves the raw reading in ocrRaw (text, device, prism, filled, kept). Returns the exam.',
+  })
+  @ApiConflictResponse({ description: 'exam_final' })
+  @ApiUnprocessableEntityResponse({
+    description:
+      'no_image (attach a photo first), ocr_failed (nothing readable)',
+  })
+  @ApiServiceUnavailableResponse({
+    description:
+      'ocr_unavailable (no GEMINI_API_KEY), ocr_busy (limit reached)',
+  })
+  readSlip(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.exams.readSlip(id, user);
   }
 
   @Delete(':id/image')

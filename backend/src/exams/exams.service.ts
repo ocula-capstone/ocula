@@ -5,8 +5,10 @@ import {
   Injectable,
   Logger,
   NotFoundException,
+  UnprocessableEntityException,
 } from '@nestjs/common';
 import { StorageService } from '../storage/storage.service.js';
+import { OcrService, SlipReading } from './ocr.service.js';
 import { AuditService } from '../audit/audit.service.js';
 import type { AuthUser } from '../auth/auth.types.js';
 import { BranchAccessService } from '../branches/branch-access.service.js';
@@ -210,6 +212,38 @@ export const toExamView = (e: ExamRow): ExamView => ({
   updatedAt: e.updatedAt,
 });
 
+/**
+ * What a slip reading would fill in. Only empty fields are filled; cylinder and axis go in
+ * together (and only when both are empty), so the axis rule always holds.
+ */
+function slipValues(
+  reading: SlipReading,
+  current: ExamRow,
+): {
+  changes: Partial<Record<RxField, number | null>>;
+  found: Partial<Record<RxField, number | null>>;
+  kept: RxField[];
+} {
+  const empty = (f: RxField) => current[f] === null || current[f] === undefined;
+  const found: Partial<Record<RxField, number | null>> = {};
+  const changes: Partial<Record<RxField, number | null>> = {};
+  const kept: RxField[] = [];
+  const offer = (fields: RxField[], values: (number | null)[]) => {
+    if (values[0] === null) return;
+    fields.forEach((f, i) => (found[f] = values[i]));
+    if (fields.every(empty)) fields.forEach((f, i) => (changes[f] = values[i]));
+    else kept.push(...fields.filter((f) => !empty(f)));
+  };
+  for (const eye of ['od', 'os'] as const) {
+    const r = reading[eye];
+    offer([`${eye}Sphere`], [r.sphere]);
+    offer([`${eye}Cylinder`, `${eye}Axis`], [r.cylinder, r.axis]);
+    offer([`${eye}Add`], [r.add]);
+  }
+  offer(['pd'], [reading.pd]);
+  return { changes, found, kept };
+}
+
 const toDetailView = (e: ExamRow): ExamDetailView => ({
   ...toExamView(e),
   ocrRaw: e.ocrRaw ?? null,
@@ -266,6 +300,7 @@ export class ExamsService {
     private readonly audit: AuditService,
     private readonly prescriptions: PrescriptionsService,
     private readonly storage: StorageService,
+    private readonly ocr: OcrService,
   ) {}
 
   private readonly logger = new Logger('Exams');
@@ -494,6 +529,64 @@ export class ExamsService {
       ),
       expiresIn: VIEW_URL_SECONDS,
     };
+  }
+
+  /**
+   * Reads the attached slip photo and fills the readings it found. Never overwrites a value
+   * already typed; cylinder and axis are filled together. Saves the raw reading in ocrRaw.
+   */
+  async readSlip(id: string, user: AuthUser): Promise<ExamDetailView> {
+    const current = await this.editableDraft(id, user);
+    if (!current.ocrImagePath)
+      throw new UnprocessableEntityException({
+        error: {
+          code: 'no_image',
+          message: 'Attach a photo of the slip first.',
+        },
+      });
+    const file = await this.storage.download(current.ocrImagePath);
+    const reading = await this.ocr.readSlip(file.bytes, file.mimetype);
+
+    const fill = slipValues(reading, current);
+    if (reading.text.trim() === '' && Object.keys(fill.found).length === 0)
+      throw new UnprocessableEntityException({
+        error: {
+          code: 'ocr_failed',
+          message:
+            'No readings could be found on this photo. Retake it straight and sharp, or type the numbers.',
+        },
+      });
+
+    const row = (await this.prisma.eyeExam.update({
+      where: { id },
+      data: {
+        ...fill.changes,
+        source: 'ocr',
+        ocrRaw: {
+          provider: reading.provider,
+          model: reading.model,
+          readAt: new Date().toISOString(),
+          device: reading.device,
+          text: reading.text,
+          od: reading.od,
+          os: reading.os,
+          pd: reading.pd,
+          filled: Object.keys(fill.changes),
+          kept: fill.kept,
+        } as unknown as Prisma.InputJsonValue,
+        updatedById: user.id,
+      },
+      select: examDetailSelect,
+    })) as ExamRow;
+    if (hasReading(row)) await markInExam(this.prisma, row.appointmentId);
+    await this.audit.log({
+      userId: user.id,
+      action: 'exam.ocr',
+      entity: 'eye_exam',
+      entityId: id,
+      data: { filled: Object.keys(fill.changes), kept: fill.kept },
+    });
+    return toDetailView(row);
   }
 
   /** Cleanup never blocks the action: a leftover file is only logged. */

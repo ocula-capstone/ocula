@@ -84,6 +84,32 @@ export class StorageService {
     };
   }
 
+  /** The file's bytes (for server-side processing, e.g. OCR). */
+  async download(path: string): Promise<{ bytes: Buffer; mimetype: string }> {
+    if (!this.base || !this.key) throw storageUnavailable();
+    const headers: Record<string, string> = { apikey: this.key };
+    if (this.key.startsWith('eyJ'))
+      headers.Authorization = `Bearer ${this.key}`;
+    const route = `/object/authenticated/${this.bucket}/${encodePath(path)}`;
+    let res: Response;
+    try {
+      res = await fetch(`${this.base}${route}`, { headers });
+    } catch (error) {
+      this.logger.error(`GET ${route} failed: ${(error as Error).message}`);
+      throw storageError();
+    }
+    if (!res.ok) {
+      this.logger.error(
+        `GET ${route} answered ${res.status}: ${await reasonOf(res)}`,
+      );
+      throw storageError();
+    }
+    return {
+      bytes: Buffer.from(await res.arrayBuffer()),
+      mimetype: (res.headers.get('content-type') ?? '').split(';')[0],
+    };
+  }
+
   /** Deletes files. Missing files are ignored. */
   async remove(paths: string[]): Promise<void> {
     if (paths.length === 0) return;
@@ -95,14 +121,7 @@ export class StorageService {
     route: string,
     body?: unknown,
   ): Promise<T> {
-    if (!this.base || !this.key) {
-      throw new ServiceUnavailableException({
-        error: {
-          code: 'storage_unavailable',
-          message: 'File storage is not set up yet.',
-        },
-      });
-    }
+    if (!this.base || !this.key) throw storageUnavailable();
     const headers: Record<string, string> = { apikey: this.key };
     // Supabase rejects a JSON content type with an empty body, so only send it with a body.
     if (body !== undefined) headers['Content-Type'] = 'application/json';
@@ -137,6 +156,14 @@ export class StorageService {
  * Supabase's own explanation, e.g. "Bucket not found (404)". Its error bodies
  * hold only a status, an error name and a message, never keys, so they are safe to log.
  */
+const storageUnavailable = () =>
+  new ServiceUnavailableException({
+    error: {
+      code: 'storage_unavailable',
+      message: 'File storage is not set up yet.',
+    },
+  });
+
 export async function reasonOf(res: Response): Promise<string> {
   let text = '';
   try {

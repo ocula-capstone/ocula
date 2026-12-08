@@ -51,6 +51,12 @@ export function createFakeStorage(configured = true) {
       const o = objects.get(path);
       return o ? { ...o } : null;
     },
+    download: async (path: string) => {
+      ensure();
+      const o = objects.get(path);
+      if (!o) throw new Error(`no object at ${path}`);
+      return { bytes: Buffer.from(`photo:${path}`), mimetype: o.mimetype };
+    },
     remove: async (paths: string[]) => {
       ensure();
       paths.forEach((p) => objects.delete(p));
