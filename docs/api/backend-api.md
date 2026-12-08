@@ -107,6 +107,7 @@ This page is the overview: who can call what, the status flows and the error cod
 | GET | `/prescriptions[/:id]` | clinic | `patientId`, `examId`. |
 | GET | `/me/exams` | patient | Final exams only. |
 | GET | `/me/prescriptions` | patient | Newest first, `isExpired`, `prescribedBy` (name), notes. |
+| POST | `/exams/:id/ocr` | staff, optometrist | **Reads the attached slip photo** (lensmeter or auto-refractor printout) and fills the **empty** readings: `od/osSphere`, `od/osCylinder` + `od/osAxis` (together), `od/osAdd`, `pd`. **Never overwrites** a typed value. Sets `source: "ocr"`; `ocrRaw` = `{ provider, model, readAt, device, text, od, os, pd, filled[], kept[] }` (prism is only in `ocrRaw` for now). Plus-cylinder slips are converted to minus cylinder. Returns the exam. Errors: 409 `exam_final`; 422 `no_image` (attach a photo first), 422 `ocr_failed` (nothing readable: retake the photo); 503 `ocr_unavailable` (not set up), 503 `ocr_busy` (free limit reached, try later); 502 `ocr_error`. Staff always check the numbers before finalizing. |
 
 ## Products & inventory
 
@@ -181,7 +182,7 @@ Report data: `{ branch, date, visits { total, seen, walkIns, online, byStatus { 
 
 ## Coming next
 
-Additional features: **OCR** (reads the slip photo into draft readings), **frame recommendation**.
+Additional feature: **frame recommendation**.
 
 ## Test accounts (staging)
 

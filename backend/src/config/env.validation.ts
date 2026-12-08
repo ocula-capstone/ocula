@@ -81,6 +81,15 @@ export class EnvironmentVariables {
   /** Private bucket for exam images. */
   @IsString()
   STORAGE_BUCKET = 'exam-images';
+
+  /** Google AI Studio key for reading exam slips (OCR). While unset, POST /exams/:id/ocr answers 503. */
+  @IsOptional()
+  @IsString()
+  GEMINI_API_KEY?: string;
+
+  /** Which Gemini model reads the slips. Copy the exact id from AI Studio if Google renames it. */
+  @IsString()
+  GEMINI_MODEL = 'gemini-3.8-flash';
 }
 
 /** Stops the app at startup with a clear message if a required value is missing or wrong. */
