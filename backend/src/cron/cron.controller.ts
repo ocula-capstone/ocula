@@ -13,6 +13,7 @@ import { Public } from '../auth/decorators/public.decorator.js';
 import { EnvironmentVariables } from '../config/env.validation.js';
 import { AppointmentsService } from '../appointments/appointments.service.js';
 import { RecallsService } from '../recalls/recalls.service.js';
+import { ReportsService } from '../reports/reports.service.js';
 
 /**
  * Called by Vercel Cron (see vercel.json), not by people. Vercel sends
@@ -27,10 +28,11 @@ export class CronController {
   constructor(
     private readonly appointments: AppointmentsService,
     private readonly recalls: RecallsService,
+    private readonly reports: ReportsService,
     private readonly config: ConfigService<EnvironmentVariables, true>,
   ) {}
 
-  /** Nightly (21:00 Manila): no-shows, recalls, tomorrow's reminders. One failing job doesn't stop the others. */
+  /** Nightly (21:00 Manila): no-shows, recalls, tomorrow's reminders, then the EOD reports. One failing job doesn't stop the others. */
   @Get('daily')
   async daily(@Headers('authorization') authorization?: string) {
     this.assertCron(authorization);
@@ -48,6 +50,8 @@ export class CronController {
       reminders: await step('reminders', () =>
         this.appointments.sendReminders(),
       ),
+      // Last, so it counts tonight's no-shows.
+      eod: await step('eod', () => this.reports.saveAllToday()),
     };
   }
 

@@ -410,6 +410,22 @@ export function createFakePrisma() {
     paidAt: Date;
     receivedById: string | null;
   })[] = [];
+  const paymentMatches = makeMatcher({
+    order: (row, cond) => {
+      const o = orders.find((x) => x.id === row.orderId);
+      return Boolean(o && makeMatcher()(o, cond));
+    },
+  });
+  const eodReports: (Row & {
+    branchId: string;
+    reportDate: Date;
+    generatedById: string | null;
+  })[] = [];
+  const withEodRelations = (e: (typeof eodReports)[number]) => ({
+    ...e,
+    branch: branchRef(e.branchId),
+    generatedBy: userRef(e.generatedById),
+  });
   const jobOrders: (Row & {
     jobNo: number;
     orderId: string;
@@ -1270,6 +1286,7 @@ export function createFakePrisma() {
           prescriptionId: null,
           notes: null,
           createdById: null,
+          confirmedAt: null,
           createdAt: now,
           updatedAt: now,
           ...data,
@@ -1340,6 +1357,46 @@ export function createFakePrisma() {
         } as unknown as (typeof payments)[number];
         payments.push(row);
         return { ...row };
+      },
+      findMany: async ({ where }: { where?: Where } = {}) =>
+        payments.filter((x) => paymentMatches(x, where)).map((x) => ({ ...x })),
+    },
+
+    eodReports,
+    eodReport: {
+      upsert: async ({
+        where,
+        create,
+        update,
+      }: {
+        where: { branchId_reportDate: { branchId: string; reportDate: Date } };
+        create: Record<string, unknown>;
+        update: Record<string, unknown>;
+      }) => {
+        const key = where.branchId_reportDate;
+        let row = eodReports.find(
+          (e) =>
+            e.branchId === key.branchId &&
+            e.reportDate.getTime() === key.reportDate.getTime(),
+        );
+        if (row) Object.assign(row, update);
+        else {
+          row = {
+            id: randomUUID(),
+            ...create,
+          } as unknown as (typeof eodReports)[number];
+          eodReports.push(row);
+        }
+        return withEodRelations(row);
+      },
+      findMany: async ({ where }: { where?: Where } = {}) =>
+        eodReports
+          .filter((e) => plain(e, where))
+          .sort((a, b) => b.reportDate.getTime() - a.reportDate.getTime())
+          .map(withEodRelations),
+      findUnique: async ({ where }: { where: Where }) => {
+        const e = eodReports.find((x) => plain(x, where));
+        return e ? withEodRelations(e) : null;
       },
     },
 

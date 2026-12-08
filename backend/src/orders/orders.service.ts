@@ -522,7 +522,7 @@ export class OrdersService {
     await this.prisma.$transaction(async (tx: Prisma.TransactionClient) => {
       const { count } = await tx.order.updateMany({
         where: { id, status: 'draft' },
-        data: { status: 'confirmed' },
+        data: { status: 'confirmed', confirmedAt: new Date() },
       });
       if (count === 0) throw this.notDraft();
       for (const item of order.items) {
