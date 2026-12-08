@@ -528,6 +528,46 @@ describe('Orders, payments and job orders (e2e)', () => {
       jobId = res.body.jobOrder.id;
     });
 
+    it('staff mark that they called the patient; lists show who and when', async () => {
+      const fresh = await http()
+        .get(`/api/job-orders/${jobId}`)
+        .set(staff)
+        .expect(200);
+      expect(fresh.body).toMatchObject({
+        lastContactedAt: null,
+        contactedBy: null,
+        patient: { hasAccount: true },
+      });
+
+      const called = await http()
+        .post(`/api/job-orders/${jobId}/contacted`)
+        .set(staff)
+        .expect(200);
+      expect(called.body.contactedBy).toEqual({
+        id: expect.any(String),
+        fullName: 'Ana',
+      });
+      expect(called.body.lastContactedAt).not.toBeNull();
+      const list = await http().get('/api/job-orders').set(staff).expect(200);
+      expect(list.body.items[0].contactedBy.fullName).toBe('Ana');
+
+      // Not for doctors, other branches, or closed job orders.
+      await http()
+        .post(`/api/job-orders/${jobId}/contacted`)
+        .set(doctor)
+        .expect(403);
+      await http()
+        .post(`/api/job-orders/${jobId}/contacted`)
+        .set(taguigStaff)
+        .expect(404);
+      db.jobOrders[0].status = 'released';
+      const closed = await http()
+        .post(`/api/job-orders/${jobId}/contacted`)
+        .set(staff)
+        .expect(409);
+      expect(closed.body.error.code).toBe('invalid_status');
+    });
+
     it('moves pending → at_lab → ready; no skipping back', async () => {
       const lab = await http()
         .post(`/api/job-orders/${jobId}/status`)
@@ -728,6 +768,8 @@ describe('Orders, payments and job orders (e2e)', () => {
       expect(res.body[0]).not.toHaveProperty('createdBy');
       expect(res.body[0].payments[0]).not.toHaveProperty('receivedBy');
       expect(res.body[0].jobOrder).not.toHaveProperty('notes');
+      expect(res.body[0].jobOrder).not.toHaveProperty('contactedBy');
+      expect(res.body[0].jobOrder).not.toHaveProperty('lastContactedAt');
 
       await http().get('/api/me/orders').set(staff).expect(403);
     });

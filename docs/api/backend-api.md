@@ -74,11 +74,12 @@ This page is the overview: who can call what, the status flows and the error cod
 | POST | `/schedule-changes` | admin, staff | `{ date, branchId, optometristId, replacesId, reason? }`: on that date the covering doctor gets the away doctor's slots at that branch, and his pending/confirmed visits there move to her (same time; patients get an `appointment_rescheduled` "Doctor changed" notice). 409 `covering_doctor_busy` (nothing moves), 409 `schedule_change_exists`; 422 if the away doctor has no hours there that day or the date is past. |
 | DELETE | `/schedule-changes/:id` | admin, staff | Undo (today or later): the hours and the moved visits go back. 409 `replaced_doctor_busy`. |
 | GET | `/appointments/slots?branchId&date&optometristId?` | logged in | Each optometrist's slots with `available` (doctor changes for that date applied). **Travel time:** a doctor's visit at one branch makes their slots at the other branch unavailable for `travelMinutes` before and after it (Pasay 9:00–9:30 → Taguig from 10:00). Staff bookings follow the same rule (409 `slot_taken`). Patients get 403 `booking_disabled` if the branch's online booking is off. |
-| GET | `/appointments` | clinic | Filters: `date` or `from`/`to`, `branchId`, `optometristId`, `patientId`, **`status=pending,confirmed`** (one or many), **`open=true`** (not completed/cancelled/no-show). |
+| GET | `/appointments` | clinic | Filters: `date` or `from`/`to`, `branchId`, `optometristId`, `patientId`, **`status=pending,confirmed`** (one or many), **`open=true`** (not completed/cancelled/no-show). Each item's `patient` has **`hasAccount`** (true = has a login, so the app already reminds them), plus **`lastContactedAt`** and **`contactedBy { id, fullName }`** (null until staff call; always null for patients). |
 | GET | `/appointments/:id` | clinic | |
 | POST | `/appointments` | patient, staff, admin | Patient: `{ branchId, startsAt, optometristId?, reason? }` into an open slot. Staff: add `patientId`; `source: "walk_in"` may leave out `startsAt`. Errors: `slot_taken`, `patient_busy`, `booking_disabled`, **`too_many_upcoming`** (online patients max 2 upcoming pending/confirmed). |
 | PATCH | `/appointments/:id/reschedule` | patient (own), staff, admin | `{ startsAt, optometristId? }`. |
 | POST | `/appointments/:id/cancel` | patient (own), staff, admin | `{ reason?, cancelledBy? }` → `cancelReason`, `cancelledBy`. `cancelledBy` = `patient` \| `clinic` \| `other`; staff default `clinic`; a patient cancelling in the app is always `patient`. Older cancels have `cancelledBy: null`. |
+| POST | `/appointments/:id/contacted` | staff, admin | "Called" mark for the To call list: sets `lastContactedAt` = now and `contactedBy` = you; returns the appointment. 409 `invalid_status` if completed, cancelled or no-show. |
 | POST | `/appointments/:id/confirm` | staff, admin | pending → confirmed. |
 | POST | `/appointments/:id/check-in` | staff, admin | Same Manila day only. |
 | POST | `/appointments/:id/complete` | staff, admin, optometrist | Only from `exam_done`. |
@@ -135,6 +136,7 @@ This page is the overview: who can call what, the status flows and the error cod
 | POST | `/orders/:id/job-order` | admin, staff | For a confirmed order without one. 409 `job_order_exists`. |
 | GET/PATCH | `/job-orders[/:id]` | admin, staff | Edit `lab`, `promisedDate`, `notes`. |
 | POST | `/job-orders/:id/status` | admin, staff | `{ status: at_lab\|ready }`. Ready notifies the patient. |
+| POST | `/job-orders/:id/contacted` | admin, staff | "Called" mark (e.g. glasses ready): sets `lastContactedAt` and `contactedBy`. 409 `invalid_status` if released or cancelled. Job orders (and orders) now also return `patient.hasAccount`; job orders return `lastContactedAt` + `contactedBy` (not shown in `/me/orders`). |
 | POST | `/job-orders/:id/release` | admin, staff | 409 `balance_due`. |
 | GET | `/me/orders` | patient | Own non-draft orders, payments, balance, job order stage. |
 

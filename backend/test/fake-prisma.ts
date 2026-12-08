@@ -268,6 +268,8 @@ export function createFakePrisma() {
       ...row,
       branch: { id: b.id, code: b.code, name: b.name },
       optometrist: u ? { id: u.id, fullName: u.fullName } : null,
+      lastContactedAt: row.lastContactedAt ?? null,
+      lastContactedBy: userRef(row.lastContactedById),
       patient: {
         id: p.id,
         patientNo: p.patientNo,
@@ -423,7 +425,12 @@ export function createFakePrisma() {
     const job = jobOrders.find((j) => j.orderId === o.id);
     return {
       ...o,
-      patient: { id: p.id, patientNo: p.patientNo, fullName: p.fullName },
+      patient: {
+        id: p.id,
+        patientNo: p.patientNo,
+        fullName: p.fullName,
+        userId: p.userId,
+      },
       branch: branchRef(o.branchId),
       createdBy: userRef(o.createdById),
       items: orderItems
@@ -444,7 +451,13 @@ export function createFakePrisma() {
         .filter((x) => x.orderId === o.id)
         .sort((a, b) => a.paidAt.getTime() - b.paidAt.getTime())
         .map((x) => ({ ...x, receivedBy: userRef(x.receivedById) })),
-      jobOrder: job ? { ...job } : null,
+      jobOrder: job
+        ? {
+            ...job,
+            lastContactedAt: job.lastContactedAt ?? null,
+            lastContactedBy: userRef(job.lastContactedById),
+          }
+        : null,
     };
   };
 
