@@ -13,7 +13,7 @@ import { useBranch } from '@/features/branches/branchContext';
 import { useApplyTheme } from '@/lib/theme';
 import { cn } from '@/lib/utils';
 import { useOverdueCount } from '@/features/recalls/useRecalls';
-import { unreadNotifications } from '@/mocks/samples';
+import { useUnreadCount } from '@/features/notifications/useNotifications';
 import { PatientBottomBar } from '@/app/PatientBottomBar';
 import { SidebarBody } from '@/app/Sidebar';
 
@@ -42,6 +42,7 @@ export function AppShell() {
   const title = role ? pageTitle(role, pathname) : '';
   // Staff see how many recalls are overdue right on the menu (asked only for staff).
   const overdue = useOverdueCount(role === 'staff' && Boolean(current)) ?? 0;
+  const unreadNotifications = useUnreadCount();
 
   // The browser tab, history and screen readers say which page this is: "Patients · OCULA".
   useEffect(() => {
@@ -151,8 +152,10 @@ export function AppShell() {
               {unreadNotifications > 0 && (
                 <span
                   aria-hidden
-                  className="absolute top-2.5 right-2.5 size-2 rounded-full bg-danger ring-2 ring-surface"
-                />
+                  className="absolute top-1 right-0.5 grid h-4.5 min-w-4.5 place-items-center rounded-full bg-danger px-1 text-[11px] leading-none font-semibold text-white tabular-nums ring-2 ring-surface"
+                >
+                  {unreadNotifications > 9 ? '9+' : unreadNotifications}
+                </span>
               )}
             </Link>
             <UserMenu />

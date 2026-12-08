@@ -989,6 +989,97 @@ const patientFileHandlers = [
 ];
 
 // Every mock endpoint. Later phases add their own handlers and list them here.
+// Each person's notifications, newest first. As on the real server today only patients get any;
+// the demo patient starts with three unread and one read (the titles the server uses).
+const hoursAgo = (h: number) => new Date(Date.now() - h * 3_600_000).toISOString();
+interface MockNotice {
+  id: string;
+  type: string;
+  title: string;
+  body: string;
+  data: Record<string, string | null>;
+  readAt: string | null;
+  createdAt: string;
+}
+const notices = new Map<string, MockNotice[]>([
+  [
+    'u-patient',
+    [
+      {
+        id: 'n-4',
+        type: 'appointment_confirmed',
+        title: 'Appointment confirmed',
+        body: 'Your appointment at MRB Optical Clinic Pasay is confirmed. See you!',
+        data: { appointmentId: null },
+        readAt: null,
+        createdAt: hoursAgo(1),
+      },
+      {
+        id: 'n-3',
+        type: 'job_order_ready',
+        title: 'Your glasses are ready',
+        body: 'Your glasses are ready for pickup at MRB Optical Clinic Pasay.',
+        data: { jobOrderId: null },
+        readAt: null,
+        createdAt: hoursAgo(5),
+      },
+      {
+        id: 'n-2',
+        type: 'appointment_reminder',
+        title: 'Appointment tomorrow',
+        body: 'Reminder: your appointment is tomorrow at MRB Optical Clinic Pasay.',
+        data: { appointmentId: null },
+        readAt: null,
+        createdAt: hoursAgo(26),
+      },
+      {
+        id: 'n-1',
+        type: 'recall_due',
+        title: 'Time for your eye checkup',
+        body: 'Your annual eye exam is due. Book a visit in the app or call the clinic.',
+        data: { recallId: null },
+        readAt: hoursAgo(40),
+        createdAt: hoursAgo(72),
+      },
+    ],
+  ],
+]);
+const noticesOf = (userId: string) => notices.get(userId) ?? [];
+
+const notificationHandlers = [
+  http.get('*/api/me/notifications/unread-count', async ({ request }) => {
+    await wait();
+    const user = authedUser(request);
+    if (!user) return unauthorized();
+    return HttpResponse.json({ count: noticesOf(user.id).filter((n) => !n.readAt).length });
+  }),
+  http.get('*/api/me/notifications', async ({ request }) => {
+    await wait();
+    const user = authedUser(request);
+    if (!user) return unauthorized();
+    const items = noticesOf(user.id);
+    return HttpResponse.json({ items, total: items.length, page: 1, pageSize: 50 });
+  }),
+  http.post('*/api/me/notifications/read-all', async ({ request }) => {
+    await wait();
+    const user = authedUser(request);
+    if (!user) return unauthorized();
+    const now = new Date().toISOString();
+    const unread = noticesOf(user.id).filter((n) => !n.readAt);
+    for (const n of unread) n.readAt = now;
+    return HttpResponse.json({ updated: unread.length });
+  }),
+  http.post('*/api/me/notifications/:id/read', async ({ request, params }) => {
+    await wait();
+    const user = authedUser(request);
+    if (!user) return unauthorized();
+    const notice = noticesOf(user.id).find((n) => n.id === params.id);
+    if (!notice) return error(404, 'not_found', 'Notification not found.');
+    notice.readAt ??= new Date().toISOString();
+    return HttpResponse.json(notice);
+  }),
+];
+
 export const handlers = [
   ...authHandlers,
   ...branchHandlers,
@@ -997,4 +1088,5 @@ export const handlers = [
   ...examHandlers,
   ...recallHandlers,
   ...patientFileHandlers,
+  ...notificationHandlers,
 ];

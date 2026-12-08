@@ -26,9 +26,6 @@ export const recalls: Recall[] = demo?.recalls ?? [];
 // Front desk header: "Clinic open until 8:00 PM". null hides it until the branch hours are known.
 export const clinicClosesAt: string | null = demo?.clinicClosesAt ?? null;
 
-// How many notifications the signed-in person has not opened. 0 hides the dot on the bell.
-export const unreadNotifications = demo?.unreadNotifications ?? 0;
-
 export const patients: PatientSummary[] = demo?.patients ?? [];
 export const recentPatients: PatientSummary[] = demo?.recentPatients ?? [];
 

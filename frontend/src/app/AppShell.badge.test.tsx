@@ -1,4 +1,5 @@
 import { screen, within } from '@testing-library/react';
+import { HttpResponse, http } from 'msw';
 import { Route, Routes } from 'react-router';
 import { describe, expect, it, vi } from 'vitest';
 import { AppShell } from '@/app/AppShell';
@@ -26,12 +27,11 @@ vi.mock('@/mocks/samples', () => {
     // Each recall's patient lives at Pasay (the fake server files a recall under its patient's branch).
     patients: ['a', 'b', 'c', 'd'].map((id) => ({ id, branch: 'MRB Optical Clinic Pasay' })),
     doctors: [],
-    unreadNotifications: 2,
   };
 });
 
 // The overdue count comes from the fake server (GET /recalls?due=overdue).
-startFakeServer();
+const server = startFakeServer();
 
 function renderStaff() {
   return renderWithProviders(
@@ -59,8 +59,12 @@ describe('AppShell badges', () => {
     ).toBeInTheDocument();
   });
 
-  it('the bell says how many notifications are unread', () => {
+  it('the bell shows how many notifications are unread, from the server', async () => {
+    server.use(
+      http.get('*/api/me/notifications/unread-count', () => HttpResponse.json({ count: 2 })),
+    );
     renderStaff();
-    expect(screen.getByRole('link', { name: 'Notifications, 2 unread' })).toBeInTheDocument();
+    const bell = await screen.findByRole('link', { name: 'Notifications, 2 unread' });
+    expect(bell).toHaveTextContent('2');
   });
 });
