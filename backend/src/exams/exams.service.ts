@@ -573,7 +573,7 @@ export class ExamsService {
           pd: reading.pd,
           filled: Object.keys(fill.changes),
           kept: fill.kept,
-        },
+        } as unknown as Prisma.InputJsonValue,
         updatedById: user.id,
       },
       select: examDetailSelect,
