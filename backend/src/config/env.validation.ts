@@ -90,6 +90,10 @@ export class EnvironmentVariables {
   /** Which Gemini model reads the slips. Copy the exact id from AI Studio if Google renames it. */
   @IsString()
   GEMINI_MODEL = 'gemini-3.8-flash';
+
+  /** Tried when the main model is busy or out of free quota. Set it to "" to turn the fallback off. */
+  @IsString()
+  GEMINI_FALLBACK_MODEL = 'gemini-3.5-flash-lite';
 }
 
 /** Stops the app at startup with a clear message if a required value is missing or wrong. */
