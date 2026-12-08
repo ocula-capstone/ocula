@@ -711,6 +711,74 @@ describe('Schedules and appointments (e2e)', () => {
       expect(bad.body.error.fields).toHaveProperty('status');
     });
 
+    it('hasAccount on each patient, and a "called" mark for the To call list', async () => {
+      const walkIn = (
+        await http()
+          .post('/api/patients')
+          .set(staff)
+          .send({ fullName: 'Juan Cruz' })
+          .expect(201)
+      ).body.id;
+      const book = (patientId: string, clock: string) =>
+        http()
+          .post('/api/appointments')
+          .set(staff)
+          .send({
+            patientId,
+            branchId: PASAY,
+            startsAt: at(clock),
+            optometristId: doctorId,
+          })
+          .expect(201);
+      const withLogin = await book(patientFileId, '09:00');
+      const noLogin = await book(walkIn, '09:30');
+      expect(withLogin.body.patient.hasAccount).toBe(true);
+      expect(noLogin.body.patient.hasAccount).toBe(false);
+      expect(noLogin.body).toMatchObject({
+        lastContactedAt: null,
+        contactedBy: null,
+      });
+
+      const called = await http()
+        .post(`/api/appointments/${noLogin.body.id}/contacted`)
+        .set(staff)
+        .expect(200);
+      expect(called.body.contactedBy.fullName).toBe('Ana');
+      expect(called.body.lastContactedAt).not.toBeNull();
+      const list = await http()
+        .get(`/api/appointments?date=${monday}`)
+        .set(staff)
+        .expect(200);
+      const row = list.body.items.find(
+        (a: { id: string }) => a.id === noLogin.body.id,
+      );
+      expect(row.contactedBy.fullName).toBe('Ana');
+
+      // Patients don't see staff call marks, and can't set them.
+      const mine = await http()
+        .get('/api/me/appointments')
+        .set(patient)
+        .expect(200);
+      expect(mine.body.upcoming[0]).toMatchObject({
+        contactedBy: null,
+        lastContactedAt: null,
+      });
+      await http()
+        .post(`/api/appointments/${withLogin.body.id}/contacted`)
+        .set(patient)
+        .expect(403);
+      await http()
+        .post(`/api/appointments/${noLogin.body.id}/cancel`)
+        .set(staff)
+        .send({})
+        .expect(200);
+      const closed = await http()
+        .post(`/api/appointments/${noLogin.body.id}/contacted`)
+        .set(staff)
+        .expect(409);
+      expect(closed.body.error.code).toBe('invalid_status');
+    });
+
     it('records who cancelled; patients are always patient', async () => {
       const book = (clock: string) =>
         http()

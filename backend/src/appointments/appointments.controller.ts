@@ -104,6 +104,20 @@ export class AppointmentsController {
     return this.appointments.cancel(id, dto, user);
   }
 
+  @Post(':id/contacted')
+  @Roles('admin', 'staff')
+  @HttpCode(200)
+  @ApiOkResponse({
+    description:
+      'Marks that staff called the patient: sets lastContactedAt and contactedBy. 409 invalid_status for completed, cancelled or no-show visits.',
+  })
+  contacted(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.appointments.contacted(id, user);
+  }
+
   @Post(':id/confirm')
   @Roles('admin', 'staff')
   @HttpCode(200)

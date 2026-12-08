@@ -66,6 +66,8 @@ const jobSelect = {
   promisedAt: true,
   releasedAt: true,
   notes: true,
+  lastContactedAt: true,
+  lastContactedBy: { select: { id: true, fullName: true } },
   createdAt: true,
   updatedAt: true,
 } as const;
@@ -81,7 +83,9 @@ export const orderSelect = {
   prescriptionId: true,
   createdAt: true,
   updatedAt: true,
-  patient: { select: { id: true, patientNo: true, fullName: true } },
+  patient: {
+    select: { id: true, patientNo: true, fullName: true, userId: true },
+  },
   branch: { select: { id: true, code: true, name: true } },
   createdBy: { select: { id: true, fullName: true } },
   items: {
@@ -115,6 +119,8 @@ interface JobRow {
   promisedAt: Date | null;
   releasedAt: Date | null;
   notes: string | null;
+  lastContactedAt: Date | null;
+  lastContactedBy: PersonRef | null;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -130,7 +136,12 @@ export interface OrderRow {
   prescriptionId: string | null;
   createdAt: Date;
   updatedAt: Date;
-  patient: { id: string; patientNo: number; fullName: string };
+  patient: {
+    id: string;
+    patientNo: number;
+    fullName: string;
+    userId: string | null;
+  };
   branch: BranchRef;
   createdBy: PersonRef | null;
   items: {
@@ -159,15 +170,26 @@ export interface JobOrderSummary {
   promisedDate: string | null;
   releasedAt: Date | null;
   notes: string | null;
+  /** When staff last called the patient (e.g. glasses ready). */
+  lastContactedAt: Date | null;
+  contactedBy: PersonRef | null;
   createdAt: Date;
   updatedAt: Date;
 }
+
+/** `hasAccount`: has a portal login, so the app already notifies them. */
+export type PatientRef = {
+  id: string;
+  code: string;
+  fullName: string;
+  hasAccount: boolean;
+};
 
 export interface OrderView {
   id: string;
   code: string;
   status: OrderStatusName;
-  patient: { id: string; code: string; fullName: string };
+  patient: PatientRef;
   branch: BranchRef;
   prescriptionId: string | null;
   items: {
@@ -206,7 +228,7 @@ export interface JobOrderView extends JobOrderSummary {
     total: number;
     balance: number;
   };
-  patient: { id: string; code: string; fullName: string };
+  patient: PatientRef;
   prescriptionId: string | null;
 }
 
@@ -218,6 +240,8 @@ const jobView = (j: JobRow): JobOrderSummary => ({
   promisedDate: j.promisedAt ? clinicDateOf(j.promisedAt) : null,
   releasedAt: j.releasedAt,
   notes: j.notes,
+  lastContactedAt: j.lastContactedAt,
+  contactedBy: j.lastContactedBy,
   createdAt: j.createdAt,
   updatedAt: j.updatedAt,
 });
@@ -236,6 +260,7 @@ export const toOrderView = (row: OrderRow): OrderView => {
       id: row.patient.id,
       code: patientCode(row.patient.patientNo),
       fullName: row.patient.fullName,
+      hasAccount: row.patient.userId !== null,
     },
     branch: row.branch,
     prescriptionId: row.prescriptionId,
@@ -273,7 +298,10 @@ export type MyOrderView = Omit<
   'notes' | 'createdBy' | 'payments' | 'jobOrder'
 > & {
   payments: Omit<OrderView['payments'][number], 'receivedBy'>[];
-  jobOrder: Omit<JobOrderSummary, 'notes'> | null;
+  jobOrder: Omit<
+    JobOrderSummary,
+    'notes' | 'lastContactedAt' | 'contactedBy'
+  > | null;
 };
 
 const notFound = (what = 'Order') =>
@@ -827,6 +855,22 @@ export class OrdersService {
       data: { from: job.status, to: dto.status },
     });
     if (dto.status === 'ready') await this.notifyReady(order);
+    return this.getJob(id, user);
+  }
+
+  /** Staff called the patient (e.g. glasses ready, for someone without a login). */
+  async contactedJob(id: string, user: AuthUser): Promise<JobOrderView> {
+    const order = await this.findJobOrder(id, user);
+    const job = order.jobOrder!;
+    if (job.status === 'released' || job.status === 'cancelled')
+      throw conflict(
+        'invalid_status',
+        `This job order is already ${job.status}.`,
+      );
+    await this.prisma.jobOrder.update({
+      where: { id },
+      data: { lastContactedAt: new Date(), lastContactedById: user.id },
+    });
     return this.getJob(id, user);
   }
 

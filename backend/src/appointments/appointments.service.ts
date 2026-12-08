@@ -78,7 +78,17 @@ export interface AppointmentView {
   cancelledAt: Date | null;
   branch: { id: string; code: string; name: string };
   optometrist: { id: string; fullName: string } | null;
-  patient: { id: string; code: string; fullName: string; phone: string | null };
+  patient: {
+    id: string;
+    code: string;
+    fullName: string;
+    phone: string | null;
+    /** Has a portal login, so the app already reminds them. */
+    hasAccount: boolean;
+  };
+  /** When staff last called the patient about this visit (null for patients). */
+  lastContactedAt: Date | null;
+  contactedBy: { id: string; fullName: string } | null;
   createdAt: Date;
 }
 
@@ -93,6 +103,8 @@ export const appointmentSelect = {
   cancelReason: true,
   cancelledBy: true,
   cancelledAt: true,
+  lastContactedAt: true,
+  lastContactedBy: { select: { id: true, fullName: true } },
   createdAt: true,
   patientId: true,
   branchId: true,
@@ -121,6 +133,8 @@ export interface AppointmentRow {
   cancelReason: string | null;
   cancelledBy: CancelledByName | null;
   cancelledAt: Date | null;
+  lastContactedAt: Date | null;
+  lastContactedBy: { id: string; fullName: string } | null;
   createdAt: Date;
   patientId: string;
   branchId: string;
@@ -157,7 +171,10 @@ export const toAppointmentView = (
     code: patientCode(a.patient.patientNo),
     fullName: a.patient.fullName,
     phone: a.patient.phone,
+    hasAccount: a.patient.userId !== null,
   },
+  lastContactedAt: forPatient ? null : a.lastContactedAt,
+  contactedBy: forPatient ? null : a.lastContactedBy,
   createdAt: a.createdAt,
 });
 
@@ -750,6 +767,19 @@ export class AppointmentsService {
       body: `Your appointment on ${clinicWhen(current.startsAt)} at ${current.branch.name} is confirmed. See you!`,
       data: { appointmentId: id, branchId: current.branchId },
     });
+    return toAppointmentView(row);
+  }
+
+  /** Staff called the patient (e.g. tomorrow's reminder for someone without a login). */
+  async contacted(id: string, user: AuthUser): Promise<AppointmentView> {
+    const current = await this.findFor(id, user);
+    if (CLOSED.includes(current.status))
+      throw invalidStatus('This visit is already closed.');
+    const row = (await this.prisma.appointment.update({
+      where: { id },
+      data: { lastContactedAt: new Date(), lastContactedById: user.id },
+      select: appointmentSelect,
+    })) as AppointmentRow;
     return toAppointmentView(row);
   }
 

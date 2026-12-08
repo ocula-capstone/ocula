@@ -170,6 +170,22 @@ export class JobOrdersController {
     return this.orders.setJobStatus(id, dto, user);
   }
 
+  @Post(':id/contacted')
+  @HttpCode(200)
+  @ApiOperation({
+    summary:
+      'Mark that staff called the patient (e.g. glasses ready): sets lastContactedAt and contactedBy',
+  })
+  @ApiConflictResponse({
+    description: 'invalid_status (released or cancelled)',
+  })
+  contacted(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.orders.contactedJob(id, user);
+  }
+
   @Post(':id/release')
   @HttpCode(200)
   @ApiOperation({

@@ -1,6 +1,7 @@
 /**
- * Demo data for STAGING only: test accounts, fake patients, products with stock, a doctor's
- * schedule, a few appointments and one order. Safe to run twice (it skips what already exists).
+ * Demo data for STAGING only: test accounts, fake patients, products with stock, the clinic's
+ * real weekly doctor hours, a few appointments and one order. Safe to run twice (it skips what
+ * already exists; the two clinic doctors' weekly hours are reset to the list below every run).
  *
  *   npm run db:seed:demo -- --confirm-staging
  *
@@ -53,6 +54,20 @@ const accounts = [
     email: 'demo.doctor@ocula.test',
     phone: '+639170000003',
     fullName: 'Dr. Demo Optometrist',
+    role: 'optometrist',
+    branches: ['PASAY', 'TAGUIG'],
+  },
+  {
+    email: 'demo.jun@ocula.test',
+    phone: '+639170000005',
+    fullName: 'Dr. Jun Bueza',
+    role: 'optometrist',
+    branches: ['PASAY', 'TAGUIG'],
+  },
+  {
+    email: 'demo.daisie@ocula.test',
+    phone: '+639170000006',
+    fullName: 'Dr. Daisie Bueza',
     role: 'optometrist',
     branches: ['PASAY', 'TAGUIG'],
   },
@@ -316,25 +331,48 @@ async function main() {
     `Products: ${products.length} ready (with stock at both branches).`,
   );
 
-  // ── Doctor's weekly hours: Mon–Sat 09:00–17:00 at Pasay, 30-minute slots ──
-  const hasSchedule = await prisma.optometristSchedule.findFirst({
-    where: { optometristId: doctorId },
+  // ── The clinic's real weekly hours (sent by the clinic Dec 8), 30-minute slots ──
+  // Reset every run for the two clinic doctors. The Pasay morning (9–10) is the default and
+  // can be changed in /schedules; Pasay evenings only fill when someone books.
+  const jun = ids['demo.jun@ocula.test'];
+  const daisie = ids['demo.daisie@ocula.test'];
+  const MON_FRI = [1, 2, 3, 4, 5];
+  const hours: [string, string, number[], string, string][] = [
+    [jun, 'PASAY', MON_FRI, '09:00', '10:00'],
+    [jun, 'TAGUIG', [1, 3, 5], '09:00', '17:00'],
+    [jun, 'TAGUIG', [2, 4], '15:30', '17:00'],
+    [jun, 'PASAY', MON_FRI, '17:00', '18:30'],
+    [daisie, 'TAGUIG', [2, 4], '09:00', '17:00'],
+    [daisie, 'PASAY', MON_FRI, '17:00', '18:30'],
+  ];
+  const clock = (hhmm: string) =>
+    minutesToTime(Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.slice(3)));
+  await prisma.optometristSchedule.deleteMany({
+    where: { optometristId: { in: [jun, daisie] } },
   });
-  if (!hasSchedule) {
-    for (const dayOfWeek of [1, 2, 3, 4, 5, 6]) {
+  for (const [optometristId, code, days, start, end] of hours) {
+    for (const dayOfWeek of days) {
       await prisma.optometristSchedule.create({
         data: {
-          optometristId: doctorId,
-          branchId: branchId('PASAY'),
+          optometristId,
+          branchId: branchId(code),
           dayOfWeek,
-          startTime: minutesToTime(9 * 60),
-          endTime: minutesToTime(17 * 60),
+          startTime: clock(start),
+          endTime: clock(end),
           slotMinutes: 30,
         },
       });
     }
   }
-  console.log('Schedule: Dr. Demo Optometrist, Mon–Sat 09:00–17:00 at Pasay.');
+  // The old demo doctor's hours would show up next to the real ones, so switch them off.
+  await prisma.optometristSchedule.updateMany({
+    where: { optometristId: doctorId },
+    data: { isActive: false },
+  });
+  await prisma.clinicSetting.updateMany({ data: { travelMinutes: 30 } });
+  console.log(
+    'Schedule: Dr. Jun Bueza and Dr. Daisie Bueza, the clinic hours (Mon–Fri); travel time 30 min. Dr. Demo Optometrist has no open hours.',
+  );
 
   // ── A few appointments over the next days (skipped if demo ones exist) ──
   const files = await prisma.patient.findMany({
