@@ -511,6 +511,7 @@ model Order {
   total          Decimal     @default(0) @db.Decimal(10, 2)
   notes          String?
   createdById    String?     @map("created_by_id") @db.Uuid
+  confirmedAt    DateTime?   @map("confirmed_at") // when it became a sale (counts in that day's EOD)
   createdAt      DateTime    @default(now()) @map("created_at")
   updatedAt      DateTime    @updatedAt @map("updated_at")
 

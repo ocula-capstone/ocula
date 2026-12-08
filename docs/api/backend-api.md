@@ -163,9 +163,25 @@ Created when staff **confirm, cancel or reschedule** an appointment, the day **b
 | GET | `/me/notifications/unread-count` | logged in | `{ count }` for the bell. |
 | POST | `/me/notifications/:id/read` · `/read-all` | logged in | |
 
+## End-of-day report
+
+One report per branch per day (Manila). **Money is only shown to the admin**; for staff and optometrists `money` is `null`. The nightly job (9 PM) saves today's report for every branch; staff can save it earlier, and saving again replaces it.
+
+Report data: `{ branch, date, visits { total, seen, walkIns, online, byStatus { pending, confirmed, checked_in, in_exam, exam_done, completed, cancelled, no_show }, unfinished [{ id, startsAt, status, patient { id, code, fullName }, optometrist }] }, exams { finalized, drafts, byOptometrist [{ id, fullName, count }] }, newPatients, ordersConfirmed, jobOrders { pending, atLab, ready, releasedToday, overdue }, stock { movements, low [{ productId, sku, name, quantity, reorderLevel, out }] }, money { sales, discounts, payments, byMethod { cash, gcash, card } } | null }`.
+- `visits.total` = booked and not cancelled/no-show; `seen` = completed; `unfinished` = still open (staff close or fix these).
+- `ordersConfirmed` / `money.sales` = orders **confirmed** that day; `money.payments` = payments **received** that day.
+- `jobOrders` and `stock.low` are as of now (not that day).
+
+| Method | Path | Who | Notes |
+|---|---|---|---|
+| GET | `/reports/eod/preview?branchId&date?` | admin, staff, optometrist | The day as it is now (default today). Optometrists see only **their own** visits and exams. 422 for a future date. |
+| POST | `/reports/eod` | admin, staff | `{ branchId, date? }` → `{ id, branch, date, generatedAt, generatedBy (null = nightly job), data }`. |
+| GET | `/reports/eod?branchId&from&to` | admin, staff | Saved reports, newest first (up to 90). |
+| GET | `/reports/eod/:id` | admin, staff | One saved report. |
+
 ## Coming next
 
-Additional features: **CRM part 2** (patient history view), **OCR** (reads the exam photo into draft readings), **frame recommendation**, **EOD report**.
+Additional features: **OCR** (reads the slip photo into draft readings), **frame recommendation**.
 
 ## Test accounts (staging)
 

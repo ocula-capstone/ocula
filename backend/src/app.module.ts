@@ -14,6 +14,7 @@ import { InventoryModule } from './inventory/inventory.module.js';
 import { CronModule } from './cron/cron.module.js';
 import { NotificationsModule } from './notifications/notifications.module.js';
 import { RecallsModule } from './recalls/recalls.module.js';
+import { ReportsModule } from './reports/reports.module.js';
 import { OrdersModule } from './orders/orders.module.js';
 import { PrescriptionsModule } from './prescriptions/prescriptions.module.js';
 import { HealthController } from './health/health.controller.js';
@@ -49,6 +50,7 @@ import { UsersModule } from './users/users.module.js';
     OrdersModule,
     NotificationsModule,
     RecallsModule,
+    ReportsModule,
     CronModule,
   ],
   controllers: [HealthController],
