@@ -74,7 +74,7 @@ const RESPONSE_SCHEMA = {
   required: ['text', 'od', 'os'],
 };
 
-const TIMEOUT_MS = 25_000;
+const TIMEOUT_MS = 20_000;
 
 const unavailable = () =>
   new ServiceUnavailableException({
@@ -167,15 +167,33 @@ export function cleanEye(raw: unknown): EyeReading {
  * Reads an exam slip photo with Google Gemini (plain fetch, no SDK). The key stays on the
  * server. Swap this class to change the OCR provider; the exams service only uses readSlip().
  */
+/** What one call to Gemini gave back. */
+type CallResult = { ok: true; body: unknown } | { ok: false; busy: boolean };
+
+const RETRY_DELAY_MS = 1500;
+
+/**
+ * Reads an exam slip photo with Google Gemini (plain fetch, no SDK). The key stays on the
+ * server. Swap this class to change the OCR provider; the exams service only uses readSlip().
+ *
+ * When Gemini is busy (503 high demand, or 429 limit reached) it retries the main model once,
+ * then tries the fallback model (its own free quota), before answering ocr_busy.
+ */
 @Injectable()
 export class OcrService {
   private readonly logger = new Logger('Ocr');
   private readonly key?: string;
   readonly model: string;
+  readonly fallbackModel?: string;
+  /** Pause before the retry; tests set it to 0. */
+  retryDelayMs = RETRY_DELAY_MS;
 
   constructor(config: ConfigService<EnvironmentVariables, true>) {
     this.key = config.get('GEMINI_API_KEY', { infer: true }) || undefined;
     this.model = config.get('GEMINI_MODEL', { infer: true });
+    const fallback = config.get('GEMINI_FALLBACK_MODEL', { infer: true });
+    this.fallbackModel =
+      fallback && fallback !== this.model ? fallback : undefined;
   }
 
   get isConfigured(): boolean {
@@ -184,15 +202,34 @@ export class OcrService {
 
   async readSlip(image: Buffer, mimetype: string): Promise<SlipReading> {
     if (!this.key) throw unavailable();
+    const attempts = [this.model, this.model, this.fallbackModel].filter(
+      (m): m is string => Boolean(m),
+    );
+    let busySeen = false;
+    for (const [i, model] of attempts.entries()) {
+      if (i === 1) await new Promise((r) => setTimeout(r, this.retryDelayMs));
+      const result = await this.call(model, image, mimetype);
+      if (result.ok) return this.parse(result.body, model);
+      if (!result.busy) throw failed();
+      busySeen = true;
+    }
+    throw busySeen ? busy() : failed();
+  }
+
+  private async call(
+    model: string,
+    image: Buffer,
+    mimetype: string,
+  ): Promise<CallResult> {
     let res: Response;
     try {
       res = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(this.model)}:generateContent`,
+        `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,
         {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
-            'x-goog-api-key': this.key,
+            'x-goog-api-key': this.key!,
           },
           body: JSON.stringify({
             contents: [
@@ -218,37 +255,51 @@ export class OcrService {
         },
       );
     } catch (error) {
-      this.logger.error(`Gemini call failed: ${(error as Error).message}`);
-      throw failed();
+      // A timeout counts as busy, so the fallback model gets a try.
+      this.logger.warn(
+        `Gemini (${model}) call failed: ${(error as Error).message}`,
+      );
+      return { ok: false, busy: true };
     }
-    if (res.status === 429) {
-      this.logger.warn('Gemini answered 429 (rate or daily limit reached)');
-      throw busy();
+    if (res.status === 429 || res.status === 503) {
+      this.logger.warn(
+        `Gemini (${model}) busy, answered ${res.status}: ${(await res.text()).slice(0, 200)}`,
+      );
+      return { ok: false, busy: true };
     }
     if (!res.ok) {
       // Google's error bodies hold a code and a message, never the key.
       this.logger.error(
-        `Gemini answered ${res.status}: ${(await res.text()).slice(0, 300)}`,
+        `Gemini (${model}) answered ${res.status}: ${(await res.text()).slice(0, 300)}`,
       );
-      throw failed();
+      return { ok: false, busy: false };
     }
+    try {
+      return { ok: true, body: await res.json() };
+    } catch {
+      this.logger.error(
+        `Gemini (${model}) answered something that is not JSON`,
+      );
+      return { ok: false, busy: false };
+    }
+  }
 
+  private parse(body: unknown, model: string): SlipReading {
     let parsed: Record<string, unknown>;
     try {
-      const body = (await res.json()) as {
+      const b = body as {
         candidates?: { content?: { parts?: { text?: string }[] } }[];
       };
-      const text = body.candidates?.[0]?.content?.parts
+      const text = b.candidates?.[0]?.content?.parts
         ?.map((p) => p.text ?? '')
         .join('');
       parsed = JSON.parse(text ?? '') as Record<string, unknown>;
     } catch {
       this.logger.error(
-        'Gemini answered something that is not the expected JSON',
+        `Gemini (${model}) answered something that is not the expected JSON`,
       );
       throw failed();
     }
-
     return {
       od: cleanEye(parsed.od),
       os: cleanEye(parsed.os),
@@ -257,7 +308,7 @@ export class OcrService {
       device:
         typeof parsed.device === 'string' ? parsed.device.slice(0, 100) : null,
       provider: 'gemini',
-      model: this.model,
+      model,
     };
   }
 }

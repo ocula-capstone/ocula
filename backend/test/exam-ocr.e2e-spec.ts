@@ -1,6 +1,7 @@
 import type { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import { hashPassword } from './../src/common/password.js';
+import { OcrService } from './../src/exams/ocr.service.js';
 import { createFakePrisma, FakePrisma } from './fake-prisma.js';
 import { createFakeStorage, FakeStorage } from './fake-storage.js';
 import { bearer, createTestApp } from './test-app.js';
@@ -85,6 +86,7 @@ describe('Reading exam slips (OCR) (e2e)', () => {
       [PASAY],
     );
     app = await createTestApp(db, [], storage);
+    app.get(OcrService).retryDelayMs = 0;
     admin = await bearer(app, 'admin@mrb.test', 'password-1');
     staff = await bearer(app, 'staff@mrb.test', 'password-1');
     doctor = await bearer(app, 'doc@mrb.test', 'password-1');
@@ -170,9 +172,31 @@ describe('Reading exam slips (OCR) (e2e)', () => {
     );
   });
 
-  it('explains what went wrong', async () => {
+  it('when Gemini is busy: retries once, then uses the fallback model', async () => {
+    // 503 "high demand" twice on the main model, then the fallback answers.
+    const replies = [
+      geminiAnswer(null, 503),
+      geminiAnswer(null, 503),
+      geminiAnswer(SAMPLE),
+    ];
+    answer = () => replies.shift()!;
+    const res = await read().expect(200);
+    expect(calls.map((c) => c.url.split('/models/')[1])).toEqual([
+      'gemini-3.8-flash:generateContent',
+      'gemini-3.8-flash:generateContent',
+      'gemini-3.5-flash-lite:generateContent',
+    ]);
+    expect(res.body.ocrRaw.model).toBe('gemini-3.5-flash-lite');
+    expect(res.body.osSphere).toBe(4.5);
+
+    // All three busy (or out of free quota) → ocr_busy, nothing written.
+    calls = [];
     answer = () => geminiAnswer(null, 429);
     expect((await read().expect(503)).body.error.code).toBe('ocr_busy');
+    expect(calls).toHaveLength(3);
+  });
+
+  it('explains what went wrong', async () => {
     answer = () => geminiAnswer(null, 500);
     expect((await read().expect(502)).body.error.code).toBe('ocr_error');
     answer = () =>
