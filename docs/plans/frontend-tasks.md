@@ -56,9 +56,11 @@ the real API (with its fake-server route for tests and demo mode).
       `frontend-roadmap.md` ("Company field work"). ⏳ Building it waits on Renz's companies endpoints.
 - [x] **15. "Book" on the patient list books that patient** (9 Dec): the table's and cards' Book
       button opens the booking window with the patient filled in, as on the patient record.
-- [ ] **20. New patient form** (`POST /patients`): required birth date, consent (#26), optional login
-      (`/patients/:id/portal-access`, temporary password shown once). Also unblocks "New patient" in
-      the booking window.
+- [x] **20. New patient form** (9 Dec): "New patient" on Patients (staff) opens the form (the same
+      fields as Edit details, birth date required); saving creates the file at the staff's branch and
+      opens the record, where Give app login and Book already are. Left for later: the consent
+      checkbox (#26: no server field yet, question 21; text from the team) and "New patient" inside the
+      booking window.
 - [ ] **21. Walk-in form:** "Add walk-in" creates a patient file and a walk-in visit
       (`source: walk_in`).
 - The patient record page is part of CRM: see #14.
@@ -438,4 +440,8 @@ Still open:
     product and price, from OrderItem), `discountsByType [{ type, count, amount }]` (needs a discount
     type on Order: senior / pwd / promo / other), `collections { total, count, byMethod }`,
     `receivables { opening, newCredit, collectedOnEarlier, closing, aging }`. (to send 9 Dec)
+21. **Consent on the patient file (#26):** the Data Privacy consent needs to be saved with the patient
+    (who agreed, when, which version of the text). `POST /patients` and register have no consent
+    field. Could you add `consentAt` (and the text version) on Patient, set at register and when staff
+    open a file? (to send 9 Dec)
 

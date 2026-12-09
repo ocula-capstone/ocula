@@ -21,7 +21,8 @@ const field =
 // The patient step of booking. Search asks the server for records by name, phone or P-number; the
 // picked one becomes a card with "Change". A patient booking for themselves, or a visit being
 // moved, keeps its patient (`locked`) and never sees the search.
-// shortcut: no "New patient" here until the new patient form (task #20) can create one on the server.
+// shortcut: no "New patient" here yet; staff open the file from Patients (New patient, #20), then
+// book it. Add it here if the desk often books someone not yet on file.
 export function PatientPicker({
   value,
   onChange,

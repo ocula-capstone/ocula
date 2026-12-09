@@ -151,6 +151,10 @@ export interface PatientChanges {
 export const updatePatient = (id: string, changes: PatientChanges) =>
   api<unknown>(`/patients/${id}`, { method: 'PATCH', body: changes });
 
+// Opens a new file (staff), at `homeBranchId`; returns its id.
+export const createPatient = (file: PatientChanges & { homeBranchId: string | null }) =>
+  api<{ id: string }>('/patients', { method: 'POST', body: file }).then((p) => p.id);
+
 // A login for a file without one: the phone (the file's own number when left out) and an optional
 // email. 409 already_has_account, phone_taken or email_taken.
 export const givePortalAccess = (id: string, login: { phone?: string; email?: string }) =>

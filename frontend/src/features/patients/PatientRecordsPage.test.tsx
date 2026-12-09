@@ -19,6 +19,7 @@ const server = vi.hoisted(() => ({
   answer: { items: [] as PatientSummary[], total: 0 },
   count: 0,
   fail: false,
+  created: [] as unknown[],
 }));
 vi.mock('@/api/patients', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/api/patients')>()),
@@ -32,6 +33,10 @@ vi.mock('@/api/patients', async (importOriginal) => ({
       throw new ApiError(0, 'network_error', NETWORK_ERROR);
     }
     return server.answer;
+  },
+  createPatient: async (file: unknown) => {
+    server.created.push(file);
+    return 'uuid-new';
   },
 }));
 vi.mock('@/api/branches', () => ({
@@ -262,13 +267,13 @@ describe('Patient records', () => {
   it('staff get a book button on every row; doctors only read the list', async () => {
     const view = render();
     await screen.findByText('Ana Reyes');
-    // New patient waits for its form (#20): no button that does nothing.
-    expect(screen.queryByRole('button', { name: /New patient/ })).toBeNull();
+    expect(screen.getByRole('button', { name: 'New patient' })).toBeInTheDocument();
     expect(screen.getAllByRole('button', { name: /Book an appointment for/ })).toHaveLength(3);
     view.unmount();
     render(fakeUser({ role: 'optometrist' }));
     await screen.findByText('Ana Reyes');
     expect(screen.queryByRole('button', { name: /Book an appointment for/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'New patient' })).toBeNull();
   });
 
   it('shows the same patients as cards', async () => {
@@ -278,5 +283,33 @@ describe('Patient records', () => {
     const card = screen.getByText('Dina Tan').closest('li') as HTMLElement;
     expect(within(card).getByText('P-000004')).toBeInTheDocument();
     expect(within(card).getByText('Taguig')).toBeInTheDocument();
+  });
+
+  it('New patient: the birth date is required; saving opens the new record', async () => {
+    render(
+      fakeUser({
+        role: 'staff',
+        branches: [{ id: 'b-pasay', code: 'PASAY', name: 'MRB Optical Clinic Pasay' }],
+      }),
+    );
+    await userEvent.click(await screen.findByRole('button', { name: 'New patient' }));
+    const form = await screen.findByRole('dialog', { name: 'New patient' });
+    await userEvent.type(within(form).getByLabelText('Full name'), 'Lara Cruz');
+    await userEvent.click(within(form).getByRole('button', { name: 'Create patient' }));
+    expect(
+      await within(form).findByText('Enter the birth date (a day in the past).'),
+    ).toBeInTheDocument();
+    expect(server.created).toHaveLength(0);
+
+    await userEvent.type(within(form).getByLabelText('Birth date'), '1990-05-14');
+    await userEvent.type(within(form).getByLabelText('Mobile number'), '0917 123 4567');
+    await userEvent.click(within(form).getByRole('button', { name: 'Create patient' }));
+    expect(await screen.findByText('Record page')).toBeInTheDocument();
+    expect(server.created[0]).toMatchObject({
+      fullName: 'Lara Cruz',
+      birthDate: '1990-05-14',
+      phone: '+639171234567',
+      homeBranchId: 'b-pasay',
+    });
   });
 });
