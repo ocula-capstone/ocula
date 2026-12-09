@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { primaryButton } from '@/components/buttons';
 import { Modal } from '@/components/Modal';
-import { useBranch, useBranches } from '@/features/branches/branchContext';
+import { useBranches } from '@/features/branches/branchContext';
 import { METHOD } from '@/features/orders/format';
 import { formatLongDay, formatShortDate } from '@/lib/dates';
 import { formatPeso } from '@/lib/money';
@@ -26,12 +26,11 @@ function Row({
   );
 }
 
-// The order's receipt for the patient, previewed before "Print or save PDF": the branch, the order
+// The order's receipt (for staff and for the patient's own orders), previewed before "Print or save PDF": the branch, the order
 // number and day, what was bought, the totals, every payment, the balance and the lens notes. Not a
 // BIR official receipt, and it says so. Only the sheet prints. Mount it only while open.
 export function ReceiptPreview({ bill, onClose }: { bill: Bill; onClose: () => void }) {
-  const { current } = useBranch();
-  const branch = useBranches().data?.find((b) => b.id === current?.id);
+  const branch = useBranches().data?.find((b) => b.id === bill.branchId);
 
   return (
     <Modal
@@ -44,7 +43,7 @@ export function ReceiptPreview({ bill, onClose }: { bill: Bill; onClose: () => v
       <div className="print-sheet flex flex-col gap-4">
         <article className="rounded-xl border border-line bg-surface p-6 text-sm text-subtle print:rounded-none print:border-0 print:p-0">
           <header className="border-b border-line pb-4 text-center">
-            <h2 className="text-lg font-bold text-ink">{branch?.name ?? current?.name}</h2>
+            <h2 className="text-lg font-bold text-ink">{branch?.name}</h2>
             {branch?.address && <p>{branch.address}</p>}
             {branch?.phone && <p>{branch.phone}</p>}
           </header>

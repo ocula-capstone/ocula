@@ -319,7 +319,7 @@ describe('AppShell on a phone', () => {
     expect(bar).not.toHaveTextContent(/Good \w+, Pat/);
   });
 
-  it('patient: a bottom bar with four tabs (Settings is in the account menu) and no branch picker', () => {
+  it('patient: a bottom bar with five tabs (Settings is in the account menu) and no branch picker', () => {
     usePhoneScreen();
     renderShell(fakeUser({ role: 'patient', branches: [] }), '/me/records');
     const nav = mainNav();
@@ -328,6 +328,7 @@ describe('AppShell on a phone', () => {
       'Dashboard',
       'My appointments',
       'My records',
+      'My orders',
       'Frame finder',
     ]);
     expect(within(nav).getByRole('link', { name: 'My records' })).toHaveAttribute(

@@ -15,7 +15,7 @@ export interface ApiOrder {
   total: number;
   amountPaid: number;
   balance: number;
-  jobOrder: { status: ApiJobStatus } | null;
+  jobOrder: { status: ApiJobStatus; promisedDate?: string | null } | null;
 }
 
 const STATUS: Record<ApiOrder['status'], PatientOrder['status']> = {
@@ -49,9 +49,11 @@ export const toOrder = (o: ApiOrder): PatientOrder => ({
 });
 
 // An order with everything Billing shows (GET /orders sends the whole order).
+// The patient's own list (GET /me/orders) leaves out the notes and who took each payment.
 interface ApiBill extends ApiOrder {
   patient: { id: string; fullName: string };
-  notes: string | null;
+  branch: { id: string };
+  notes?: string | null;
   items: {
     product: { name: string };
     quantity: number;
@@ -66,7 +68,7 @@ interface ApiBill extends ApiOrder {
     method: PaymentMethod;
     reference: string | null;
     paidAt: string;
-    receivedBy: { fullName: string } | null;
+    receivedBy?: { fullName: string } | null;
   }[];
 }
 
@@ -74,10 +76,12 @@ const toBill = (o: ApiBill): Bill => ({
   ...toOrder(o),
   patient: o.patient.fullName,
   patientId: o.patient.id,
+  branchId: o.branch.id,
+  pickupBy: o.jobOrder?.promisedDate ?? null,
   items: o.items.map(({ product, ...line }) => ({ name: product.name, ...line })),
   subtotal: o.subtotal,
   discount: o.discount,
-  notes: o.notes,
+  notes: o.notes ?? null,
   payments: o.payments.map((p) => ({
     id: p.id,
     amount: p.amount,
@@ -142,6 +146,9 @@ export const confirmOrder = (id: string, job: JobOrderStart | null) =>
       ? { createJobOrder: true, promisedDate: job.promisedDate || null, notes: job.notes }
       : { createJobOrder: false },
   }).then(toBill);
+
+// The signed-in patient's orders (not drafts), newest first, with their payments and glasses stage.
+export const listMyOrders = () => api<ApiBill[]>('/me/orders').then((rows) => rows.map(toBill));
 
 // A payment on a confirmed order; GCash and card need the reference. 409 overpayment when it is more
 // than the balance, order_not_confirmed for a draft.

@@ -184,6 +184,9 @@ export type PaymentMethod = 'cash' | 'gcash' | 'card';
 export interface Bill extends PatientOrder {
   patient: string;
   patientId: string;
+  branchId: string;
+  // The promised pickup day of the glasses (Manila), when one was given.
+  pickupBy: string | null;
   items: { name: string; quantity: number; unitPrice: number; lineTotal: number }[];
   subtotal: number;
   discount: number;

@@ -1318,6 +1318,7 @@ const toApiOrder = (o: MockOrder) => ({
   status: o.status,
   createdAt: o.createdAt,
   patient: o.patient,
+  branch: { id: branches.find((b) => b.name === o.branch)?.id ?? '' },
   prescriptionId: o.prescriptionId,
   notes: o.notes,
   items: o.items.map((i) => ({
@@ -1383,6 +1384,19 @@ const productHandlers = [
 
 export const orderHandlers = [
   ...productHandlers,
+  // The patient's own orders, without drafts, notes or who took each payment (as on the server).
+  http.get('*/api/me/orders', async ({ request }) => {
+    await wait();
+    const user = authedUser(request);
+    if (!user) return unauthorized();
+    const mine = allOrders()
+      .filter((o) => o.patient.id === user.patientId && o.status !== 'draft')
+      .map((o) => {
+        const view = toApiOrder({ ...o, notes: null });
+        return { ...view, payments: view.payments.map((p) => ({ ...p, receivedBy: undefined })) };
+      });
+    return HttpResponse.json(mine);
+  }),
   http.get('*/api/orders', async ({ request }) => {
     await wait();
     if (!authedUser(request)) return unauthorized();

@@ -243,7 +243,8 @@ scope). A patient with no login gets no message, so staff phone them (#75).
       other UV kinds. **Not stock:** the clinic keeps no lenses in inventory; it is only the
       patient's choice, saved with the order (#32) and shown on the job order (#33) for the lab.
       ⏳ Question 15 for Renz (where it is saved, and whether the price changes with it).
-- [ ] **28. Orders and glasses status for patients** (`/me/orders`): balance and job order stage.
+- [x] **28. Orders and glasses status for patients** (`/me/orders`, "My orders"): each order's
+      items, total, paid and balance, a glasses tracker with the promised pickup day, and the receipt.
 - [ ] **51. Frame finder** for patients and staff. ⏳ Frame recommendation not built on the backend.
       Agreed 10 Dec: the patient taps "Save to my picks" on frames they like (nothing is bought:
       frames need fitting, lenses a prescription); staff see "Patient's picks" at the top of the

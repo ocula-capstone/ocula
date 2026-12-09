@@ -63,6 +63,7 @@ export const NAV: Record<Role, NavItem[]> = {
     { to: '/me', label: 'Dashboard', icon: LayoutDashboard, end: true },
     { to: '/me/appointments', label: 'My appointments', icon: CalendarDays },
     { to: '/me/records', label: 'My records', icon: FileText },
+    { to: '/me/orders', label: 'My orders', icon: ReceiptText },
     { to: '/me/frame-finder', label: 'Frame finder', icon: Glasses },
   ],
 };

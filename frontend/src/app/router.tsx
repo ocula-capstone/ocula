@@ -5,6 +5,7 @@ import { AppointmentsPage } from '@/features/appointments/AppointmentsPage';
 import { DoctorSchedulePage } from '@/features/appointments/DoctorSchedulePage';
 import { BookRedirect } from '@/features/appointments/BookRedirect';
 import { MyAppointmentsPage } from '@/features/appointments/MyAppointmentsPage';
+import { MyOrdersPage } from '@/features/orders/MyOrdersPage';
 import { RequireRole } from '@/features/auth/RequireRole';
 import { ChangePasswordPage } from '@/features/auth/ChangePasswordPage';
 import { ForgotPasswordPage } from '@/features/auth/ForgotPasswordPage';
@@ -120,6 +121,7 @@ export const router = createBrowserRouter([
           { path: 'records', element: <MyRecordsPage /> },
           { path: 'frame-finder', element: <FrameFinderPage /> },
           { path: 'appointments', element: <MyAppointmentsPage /> },
+          { path: 'orders', element: <MyOrdersPage /> },
           ...shared,
         ],
       },
