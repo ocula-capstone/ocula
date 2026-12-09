@@ -1,12 +1,13 @@
 import { Activity, Eye, Users } from 'lucide-react';
 import { Link } from 'react-router';
-import { textLink } from '@/components/buttons';
+import { outlineButton, textLink } from '@/components/buttons';
 import { ListRow } from '@/components/ListRow';
 import { PageHeader } from '@/components/PageHeader';
 import { Panel, PanelEmpty } from '@/components/Panel';
 import { StatCard } from '@/components/StatCard';
 import { useTodayVisits } from '@/features/appointments/useVisits';
 import { useAuth } from '@/features/auth/authContext';
+import { PrintEodButton } from '@/features/reports/PrintEodButton';
 import { greetingFor } from '@/features/dashboard/format';
 import { formatLastVisit } from '@/features/patients/format';
 import { manilaToday } from '@/lib/dates';
@@ -24,7 +25,11 @@ export function DoctorDashboard() {
 
   return (
     <>
-      <PageHeader title={greetingFor(user?.fullName ?? '')} description={todayLine} />
+      <PageHeader
+        title={greetingFor(user?.fullName ?? '')}
+        description={todayLine}
+        actions={<PrintEodButton className={outlineButton} />}
+      />
       <div className="grid gap-3 sm:grid-cols-3 lg:gap-4">
         <StatCard
           label="Today's patients"

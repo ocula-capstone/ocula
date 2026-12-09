@@ -19,6 +19,7 @@ import { PageHeader } from '@/components/PageHeader';
 import { StatCard } from '@/components/StatCard';
 import { useTodayVisits, useVisitActions } from '@/features/appointments/useVisits';
 import { useAuth } from '@/features/auth/authContext';
+import { PrintEodButton } from '@/features/reports/PrintEodButton';
 import { greetingFor, needsAttention } from '@/features/dashboard/format';
 import { formatManilaTodayShort } from '@/lib/dates';
 import { plural } from '@/lib/format';
@@ -78,6 +79,7 @@ export function StaffDashboard() {
             <Link to="/staff/patients" className={cn(outlineButton, headerButton, 'bg-surface')}>
               Add walk-in
             </Link>
+            <PrintEodButton className={cn(outlineButton, headerButton, 'bg-surface')} />
             <NewMenu />
           </div>
         }

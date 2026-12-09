@@ -258,3 +258,19 @@ export interface Notice {
   read: boolean;
   at: string;
 }
+
+// One branch's day (GET /reports/eod/preview): what the end-of-day report shows. Job orders and
+// stock are as of the moment it was made, not that day. `money` is null until the server sends it to
+// this person (admin only so far; question 16 for Renz).
+export interface EodReport {
+  money: {
+    sales: number;
+    discounts: number;
+    payments: number;
+    byMethod: { cash: number; gcash: number; card: number };
+  } | null;
+  // Open job orders per stage now, plus "Picked up" = released that day.
+  jobs: Record<JobStage, number>;
+  overdueJobs: number;
+  restock: { sku: string; item: string; level: 'Low' | 'Out of stock' }[];
+}

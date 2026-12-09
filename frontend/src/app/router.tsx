@@ -22,7 +22,6 @@ import { PatientProfilePage } from '@/features/patients/PatientProfilePage';
 import { PatientRecordsPage } from '@/features/patients/PatientRecordsPage';
 import { RecallsPage } from '@/features/recalls/RecallsPage';
 import { MyRecordsPage } from '@/features/exams/MyRecordsPage';
-import { EodReportPage } from '@/features/reports/EodReportPage';
 import { NotificationsPage } from '@/features/notifications/NotificationsPage';
 import { SettingsPage } from '@/features/settings/SettingsPage';
 
@@ -65,7 +64,6 @@ export const router = createBrowserRouter([
           { path: 'recalls', element: <RecallsPage /> },
           { path: 'inventory', element: <InventoryPage /> },
           { path: 'frame-finder', element: <FrameFinderPage /> },
-          { path: 'reports', element: <EodReportPage /> },
           ...shared,
         ],
       },
@@ -83,7 +81,6 @@ export const router = createBrowserRouter([
           { path: 'patients/:id', element: <PatientProfilePage /> },
           { path: 'auto-refractor', element: <AutoRefractorPage /> },
           { path: 'inventory', element: <InventoryPage /> },
-          { path: 'reports', element: <EodReportPage /> },
           ...shared,
         ],
       },
