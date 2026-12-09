@@ -1,11 +1,13 @@
 import { useState } from 'react';
 import { outlineButton, primaryButton } from '@/components/buttons';
+import { FormField, FormSelect } from '@/components/FormField';
 import { Modal, ModalFooter } from '@/components/Modal';
 import { OptionMenu } from '@/components/OptionMenu';
 import { PHOTO_TYPES, type Readings } from '@/api/exams';
 import {
   boxErrors,
   examError,
+  useAddOutsidePrescription,
   useFinishExam,
   useSlipPhoto,
   useStartExam,
@@ -16,8 +18,8 @@ import { useBranch } from '@/features/branches/branchContext';
 import { cn } from '@/lib/utils';
 import type { Appointment, Scan } from '@/types/clinic';
 
-// The Auto-refractor's two forms: starting an exam with the machine readings, and its final
-// prescription.
+// The reading forms: starting an exam with the machine readings, its final prescription, and a
+// prescription brought from another clinic.
 
 export type Doctor = { id: string; name: string };
 const EMPTY: Readings = { od: ['', '', ''], os: ['', '', ''], add: ['', ''], pd: '' };
@@ -250,6 +252,69 @@ export function FinalPrescriptionModal({
         onSave={() =>
           finish.mutate(
             { scan, readings: toSaved(readings), doctorId },
+            { onSuccess: onClose, onError: refused },
+          )
+        }
+      />
+    </Modal>
+  );
+}
+
+// A prescription the patient brought from another clinic, typed from the paper: the numbers, glasses
+// or contact lenses, and its expiry when written on it. Mount it only while open.
+export function OutsidePrescriptionModal({
+  patientId,
+  patient,
+  onClose,
+}: {
+  patientId: string;
+  patient: string;
+  onClose: () => void;
+}) {
+  const [readings, setReadings] = useState<Readings>(EMPTY);
+  const [kind, setKind] = useState('spectacles');
+  const [expiresOn, setExpiresOn] = useState('');
+  const { error, boxes, refused } = useRefusal();
+  const add = useAddOutsidePrescription();
+  const { od, os, add: adds, pd } = readings;
+  const hasReading = [...od, ...os, ...adds, pd].some((x) => x.trim() !== '');
+  return (
+    <Modal onClose={onClose} title="Add outside prescription" description={patient}>
+      <div className="flex flex-col gap-5">
+        <ReadingFields value={readings} errors={boxes} onChange={setReadings} />
+        <div className="grid gap-4 sm:grid-cols-2">
+          <FormSelect
+            label="For"
+            name="outside-kind"
+            value={kind}
+            onChange={(e) => setKind(e.target.value)}
+          >
+            <option value="spectacles">Glasses</option>
+            <option value="contact_lens">Contact lenses</option>
+          </FormSelect>
+          <FormField
+            label="Expires (optional)"
+            name="outside-expires"
+            type="date"
+            value={expiresOn}
+            error={boxes.expiresAt}
+            onChange={(e) => setExpiresOn(e.target.value)}
+          />
+        </div>
+      </div>
+      <FormFooter
+        error={error}
+        label="Add prescription"
+        disabled={!hasReading || add.isPending}
+        onCancel={onClose}
+        onSave={() =>
+          add.mutate(
+            {
+              patientId,
+              contactLens: kind === 'contact_lens',
+              expiresOn,
+              readings: toSaved(readings),
+            },
             { onSuccess: onClose, onError: refused },
           )
         }

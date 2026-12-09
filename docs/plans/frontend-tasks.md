@@ -124,8 +124,9 @@ all on `develop`, checked against `backend/src`). One task per branch and PR int
       any-doctor ones, today or the next 7 days, and Start exam on a checked-in visit. The dashboard
       now shows only the doctor's own day too. A Whole branch tab shows every doctor's day, to
       cover a colleague's patient. The doctor menu has the staff groups (Clinic, Operations, Tools).
-- [ ] **19. Outside prescription:** staff add a prescription brought from another clinic
-      (`POST /prescriptions` with `patientId`), from the patient record page (#14).
+- [x] **19. Outside prescription:** staff and doctors add a prescription brought from another
+      clinic (`POST /prescriptions` with `patientId`) from the patient record's Prescriptions card:
+      the numbers, glasses or contact lenses, and the expiry when written on it.
 - [ ] **24. My records on real data** (patients): final exams and prescriptions (`/me/exams`,
       `/me/prescriptions`), expired prescriptions marked.
 

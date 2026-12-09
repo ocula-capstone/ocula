@@ -1,5 +1,6 @@
 import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
+  addOutsidePrescription,
   attachSlipPhoto,
   createExam,
   listExams,
@@ -116,6 +117,15 @@ export function useFinishExam() {
       doctorId: string;
     }) => saveFinalPrescription(scan.id, readings, doctorId),
     onSuccess: (_, { scan }) => showUndo(`Final prescription saved for ${scan.patient}`),
+    onSettled: refresh,
+  });
+}
+
+export function useAddOutsidePrescription() {
+  const refresh = useRefresh();
+  return useMutation({
+    mutationFn: addOutsidePrescription,
+    onSuccess: () => showUndo('Outside prescription added'),
     onSettled: refresh,
   });
 }

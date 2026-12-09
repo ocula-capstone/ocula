@@ -2,6 +2,8 @@ import { describe, expect, it, vi } from 'vitest';
 import {
   type ApiExam,
   type ApiPrescription,
+  type Readings,
+  addOutsidePrescription,
   saveFinalPrescription,
   toPrescription,
   toScan,
@@ -92,5 +94,26 @@ describe('sending numbers to the server', () => {
       'd1',
     );
     expect(sent.calls.at(-1)?.body).toMatchObject({ odSphere: '1.25x', odAxis: '90°', pd: '62mm' });
+  });
+
+  it('sends an outside prescription for the patient, its kind, and the expiry only when given', async () => {
+    const readings: Readings = {
+      od: ['+1.25', '-0.50', '90'],
+      os: ['0.00', '', ''],
+      add: ['+2.00', ''],
+      pd: '62.5',
+    };
+    await addOutsidePrescription({ patientId: 'p1', contactLens: true, expiresOn: '', readings });
+    expect(sent.calls.at(-1)).toEqual({
+      path: '/prescriptions',
+      body: { patientId: 'p1', type: 'contact_lens', ...numbers },
+    });
+    await addOutsidePrescription({
+      patientId: 'p1',
+      contactLens: false,
+      expiresOn: '2027-12-01',
+      readings,
+    });
+    expect(sent.calls.at(-1)?.body).toMatchObject({ type: 'spectacles', expiresAt: '2027-12-01' });
   });
 });

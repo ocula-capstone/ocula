@@ -58,14 +58,33 @@ function Item({
   );
 }
 
-// The current prescription first, then the rest newest first; expired ones are marked.
-export function Prescriptions({ profile, today }: { profile: PatientProfile; today: string }) {
+// The current prescription first, then the rest newest first; expired ones are marked. `onAdd` puts
+// Add outside prescription in the corner.
+export function Prescriptions({
+  profile,
+  today,
+  onAdd,
+}: {
+  profile: PatientProfile;
+  today: string;
+  onAdd?: () => void;
+}) {
   const current = profile.summary.currentPrescriptionId;
   const list = [...profile.prescriptions].sort(
     (a, b) => Number(b.id === current) - Number(a.id === current),
   );
   return (
-    <Panel title="Prescriptions" count={list.length}>
+    <Panel
+      title="Prescriptions"
+      count={list.length}
+      action={
+        onAdd && (
+          <button type="button" onClick={onAdd} className={rowAction}>
+            Add outside prescription
+          </button>
+        )
+      }
+    >
       {list.length === 0 ? (
         <PanelEmpty>No prescriptions yet.</PanelEmpty>
       ) : (

@@ -821,10 +821,17 @@ const examHandlers = [
       : error(404, 'not_found', 'This exam has no photo.');
   }),
   // The final prescription for an exam: numbers left out come from the exam. It finalizes the exam.
+  // Without an exam it is an outside prescription, checked but not kept (the record lists exams).
   http.post('*/api/prescriptions', async ({ request }) => {
     await wait();
     if (!authedUser(request)) return unauthorized();
     const sent = await body(request);
+    if (!sent.examId) {
+      const { fields, out } = rxFrom(sent);
+      if (Object.keys(fields).length)
+        return error(422, 'validation_failed', 'Please check the highlighted fields.', fields);
+      return HttpResponse.json({ id: 'rx-outside', examId: null, ...out }, { status: 201 });
+    }
     const exam = allExams().find((e) => e.id === sent.examId);
     if (!exam) return error(404, 'not_found', 'Exam not found.');
     if (exam.status === 'final')

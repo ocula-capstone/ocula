@@ -143,6 +143,24 @@ export const saveFinalPrescription = (examId: string, readings: Readings, prescr
     body: { examId, prescribedById, ...toNumbers(readings) },
   });
 
+// A prescription the patient brought from another clinic (no exam here). 422 for a number out of
+// range or an expiry already past.
+export const addOutsidePrescription = (input: {
+  patientId: string;
+  contactLens: boolean;
+  expiresOn: string;
+  readings: Readings;
+}) =>
+  api<unknown>('/prescriptions', {
+    method: 'POST',
+    body: {
+      patientId: input.patientId,
+      type: input.contactLens ? 'contact_lens' : 'spectacles',
+      ...(input.expiresOn && { expiresAt: input.expiresOn }),
+      ...toNumbers(input.readings),
+    },
+  });
+
 // The slip photos the server keeps: JPEG, PNG or WebP, at most 10 MB.
 export const PHOTO_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
 export const PHOTO_MAX_BYTES = 10 * 1024 * 1024;
