@@ -6,17 +6,16 @@ import { daysSince } from '@/features/patients/format';
 import { patients } from '@/mocks/samples';
 import { formatDocNo } from '@/lib/format';
 import { formatPhone, normalizePhone } from '@/lib/phone';
+import { reportHandlers } from '@/mocks/reports';
 import { readSavedList, writeSavedList } from '@/mocks/storage';
 import { branches } from '@/mocks/branches';
 import { from24, to24 } from '@/features/appointments/days';
-import { needsRestock } from '@/features/inventory/rules';
 import {
   agenda,
   doctors,
   jobOrders as seededJobs,
   recalls as seededRecalls,
   scans,
-  stock as seededStock,
 } from '@/mocks/samples';
 import type { Appointment, JobOrder, Reading, Recall, VisitStatus } from '@/types/clinic';
 
@@ -1198,48 +1197,6 @@ const jobOrderHandlers = [
       return error(409, 'invalid_status', `This job order is already ${API_JOB[job.stage]}.`);
     Object.assign(job, { lastContactedOn: manilaToday(), contactedBy: user.fullName });
     return HttpResponse.json(toApiJob(job));
-  }),
-];
-
-// The end-of-day report from the fake job orders and stock, as the server builds it: as of now, with
-// demo revenue; 422 for a future day.
-const reportHandlers = [
-  http.get('*/api/reports/eod/preview', async ({ request }) => {
-    await wait();
-    const user = authedUser(request);
-    if (!user) return unauthorized();
-    const q = new URL(request.url).searchParams;
-    const branch = branches.find((b) => b.id === q.get('branchId'));
-    if (!branch) return error(404, 'not_found', 'Branch not found.');
-    const date = q.get('date') ?? manilaToday();
-    if (date > manilaToday())
-      return error(422, 'validation_failed', 'Please check the highlighted fields.', {
-        date: 'Choose today or an earlier day.',
-      });
-    const jobs = allJobs().filter((j) => jobPatient(j)?.branch === branch.name);
-    const count = (stage: JobOrder['stage']) => jobs.filter((j) => j.stage === stage).length;
-    // Only the parts the report sheet reads.
-    return HttpResponse.json({
-      date,
-      jobOrders: {
-        pending: count('Ordered'),
-        atLab: count('In lab'),
-        ready: count('Ready'),
-        releasedToday: 0,
-        overdue: jobs.filter((j) => j.delayed).length,
-      },
-      stock: {
-        low: needsRestock(seededStock).map((s) => ({ sku: s.sku, name: s.item, out: s.qty === 0 })),
-      },
-      // For everyone, as the user decided (9 Dec); the real server sends it to the admin only until
-      // question 16 is answered.
-      money: {
-        sales: 12500,
-        discounts: 500,
-        payments: 9800,
-        byMethod: { cash: 5800, gcash: 3000, card: 1000 },
-      },
-    });
   }),
 ];
 

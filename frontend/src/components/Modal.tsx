@@ -6,7 +6,10 @@ import { cn } from '@/lib/utils';
 
 // A padded box in the middle of the screen over a dimmed page. Focus stays inside it; Escape, the
 // close button or a click outside call `onClose`. Mount it only while it is open. For a task that
-// needs the desk's full attention.
+// needs the desk's full attention. Printed (the EOD report preview), only its content goes on paper.
+const ON_PAPER =
+  'print:static print:max-h-none print:w-auto print:max-w-none print:translate-x-0 print:translate-y-0 print:overflow-visible print:rounded-none print:border-0 print:p-0 print:shadow-none';
+
 export function Modal({
   onClose,
   title,
@@ -31,11 +34,12 @@ export function Modal({
   return (
     <Dialog.Root open onOpenChange={(open) => !open && onClose()}>
       <Dialog.Portal>
-        <Dialog.Backdrop className="fixed inset-0 z-50 bg-navy-900/50 transition-opacity duration-150 data-ending-style:opacity-0 data-starting-style:opacity-0 motion-reduce:transition-none" />
+        <Dialog.Backdrop className="fixed inset-0 z-50 bg-navy-900/50 print:hidden transition-opacity duration-150 data-ending-style:opacity-0 data-starting-style:opacity-0 motion-reduce:transition-none" />
         <Dialog.Popup
           className={cn(
             'fixed top-1/2 left-1/2 z-50 max-h-[calc(100dvh-2rem)] w-[calc(100vw-2rem)] max-w-xl -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-2xl border border-line bg-surface shadow-xl outline-none transition-[opacity,scale] duration-150 data-ending-style:scale-95 data-ending-style:opacity-0 data-starting-style:scale-95 data-starting-style:opacity-0 motion-reduce:transition-none',
             !flush && 'p-5 lg:p-6',
+            ON_PAPER,
             className,
           )}
         >
@@ -44,7 +48,7 @@ export function Modal({
               <Dialog.Title className="sr-only">{title}</Dialog.Title>
               <Dialog.Close
                 aria-label="Close"
-                className="absolute top-3 right-3 z-10 grid size-11 place-items-center rounded-lg text-subtle outline-none hover:bg-page hover:text-ink focus-visible:ring-2 focus-visible:ring-brand-link lg:size-9"
+                className="absolute top-3 right-3 z-10 grid size-11 print:hidden place-items-center rounded-lg text-subtle outline-none hover:bg-page hover:text-ink focus-visible:ring-2 focus-visible:ring-brand-link lg:size-9"
               >
                 <X aria-hidden className="size-5" />
               </Dialog.Close>
@@ -53,7 +57,7 @@ export function Modal({
           {!compact && (
             <div
               className={cn(
-                'flex items-start justify-between gap-4',
+                'flex items-start justify-between gap-4 print:hidden',
                 flush ? 'border-b border-line px-6 py-5' : 'mb-4',
               )}
             >
