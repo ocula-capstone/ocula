@@ -26,7 +26,7 @@ all on `develop`, checked against `backend/src`). One task per branch and PR int
 4. Exams: #17 Doctor Exams page, #18 Doctor Schedule page, #19 Outside prescription.
 5. Orders and glasses: #32 Billing, #33 Job orders, #34 Inventory.
 6. Patient side: #23 dashboard, #24 My records, #28 My orders; then dashboards (#39, #40) and admin.
-7. **#52 OCR** once Renz confirms question 12 (auto-refractor printouts only: question 13).
+7. **#52 OCR** (backend live 9 Dec; auto-refractor printouts only: question 13).
 
 ## 1. Sign-in and accounts
 
@@ -101,8 +101,8 @@ all on `develop`, checked against `backend/src`). One task per branch and PR int
       `POST /exams/:id/ocr` (staff, doctor) on a draft with a photo fills only the **empty** boxes
       (never overwrites; cylinder and axis together; plus cylinder turned to minus), sets
       `source: "ocr"` and returns the exam with `ocrRaw { device, text, filled[], kept[], ... }`.
-      The slip is the **auto-refractor printout only** (question 13, 8 Dec). ⏳ **Blocked on question
-      12** (it can take up to about 61 s). Once answered:
+      The slip is the **auto-refractor printout only** (question 13, 8 Dec). Live on staging 9 Dec
+      (usually 1–5 s, question 12). Renz: also show `ocrRaw.text` beside the form. Steps:
       - `api/exams.ts`: `readSlip(examId)`; replace the `shortcut:` comment that says the photo is only
         kept.
       - "Read the slip" after a photo is attached, "Reading the slip…" while it runs (button disabled).
@@ -383,8 +383,10 @@ Still open:
     Could they send it, like appointments and recalls? (to send 8 Dec)
 11. Recalls: `contactedBy { id, fullName }` like appointments and job orders (needs a
     `lastContactedById` column on `Recall`). (to send 8 Dec)
-12. OCR timing: up to 3 calls × 20 s + 1.5 s ≈ 61 s, and `vercel.json` sets no `maxDuration`. Does the
-    function limit allow it? (to send 8 Dec)
+12. ~~OCR timing~~ (Renz, 9 Dec, PR #83): Flash-Lite first, most reads take 1–5 s (tested on
+    staging: all 6 readings in ~2 s). When Google is busy it still retries and falls back (3 calls ×
+    25 s at worst), so keep the "Reading the slip…" state and treat a 504 like `ocr_busy`.
+    `maxDuration` is still unset, which only matters on a busy day.
 13. ~~Lensmeter or auto-refractor~~ (answered 8 Dec by the user): the clinic's lensmeter is the
     manual kind with **no printout**, so the only slip photographed is the **auto-refractor
     printout** (the eyes). OCR filling the exam boxes is right. Tell Renz: test with an
