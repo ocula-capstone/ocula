@@ -1,6 +1,6 @@
 import { api } from '@/api/client';
 import { formatShortDate, manilaDayKey } from '@/lib/dates';
-import type { JobOrder, JobStage, PatientOrder } from '@/types/clinic';
+import type { Bill, JobOrder, JobStage, PatientOrder, PaymentMethod } from '@/types/clinic';
 
 // The orders endpoints, and the one place a server order becomes the PatientOrder the screens draw
 // (and a job status the stage word they say).
@@ -47,6 +47,78 @@ export const toOrder = (o: ApiOrder): PatientOrder => ({
   balance: o.balance,
   job: o.jobOrder && JOB[o.jobOrder.status],
 });
+
+// An order with everything Billing shows (GET /orders sends the whole order).
+interface ApiBill extends ApiOrder {
+  patient: { id: string; fullName: string };
+  items: {
+    product: { name: string };
+    quantity: number;
+    unitPrice: number;
+    lineTotal: number;
+  }[];
+  subtotal: number;
+  discount: number;
+  payments: {
+    id: string;
+    amount: number;
+    method: PaymentMethod;
+    reference: string | null;
+    paidAt: string;
+    receivedBy: { fullName: string } | null;
+  }[];
+}
+
+const toBill = (o: ApiBill): Bill => ({
+  ...toOrder(o),
+  patient: o.patient.fullName,
+  patientId: o.patient.id,
+  items: o.items.map(({ product, ...line }) => ({ name: product.name, ...line })),
+  subtotal: o.subtotal,
+  discount: o.discount,
+  payments: o.payments.map((p) => ({
+    id: p.id,
+    amount: p.amount,
+    method: p.method,
+    reference: p.reference,
+    day: manilaDayKey(p.paidAt),
+    by: p.receivedBy?.fullName ?? null,
+  })),
+});
+
+// Billing's lists at a branch: money still owed, or the orders made on one Manila day, or one order
+// by its number (OR-000123 or 123).
+// shortcut: the first 100; page through them if a branch ever owes on more orders than that.
+export const listBills = (
+  branchId: string | undefined,
+  filter: { withBalance: true } | { day: string } | { search: string },
+) => {
+  const params = new URLSearchParams({
+    pageSize: '100',
+    ...(branchId && { branchId }),
+    ...('withBalance' in filter
+      ? { withBalance: 'true' }
+      : 'day' in filter
+        ? { from: filter.day, to: filter.day }
+        : filter),
+  });
+  return api<{ items: ApiBill[] }>(`/orders?${params}`).then((res) => res.items.map(toBill));
+};
+
+// A payment on a confirmed order; GCash and card need the reference. 409 overpayment when it is more
+// than the balance, order_not_confirmed for a draft.
+export const recordPayment = (
+  id: string,
+  payment: { amount: number; method: PaymentMethod; reference: string },
+) =>
+  api<ApiBill>(`/orders/${id}/payments`, {
+    method: 'POST',
+    body: { ...payment, reference: payment.reference || null },
+  }).then(toBill);
+
+// Cancels an order with the reason; its stock goes back. 409 has_payments once money was taken.
+export const cancelOrder = (id: string, reason: string) =>
+  api<ApiBill>(`/orders/${id}/cancel`, { method: 'POST', body: { reason } }).then(toBill);
 
 // A job order as GET /job-orders sends it (the fields the screens use).
 interface ApiJobOrder {

@@ -1,0 +1,171 @@
+import { useState } from 'react';
+import { ApiError, errorMessage } from '@/api/client';
+import { outlineButton, primaryButton } from '@/components/buttons';
+import { FormError, FormField, FormSelect } from '@/components/FormField';
+import { ConfirmDialog, Modal, ModalFooter } from '@/components/Modal';
+import { useCancelOrder, useRecordPayment } from '@/features/orders/useBilling';
+import { formatShortDate } from '@/lib/dates';
+import { formatPeso } from '@/lib/money';
+import { cn } from '@/lib/utils';
+import type { Bill, PaymentMethod } from '@/types/clinic';
+
+const METHOD: Record<PaymentMethod, string> = { cash: 'Cash', gcash: 'GCash', card: 'Card' };
+
+// One label and amount on its own line, e.g. "Discount  −₱500.00".
+function Line({ label, amount, strong }: { label: string; amount: string; strong?: boolean }) {
+  return (
+    <div className={cn('flex justify-between gap-4 text-sm', strong && 'font-semibold text-ink')}>
+      <span>{label}</span>
+      <span className="tabular-nums">{amount}</span>
+    </div>
+  );
+}
+
+// One order: what was bought, the totals, every payment, and what is still owed. A confirmed order
+// with a balance takes a payment (cash, or GCash and card with their reference); an order with no
+// payment yet can be cancelled with a reason. Mount it only while open.
+export function BillModal({ bill, onClose }: { bill: Bill; onClose: () => void }) {
+  const [amount, setAmount] = useState(String(bill.balance));
+  const [method, setMethod] = useState<PaymentMethod>('cash');
+  const [reference, setReference] = useState('');
+  const [cancelling, setCancelling] = useState(false);
+  const [reason, setReason] = useState('');
+  const [problem, setProblem] = useState<unknown>(null);
+  const pay = useRecordPayment();
+  const cancel = useCancelOrder();
+  const fields = problem instanceof ApiError ? (problem.fields ?? {}) : {};
+  const canPay = bill.status === 'Confirmed' && bill.balance > 0;
+  const canCancel = ['Draft', 'Confirmed'].includes(bill.status) && bill.payments.length === 0;
+
+  return (
+    <Modal title={bill.code} description={`${bill.patient} · ${bill.status}`} onClose={onClose}>
+      <div className="flex flex-col gap-5">
+        <FormError message={problem ? errorMessage(problem) : ''} />
+        <ul className="divide-y divide-line text-sm">
+          {bill.items.map((item, i) => (
+            <li key={i} className="flex justify-between gap-4 py-2">
+              <span>
+                {item.quantity} × {item.name}
+              </span>
+              <span className="tabular-nums">{formatPeso(item.lineTotal)}</span>
+            </li>
+          ))}
+        </ul>
+        <div className="flex flex-col gap-1 text-subtle">
+          {bill.discount > 0 && (
+            <>
+              <Line label="Subtotal" amount={formatPeso(bill.subtotal)} />
+              <Line label="Discount" amount={`−${formatPeso(bill.discount)}`} />
+            </>
+          )}
+          <Line label="Total" amount={formatPeso(bill.total)} strong />
+          <Line label="Paid" amount={formatPeso(bill.paid)} />
+          <Line label="Balance" amount={formatPeso(bill.balance)} strong />
+        </div>
+        {bill.payments.length > 0 && (
+          <section aria-label="Payments">
+            <h3 className="text-sm font-semibold text-ink">Payments</h3>
+            <ul className="mt-1 text-sm text-subtle">
+              {bill.payments.map((p) => (
+                <li key={p.id} className="flex justify-between gap-4 py-1">
+                  <span>
+                    {formatShortDate(p.day)} · {METHOD[p.method]}
+                    {p.reference && ` ${p.reference}`}
+                    {p.by && ` · ${p.by}`}
+                  </span>
+                  <span className="tabular-nums">{formatPeso(p.amount)}</span>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+        {canPay && (
+          <section aria-label="Record payment">
+            <div className="grid gap-4 sm:grid-cols-3">
+              <FormField
+                label="Amount (₱)"
+                name="pay-amount"
+                inputMode="decimal"
+                value={amount}
+                error={fields.amount}
+                onChange={(e) => setAmount(e.target.value)}
+              />
+              <FormSelect
+                label="Paid by"
+                name="pay-method"
+                value={method}
+                onChange={(e) => setMethod(e.target.value as PaymentMethod)}
+              >
+                {Object.entries(METHOD).map(([value, label]) => (
+                  <option key={value} value={value}>
+                    {label}
+                  </option>
+                ))}
+              </FormSelect>
+              {method !== 'cash' && (
+                <FormField
+                  label="Reference no."
+                  name="pay-reference"
+                  value={reference}
+                  error={fields.reference}
+                  onChange={(e) => setReference(e.target.value)}
+                />
+              )}
+            </div>
+          </section>
+        )}
+      </div>
+      <ModalFooter>
+        {canCancel && (
+          <button type="button" onClick={() => setCancelling(true)} className={outlineButton}>
+            Cancel order
+          </button>
+        )}
+        {canPay && (
+          <button
+            type="button"
+            disabled={pay.isPending}
+            onClick={() => {
+              setProblem(null);
+              pay.mutate(
+                { bill, amount: Number(amount), method, reference },
+                { onSuccess: onClose, onError: setProblem },
+              );
+            }}
+            className={primaryButton}
+          >
+            {pay.isPending ? 'Saving…' : 'Record payment'}
+          </button>
+        )}
+      </ModalFooter>
+      {cancelling && (
+        <ConfirmDialog
+          title={`Cancel ${bill.code}?`}
+          description="Its items go back to stock. This cannot be undone."
+          confirmLabel="Cancel order"
+          disabled={reason.trim().length < 3 || cancel.isPending}
+          onConfirm={() =>
+            cancel.mutate(
+              { bill, reason },
+              {
+                onSuccess: onClose,
+                onError: (e) => {
+                  setProblem(e);
+                  setCancelling(false);
+                },
+              },
+            )
+          }
+          onClose={() => setCancelling(false)}
+        >
+          <FormField
+            label="Reason"
+            name="cancel-reason"
+            value={reason}
+            onChange={(e) => setReason(e.target.value)}
+          />
+        </ConfirmDialog>
+      )}
+    </Modal>
+  );
+}

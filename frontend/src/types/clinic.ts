@@ -169,6 +169,25 @@ export interface PatientOrder {
   job: JobStage | 'Cancelled' | null;
 }
 
+export type PaymentMethod = 'cash' | 'gcash' | 'card';
+
+// An order as Billing shows it: who, what was bought, and every payment.
+export interface Bill extends PatientOrder {
+  patient: string;
+  patientId: string;
+  items: { name: string; quantity: number; unitPrice: number; lineTotal: number }[];
+  subtotal: number;
+  discount: number;
+  payments: {
+    id: string;
+    amount: number;
+    method: PaymentMethod;
+    reference: string | null;
+    day: string;
+    by: string | null;
+  }[];
+}
+
 type ReceiptStatus = 'Paid' | 'Unpaid' | 'Partial';
 
 export interface Receipt {

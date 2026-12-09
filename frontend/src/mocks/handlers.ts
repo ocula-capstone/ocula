@@ -8,6 +8,7 @@ import { formatDocNo } from '@/lib/format';
 import { formatPhone, normalizePhone } from '@/lib/phone';
 import { readSavedList, writeSavedList } from '@/mocks/storage';
 import { branches } from '@/mocks/branches';
+import { orderHandlers } from '@/mocks/orders';
 import { from24, to24 } from '@/features/appointments/days';
 import {
   agenda,
@@ -1216,4 +1217,5 @@ export const handlers = [
   ...patientFileHandlers,
   ...notificationHandlers,
   ...jobOrderHandlers,
+  ...orderHandlers,
 ];

@@ -223,7 +223,9 @@ scope). A patient with no login gets no message, so staff phone them (#75).
 
 - [ ] **32. Billing on orders** (Phase 4): new order (patient, prescription, products, discount),
       confirm (takes stock, optional job order), payments (cash, GCash, card with reference,
-      partial), balance, cancel, printable receipt (`OR-` number).
+      partial), balance, cancel, printable receipt (`OR-` number). Done 10 Dec: the list (Unpaid,
+      Today, search) and the order window with payments and cancel. Left: new order and confirm,
+      the receipt.
 - [ ] **33. Job orders on the real API** (Phase 5): Ordered = pending, In lab = at_lab, Ready = ready
       (sends "Your glasses are ready", #31), Picked up = released; edit lab and promised date; "Mark
       picked up" is the real release, blocked while a balance is due (`409 balance_due`); "delayed"
