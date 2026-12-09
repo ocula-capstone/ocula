@@ -36,45 +36,22 @@ export interface SlipReading {
   model: string;
 }
 
+// Asking for JSON in the prompt (not a strict responseSchema) keeps Flash-Lite at ~1–4 s;
+// with a schema the same read took 30 s or timed out (tested Dec 9 on the clinic's slip).
 const PROMPT = `This is a photo of a printout from an eye-care machine: a lensmeter or an auto-refractor.
 <R> or R or OD means the right eye; <L> or L or OS means the left eye.
 SPH = sphere, CYL = cylinder, AXS or AX = axis, ADD = near addition, PSM or PRISM = prism (with its base angle on the next line), PD = pupillary distance.
 Return exactly what is printed. Do not guess or calculate.
-- sphere, cylinder, add: diopters as numbers with their sign (e.g. -1.75, +4.50). Drop the "D".
-- axis and prismBase: whole degrees. Drop the "°".
-- prism: number, drop the "Δ".
-- pd: millimetres.
+- sphere, cylinder, add: diopters as numbers with their sign (e.g. -1.75, 4.5). Drop the "D".
+- axis and prismBase: whole degrees. prism: number. pd: millimetres.
 - If an eye has several readings, use the averaged line (AVG, or the line marked with *), otherwise the last one.
 - Use null for anything not printed or not readable.
-- text: every line of text on the slip, in order, separated by \\n.
-- device: the maker and model if printed (e.g. "Aupore LM-8"), else null.`;
+- device: maker and model if printed (e.g. "Aupore LM-8"), else null.
+- text: every line of text on the slip, separated by \\n.
+Answer with JSON only, exactly this shape:
+{"device": string|null, "od": {"sphere": number|null, "cylinder": number|null, "axis": number|null, "add": number|null, "prism": number|null, "prismBase": number|null}, "os": {same as od}, "pd": number|null, "text": string}`;
 
-const eyeSchema = {
-  type: 'OBJECT',
-  nullable: true,
-  properties: {
-    sphere: { type: 'NUMBER', nullable: true },
-    cylinder: { type: 'NUMBER', nullable: true },
-    axis: { type: 'INTEGER', nullable: true },
-    add: { type: 'NUMBER', nullable: true },
-    prism: { type: 'NUMBER', nullable: true },
-    prismBase: { type: 'INTEGER', nullable: true },
-  },
-};
-
-const RESPONSE_SCHEMA = {
-  type: 'OBJECT',
-  properties: {
-    text: { type: 'STRING' },
-    device: { type: 'STRING', nullable: true },
-    od: eyeSchema,
-    os: eyeSchema,
-    pd: { type: 'NUMBER', nullable: true },
-  },
-  required: ['text', 'od', 'os'],
-};
-
-const TIMEOUT_MS = 20_000;
+const TIMEOUT_MS = 25_000;
 
 const unavailable = () =>
   new ServiceUnavailableException({
@@ -176,8 +153,9 @@ const RETRY_DELAY_MS = 1500;
  * Reads an exam slip photo with Google Gemini (plain fetch, no SDK). The key stays on the
  * server. Swap this class to change the OCR provider; the exams service only uses readSlip().
  *
- * When Gemini is busy (503 high demand, or 429 limit reached) it retries the main model once,
- * then tries the fallback model (its own free quota), before answering ocr_busy.
+ * When Gemini is busy (503 high demand, 429 limit reached, or no answer within 25 s) it retries
+ * the main model once, then tries the fallback model (its own free quota), before answering
+ * ocr_busy.
  */
 @Injectable()
 export class OcrService {
@@ -248,7 +226,6 @@ export class OcrService {
             generationConfig: {
               temperature: 0,
               responseMimeType: 'application/json',
-              responseSchema: RESPONSE_SCHEMA,
             },
           }),
           signal: AbortSignal.timeout(TIMEOUT_MS),
@@ -293,7 +270,12 @@ export class OcrService {
       const text = b.candidates?.[0]?.content?.parts
         ?.map((p) => p.text ?? '')
         .join('');
-      parsed = JSON.parse(text ?? '') as Record<string, unknown>;
+      // Tolerate a ```json fence around the answer.
+      const json = (text ?? '')
+        .trim()
+        .replace(/^```(?:json)?\s*/i, '')
+        .replace(/\s*```$/, '');
+      parsed = JSON.parse(json) as Record<string, unknown>;
     } catch {
       this.logger.error(
         `Gemini (${model}) answered something that is not the expected JSON`,
