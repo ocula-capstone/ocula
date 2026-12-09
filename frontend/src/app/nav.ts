@@ -46,14 +46,12 @@ export const NAV: Record<Role, NavItem[]> = {
       group: 'Tools',
     },
     { to: '/staff/frame-finder', label: 'Frame finder', icon: Glasses, group: 'Tools' },
-    { to: '/staff/reports', label: 'EOD report', icon: ChartColumn, group: 'Tools' },
   ],
   optometrist: [
     { to: '/doctor', label: 'Dashboard', icon: LayoutDashboard, end: true },
     { to: '/doctor/patients', label: 'Patient records', icon: Users },
     { to: '/doctor/auto-refractor', label: 'Auto-refractor', icon: ScanEye },
     { to: '/doctor/inventory', label: 'Inventory', icon: Boxes },
-    { to: '/doctor/reports', label: 'EOD report', icon: ChartColumn },
   ],
   admin: [
     { to: '/admin', label: 'Dashboard', icon: LayoutDashboard, end: true },

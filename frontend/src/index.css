@@ -251,3 +251,17 @@
     transition: background-color 9999s ease-in-out 0s;
   }
 }
+
+/* Printed pages (the end-of-day report): A4 with no page margin, so the browser adds no header or
+   footer (title, date, address); the report sheet keeps its own 12mm margin. */
+@page {
+  size: A4;
+  margin: 0;
+}
+
+/* While a report sheet is on the page (PrintEodButton), only the sheet prints, not the app. */
+@media print {
+  body:has(> .print-sheet) > #root {
+    display: none;
+  }
+}

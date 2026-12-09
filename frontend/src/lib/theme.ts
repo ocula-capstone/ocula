@@ -48,7 +48,16 @@ export function useApplyTheme() {
   const [theme] = useTheme();
   useLayoutEffect(() => {
     const root = document.documentElement;
-    root.classList.toggle('dark', theme === 'dark');
-    return () => root.classList.remove('dark');
+    const apply = () => root.classList.toggle('dark', theme === 'dark');
+    // Paper and PDFs always print light: dark mode is switched off just while printing.
+    const light = () => root.classList.remove('dark');
+    apply();
+    window.addEventListener('beforeprint', light);
+    window.addEventListener('afterprint', apply);
+    return () => {
+      window.removeEventListener('beforeprint', light);
+      window.removeEventListener('afterprint', apply);
+      root.classList.remove('dark');
+    };
   }, [theme]);
 }
