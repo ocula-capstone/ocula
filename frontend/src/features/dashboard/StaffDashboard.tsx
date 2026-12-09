@@ -121,9 +121,9 @@ export function StaffDashboard() {
           value={String(ready)}
           inlineNote={ready === 1 ? 'job order' : 'job orders'}
           footer={
-            // shortcut: opens the job orders board, where the Ready column is, until texting exists.
-            <Link to="/staff/job-orders" className={statLink}>
-              Send pickup texts
+            // No texting (SMS is out of scope): the call list's Glasses ready tab.
+            <Link to="/staff/recalls" state={{ tab: 'Glasses ready' }} className={statLink}>
+              View ready orders
             </Link>
           }
         />
@@ -154,9 +154,11 @@ export function StaffDashboard() {
 // What the desk does next for each person: confirm an online booking, complete who has finished
 // the exam, or check in who is booked. Waiting and in-exam visits move on by themselves; completed
 // ones have nothing left.
-type Actions = ReturnType<typeof useVisitActions>;
 const NEXT_STEP: Partial<
-  Record<VisitStatus, { label: string; action: keyof Actions; primary?: boolean }>
+  Record<
+    VisitStatus,
+    { label: string; action: 'confirm' | 'complete' | 'checkIn'; primary?: boolean }
+  >
 > = {
   Pending: { label: 'Confirm', action: 'confirm', primary: true },
   'Exam done': { label: 'Complete', action: 'complete', primary: true },
@@ -168,7 +170,7 @@ const NEXT_STEP: Partial<
 function NextStepButton({ visit }: { visit: Appointment }) {
   const actions = useVisitActions();
   const next = NEXT_STEP[visit.status];
-  if (!next || next.action === 'cancel') return null;
+  if (!next) return null;
   const run = actions[next.action];
   return (
     <button

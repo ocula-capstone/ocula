@@ -205,9 +205,9 @@ scope). A patient with no login gets no message, so staff phone them (#75).
          patient phone (question 10): no call link until Renz adds it.
       4. Tests: the conversion (hasAccount, contactedBy), the 409, the "Notified in the app" row.
       The recalls tab says "Called Mon" without a name until Renz adds `contactedBy` (question 11).
-- [ ] **37. Staff dashboard "Send pickup texts":** no texting (SMS is out of scope). Rename it to
+- [x] **37. Staff dashboard "Send pickup texts"** (done 9 Dec, now "View ready orders"): no texting (SMS is out of scope). Rename it to
       "View ready orders", opening the Glasses ready tab (#75).
-- [ ] **76. Fake server hours match staging:** add Dr. Jun at Taguig Tue/Thu 3:30–5:00 PM (Renz's
+- [x] **76. Fake server hours match staging** (9 Dec): added Dr. Jun at Taguig Tue/Thu 3:30–5:00 PM (Renz's
       seed of 8 Dec). The other rows already match.
 - [ ] **38. Settings notification switches** are kept for one visit only and no settings API is
       planned: save them in the browser or remove them.

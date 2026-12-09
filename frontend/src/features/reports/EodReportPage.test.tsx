@@ -23,6 +23,7 @@ vi.mock('@/mocks/samples', () => {
     doctorSchedule: [],
     jobOrders: [],
     stock: [],
+    patients: [],
     agenda: [
       v('1', 'Closed Visit', 'Completed'),
       v('2', 'Cancelled Visit', 'Cancelled'),

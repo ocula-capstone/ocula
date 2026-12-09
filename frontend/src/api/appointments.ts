@@ -26,7 +26,15 @@ export interface ApiAppointment {
   cancelledAt: string | null;
   branch: { id: string; code: string; name: string };
   optometrist: { id: string; fullName: string } | null;
-  patient: { id: string; code: string; fullName: string };
+  patient: {
+    id: string;
+    code: string;
+    fullName: string;
+    phone: string | null;
+    hasAccount: boolean;
+  };
+  lastContactedAt: string | null;
+  contactedBy: { id: string; fullName: string } | null;
 }
 
 const STATUS: Record<ApiStatus, VisitStatus> = {
@@ -55,6 +63,10 @@ export const toAppointment = (a: ApiAppointment): Appointment => ({
   status: STATUS[a.status],
   ...(a.cancelledBy && { cancelledBy: a.cancelledBy }),
   ...(a.cancelledAt && { cancelledOn: manilaDayKey(a.cancelledAt) }),
+  ...(a.patient.phone && { phone: a.patient.phone }),
+  hasAccount: a.patient.hasAccount,
+  ...(a.lastContactedAt && { lastContactedOn: manilaDayKey(a.lastContactedAt) }),
+  ...(a.contactedBy && { contactedBy: a.contactedBy.fullName }),
 });
 
 export interface AppointmentQuery {
@@ -62,6 +74,8 @@ export interface AppointmentQuery {
   from: string;
   to: string;
   branchId?: string;
+  // Only visits still open (not completed, cancelled or no-show).
+  open?: boolean;
 }
 
 const PAGE_SIZE = 100;
@@ -80,6 +94,7 @@ export async function listAppointments(query: AppointmentQuery): Promise<Appoint
       pageSize: String(PAGE_SIZE),
     });
     if (query.branchId) params.set('branchId', query.branchId);
+    if (query.open) params.set('open', 'true');
     const res = await api<{ items: ApiAppointment[]; total: number }>(`/appointments?${params}`);
     rows.push(...res.items);
     if (rows.length >= res.total || res.items.length === 0) break;
@@ -146,3 +161,8 @@ export const cancelAppointment = (id: string, cancelledBy: CancelledBy) =>
     method: 'POST',
     body: { cancelledBy },
   }).then(toAppointment);
+
+// Staff phoned the patient about this visit (the To call list): saved for every computer. 409
+// invalid_status once the visit is completed, cancelled or a no-show.
+export const markAppointmentContacted = (id: string) =>
+  api<ApiAppointment>(`/appointments/${id}/contacted`, { method: 'POST' }).then(toAppointment);

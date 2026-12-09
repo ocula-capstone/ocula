@@ -32,6 +32,12 @@ export interface Appointment {
   // For a cancelled visit: who cancelled it, and the day it was cancelled ("YYYY-MM-DD").
   cancelledBy?: 'patient' | 'clinic' | 'other';
   cancelledOn?: string;
+  // For the To call list: the patient's phone, whether they have a login (the app reminds them),
+  // and the last call about this visit (Manila day and who called).
+  phone?: string;
+  hasAccount?: boolean;
+  lastContactedOn?: string;
+  contactedBy?: string;
 }
 
 // One bookable time with one doctor, from the doctors' schedules on the server. `startsAt` (ISO) is
@@ -182,11 +188,18 @@ export interface JobOrder {
   id: string;
   patient: string;
   item: string;
-  stage: JobStage;
+  stage: JobStage | 'Cancelled';
   // "today", "Nov 28": when the lab promised it.
   due: string;
   // Running late at the lab.
   delayed?: boolean;
+  // From the server: the patient's record, what is still owed at pickup, and the call fields as on
+  // Appointment (a login means the app told them the glasses are ready).
+  patientId?: string;
+  balance?: number;
+  hasAccount?: boolean;
+  lastContactedOn?: string;
+  contactedBy?: string;
 }
 
 // One eye: sphere, cylinder, axis.

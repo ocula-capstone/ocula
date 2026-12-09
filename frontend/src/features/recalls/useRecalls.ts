@@ -39,7 +39,7 @@ export function useOverdueCount(enabled = true) {
 
 type Action = { r: Recall } & ({ kind: 'contacted' } | { kind: 'dismiss'; reason: string });
 const DONE: Record<Action['kind'], (r: Recall) => string> = {
-  contacted: (r) => `${r.patient} marked as contacted`,
+  contacted: (r) => `${r.patient} marked as called`,
   dismiss: (r) => `${r.patient}'s recall dismissed`,
 };
 
