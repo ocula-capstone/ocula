@@ -160,12 +160,11 @@ describe('StaffDashboard header', () => {
     expect(screen.getByText(/Clinic open until 8:00 PM/)).toBeInTheDocument();
   });
 
-  it('has an Add walk-in link and a New menu that leads to each create page', async () => {
+  it('Add walk-in opens the walk-in window; the New menu leads to each create page', async () => {
     renderPage();
-    expect(screen.getByRole('link', { name: 'Add walk-in' })).toHaveAttribute(
-      'href',
-      '/staff/patients',
-    );
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Add walk-in' }));
+    expect(await screen.findByRole('dialog', { name: 'Add walk-in' })).toBeInTheDocument();
+    await userEvent.setup().keyboard('{Escape}');
     await userEvent.setup().click(screen.getByRole('button', { name: /^New/ }));
     expect(await screen.findByRole('menuitem', { name: 'New patient' })).toHaveAttribute(
       'href',

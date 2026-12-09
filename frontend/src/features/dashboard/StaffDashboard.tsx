@@ -18,6 +18,7 @@ import {
 import { PageHeader } from '@/components/PageHeader';
 import { StatCard } from '@/components/StatCard';
 import { useTodayVisits, useVisitActions } from '@/features/appointments/useVisits';
+import { WalkInModal } from '@/features/appointments/WalkInModal';
 import { useAuth } from '@/features/auth/authContext';
 import { greetingFor, needsAttention } from '@/features/dashboard/format';
 import { formatManilaTodayShort } from '@/lib/dates';
@@ -49,6 +50,7 @@ const headerButton = 'min-h-10 px-3.5 text-[13px]';
 export function StaffDashboard() {
   const { user } = useAuth();
   const { visits: todayQueue } = useTodayVisits();
+  const [walkIn, setWalkIn] = useState(false);
 
   const done = todayQueue.filter((v) => v.status === 'Completed').length;
   const next = todayQueue.find((v) => v.status === 'Booked');
@@ -74,10 +76,13 @@ export function StaffDashboard() {
           .join(' · ')}
         actions={
           <div className="flex items-center gap-3">
-            {/* shortcut: opens the patient list until the walk-in form exists (button round 1). */}
-            <Link to="/staff/patients" className={cn(outlineButton, headerButton, 'bg-surface')}>
+            <button
+              type="button"
+              onClick={() => setWalkIn(true)}
+              className={cn(outlineButton, headerButton, 'bg-surface')}
+            >
               Add walk-in
-            </Link>
+            </button>
             <NewMenu />
           </div>
         }
@@ -147,6 +152,7 @@ export function StaffDashboard() {
           <RecallsToCall recalls={recalls} />
         </div>
       </div>
+      {walkIn && <WalkInModal onClose={() => setWalkIn(false)} />}
     </>
   );
 }

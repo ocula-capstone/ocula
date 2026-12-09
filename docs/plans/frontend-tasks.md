@@ -59,8 +59,9 @@ all on `develop`, checked against `backend/src`). One task per branch and PR int
       opens the record, where Give app login and Book already are. Left for later: the consent
       checkbox (#26: no server field yet, question 21; text from the team) and "New patient" inside the
       booking window.
-- [ ] **21. Walk-in form:** "Add walk-in" creates a patient file and a walk-in visit
-      (`source: walk_in`).
+- [x] **21. Walk-in form** (9 Dec): "Add walk-in" on the staff dashboard picks the patient (or opens a
+      new file through New patient), the reason and, if wanted, today's doctor; saving books a walk-in
+      for now (`source: walk_in`) and checks them in, so they show as Waiting in today's queue.
 - The patient record page is part of CRM: see #14.
 
 ## 3. Appointments and booking

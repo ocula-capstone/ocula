@@ -2,6 +2,7 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tansta
 import { useEffect, useState } from 'react';
 import {
   bookAppointment,
+  bookWalkIn,
   cancelAppointment,
   listAppointments,
   listMyAppointments,
@@ -282,4 +283,31 @@ export function useSlotBooking(
     },
     reset: saving.reset,
   };
+}
+
+// Add walk-in: books the visit for now and checks the patient in, so they join today's queue as
+// Waiting. If the check-in fails the visit stays Booked, and the desk checks them in from the list.
+export function useWalkIn() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (visit: Parameters<typeof bookWalkIn>[0]) => {
+      const booked = await bookWalkIn(visit);
+      const checkedIn = await stepAppointment(booked.id, 'check-in').then(
+        () => true,
+        () => false,
+      );
+      return { booked, checkedIn };
+    },
+    onSuccess: ({ booked, checkedIn }) =>
+      showUndo(
+        checkedIn
+          ? `${booked.patient} checked in as a walk-in`
+          : `${booked.patient} booked as a walk-in; check them in from the list`,
+      ),
+    onSettled: () =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['appointments'] }),
+        queryClient.invalidateQueries({ queryKey: ['patients'] }),
+      ]),
+  });
 }
