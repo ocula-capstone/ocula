@@ -54,7 +54,7 @@ export type DetailsFieldsProps = {
 };
 
 // A new file must have its birth date (the clinic's rule; the server takes it as optional).
-export const newPatientSchema = detailsSchema.extend({
+const newPatientSchema = detailsSchema.extend({
   birthDate: z.string().refine((v) => isBirthDate(v), 'Enter the birth date (a day in the past).'),
 });
 type NewPatientValues = z.output<typeof newPatientSchema>;

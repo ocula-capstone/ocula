@@ -5,10 +5,11 @@ import { Modal, ModalFooter } from '@/components/Modal';
 import { errorMessage } from '@/api/client';
 import { SERVICES } from '@/features/appointments/booking';
 import { PatientPicker, type PatientChoice } from '@/features/appointments/PatientPicker';
-import { useSlotTimes, useWalkIn } from '@/features/appointments/useVisits';
+import { useSlotTimes, useWalkIn } from '@/features/appointments/useBooking';
 import { useBranch } from '@/features/branches/branchContext';
 import { NewPatientDialog } from '@/features/patients/PatientDialogs';
 import { manilaToday } from '@/lib/dates';
+import { cn } from '@/lib/utils';
 
 // Add walk-in (staff): someone at the desk now. Pick them (or open a new file for them), say what
 // they came for and, if wanted, the doctor working today; saving books the visit for now and checks
@@ -46,7 +47,7 @@ export function WalkInModal({ onClose }: { onClose: () => void }) {
         <div>
           <PatientPicker value={patient} onChange={setPatient} />
           {!patient && (
-            <button type="button" onClick={() => setAdding(true)} className={`${textLink} mt-2`}>
+            <button type="button" onClick={() => setAdding(true)} className={cn(textLink, 'mt-2')}>
               Not on file? Add a new patient
             </button>
           )}

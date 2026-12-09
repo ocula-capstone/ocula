@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { renderHook, waitFor } from '@testing-library/react';
 import { createElement, type ReactNode } from 'react';
 import { describe, expect, it, vi } from 'vitest';
-import { useSaveVisit, useSlotTimes } from '@/features/appointments/useVisits';
+import { useSaveVisit, useSlotTimes } from '@/features/appointments/useBooking';
 import { startFakeServer } from '@/test/fakeServer';
 
 vi.mock('@/mocks/samples', () => ({
