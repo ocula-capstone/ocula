@@ -117,8 +117,9 @@ all on `develop`, checked against `backend/src`). One task per branch and PR int
         through `errorMessage`.
       - Fake server route with each error and a delay; tests: fills only empty boxes, `ocr_busy`
         message, loading state.
-- [ ] **17. Doctor Exams page** (`/doctor/exams`, new): the doctor's drafts and today's final exams,
-      open one to edit or finalize (`GET /exams`, `PATCH /exams/:id`, `POST /exams/:id/finalize`).
+- [x] **17. Doctor Exams page:** covered by the Auto-refractor page, renamed **Eye exams** and moved
+      into the staff Clinic group (open drafts from any day plus today's exams; the final
+      prescription finalizes). Saving a draft without finishing (`PATCH /exams/:id`) is left out.
 - [ ] **18. Doctor Schedule page** (`/doctor/schedule`, new): the doctor's own day and week, and
       starting the exam from a checked-in visit.
 - [ ] **19. Outside prescription:** staff add a prescription brought from another clinic

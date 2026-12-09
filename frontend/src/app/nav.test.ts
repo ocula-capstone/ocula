@@ -11,7 +11,7 @@ describe('pageTitle', () => {
   it('uses the shorter staff names from the design', () => {
     expect(pageTitle('staff', '/staff/patients')).toBe('Patients');
     expect(pageTitle('staff', '/staff/job-orders')).toBe('Job orders');
-    expect(pageTitle('staff', '/staff/auto-refractor')).toBe('Auto-refractor');
+    expect(pageTitle('staff', '/staff/auto-refractor')).toBe('Eye exams');
     expect(pageTitle('staff', '/staff/recalls')).toBe('Recalls');
   });
 

@@ -44,7 +44,7 @@ export function AutoRefractorPage() {
   return (
     <>
       <PageHeader
-        title="Auto-refractor"
+        title="Eye exams"
         description={current ? `Today's exams at ${current.name}` : "Today's exams"}
         actions={<PrimaryAction label="Start exam" onClick={() => setStarting(true)} />}
       />
