@@ -1,72 +1,50 @@
-import { useEffect, useState } from 'react';
-import { createPortal } from 'react-dom';
-import { errorMessage } from '@/api/client';
-import { previewEod } from '@/api/reports';
-import { useTodayVisits } from '@/features/appointments/useVisits';
-import { useAuth } from '@/features/auth/authContext';
+import { useState } from 'react';
+import { primaryButton } from '@/components/buttons';
+import { ErrorState } from '@/components/EmptyState';
+import { Modal } from '@/components/Modal';
 import { useBranch } from '@/features/branches/branchContext';
-import { EodReportSheet } from '@/features/reports/EodReportSheet';
-import { formatManilaTime, formatManilaToday, manilaToday } from '@/lib/dates';
-import { showUndo } from '@/lib/undoToast';
-import type { EodReport, VisitStatus } from '@/types/clinic';
+import { RevenueReport } from '@/features/reports/RevenueReport';
+import { useRevenueReport } from '@/features/reports/useRevenueReport';
+import { manilaToday } from '@/lib/dates';
 
-// Checked in or further along: the patients who came in that day.
-const VISITED: VisitStatus[] = ['Waiting', 'In exam', 'Exam done', 'Completed'];
-
-// The dashboard's "EOD report": fetches today's report fresh (GET /reports/eod/preview) and opens the
-// print window straight away (Print, or Save as PDF). Only the report sheet prints, not the page.
+// The dashboard's "EOD report" (staff and doctors): today's revenue report of the branch being worked
+// in, asked fresh each time it opens, in a preview with "Print or save PDF". Only the report prints.
 export function PrintEodButton({ className }: { className: string }) {
-  const { user } = useAuth();
   const { current } = useBranch();
-  const { visits } = useTodayVisits();
-  const [busy, setBusy] = useState(false);
-  const [report, setReport] = useState<EodReport | null>(null);
-
-  // Once the sheet is on the page, print it; it leaves when the print window closes.
-  useEffect(() => {
-    if (!report) return;
-    const done = () => setReport(null);
-    window.addEventListener('afterprint', done, { once: true });
-    window.print();
-    return () => window.removeEventListener('afterprint', done);
-  }, [report]);
-
-  const print = async () => {
-    if (!current) return;
-    setBusy(true);
-    try {
-      setReport(await previewEod(current.id));
-    } catch (e) {
-      showUndo(errorMessage(e));
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  // Doctors' reports hold only their own patients, like the server's figures.
-  const visited = visits.filter(
-    (v) => VISITED.includes(v.status) && (user?.role !== 'optometrist' || v.doctorId === user.id),
-  );
+  const [open, setOpen] = useState(false);
+  const { report, error, retry } = useRevenueReport(current?.id, manilaToday(), open);
 
   return (
     <>
-      <button type="button" onClick={print} disabled={busy || !current} className={className}>
-        {busy ? 'Preparing…' : 'EOD report'}
+      <button type="button" onClick={() => setOpen(true)} disabled={!current} className={className}>
+        EOD report
       </button>
-      {report &&
-        createPortal(
-          <div className="print-sheet">
-            <EodReportSheet
-              report={report}
-              visited={visited}
-              branch={current?.name ?? ''}
-              day={manilaToday()}
-              preparedBy={user?.fullName ?? ''}
-              printedAt={`${formatManilaToday()}, ${formatManilaTime(new Date().toISOString())}`}
-            />
-          </div>,
-          document.body,
-        )}
+      {open && (
+        <Modal
+          title="End-of-day report"
+          onClose={() => setOpen(false)}
+          className="max-w-5xl bg-page p-4 pt-14 lg:p-6 lg:pt-14 print:bg-surface"
+          compact
+          flush
+        >
+          {error ? (
+            <ErrorState error={error} onRetry={retry} />
+          ) : !report ? (
+            <p className="p-6 text-sm text-subtle">Preparing the report…</p>
+          ) : (
+            <div className="print-sheet">
+              <RevenueReport
+                report={report}
+                actions={
+                  <button type="button" onClick={() => window.print()} className={primaryButton}>
+                    Print or save PDF
+                  </button>
+                }
+              />
+            </div>
+          )}
+        </Modal>
+      )}
     </>
   );
 }

@@ -259,18 +259,49 @@ export interface Notice {
   at: string;
 }
 
-// One branch's day (GET /reports/eod/preview): what the end-of-day report shows. Job orders and
-// stock are as of the moment it was made, not that day. `money` is null until the server sends it to
-// this person (admin only so far; question 16 for Renz).
-export interface EodReport {
-  money: {
-    sales: number;
+// The end-of-day revenue report (GET /reports/revenue, proposed to Renz): admin, staff and doctors.
+// Amounts in pesos.
+export type ProductCategory =
+  'frame' | 'lens' | 'contact_lens' | 'accessory' | 'solution' | 'service';
+export type PaymentMethod = 'cash' | 'gcash' | 'card';
+export type DiscountType = 'senior' | 'pwd' | 'promo' | 'other';
+
+export interface RevenueReport {
+  reportNo: string;
+  branch: { id: string; name: string };
+  // "YYYY-MM-DD", Manila.
+  date: string;
+  generatedAt: string;
+  // null when the nightly job made it.
+  generatedBy: string | null;
+  sales: {
+    gross: number;
     discounts: number;
-    payments: number;
-    byMethod: { cash: number; gcash: number; card: number };
-  } | null;
-  // Open job orders per stage now, plus "Picked up" = released that day.
-  jobs: Record<JobStage, number>;
-  overdueJobs: number;
-  restock: { sku: string; item: string; level: 'Low' | 'Out of stock' }[];
+    net: number;
+    orders: number;
+    cancelled: { count: number; amount: number };
+    refunds: number;
+  };
+  // One row per product and price (before discounts); the screen groups them by category.
+  items: {
+    productId: string;
+    name: string;
+    category: ProductCategory;
+    quantity: number;
+    unitPrice: number;
+    amount: number;
+  }[];
+  discountsByType: { type: DiscountType; count: number; amount: number }[];
+  collections: {
+    total: number;
+    count: number;
+    byMethod: { method: PaymentMethod; count: number; amount: number }[];
+  };
+  receivables: {
+    opening: number;
+    newCredit: number;
+    collectedOnEarlier: number;
+    closing: number;
+    aging: { current: number; days31to60: number; days61to90: number; over90: number };
+  };
 }

@@ -64,14 +64,14 @@ export function AppShell() {
   const badges: Record<string, number> = isStaff ? { '/staff/recalls': overdue } : {};
 
   return (
-    <div className="min-h-dvh bg-page lg:pl-60">
+    <div className="min-h-dvh bg-page lg:pl-60 print:bg-surface print:pl-0">
       {isDesktop && (
-        <aside className="fixed inset-y-0 left-0 w-60 bg-navy-900">
+        <aside className="fixed inset-y-0 left-0 w-60 bg-navy-900 print:hidden">
           <SidebarBody role={role} badges={badges} />
         </aside>
       )}
 
-      <header className="sticky top-0 z-20 border-b border-line bg-surface pt-[env(safe-area-inset-top)]">
+      <header className="sticky top-0 z-20 border-b border-line bg-surface pt-[env(safe-area-inset-top)] print:hidden">
         {/* Same column and side gutter as <main>, so the bar lines up with the page below it. */}
         <div className="mx-auto flex min-h-16 max-w-[1600px] items-center gap-3 px-4 lg:min-h-18 lg:gap-4 lg:px-6 xl:px-8">
           {!isDesktop && role !== 'patient' && (
@@ -167,8 +167,9 @@ export function AppShell() {
         ref={mainRef}
         tabIndex={-1}
         className={cn(
-          // Phones: room at the bottom for the patient bar.
-          'mx-auto max-w-[1600px] space-y-6 p-4 outline-none lg:p-6 xl:p-8',
+          // Phones: room at the bottom for the patient bar. On paper (the admin's report) only the
+          // page prints, inside the paper's own margin.
+          'mx-auto max-w-[1600px] space-y-6 p-4 outline-none lg:p-6 xl:p-8 print:max-w-none print:p-0',
           isPatientPhone && 'pb-28',
         )}
       >

@@ -23,6 +23,7 @@ import { PatientRecordsPage } from '@/features/patients/PatientRecordsPage';
 import { RecallsPage } from '@/features/recalls/RecallsPage';
 import { MyRecordsPage } from '@/features/exams/MyRecordsPage';
 import { NotificationsPage } from '@/features/notifications/NotificationsPage';
+import { RevenueReportPage } from '@/features/reports/RevenueReportPage';
 import { SettingsPage } from '@/features/settings/SettingsPage';
 
 // Pages every signed-in area has. The menu (src/app/nav.ts) links to settings; the bell to notifications.
@@ -97,7 +98,7 @@ export const router = createBrowserRouter([
           { path: 'users', element: <Placeholder title="Users" /> },
           { path: 'branches', element: <Placeholder title="Branches" /> },
           { path: 'inventory', element: <InventoryPage /> },
-          { path: 'reports', element: <Placeholder title="Reports" /> },
+          { path: 'reports', element: <RevenueReportPage /> },
           { path: 'audit-log', element: <Placeholder title="Audit log" /> },
           ...shared,
         ],
