@@ -162,6 +162,10 @@ describe('Reading exam slips (OCR) (e2e)', () => {
       mime_type: 'image/jpeg',
       data: Buffer.from(`photo:${photoPath}`).toString('base64'),
     });
+    expect(sent.generationConfig).toEqual({
+      temperature: 0,
+      responseMimeType: 'application/json',
+    });
     expect(db.auditLogs.map((a) => a.action)).toContain('exam.ocr');
 
     // Reading again changes nothing that is filled now.
@@ -182,11 +186,11 @@ describe('Reading exam slips (OCR) (e2e)', () => {
     answer = () => replies.shift()!;
     const res = await read().expect(200);
     expect(calls.map((c) => c.url.split('/models/')[1])).toEqual([
-      'gemini-3.8-flash:generateContent',
-      'gemini-3.8-flash:generateContent',
       'gemini-3.5-flash-lite:generateContent',
+      'gemini-3.5-flash-lite:generateContent',
+      'gemini-3.1-flash-lite:generateContent',
     ]);
-    expect(res.body.ocrRaw.model).toBe('gemini-3.5-flash-lite');
+    expect(res.body.ocrRaw.model).toBe('gemini-3.1-flash-lite');
     expect(res.body.osSphere).toBe(4.5);
 
     // All three busy (or out of free quota) → ocr_busy, nothing written.
@@ -194,6 +198,26 @@ describe('Reading exam slips (OCR) (e2e)', () => {
     answer = () => geminiAnswer(null, 429);
     expect((await read().expect(503)).body.error.code).toBe('ocr_busy');
     expect(calls).toHaveLength(3);
+  });
+
+  it('accepts an answer wrapped in a ```json fence', async () => {
+    answer = () =>
+      new Response(
+        JSON.stringify({
+          candidates: [
+            {
+              content: {
+                parts: [
+                  { text: '```json\n' + JSON.stringify(SAMPLE) + '\n```' },
+                ],
+              },
+            },
+          ],
+        }),
+        { status: 200 },
+      );
+    const res = await read().expect(200);
+    expect(res.body.osAxis).toBe(145);
   });
 
   it('explains what went wrong', async () => {
