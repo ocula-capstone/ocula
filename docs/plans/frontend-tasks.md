@@ -52,13 +52,16 @@ all on `develop`, checked against `backend/src`). One task per branch and PR int
 - [x] **6. Corporate clients: decided.** A companies table, a company search field, two register
       pages, Patients tabs All / Walk-in / Company, and a Field work tab on Appointments. Design in
       `frontend-roadmap.md` ("Company field work"). ⏳ Building it waits on Renz's companies endpoints.
-- [ ] **15. "Book" on the patient list books that patient.** Today it only opens Appointments
-      (shortcut in `features/patients/format.ts`); open the booking window with the patient filled in.
-- [ ] **20. New patient form** (`POST /patients`): required birth date, consent (#26), optional login
-      (`/patients/:id/portal-access`, temporary password shown once). Also unblocks "New patient" in
-      the booking window.
-- [ ] **21. Walk-in form:** "Add walk-in" creates a patient file and a walk-in visit
-      (`source: walk_in`).
+- [x] **15. "Book" on the patient list books that patient** (9 Dec): the table's and cards' Book
+      button opens the booking window with the patient filled in, as on the patient record.
+- [x] **20. New patient form** (9 Dec): "New patient" on Patients (staff) opens the form (the same
+      fields as Edit details, birth date required); saving creates the file at the staff's branch and
+      opens the record, where Give app login and Book already are. Left for later: the consent
+      checkbox (#26: no server field yet, question 21; text from the team) and "New patient" inside the
+      booking window.
+- [x] **21. Walk-in form** (9 Dec): "Add walk-in" on the staff dashboard picks the patient (or opens a
+      new file through New patient), the reason and, if wanted, today's doctor; saving books a walk-in
+      for now (`source: walk_in`) and checks them in, so they show as Waiting in today's queue.
 - The patient record page is part of CRM: see #14.
 
 ## 3. Appointments and booking
@@ -398,3 +401,8 @@ Still open:
 15. Lens type (#77): the patient picks a lens kind (photochromic, transition, double vista, reading,
     anti-radiation, anti-UV, ...). Not stock. Where should it be saved (order item, order or job
     order), as a fixed list or free text, and does it change the price? (to send 8 Dec)
+21. **Consent on the patient file (#26):** the Data Privacy consent needs to be saved with the patient
+    (who agreed, when, which version of the text). `POST /patients` and register have no consent
+    field. Could you add `consentAt` (and the text version) on Patient, set at register and when staff
+    open a file? (to send 9 Dec)
+

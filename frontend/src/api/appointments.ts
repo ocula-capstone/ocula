@@ -166,3 +166,17 @@ export const cancelAppointment = (id: string, cancelledBy: CancelledBy) =>
 // invalid_status once the visit is completed, cancelled or a no-show.
 export const markAppointmentContacted = (id: string) =>
   api<ApiAppointment>(`/appointments/${id}/contacted`, { method: 'POST' }).then(toAppointment);
+
+// A walk-in (staff): the patient is here now, so there is no time to pick; the server starts the
+// visit now, as confirmed (Booked). Any doctor when `optometristId` is left out; 409 slot_taken when
+// the chosen doctor is busy right now.
+export const bookWalkIn = (visit: {
+  patientId: string;
+  branchId: string;
+  optometristId?: string;
+  reason: string;
+}) =>
+  api<ApiAppointment>('/appointments', {
+    method: 'POST',
+    body: { ...visit, source: 'walk_in' },
+  }).then(toAppointment);

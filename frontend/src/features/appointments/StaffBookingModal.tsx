@@ -1,6 +1,6 @@
 import { BookingModal } from '@/features/appointments/BookingModal';
 import type { BookingPick, BookingStart } from '@/features/appointments/booking';
-import { useSlotBooking } from '@/features/appointments/useVisits';
+import { useSlotBooking } from '@/features/appointments/useBooking';
 import { useBranch } from '@/features/branches/branchContext';
 import { manilaToday } from '@/lib/dates';
 

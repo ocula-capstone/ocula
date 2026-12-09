@@ -2,7 +2,7 @@ import { ErrorState } from '@/components/EmptyState';
 import { Modal } from '@/components/Modal';
 import { BookingModal } from '@/features/appointments/BookingModal';
 import type { BookingPick, BookingStart } from '@/features/appointments/booking';
-import { useSlotBooking } from '@/features/appointments/useVisits';
+import { useSlotBooking } from '@/features/appointments/useBooking';
 import { useAuth } from '@/features/auth/authContext';
 import { useBranches } from '@/features/branches/branchContext';
 import { manilaToday } from '@/lib/dates';

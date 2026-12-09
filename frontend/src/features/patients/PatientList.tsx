@@ -9,7 +9,6 @@ import {
   formatLastVisit,
   recallClass,
   recallStatus,
-  BOOK_PATH,
 } from '@/features/patients/format';
 import { branchPlace } from '@/lib/branchName';
 import { rowClick } from '@/lib/rowClick';
@@ -24,7 +23,10 @@ const NAME_LINK =
   'block rounded text-sm font-semibold text-ink underline-offset-4 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-brand-link';
 
 // The columns of the patient table. Staff also get a button at the end of each row.
-function patientColumns(today: string, isStaff: boolean): Column<PatientSummary>[] {
+function patientColumns(
+  today: string,
+  onBook?: (p: PatientSummary) => void,
+): Column<PatientSummary>[] {
   const columns: Column<PatientSummary>[] = [
     {
       key: 'patient',
@@ -70,20 +72,21 @@ function patientColumns(today: string, isStaff: boolean): Column<PatientSummary>
         ),
     },
   ];
-  if (isStaff) {
+  if (onBook) {
     columns.push({
       key: 'book',
       header: 'Actions',
       hideHeader: true,
       className: 'w-20 text-right',
       cell: (p) => (
-        <Link
-          to={BOOK_PATH}
+        <button
+          type="button"
+          onClick={() => onBook(p)}
           aria-label={`Book an appointment for ${p.name}`}
           className={iconOutlineButton}
         >
           <CalendarPlus aria-hidden className="size-[18px]" strokeWidth={1.8} />
-        </Link>
+        </button>
       ),
     });
   }
@@ -109,15 +112,16 @@ function Detail({ label, children }: { label: string; children: ReactNode }) {
 }
 
 // The patients as cards, three across on a wide screen: initials, name and ID, a status badge, then
-// branch, phone, last visit, total visits, next recall and balance. Staff get the Book an appointment button.
+// branch, phone, last visit, total visits, next recall and balance. With `onBook` (staff) each card
+// has Book an appointment, which opens the booking window for that patient.
 export function PatientCards({
   patients,
   today,
-  isStaff,
+  onBook,
 }: {
   patients: PatientSummary[];
   today: string;
-  isStaff: boolean;
+  onBook?: (p: PatientSummary) => void;
 }) {
   const navigate = useNavigate();
   return (
@@ -162,15 +166,16 @@ export function PatientCards({
                 )}
               </div>
             </div>
-            {isStaff && (
-              <Link
-                to={BOOK_PATH}
+            {onBook && (
+              <button
+                type="button"
+                onClick={() => onBook(p)}
                 aria-label={`Book an appointment for ${p.name}`}
                 className={cn(outlineButton, 'mt-auto w-full gap-2')}
               >
                 <CalendarPlus aria-hidden className="size-[18px]" strokeWidth={1.8} />
                 Book an appointment
-              </Link>
+              </button>
             )}
           </li>
         );
@@ -183,7 +188,7 @@ export function PatientCards({
 export function PatientTable({
   patients,
   today,
-  isStaff,
+  onBook,
   isLoading,
   error,
   onRetry,
@@ -193,7 +198,7 @@ export function PatientTable({
 }: {
   patients: PatientSummary[];
   today: string;
-  isStaff: boolean;
+  onBook?: (p: PatientSummary) => void;
   isLoading: boolean;
   error: unknown;
   onRetry: () => void;
@@ -204,7 +209,7 @@ export function PatientTable({
   const navigate = useNavigate();
   return (
     <DataTable
-      columns={patientColumns(today, isStaff)}
+      columns={patientColumns(today, onBook)}
       rows={patients}
       getRowId={(p) => p.id}
       isLoading={isLoading}
