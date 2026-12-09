@@ -251,3 +251,26 @@
     transition: background-color 9999s ease-in-out 0s;
   }
 }
+
+/* Printed pages (the end-of-day report): A4 with a margin on every page, so a page that continues
+   the report never starts at the paper's edge. A table row never splits across two pages, and a
+   section title never sits alone at the bottom of one. */
+@page {
+  size: A4;
+  margin: 14mm 12mm;
+}
+@media print {
+  tr {
+    break-inside: avoid;
+  }
+  h2 {
+    break-after: avoid;
+  }
+}
+
+/* While the EOD preview is open (PrintEodButton), only the report in it prints, not the app. */
+@media print {
+  body:has(.print-sheet) > #root {
+    display: none;
+  }
+}

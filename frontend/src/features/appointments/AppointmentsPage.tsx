@@ -17,7 +17,8 @@ import {
   type Tab,
 } from '@/features/appointments/days';
 import { isInactive, openStretches } from '@/features/appointments/rules';
-import { useSlotTimes, useVisits } from '@/features/appointments/useVisits';
+import { useSlotTimes } from '@/features/appointments/useBooking';
+import { useVisits } from '@/features/appointments/useVisits';
 import { useBranch } from '@/features/branches/branchContext';
 import { formatWeekday, manilaToday } from '@/lib/dates';
 import { plural } from '@/lib/format';

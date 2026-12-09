@@ -3,11 +3,16 @@ import { errorMessage } from '@/api/client';
 import { outlineButton, primaryButton } from '@/components/buttons';
 import { FormError, FormField, FormSelect, FormTextArea } from '@/components/FormField';
 import { ConfirmDialog, Modal, ModalFooter } from '@/components/Modal';
-import { useEditDetailsForm, useGiveLoginForm } from '@/features/patients/forms';
+import {
+  type DetailsFieldsProps,
+  useEditDetailsForm,
+  useGiveLoginForm,
+  useNewPatientForm,
+} from '@/features/patients/forms';
 import { useResetPassword } from '@/features/patients/usePatientProfile';
 import type { PatientDetails } from '@/types/clinic';
 
-// The patient record's windows for staff: edit the file, give it a login, reset the login's password.
+// The staff's patient windows: a new file, edit a file, give it a login, reset the login's password.
 // Mount one only while it is open.
 
 type DialogProps = { patient: PatientDetails; onClose: () => void };
@@ -23,39 +28,7 @@ export function EditDetailsDialog({ patient, onClose }: DialogProps) {
     <Modal title="Edit details" description={patient.code} onClose={onClose}>
       <form onSubmit={onSubmit} noValidate className="space-y-4">
         <FormError message={formError} />
-        <FormField label="Full name" error={errors.fullName?.message} {...register('fullName')} />
-        <div className="grid gap-4 sm:grid-cols-2">
-          <FormField
-            label="Mobile number"
-            type="tel"
-            inputMode="tel"
-            error={errors.phone?.message}
-            {...register('phone')}
-          />
-          <FormField
-            label="Birth date"
-            type="date"
-            error={errors.birthDate?.message}
-            {...register('birthDate')}
-          />
-          <FormSelect label="Sex" error={errors.sex?.message} {...register('sex')}>
-            <option value="">Not given</option>
-            <option value="female">Female</option>
-            <option value="male">Male</option>
-          </FormSelect>
-          <FormField
-            label="Occupation"
-            error={errors.occupation?.message}
-            {...register('occupation')}
-          />
-        </div>
-        <FormField
-          label="Company"
-          error={errors.companyName?.message}
-          {...register('companyName')}
-        />
-        <FormTextArea label="Address" error={errors.address?.message} {...register('address')} />
-        <FormTextArea label="Notes" error={errors.notes?.message} {...register('notes')} />
+        <DetailsFields register={register} errors={errors} />
         <ModalFooter>
           <button type="button" onClick={onClose} className={outlineButton}>
             Cancel
@@ -66,6 +39,75 @@ export function EditDetailsDialog({ patient, onClose }: DialogProps) {
         </ModalFooter>
       </form>
     </Modal>
+  );
+}
+
+// A new patient file at the branch being worked in; `onCreated` gets its id and name.
+export function NewPatientDialog({
+  onCreated,
+  onClose,
+}: {
+  onCreated: (id: string, name: string) => void;
+  onClose: () => void;
+}) {
+  const {
+    register,
+    onSubmit,
+    formError,
+    formState: { errors, isSubmitting },
+  } = useNewPatientForm(onCreated);
+  return (
+    <Modal title="New patient" description="Opens a patient file at this branch." onClose={onClose}>
+      <form onSubmit={onSubmit} noValidate className="space-y-4">
+        <FormError message={formError} />
+        <DetailsFields register={register} errors={errors} />
+        <ModalFooter>
+          <button type="button" onClick={onClose} className={outlineButton}>
+            Cancel
+          </button>
+          <button type="submit" disabled={isSubmitting} className={primaryButton}>
+            {isSubmitting ? 'Saving…' : 'Create patient'}
+          </button>
+        </ModalFooter>
+      </form>
+    </Modal>
+  );
+}
+
+// The details boxes, the same in New patient and Edit details.
+function DetailsFields({ register, errors }: DetailsFieldsProps) {
+  return (
+    <>
+      <FormField label="Full name" error={errors.fullName?.message} {...register('fullName')} />
+      <div className="grid gap-4 sm:grid-cols-2">
+        <FormField
+          label="Mobile number"
+          type="tel"
+          inputMode="tel"
+          error={errors.phone?.message}
+          {...register('phone')}
+        />
+        <FormField
+          label="Birth date"
+          type="date"
+          error={errors.birthDate?.message}
+          {...register('birthDate')}
+        />
+        <FormSelect label="Sex" error={errors.sex?.message} {...register('sex')}>
+          <option value="">Not given</option>
+          <option value="female">Female</option>
+          <option value="male">Male</option>
+        </FormSelect>
+        <FormField
+          label="Occupation"
+          error={errors.occupation?.message}
+          {...register('occupation')}
+        />
+      </div>
+      <FormField label="Company" error={errors.companyName?.message} {...register('companyName')} />
+      <FormTextArea label="Address" error={errors.address?.message} {...register('address')} />
+      <FormTextArea label="Notes" error={errors.notes?.message} {...register('notes')} />
+    </>
   );
 }
 

@@ -18,6 +18,8 @@ settled (decided 5 Dec 2026).
 
 Updated 8 Dec 2026 after Renz's backend updates (To call marks, EOD report, OCR, real clinic hours;
 all on `develop`, checked against `backend/src`). One task per branch and PR into `develop`.
+**9 Dec: the user says every endpoint is ready to switch**, so each remaining screen goes straight to
+the real API (with its fake-server route for tests and demo mode).
 
 1. **#31 Notifications** (where we left off before the updates).
 2. Set aside until #31 is done (user, 8 Dec): **#75 "To call" list** with #37 and #76 (the Glasses
@@ -52,13 +54,16 @@ all on `develop`, checked against `backend/src`). One task per branch and PR int
 - [x] **6. Corporate clients: decided.** A companies table, a company search field, two register
       pages, Patients tabs All / Walk-in / Company, and a Field work tab on Appointments. Design in
       `frontend-roadmap.md` ("Company field work"). ⏳ Building it waits on Renz's companies endpoints.
-- [ ] **15. "Book" on the patient list books that patient.** Today it only opens Appointments
-      (shortcut in `features/patients/format.ts`); open the booking window with the patient filled in.
-- [ ] **20. New patient form** (`POST /patients`): required birth date, consent (#26), optional login
-      (`/patients/:id/portal-access`, temporary password shown once). Also unblocks "New patient" in
-      the booking window.
-- [ ] **21. Walk-in form:** "Add walk-in" creates a patient file and a walk-in visit
-      (`source: walk_in`).
+- [x] **15. "Book" on the patient list books that patient** (9 Dec): the table's and cards' Book
+      button opens the booking window with the patient filled in, as on the patient record.
+- [x] **20. New patient form** (9 Dec): "New patient" on Patients (staff) opens the form (the same
+      fields as Edit details, birth date required); saving creates the file at the staff's branch and
+      opens the record, where Give app login and Book already are. Left for later: the consent
+      checkbox (#26: no server field yet, question 21; text from the team) and "New patient" inside the
+      booking window.
+- [x] **21. Walk-in form** (9 Dec): "Add walk-in" on the staff dashboard picks the patient (or opens a
+      new file through New patient), the reason and, if wanted, today's doctor; saving books a walk-in
+      for now (`source: walk_in`) and checks them in, so they show as Waiting in today's queue.
 - The patient record page is part of CRM: see #14.
 
 ## 3. Appointments and booking
@@ -243,7 +248,18 @@ scope). A patient with no login gets no message, so staff phone them (#75).
       (`/me/patient`, `/me/appointments`, `/me/exams`), latest prescription (`/me/prescriptions`).
 - [ ] **22. The staff dashboard's New menu opens the create forms** (new patient, new appointment, new
       bill, new job order, new exam) instead of only opening those screens, once each form exists.
-- [ ] **41. EOD report** (Phase 10). Backend done 8 Dec:
+- [ ] **41. EOD report** (Phase 10). **9 Dec, replaced by the end-of-day revenue report** (design from
+      the design terminal): one report for admin, staff and doctors (not patients): summary cards, sales
+      by category and by item, discounts by type (senior / PWD separate for BIR), collections by
+      method, sales-to-collections, receivables with aging, cancellations and refunds, sign-off. Admin:
+      Reports page with branch and date; staff and doctors: the dashboard's EOD report button opens it in
+      a preview, then Print or save PDF. Built on the fake server (`mocks/reports.ts`); ⏳ needs
+      `GET /reports/revenue` (question 20). The earlier notes below are history. **9 Dec, the user:** the report shows only **revenue, the patients
+      who visited, job orders and stocks**, for admin, staff and doctors (revenue waits on question 16),
+      and prints or saves as a **one-page PDF** with its own layout. Then (same day): no EOD page or menu
+      item; the dashboard's **EOD report** button prints today's report straight away (a report sheet
+      with letterhead, tables, signatures). Done 9 Dec. Saving reports and past days are not used.
+      Backend done 8 Dec:
       - `GET /reports/eod/preview?branchId&date?` (admin, staff, doctor): the day as it is now; doctors
         see only their own visits and exams; 422 under `date` for a future day.
       - `POST /reports/eod { branchId, date? }` (admin, staff): saving again replaces it; the nightly
@@ -266,7 +282,16 @@ scope). A patient with no login gets no message, so staff phone them (#75).
       5. No money block when `money` is null. Date picker blocks future days.
       6. Fake server: the four routes, `money: null` for staff and doctor. Tests: no money for staff,
          no Save for doctors, unfinished list, future day refused.
-- [ ] **48. Admin Reports overview** across both branches: the EOD reports with `money` (sales,
+- [ ] **78. "Checked" approval on the EOD report** (new, 9 Dec): the person who checks the day presses
+      **Checked**; the server saves who and when, so every sheet printed or saved after that, by anyone,
+      shows "Checked by: Dr. Jun, 6:12 PM" instead of the blank signature line. ⏳ Question 17 for Renz.
+- [ ] **79. EOD reports archive** (new, 9 Dec): the "EOD reports" menu item comes back as the list of
+      saved reports (`GET /reports/eod?branchId&from&to`, the nightly 9 PM save and manual saves),
+      newest first, each marked "Checked by … " or "Not checked yet", with **Print** (that day's sheet,
+      `GET /reports/eod/:id`; its patients from that day's appointments) and **Check** (#78). The
+      dashboard button still prints today straight away. Staff and doctors both see it and may check
+      (user, 9 Dec); today the list is admin and staff only (403 for doctors): question 18 for Renz.
+- [ ] **48. Admin Reports overview** (9 Dec: the admin's Reports page is now the revenue report, #41) across both branches: the EOD reports with `money` (sales,
       discounts, payments by cash, GCash and card), admin only (#41 endpoints).
 
 ## 8. Admin
@@ -398,3 +423,26 @@ Still open:
 15. Lens type (#77): the patient picks a lens kind (photochromic, transition, double vista, reading,
     anti-radiation, anti-UV, ...). Not stock. Where should it be saved (order item, order or job
     order), as a fixed list or free text, and does it change the price? (to send 8 Dec)
+16. **Revenue for staff and doctors (#41):** the user decided 9 Dec that the end-of-day report shows
+    the day's revenue to **admin, staff and doctors** (this replaces "staff never see revenue").
+    `/reports/eod` sends `money` only to the admin today. Could it send it to staff and
+    optometrists too? (to send 9 Dec)
+17. **EOD approval (#78):** could a saved EOD report store `checkedBy { id, fullName }` and
+    `checkedAt`, set by e.g. `POST /reports/eod/:id/check`, and return them in the list and get?
+    **The user decided 9 Dec: staff and doctors may check.** Should saving the day again keep or clear
+    it? (to send 9 Dec)
+18. **EOD archive for doctors (#79):** `GET /reports/eod` and `/:id` are admin and staff only. Should
+    doctors see past reports too? **The user decided 9 Dec: yes, doctors see past reports** (and may
+    check them, question 17). Their own figures only, like the preview? (to send 9 Dec)
+20. **End-of-day revenue report (#41, replaces 16 and 19):** `GET /reports/revenue?branchId&date` for
+    admin, staff and optometrists (403 for patients), in pesos: `reportNo`, `branch`, `date`,
+    `generatedAt`, `generatedBy`, `sales { gross, discounts, net, orders, cancelled { count, amount },
+    refunds }`, `items [{ productId, name, category, quantity, unitPrice, amount }]` (one row per
+    product and price, from OrderItem), `discountsByType [{ type, count, amount }]` (needs a discount
+    type on Order: senior / pwd / promo / other), `collections { total, count, byMethod }`,
+    `receivables { opening, newCredit, collectedOnEarlier, closing, aging }`. (to send 9 Dec)
+21. **Consent on the patient file (#26):** the Data Privacy consent needs to be saved with the patient
+    (who agreed, when, which version of the text). `POST /patients` and register have no consent
+    field. Could you add `consentAt` (and the text version) on Patient, set at register and when staff
+    open a file? (to send 9 Dec)
+

@@ -22,8 +22,8 @@ import { PatientProfilePage } from '@/features/patients/PatientProfilePage';
 import { PatientRecordsPage } from '@/features/patients/PatientRecordsPage';
 import { RecallsPage } from '@/features/recalls/RecallsPage';
 import { MyRecordsPage } from '@/features/exams/MyRecordsPage';
-import { EodReportPage } from '@/features/reports/EodReportPage';
 import { NotificationsPage } from '@/features/notifications/NotificationsPage';
+import { RevenueReportPage } from '@/features/reports/RevenueReportPage';
 import { SettingsPage } from '@/features/settings/SettingsPage';
 
 // Pages every signed-in area has. The menu (src/app/nav.ts) links to settings; the bell to notifications.
@@ -65,7 +65,6 @@ export const router = createBrowserRouter([
           { path: 'recalls', element: <RecallsPage /> },
           { path: 'inventory', element: <InventoryPage /> },
           { path: 'frame-finder', element: <FrameFinderPage /> },
-          { path: 'reports', element: <EodReportPage /> },
           ...shared,
         ],
       },
@@ -83,7 +82,6 @@ export const router = createBrowserRouter([
           { path: 'patients/:id', element: <PatientProfilePage /> },
           { path: 'auto-refractor', element: <AutoRefractorPage /> },
           { path: 'inventory', element: <InventoryPage /> },
-          { path: 'reports', element: <EodReportPage /> },
           ...shared,
         ],
       },
@@ -100,7 +98,7 @@ export const router = createBrowserRouter([
           { path: 'users', element: <Placeholder title="Users" /> },
           { path: 'branches', element: <Placeholder title="Branches" /> },
           { path: 'inventory', element: <InventoryPage /> },
-          { path: 'reports', element: <Placeholder title="Reports" /> },
+          { path: 'reports', element: <RevenueReportPage /> },
           { path: 'audit-log', element: <Placeholder title="Audit log" /> },
           ...shared,
         ],

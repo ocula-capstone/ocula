@@ -47,10 +47,8 @@ describe('AppShell menus', () => {
       'page',
     );
     expect(within(nav).getByRole('link', { name: 'Job orders' })).toBeInTheDocument();
-    expect(within(nav).getByRole('link', { name: 'EOD report' })).toHaveAttribute(
-      'href',
-      '/staff/reports',
-    );
+    // The EOD report opens from the dashboard, not the menu.
+    expect(within(nav).queryByRole('link', { name: 'EOD report' })).toBeNull();
     expect(within(nav).getByRole('link', { name: 'Frame finder' })).toHaveAttribute(
       'href',
       '/staff/frame-finder',
@@ -94,17 +92,17 @@ describe('AppShell menus', () => {
     renderShell(fakeUser({ role: 'optometrist', branches: [PASAY] }), '/doctor');
     const nav = mainNav();
     expect(within(nav).queryByText('Clinic')).toBeNull();
-    expect(within(nav).getAllByRole('link').length).toBeGreaterThan(4);
+    expect(within(nav).getAllByRole('link')).toHaveLength(4);
   });
 
-  it('doctor: has EOD report and Inventory, not Billing; Dashboard is current at /doctor', () => {
+  it('doctor: has Inventory, not Billing or EOD report; Dashboard is current at /doctor', () => {
     renderShell(fakeUser({ role: 'optometrist', branches: [PASAY] }), '/doctor');
     const nav = mainNav();
     expect(within(nav).getByRole('link', { name: 'Dashboard' })).toHaveAttribute(
       'aria-current',
       'page',
     );
-    expect(within(nav).getByRole('link', { name: 'EOD report' })).toBeInTheDocument();
+    expect(within(nav).queryByRole('link', { name: 'EOD report' })).toBeNull();
     expect(within(nav).getByRole('link', { name: 'Inventory' })).toBeInTheDocument();
     expect(within(nav).queryByRole('link', { name: 'Billing' })).toBeNull();
   });

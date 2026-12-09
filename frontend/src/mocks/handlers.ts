@@ -4,7 +4,9 @@ import { formatManilaTime, isBirthDate, manilaDayKey, manilaToday } from '@/lib/
 import { matchesSearch } from '@/lib/search';
 import { daysSince } from '@/features/patients/format';
 import { patients } from '@/mocks/samples';
+import { formatDocNo } from '@/lib/format';
 import { formatPhone, normalizePhone } from '@/lib/phone';
+import { reportHandlers } from '@/mocks/reports';
 import { readSavedList, writeSavedList } from '@/mocks/storage';
 import { branches } from '@/mocks/branches';
 import { from24, to24 } from '@/features/appointments/days';
@@ -460,7 +462,10 @@ export const appointmentHandlers = [
     if (!user) return unauthorized();
     const self = user.role === 'patient';
     const sent = await body(request);
-    const { branchId, startsAt, optometristId, reason } = sent;
+    const { branchId, optometristId, reason } = sent;
+    // A walk-in comes with no time: the visit starts now, as on the real server.
+    const startsAt =
+      sent.source === 'walk_in' && !sent.startsAt ? new Date().toISOString() : sent.startsAt;
     const patientId = self ? user.patientId : sent.patientId;
     const patient = patients.find((p) => p.id === patientId);
     const branch = branches.find((b) => b.id === branchId);
@@ -983,6 +988,30 @@ const patientFileHandlers = [
       recalls: allRecalls().filter(mine).map(toApiRecall),
     });
   }),
+  // A new file (staff): added to the list with the next patient number, at its home branch.
+  http.post('*/api/patients', async ({ request }) => {
+    await wait();
+    if (!authedUser(request)) return unauthorized();
+    const sent = await body(request);
+    const invalid = validate({ fullName: !str(sent.fullName) && 'Enter the full name.' });
+    if (invalid) return invalid;
+    const n = 1001 + patients.length;
+    const home = branches.find((b) => b.id === sent.homeBranchId);
+    const file = {
+      id: formatDocNo('P', n),
+      code: formatDocNo('P', n),
+      name: str(sent.fullName),
+      phone: normalizePhone(sent.phone) ?? null,
+      lastVisit: null,
+      nextRecall: null,
+      branch: home?.name ?? null,
+      balance: 0,
+      visits: 0,
+    };
+    patients.push(file);
+    patientEdits.set(file.id, sent);
+    return HttpResponse.json({ ...file, fullName: file.name }, { status: 201 });
+  }),
   http.patch('*/api/patients/:id', async ({ request, params }) => {
     await wait();
     if (!authedUser(request)) return unauthorized();
@@ -1181,4 +1210,5 @@ export const handlers = [
   ...patientFileHandlers,
   ...notificationHandlers,
   ...jobOrderHandlers,
+  ...reportHandlers,
 ];

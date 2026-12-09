@@ -258,3 +258,50 @@ export interface Notice {
   read: boolean;
   at: string;
 }
+
+// The end-of-day revenue report (GET /reports/revenue, proposed to Renz): admin, staff and doctors.
+// Amounts in pesos.
+export type ProductCategory =
+  'frame' | 'lens' | 'contact_lens' | 'accessory' | 'solution' | 'service';
+export type PaymentMethod = 'cash' | 'gcash' | 'card';
+export type DiscountType = 'senior' | 'pwd' | 'promo' | 'other';
+
+export interface RevenueReport {
+  reportNo: string;
+  branch: { id: string; name: string };
+  // "YYYY-MM-DD", Manila.
+  date: string;
+  generatedAt: string;
+  // null when the nightly job made it.
+  generatedBy: string | null;
+  sales: {
+    gross: number;
+    discounts: number;
+    net: number;
+    orders: number;
+    cancelled: { count: number; amount: number };
+    refunds: number;
+  };
+  // One row per product and price (before discounts); the screen groups them by category.
+  items: {
+    productId: string;
+    name: string;
+    category: ProductCategory;
+    quantity: number;
+    unitPrice: number;
+    amount: number;
+  }[];
+  discountsByType: { type: DiscountType; count: number; amount: number }[];
+  collections: {
+    total: number;
+    count: number;
+    byMethod: { method: PaymentMethod; count: number; amount: number }[];
+  };
+  receivables: {
+    opening: number;
+    newCredit: number;
+    collectedOnEarlier: number;
+    closing: number;
+    aging: { current: number; days31to60: number; days61to90: number; over90: number };
+  };
+}
