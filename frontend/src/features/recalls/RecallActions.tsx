@@ -8,7 +8,7 @@ import { manilaToday } from '@/lib/dates';
 import type { Recall } from '@/types/clinic';
 
 // What staff do with an open recall, wherever it is listed (the call list, the patient record): Mark
-// contacted, and a menu to book the visit (saving it closes the recall as booked) or dismiss it.
+// called, and a menu to book the visit (saving it closes the recall as booked) or dismiss it.
 // `onBook` gets the booking to open: today, for this patient and the recall's reason.
 export function RecallActions({
   recall,
@@ -23,12 +23,12 @@ export function RecallActions({
     <div className="flex items-center gap-2">
       <button
         type="button"
-        aria-label={`Mark contacted, ${recall.patient}`}
+        aria-label={`Mark called, ${recall.patient}`}
         disabled={isPending}
         onClick={() => contacted(recall)}
         className={outlineButton}
       >
-        Mark contacted
+        Mark called
       </button>
       <MoreMenu label={`More actions for ${recall.patient}`}>
         <MoreMenuItem

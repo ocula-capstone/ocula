@@ -3,6 +3,7 @@ import {
   cancelAppointment,
   listAppointments,
   listMyAppointments,
+  markAppointmentContacted,
   stepAppointment,
 } from '@/api/appointments';
 
@@ -19,7 +20,9 @@ const row = (extra = {}) => ({
   cancelledAt: null,
   branch: { id: 'b-pasay', code: 'PASAY', name: 'MRB Optical Clinic Pasay' },
   optometrist: { id: 'o-1', fullName: 'Dr. Lim' },
-  patient: { id: 'p-1', code: 'P-000001', fullName: 'Ana Reyes' },
+  patient: { id: 'p-1', code: 'P-000001', fullName: 'Ana Reyes', phone: null, hasAccount: false },
+  lastContactedAt: null,
+  contactedBy: null,
   ...extra,
 });
 
@@ -43,7 +46,35 @@ describe('appointments api', () => {
       doctor: 'Dr. Lim',
       doctorId: 'o-1',
       status: 'Booked',
+      hasAccount: false,
     });
+  });
+
+  it('keeps the To call details: phone, login, and the last call (Manila day)', async () => {
+    const fetch = vi.fn(async () =>
+      Response.json(
+        row({
+          patient: {
+            id: 'p-1',
+            code: 'P-000001',
+            fullName: 'Ana Reyes',
+            phone: '+639171234567',
+            hasAccount: true,
+          },
+          // 00:30 on 26 Nov in Manila, still 25 Nov in UTC.
+          lastContactedAt: '2026-11-25T16:30:00.000Z',
+          contactedBy: { id: 'u-1', fullName: 'Rica Santos' },
+        }),
+      ),
+    );
+    vi.stubGlobal('fetch', fetch);
+    expect(await markAppointmentContacted('a-1')).toMatchObject({
+      phone: '+639171234567',
+      hasAccount: true,
+      lastContactedOn: '2026-11-26',
+      contactedBy: 'Rica Santos',
+    });
+    expect(String((fetch.mock.calls[0] as unknown[])[0])).toContain('/appointments/a-1/contacted');
   });
 
   it('names every server status, and keeps who cancelled and when', async () => {

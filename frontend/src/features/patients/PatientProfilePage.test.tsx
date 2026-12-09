@@ -205,7 +205,7 @@ describe('Patient record', () => {
     await heading();
     await userEvent.click(
       within(section('Checkup recalls')).getByRole('button', {
-        name: 'Mark contacted, Ana Reyes',
+        name: 'Mark called, Ana Reyes',
       }),
     );
     expect(

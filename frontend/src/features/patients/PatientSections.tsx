@@ -277,7 +277,7 @@ export function Details({
 }
 
 // Open recalls say how late they are, closed ones how they closed. `onBook` (staff) gives each open
-// one the Recalls actions: mark contacted, book, dismiss.
+// one the Recalls actions: mark called, book, dismiss.
 export function Recalls({
   profile,
   today,

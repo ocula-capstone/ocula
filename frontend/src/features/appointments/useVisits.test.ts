@@ -28,16 +28,16 @@ const wrapper = ({ children }: { children: ReactNode }) =>
 
 describe('useSlotTimes', () => {
   it('treats a doctor who is not scheduled that day as any doctor, so times still show', async () => {
-    // Tuesday 2 Mar 2027 in Taguig: only Dr. Daisie works there.
+    // Monday 1 Mar 2027 in Taguig: only Dr. Jun works there.
     const { result } = renderHook(
-      () => useSlotTimes('b-taguig', '2027-03-02', 'Dr. Jun Bueza', '9:00 AM'),
+      () => useSlotTimes('b-taguig', '2027-03-01', 'Dr. Daisie Bueza', '9:00 AM'),
       { wrapper },
     );
     await waitFor(() => expect(result.current.isLoading).toBe(false));
     expect(result.current.doctor).toBeNull();
-    expect(result.current.doctors.map((d) => d.name)).toEqual(['Dr. Daisie Bueza']);
+    expect(result.current.doctors.map((d) => d.name)).toEqual(['Dr. Jun Bueza']);
     expect(result.current.times.length).toBeGreaterThan(0);
-    expect(result.current.chosen?.doctor).toBe('Dr. Daisie Bueza');
+    expect(result.current.chosen?.doctor).toBe('Dr. Jun Bueza');
   });
 
   it('asks nothing and says so without a branch', () => {

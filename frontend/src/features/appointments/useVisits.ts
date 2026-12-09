@@ -6,6 +6,7 @@ import {
   listAppointments,
   listMyAppointments,
   listSlots,
+  markAppointmentContacted,
   rescheduleAppointment,
   stepAppointment,
   type CancelledBy,
@@ -30,13 +31,15 @@ import type { Appointment } from '@/types/clinic';
 export interface VisitRange {
   from: string;
   to: string;
+  // Only visits still open (not completed, cancelled or no-show).
+  open?: boolean;
 }
 
 // The visits in `range` at the branch being worked in (every branch for a person with none).
 export function useVisits(range: VisitRange) {
   const { current } = useBranch();
   const result = useQuery({
-    queryKey: ['appointments', current?.id ?? 'all', range.from, range.to],
+    queryKey: ['appointments', current?.id ?? 'all', range.from, range.to, range.open ?? false],
     queryFn: () => listAppointments({ ...range, branchId: current?.id }),
     // The rows already on screen stay while another range loads.
     placeholderData: keepPreviousData,
@@ -73,6 +76,13 @@ export function useTodayVisits() {
       .filter((v) => !isInactive(v))
       .sort((a, b) => minutesOf(a.time) - minutesOf(b.time)),
   };
+}
+
+// Tomorrow's open visits at this branch, in time order: the To call list's reminder calls.
+export function useTomorrowVisits() {
+  const tomorrow = addDays(manilaToday(), 1);
+  const { visits, ...rest } = useVisits({ from: tomorrow, to: tomorrow, open: true });
+  return { ...rest, visits: [...visits].sort((a, b) => minutesOf(a.time) - minutesOf(b.time)) };
 }
 
 // What the toast says once the server accepted a step.
@@ -127,6 +137,13 @@ export function useVisitActions() {
         queryClient.invalidateQueries({ queryKey: ['patients'] }),
       ]),
   });
+  // The "called" mark changes no status, so nothing moves at once: the toast, then the refetch.
+  const called = useMutation({
+    mutationFn: (v: Appointment) => markAppointmentContacted(v.id),
+    onSuccess: (_, v) => showUndo(`${v.patient} marked as called`),
+    onError: (e) => showUndo(failure(e)),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: ['appointments'] }),
+  });
   const step = (action: VisitAction) => (v: Appointment) => mutate({ v, action });
   return {
     confirm: step('confirm'),
@@ -134,6 +151,8 @@ export function useVisitActions() {
     complete: step('complete'),
     noShow: step('no-show'),
     cancel: (v: Appointment, by: CancelledBy) => mutate({ v, action: 'cancel', by }),
+    markCalled: called.mutate,
+    isCalling: called.isPending,
   };
 }
 

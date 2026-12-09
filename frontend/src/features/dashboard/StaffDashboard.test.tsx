@@ -227,9 +227,9 @@ describe('StaffDashboard stat cards', () => {
     const card = screen.getByRole('group', { name: 'Ready for pickup' });
     expect(within(card).getByText('3')).toBeInTheDocument();
     expect(within(card).getByText('job orders')).toBeInTheDocument();
-    expect(within(card).getByRole('link', { name: 'Send pickup texts' })).toHaveAttribute(
+    expect(within(card).getByRole('link', { name: 'View ready orders' })).toHaveAttribute(
       'href',
-      '/staff/job-orders',
+      '/staff/recalls',
     );
   });
 

@@ -8,8 +8,14 @@ import { formatPhone, normalizePhone } from '@/lib/phone';
 import { readSavedList, writeSavedList } from '@/mocks/storage';
 import { branches } from '@/mocks/branches';
 import { from24, to24 } from '@/features/appointments/days';
-import { agenda, doctors, recalls as seededRecalls, scans } from '@/mocks/samples';
-import type { Appointment, Reading, Recall, VisitStatus } from '@/types/clinic';
+import {
+  agenda,
+  doctors,
+  jobOrders as seededJobs,
+  recalls as seededRecalls,
+  scans,
+} from '@/mocks/samples';
+import type { Appointment, JobOrder, Reading, Recall, VisitStatus } from '@/types/clinic';
 
 // Helpers shared by every mock handler file.
 
@@ -334,7 +340,16 @@ const toApiAppointment = (v: Appointment) => ({
   cancelledAt: v.cancelledOn ? `${v.cancelledOn}T09:00:00+08:00` : null,
   branch: branches.find((b) => b.code === v.branch) ?? branches[0],
   optometrist: v.doctor ? { id: v.doctor, fullName: v.doctor } : null,
-  patient: { id: v.patientId ?? v.patient, code: v.patientId ?? '', fullName: v.patient },
+  patient: {
+    id: v.patientId ?? v.patient,
+    code: v.patientId ?? '',
+    fullName: v.patient,
+    phone: v.phone ?? patients.find((p) => p.id === v.patientId)?.phone ?? null,
+    // A login exists when one of the fake accounts is this patient.
+    hasAccount: Boolean(v.patientId) && users.some((u) => u.patientId === v.patientId),
+  },
+  lastContactedAt: v.lastContactedOn ? `${v.lastContactedOn}T10:00:00+08:00` : null,
+  contactedBy: v.contactedBy ? { id: v.contactedBy, fullName: v.contactedBy } : null,
 });
 // The real clinic week (1 = Monday … 5 = Friday): Taguig in the day by doctor, Pasay in the evening
 // for both, and Dr. Jun's Pasay morning when someone books it. doctors[0] is Dr. Jun, doctors[1] Dr.
@@ -345,6 +360,8 @@ function schedule() {
   const [jun, daisie] = doctors;
   return [
     { branch: 'TAGUIG', doctor: jun, days: [1, 3, 5], from: '09:00', to: '17:00' },
+    // Tue/Thu he comes from the other clinic to help Dr. Daisie for the last hour and a half.
+    { branch: 'TAGUIG', doctor: jun, days: [2, 4], from: '15:30', to: '17:00' },
     { branch: 'TAGUIG', doctor: daisie, days: [2, 4], from: '09:00', to: '17:00' },
     { branch: 'PASAY', doctor: jun, days: WEEKDAYS, from: '09:00', to: '10:00' },
     { branch: 'PASAY', doctor: jun, days: WEEKDAYS, from: '17:00', to: '18:30' },
@@ -354,6 +371,8 @@ function schedule() {
 // Travel: a doctor seen at one branch before 10:00 cannot be at the other branch before 10:00.
 const morning = (time: string) => to24(time) < '10:00';
 const active = (v: Appointment) => v.status !== 'Cancelled' && v.status !== 'No-show';
+// Visits the server counts as closed: no more steps or calls.
+const CLOSED: VisitStatus[] = ['Completed', 'Cancelled', 'No-show'];
 
 // Is `doctor` busy at `time` on `day` for `branch`? Busy with their own visit at either branch (or a
 // morning visit at the other branch), or with a visit that has no doctor at this branch. A visit
@@ -539,16 +558,31 @@ export const appointmentHandlers = [
     const to = q.get('to') ?? q.get('date') ?? '9999-99-99';
     const branchId = q.get('branchId');
     const code = branches.find((b) => b.id === branchId)?.code;
+    const open = q.get('open') === 'true';
     const items = visits
       .filter((v) => v.day >= from && v.day <= to && (!code || v.branch === code))
+      .filter((v) => !open || !CLOSED.includes(v.status))
       .map(toApiAppointment);
     return HttpResponse.json({ items, total: items.length, page: 1, pageSize: 100 });
   }),
   http.post('*/api/appointments/:id/:action', async ({ request, params }) => {
     await wait();
-    if (!authedUser(request)) return unauthorized();
+    const user = authedUser(request);
+    if (!user) return unauthorized();
     const step = STEPS[String(params.action)];
     const visit = visits.find((v) => v.id === params.id);
+    // The "called" mark: no status change, refused once the visit is closed.
+    if (params.action === 'contacted' && visit) {
+      if (CLOSED.includes(visit.status))
+        return error(409, 'invalid_status', 'This visit is already closed.');
+      const called: Appointment = {
+        ...visit,
+        lastContactedOn: manilaToday(),
+        contactedBy: user.fullName,
+      };
+      visits = visits.map((v) => (v.id === visit.id ? called : v));
+      return HttpResponse.json(toApiAppointment(called));
+    }
     if (!step || !visit) return error(404, 'not_found', 'Appointment not found');
     if (!step.from.includes(visit.status))
       return error(409, 'invalid_status', 'That step is not allowed from the current status');
@@ -1080,6 +1114,63 @@ const notificationHandlers = [
   }),
 ];
 
+// Job orders as the server lists them: the demo board's, copied on first use (tests that never ask
+// need not supply them). Each belongs to its patient's home branch; a ready one owes 500 pesos when
+// its number is even, so both "to pay" and "Paid" show.
+const API_JOB: Record<JobOrder['stage'], string> = {
+  Ordered: 'pending',
+  'In lab': 'at_lab',
+  Ready: 'ready',
+  'Picked up': 'released',
+  Cancelled: 'cancelled',
+};
+let jobList: JobOrder[] | undefined;
+const allJobs = () => (jobList ??= seededJobs.map((j) => ({ ...j })));
+const jobPatient = (j: JobOrder) => patients.find((p) => p.name === j.patient);
+const toApiJob = (j: JobOrder) => {
+  const patient = jobPatient(j);
+  return {
+    id: j.id,
+    code: j.id,
+    status: API_JOB[j.stage],
+    promisedDate: null,
+    lastContactedAt: j.lastContactedOn ? `${j.lastContactedOn}T10:00:00+08:00` : null,
+    contactedBy: j.contactedBy ? { id: j.contactedBy, fullName: j.contactedBy } : null,
+    order: { code: j.id.replace('JO', 'OR'), balance: Number(j.id.slice(-1)) % 2 ? 0 : 500 },
+    patient: {
+      id: patient?.id ?? j.patient,
+      fullName: j.patient,
+      hasAccount: Boolean(patient) && users.some((u) => u.patientId === patient?.id),
+    },
+  };
+};
+
+const jobOrderHandlers = [
+  http.get('*/api/job-orders', async ({ request }) => {
+    await wait();
+    if (!authedUser(request)) return unauthorized();
+    const q = new URL(request.url).searchParams;
+    const status = q.get('status');
+    const branch = branches.find((b) => b.id === q.get('branchId'));
+    const items = allJobs()
+      .filter((j) => !status || API_JOB[j.stage] === status)
+      .filter((j) => !branch || jobPatient(j)?.branch === branch.name)
+      .map(toApiJob);
+    return HttpResponse.json({ items, total: items.length, page: 1, pageSize: 100 });
+  }),
+  http.post('*/api/job-orders/:id/contacted', async ({ request, params }) => {
+    await wait();
+    const user = authedUser(request);
+    if (!user) return unauthorized();
+    const job = allJobs().find((j) => j.id === params.id);
+    if (!job) return error(404, 'not_found', 'Job order not found.');
+    if (job.stage === 'Picked up' || job.stage === 'Cancelled')
+      return error(409, 'invalid_status', `This job order is already ${API_JOB[job.stage]}.`);
+    Object.assign(job, { lastContactedOn: manilaToday(), contactedBy: user.fullName });
+    return HttpResponse.json(toApiJob(job));
+  }),
+];
+
 export const handlers = [
   ...authHandlers,
   ...branchHandlers,
@@ -1089,4 +1180,5 @@ export const handlers = [
   ...recallHandlers,
   ...patientFileHandlers,
   ...notificationHandlers,
+  ...jobOrderHandlers,
 ];
