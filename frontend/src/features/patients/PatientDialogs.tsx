@@ -42,12 +42,12 @@ export function EditDetailsDialog({ patient, onClose }: DialogProps) {
   );
 }
 
-// A new patient file at the branch being worked in; `onCreated` gets its id.
+// A new patient file at the branch being worked in; `onCreated` gets its id and name.
 export function NewPatientDialog({
   onCreated,
   onClose,
 }: {
-  onCreated: (id: string) => void;
+  onCreated: (id: string, name: string) => void;
   onClose: () => void;
 }) {
   const {

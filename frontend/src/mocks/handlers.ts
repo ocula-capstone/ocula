@@ -462,7 +462,10 @@ export const appointmentHandlers = [
     if (!user) return unauthorized();
     const self = user.role === 'patient';
     const sent = await body(request);
-    const { branchId, startsAt, optometristId, reason } = sent;
+    const { branchId, optometristId, reason } = sent;
+    // A walk-in comes with no time: the visit starts now, as on the real server.
+    const startsAt =
+      sent.source === 'walk_in' && !sent.startsAt ? new Date().toISOString() : sent.startsAt;
     const patientId = self ? user.patientId : sent.patientId;
     const patient = patients.find((p) => p.id === patientId);
     const branch = branches.find((b) => b.id === branchId);

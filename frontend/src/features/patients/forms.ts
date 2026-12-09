@@ -97,8 +97,8 @@ export function useEditDetailsForm(patient: PatientDetails, onSaved: () => void)
 }
 
 // Opens a new file (POST /patients) at the branch being worked in, refreshes the list, then
-// `onCreated` with the new file's id (the screen opens its record).
-export function useNewPatientForm(onCreated: (id: string) => void) {
+// `onCreated` with the new file's id and name (the screen opens its record, or picks it).
+export function useNewPatientForm(onCreated: (id: string, name: string) => void) {
   const queryClient = useQueryClient();
   const { current } = useBranch();
   const [formError, setFormError] = useState('');
@@ -114,7 +114,7 @@ export function useNewPatientForm(onCreated: (id: string) => void) {
       const id = await createPatient({ ...values, homeBranchId: current?.id ?? null });
       await queryClient.invalidateQueries({ queryKey: ['patients'] });
       showUndo(`${values.fullName}'s file created`);
-      onCreated(id);
+      onCreated(id, values.fullName);
     } catch (err) {
       handleSubmitError(err, { setError: form.setError, setFormError, fields: DETAILS_FIELDS });
     }
