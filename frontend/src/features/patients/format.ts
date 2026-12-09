@@ -55,6 +55,3 @@ export const recallClass = (tone: RecallStatus['tone']): string =>
 
 // A balance still owed, the same in the table and on the cards.
 export const BALANCE_CLASS = 'font-semibold text-danger-ink tabular-nums';
-
-// shortcut: "Book" opens Appointments until a patient can be booked straight from the list.
-export const BOOK_PATH = '/staff/appointments';

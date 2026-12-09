@@ -108,11 +108,14 @@ describe('Patient records', () => {
     expect(within(row).getByText('₱3,200')).toBeInTheDocument();
   });
 
-  it('opens the record from anywhere on the row, but Book stays a Book button', async () => {
+  it('opens the record from anywhere on the row, but Book books that patient', async () => {
     render();
     await userEvent.click(
-      await screen.findByRole('link', { name: 'Book an appointment for Dina Tan' }),
+      await screen.findByRole('button', { name: 'Book an appointment for Dina Tan' }),
     );
+    // The booking window opens on the list, with the patient already filled in.
+    const booking = await screen.findByRole('dialog', { name: 'Book an appointment' });
+    expect(within(booking).getByText('Dina Tan')).toBeInTheDocument();
     expect(screen.queryByText('Record page')).toBeNull();
     render();
     await userEvent.click(await screen.findByText('0917 555 0004'));
@@ -261,11 +264,11 @@ describe('Patient records', () => {
     await screen.findByText('Ana Reyes');
     // New patient waits for its form (#20): no button that does nothing.
     expect(screen.queryByRole('button', { name: /New patient/ })).toBeNull();
-    expect(screen.getAllByRole('link', { name: /Book an appointment for/ })).toHaveLength(3);
+    expect(screen.getAllByRole('button', { name: /Book an appointment for/ })).toHaveLength(3);
     view.unmount();
     render(fakeUser({ role: 'optometrist' }));
     await screen.findByText('Ana Reyes');
-    expect(screen.queryByRole('link', { name: /Book an appointment for/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /Book an appointment for/ })).toBeNull();
   });
 
   it('shows the same patients as cards', async () => {

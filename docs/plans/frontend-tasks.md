@@ -52,8 +52,8 @@ all on `develop`, checked against `backend/src`). One task per branch and PR int
 - [x] **6. Corporate clients: decided.** A companies table, a company search field, two register
       pages, Patients tabs All / Walk-in / Company, and a Field work tab on Appointments. Design in
       `frontend-roadmap.md` ("Company field work"). ⏳ Building it waits on Renz's companies endpoints.
-- [ ] **15. "Book" on the patient list books that patient.** Today it only opens Appointments
-      (shortcut in `features/patients/format.ts`); open the booking window with the patient filled in.
+- [x] **15. "Book" on the patient list books that patient** (9 Dec): the table's and cards' Book
+      button opens the booking window with the patient filled in, as on the patient record.
 - [ ] **20. New patient form** (`POST /patients`): required birth date, consent (#26), optional login
       (`/patients/:id/portal-access`, temporary password shown once). Also unblocks "New patient" in
       the booking window.
