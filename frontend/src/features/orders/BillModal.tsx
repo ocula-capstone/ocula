@@ -23,8 +23,18 @@ function Line({ label, amount, strong }: { label: string; amount: string; strong
 
 // One order: what was bought, the totals, every payment, and what is still owed. A confirmed order
 // with a balance takes a payment (cash, or GCash and card with their reference); an order with no
-// payment yet can be cancelled with a reason. Mount it only while open.
-export function BillModal({ bill, onClose }: { bill: Bill; onClose: () => void }) {
+// payment yet can be cancelled with a reason; a confirmed one prints its receipt. Mount it only while
+// open.
+export function BillModal({
+  bill,
+  onReceipt,
+  onClose,
+}: {
+  bill: Bill;
+  // Opens the receipt in place of this window (two windows would both print).
+  onReceipt: () => void;
+  onClose: () => void;
+}) {
   const [payment, setPayment] = useState<PaymentDraft>({
     amount: String(bill.balance),
     method: 'cash',
@@ -89,6 +99,11 @@ export function BillModal({ bill, onClose }: { bill: Bill; onClose: () => void }
         )}
       </div>
       <ModalFooter>
+        {['Confirmed', 'Completed'].includes(bill.status) && (
+          <button type="button" onClick={onReceipt} className={outlineButton}>
+            Print receipt
+          </button>
+        )}
         {canCancel && (
           <button type="button" onClick={() => setCancelling(true)} className={outlineButton}>
             Cancel order

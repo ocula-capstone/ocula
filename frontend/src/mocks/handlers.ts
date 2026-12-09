@@ -1270,6 +1270,7 @@ interface MockOrder {
   items: MockItem[];
   discount: number;
   prescriptionId: string | null;
+  notes: string | null;
   status: 'draft' | 'confirmed' | 'cancelled';
   createdAt: string;
   payments: MockPayment[];
@@ -1298,6 +1299,7 @@ const allOrders = () =>
       items: [{ productId: r.id, name: r.items, quantity: 1, unitPrice: r.amount }],
       discount: 0,
       prescriptionId: null,
+      notes: null,
       status: 'confirmed',
       createdAt: `${day}T10:00:00+08:00`,
       payments: paid ? [payment(`${r.id}-p1`, paid, `${day}T10:05:00+08:00`, 'Rica Santos')] : [],
@@ -1317,6 +1319,7 @@ const toApiOrder = (o: MockOrder) => ({
   createdAt: o.createdAt,
   patient: o.patient,
   prescriptionId: o.prescriptionId,
+  notes: o.notes,
   items: o.items.map((i) => ({
     product: { name: i.name },
     quantity: i.quantity,
@@ -1411,6 +1414,7 @@ export const orderHandlers = [
       items,
       discount: Number(sent.discount ?? 0),
       prescriptionId: typeof sent.prescriptionId === 'string' ? sent.prescriptionId : null,
+      notes: typeof sent.notes === 'string' ? sent.notes : null,
       status: 'draft',
       createdAt: new Date().toISOString(),
       payments: [],
@@ -1428,7 +1432,11 @@ export const orderHandlers = [
     const sent = await body(request);
     const items = itemsFrom(sent.items);
     if (items instanceof Response) return items;
-    Object.assign(order, { items, discount: Number(sent.discount ?? 0) });
+    Object.assign(order, {
+      items,
+      discount: Number(sent.discount ?? 0),
+      notes: typeof sent.notes === 'string' ? sent.notes : null,
+    });
     return HttpResponse.json(toApiOrder(order));
   }),
   // Takes the stock: a product with fewer on the shelf than ordered refuses the whole order.

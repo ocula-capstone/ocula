@@ -169,4 +169,19 @@ describe('Billing', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Today' }));
     expect(await screen.findAllByRole('button', { name: 'Taguig Patient' })).toHaveLength(1);
   });
+
+  it('prints a receipt with the items, payments and balance', async () => {
+    const print = vi.spyOn(window, 'print').mockImplementation(() => {});
+    renderPage();
+    await userEvent.click(await screen.findByRole('button', { name: 'Taguig Patient' }));
+    await userEvent.click(
+      within(await screen.findByRole('dialog')).getByRole('button', { name: 'Print receipt' }),
+    );
+    const receipt = await screen.findByRole('dialog', { name: /Receipt/ });
+    expect(within(receipt).getByText('Order receipt')).toBeInTheDocument();
+    expect(within(receipt).getByText('Eye exam')).toBeInTheDocument();
+    expect(within(receipt).getByText('This is not an official receipt.')).toBeInTheDocument();
+    await userEvent.click(within(receipt).getByRole('button', { name: 'Print or save PDF' }));
+    expect(print).toHaveBeenCalled();
+  });
 });

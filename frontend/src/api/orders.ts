@@ -51,6 +51,7 @@ export const toOrder = (o: ApiOrder): PatientOrder => ({
 // An order with everything Billing shows (GET /orders sends the whole order).
 interface ApiBill extends ApiOrder {
   patient: { id: string; fullName: string };
+  notes: string | null;
   items: {
     product: { name: string };
     quantity: number;
@@ -76,6 +77,7 @@ const toBill = (o: ApiBill): Bill => ({
   items: o.items.map(({ product, ...line }) => ({ name: product.name, ...line })),
   subtotal: o.subtotal,
   discount: o.discount,
+  notes: o.notes,
   payments: o.payments.map((p) => ({
     id: p.id,
     amount: p.amount,

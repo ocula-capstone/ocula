@@ -221,13 +221,15 @@ scope). A patient with no login gets no message, so staff phone them (#75).
 
 ## 6. Orders, billing, glasses and stock
 
-- [ ] **32. Billing on orders** (Phase 4): new order (patient, prescription, products, discount),
+- [x] **32. Billing on orders** (Phase 4): new order (patient, prescription, products, discount),
       confirm (takes stock, optional job order), payments (cash, GCash, card with reference,
       partial), balance, cancel, printable receipt (`OR-` number). Done 10 Dec: the list (Unpaid,
       Today, search), the order window with payments and cancel, and New order (confirmed on save,
       frame and lenses picked
       separately, lens options, own frame, discount type with 20% for seniors and PWDs, down payment;
-      job order made when lenses are picked). Left: the receipt; salary deduction (question 22).
+      job order made when lenses are picked). The receipt prints from
+      the order window ("Order receipt", not a BIR official receipt). Left: salary deduction
+      (question 22).
 - [ ] **33. Job orders on the real API** (Phase 5): Ordered = pending, In lab = at_lab, Ready = ready
       (sends "Your glasses are ready", #31), Picked up = released; edit lab and promised date; "Mark
       picked up" is the real release, blocked while a balance is due (`409 balance_due`); "delayed"

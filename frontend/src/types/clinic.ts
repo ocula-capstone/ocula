@@ -187,6 +187,8 @@ export interface Bill extends PatientOrder {
   items: { name: string; quantity: number; unitPrice: number; lineTotal: number }[];
   subtotal: number;
   discount: number;
+  // What the server has no field for yet: lens options, own frame, discount type.
+  notes: string | null;
   payments: {
     id: string;
     amount: number;

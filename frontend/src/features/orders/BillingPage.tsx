@@ -9,6 +9,7 @@ import { statusTone } from '@/components/statusTone';
 import { useBranch } from '@/features/branches/branchContext';
 import { BillModal } from '@/features/orders/BillModal';
 import { NewOrderModal } from '@/features/orders/NewOrderModal';
+import { ReceiptPreview } from '@/features/orders/ReceiptPreview';
 import { useBills, type BillTab } from '@/features/orders/useBilling';
 import { formatShortDate } from '@/lib/dates';
 import { formatPeso } from '@/lib/money';
@@ -55,10 +56,12 @@ export function BillingPage() {
   const [query, setQuery] = useState('');
   const [openId, setOpenId] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
+  const [receiptId, setReceiptId] = useState<string | null>(null);
   const { bills, isLoading, error, retry } = useBills(tab);
   const rows = bills.filter((b) => matchesSearch(query, b.patient, b.code));
   // Looked up by id, so the window shows the refreshed order after a payment.
   const open = bills.find((b) => b.id === openId);
+  const receipt = bills.find((b) => b.id === receiptId);
 
   return (
     <>
@@ -93,7 +96,17 @@ export function BillingPage() {
         }
         label="Orders"
       />
-      {open && <BillModal bill={open} onClose={() => setOpenId(null)} />}
+      {open && (
+        <BillModal
+          bill={open}
+          onReceipt={() => {
+            setOpenId(null);
+            setReceiptId(open.id);
+          }}
+          onClose={() => setOpenId(null)}
+        />
+      )}
+      {receipt && <ReceiptPreview bill={receipt} onClose={() => setReceiptId(null)} />}
       {adding && <NewOrderModal onClose={() => setAdding(false)} />}
     </>
   );
