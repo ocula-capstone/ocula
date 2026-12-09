@@ -90,11 +90,15 @@ describe('AppShell menus', () => {
     expect(links.every((link) => link.querySelector('svg'))).toBe(true);
   });
 
-  it('other roles keep a flat menu with no group names', () => {
+  it('doctors get the same group names as staff; patients keep a flat menu', () => {
     renderShell(fakeUser({ role: 'optometrist', branches: [PASAY] }), '/doctor');
-    const nav = mainNav();
-    expect(within(nav).queryByText('Clinic')).toBeNull();
-    expect(within(nav).getAllByRole('link').length).toBeGreaterThan(4);
+    for (const group of ['Clinic', 'Operations', 'Tools'])
+      expect(within(mainNav()).getByText(group)).toBeInTheDocument();
+  });
+
+  it('a patient menu has no group names', () => {
+    renderShell(fakeUser({ role: 'patient' }), '/me');
+    expect(within(mainNav()).queryByText('Clinic')).toBeNull();
   });
 
   it('doctor: has EOD report and Inventory, not Billing; Dashboard is current at /doctor', () => {

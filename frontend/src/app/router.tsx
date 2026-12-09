@@ -2,6 +2,7 @@ import { Placeholder } from '@/components/PageHeader';
 import { createBrowserRouter } from 'react-router';
 import { AppShell } from '@/app/AppShell';
 import { AppointmentsPage } from '@/features/appointments/AppointmentsPage';
+import { DoctorSchedulePage } from '@/features/appointments/DoctorSchedulePage';
 import { BookRedirect } from '@/features/appointments/BookRedirect';
 import { MyAppointmentsPage } from '@/features/appointments/MyAppointmentsPage';
 import { RequireRole } from '@/features/auth/RequireRole';
@@ -79,6 +80,7 @@ export const router = createBrowserRouter([
         element: <AppShell />,
         children: [
           { index: true, element: <DoctorDashboard /> },
+          { path: 'schedule', element: <DoctorSchedulePage /> },
           { path: 'patients', element: <PatientRecordsPage /> },
           { path: 'patients/:id', element: <PatientProfilePage /> },
           { path: 'auto-refractor', element: <AutoRefractorPage /> },

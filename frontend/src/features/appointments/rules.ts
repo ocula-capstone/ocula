@@ -29,6 +29,13 @@ export const STEP_TO: Record<VisitAction | 'cancel', VisitStatus> = {
 export const isInactive = (v: Appointment): boolean =>
   v.status === 'Cancelled' || v.status === 'No-show';
 
+// A doctor's own visits, plus those booked for any doctor (someone must still see them), in time
+// order and without the cancelled or missed ones; every doctor's with `doctorId` null.
+export const doctorsVisits = (visits: Appointment[], doctorId: string | null): Appointment[] =>
+  visits
+    .filter((v) => !isInactive(v) && (!doctorId || !v.doctorId || v.doctorId === doctorId))
+    .sort((a, b) => minutesOf(a.time) - minutesOf(b.time));
+
 // The visits still ahead: today or later, and not finished, cancelled or missed (a patient's own
 // list holds only their visits).
 export const upcomingOf = (visits: Appointment[], today: string): Appointment[] =>

@@ -120,8 +120,10 @@ all on `develop`, checked against `backend/src`). One task per branch and PR int
 - [x] **17. Doctor Exams page:** covered by the Auto-refractor page, renamed **Eye exams** and moved
       into the staff Clinic group (open drafts from any day plus today's exams; the final
       prescription finalizes). Saving a draft without finishing (`PATCH /exams/:id`) is left out.
-- [ ] **18. Doctor Schedule page** (`/doctor/schedule`, new): the doctor's own day and week, and
-      starting the exam from a checked-in visit.
+- [x] **18. Doctor Schedule page** (`/doctor/schedule`, "My schedule"): the doctor's own visits plus
+      any-doctor ones, today or the next 7 days, and Start exam on a checked-in visit. The dashboard
+      now shows only the doctor's own day too. A Whole branch tab shows every doctor's day, to
+      cover a colleague's patient. The doctor menu has the staff groups (Clinic, Operations, Tools).
 - [ ] **19. Outside prescription:** staff add a prescription brought from another clinic
       (`POST /prescriptions` with `patientId`), from the patient record page (#14).
 - [ ] **24. My records on real data** (patients): final exams and prescriptions (`/me/exams`,

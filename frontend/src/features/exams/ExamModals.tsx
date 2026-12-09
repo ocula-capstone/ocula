@@ -101,19 +101,25 @@ function FormFooter({
 }
 
 // A new exam for a checked-in visit: the readings from the machine slip, typed in, and the doctor
-// responsible (the visit's own to begin with). Mount it only while open.
+// responsible (the visit's own to begin with). `picked` opens it on one visit, its doctor being the
+// visit's when listed, else the first listed (a doctor covering a colleague's patient). Mount it
+// only while open.
 export function StartExamModal({
   waiting,
   doctors,
+  picked,
   onClose,
 }: {
   waiting: Appointment[];
   doctors: Doctor[];
+  picked?: Appointment;
   onClose: () => void;
 }) {
   const { current } = useBranch();
-  const [visitId, setVisitId] = useState('');
-  const [doctorId, setDoctorId] = useState('');
+  const [visitId, setVisitId] = useState(picked?.id ?? '');
+  const [doctorId, setDoctorId] = useState(
+    picked ? ((doctors.find((d) => d.id === picked.doctorId) ?? doctors[0])?.id ?? '') : '',
+  );
   const [readings, setReadings] = useState<Readings>(EMPTY);
   const [photo, setPhoto] = useState<File | null>(null);
   const { error, setError, boxes, refused } = useRefusal();

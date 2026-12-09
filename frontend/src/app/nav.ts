@@ -45,10 +45,11 @@ export const NAV: Record<Role, NavItem[]> = {
   ],
   optometrist: [
     { to: '/doctor', label: 'Dashboard', icon: LayoutDashboard, end: true },
-    { to: '/doctor/patients', label: 'Patient records', icon: Users },
-    { to: '/doctor/auto-refractor', label: 'Eye exams', icon: ScanEye },
-    { to: '/doctor/inventory', label: 'Inventory', icon: Boxes },
-    { to: '/doctor/reports', label: 'EOD report', icon: ChartColumn },
+    { to: '/doctor/schedule', label: 'My schedule', icon: CalendarDays, group: 'Clinic' },
+    { to: '/doctor/patients', label: 'Patient records', icon: Users, group: 'Clinic' },
+    { to: '/doctor/auto-refractor', label: 'Eye exams', icon: ScanEye, group: 'Clinic' },
+    { to: '/doctor/inventory', label: 'Inventory', icon: Boxes, group: 'Operations' },
+    { to: '/doctor/reports', label: 'EOD report', icon: ChartColumn, group: 'Tools' },
   ],
   admin: [
     { to: '/admin', label: 'Dashboard', icon: LayoutDashboard, end: true },
