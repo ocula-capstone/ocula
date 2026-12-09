@@ -245,7 +245,13 @@ scope). A patient with no login gets no message, so staff phone them (#75).
       (`/me/patient`, `/me/appointments`, `/me/exams`), latest prescription (`/me/prescriptions`).
 - [ ] **22. The staff dashboard's New menu opens the create forms** (new patient, new appointment, new
       bill, new job order, new exam) instead of only opening those screens, once each form exists.
-- [ ] **41. EOD report** (Phase 10). **9 Dec, the user:** the report shows only **revenue, the patients
+- [ ] **41. EOD report** (Phase 10). **9 Dec, replaced by the end-of-day revenue report** (design from
+      the design terminal): one report for admin, staff and doctors (not patients): summary cards, sales
+      by category and by item, discounts by type (senior / PWD separate for BIR), collections by
+      method, sales-to-collections, receivables with aging, cancellations and refunds, sign-off. Admin:
+      Reports page with branch and date; staff and doctors: the dashboard's EOD report button opens it in
+      a preview, then Print or save PDF. Built on the fake server (`mocks/reports.ts`); ⏳ needs
+      `GET /reports/revenue` (question 20). The earlier notes below are history. **9 Dec, the user:** the report shows only **revenue, the patients
       who visited, job orders and stocks**, for admin, staff and doctors (revenue waits on question 16),
       and prints or saves as a **one-page PDF** with its own layout. Then (same day): no EOD page or menu
       item; the dashboard's **EOD report** button prints today's report straight away (a report sheet
@@ -282,7 +288,7 @@ scope). A patient with no login gets no message, so staff phone them (#75).
       `GET /reports/eod/:id`; its patients from that day's appointments) and **Check** (#78). The
       dashboard button still prints today straight away. Staff and doctors both see it and may check
       (user, 9 Dec); today the list is admin and staff only (403 for doctors): question 18 for Renz.
-- [ ] **48. Admin Reports overview** across both branches: the EOD reports with `money` (sales,
+- [ ] **48. Admin Reports overview** (9 Dec: the admin's Reports page is now the revenue report, #41) across both branches: the EOD reports with `money` (sales,
       discounts, payments by cash, GCash and card), admin only (#41 endpoints).
 
 ## 8. Admin
@@ -425,4 +431,11 @@ Still open:
 18. **EOD archive for doctors (#79):** `GET /reports/eod` and `/:id` are admin and staff only. Should
     doctors see past reports too? **The user decided 9 Dec: yes, doctors see past reports** (and may
     check them, question 17). Their own figures only, like the preview? (to send 9 Dec)
+20. **End-of-day revenue report (#41, replaces 16 and 19):** `GET /reports/revenue?branchId&date` for
+    admin, staff and optometrists (403 for patients), in pesos: `reportNo`, `branch`, `date`,
+    `generatedAt`, `generatedBy`, `sales { gross, discounts, net, orders, cancelled { count, amount },
+    refunds }`, `items [{ productId, name, category, quantity, unitPrice, amount }]` (one row per
+    product and price, from OrderItem), `discountsByType [{ type, count, amount }]` (needs a discount
+    type on Order: senior / pwd / promo / other), `collections { total, count, byMethod }`,
+    `receivables { opening, newCredit, collectedOnEarlier, closing, aging }`. (to send 9 Dec)
 
