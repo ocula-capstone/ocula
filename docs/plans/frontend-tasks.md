@@ -16,11 +16,17 @@ settled (decided 5 Dec 2026).
 
 ## Next up (functionality, in order)
 
-1. CRM: #31 Notifications and #75 the "To call" list (#14 and #30 done).
-2. Patients: #15 Book from the patient list, #20 New patient form, #21 Walk-in form.
-3. Exams: #17 Doctor Exams page, #18 Doctor Schedule page, #19 Outside prescription.
-4. Orders and glasses: #32 Billing, #33 Job orders, #34 Inventory.
-5. Patient side: #23 dashboard, #24 My records, #28 My orders; then dashboards (#39, #40) and admin.
+Updated 8 Dec 2026 after Renz's backend updates (To call marks, EOD report, OCR, real clinic hours;
+all on `develop`, checked against `backend/src`). One task per branch and PR into `develop`.
+
+1. **#31 Notifications** (where we left off before the updates).
+2. Set aside until #31 is done (user, 8 Dec): **#75 "To call" list** with #37 and #76 (the Glasses
+   ready tab's call link waits on question 10), then **#41 EOD report**.
+3. Patients: #15 Book from the patient list, #20 New patient form, #21 Walk-in form.
+4. Exams: #17 Doctor Exams page, #18 Doctor Schedule page, #19 Outside prescription.
+5. Orders and glasses: #32 Billing, #33 Job orders, #34 Inventory.
+6. Patient side: #23 dashboard, #24 My records, #28 My orders; then dashboards (#39, #40) and admin.
+7. **#52 OCR** (backend live 9 Dec; auto-refractor printouts only: question 13).
 
 ## 1. Sign-in and accounts
 
@@ -91,8 +97,23 @@ settled (decided 5 Dec 2026).
 - [x] **16. Slip photo** (6 Dec): taken or uploaded on Start exam or later, shown beside the numbers in
       the final prescription.
 - [ ] **52. OCR:** the slip photo fills the exam's boxes by itself (staff check them before the final
-      prescription), and a photo of a paper prescription opens as a draft exam. ⏳ OCR not built on the
-      backend; asked Renz 6 Dec for `POST /exams/:id/ocr` (or reading inside `PUT /exams/:id/image`).
+      prescription), and a photo of a paper prescription opens as a draft exam. Backend done 8 Dec:
+      `POST /exams/:id/ocr` (staff, doctor) on a draft with a photo fills only the **empty** boxes
+      (never overwrites; cylinder and axis together; plus cylinder turned to minus), sets
+      `source: "ocr"` and returns the exam with `ocrRaw { device, text, filled[], kept[], ... }`.
+      The slip is the **auto-refractor printout only** (question 13, 8 Dec). Live on staging 9 Dec
+      (usually 1–5 s, question 12). Renz: also show `ocrRaw.text` beside the form. Steps:
+      - `api/exams.ts`: `readSlip(examId)`; replace the `shortcut:` comment that says the photo is only
+        kept.
+      - "Read the slip" after a photo is attached, "Reading the slip…" while it runs (button disabled).
+      - Mark the boxes in `ocrRaw.filled` in `ReadingFields` (like "Changed") so staff check them; a
+        readable slip with nothing new to fill says so.
+      - Errors: `ocr_busy` and a 504 → "Google is busy. Try again later, or type the numbers.";
+        `ocr_failed` → "The slip could not be read. Retake the photo."; `no_image` → "Add the slip
+        photo first."; `exam_final` → "This exam is already final."; `ocr_unavailable`, `ocr_error`
+        through `errorMessage`.
+      - Fake server route with each error and a delay; tests: fills only empty boxes, `ocr_busy`
+        message, loading state.
 - [ ] **17. Doctor Exams page** (`/doctor/exams`, new): the doctor's drafts and today's final exams,
       open one to edit or finalize (`GET /exams`, `PATCH /exams/:id`, `POST /exams/:id/finalize`).
 - [ ] **18. Doctor Schedule page** (`/doctor/schedule`, new): the doctor's own day and week, and
@@ -157,16 +178,37 @@ scope). A patient with no login gets no message, so staff phone them (#75).
       - **Your glasses are ready** (when staff mark a job order Ready, #33; with the balance to settle);
       - **Time for your eye checkup** (recall due, #30), opening booking;
       - appointment **confirmed, cancelled or rescheduled** by staff.
+      **Checked 8 Dec:** the server sends these to patients only. The user wants staff notified too:
+      **low stock**, **appointments** (e.g. a new online booking to confirm) and **recalls** (due).
+      ⏳ Question 14 for Renz. The bell and page are built for every role, so staff notices appear
+      as soon as the server sends them; a type the page does not know shows without a link.
 - [ ] **75. "To call" list for patients with no login** (new): the patients the server cannot message.
       The Recalls page becomes the staff's one call list, with three tabs: **Checkups due** (#30),
       **Tomorrow's visits** (`GET /appointments` for tomorrow) and **Glasses ready**
       (`GET /job-orders?status=ready`). Each row: name, phone (tap to call), what it is about, and
       "Mark called". Patients with a login are shown as "Notified in the app" and need no call.
-      ⏳ Ask Renz for `patient.hasAccount` on appointments and job orders (recalls already have it) and
-      a "called" mark on both; until then every patient is listed and "Mark called" is kept on the
-      device for the day.
+      Backend done 8 Dec: `patient.hasAccount` on appointments, orders and job orders;
+      `lastContactedAt` + `contactedBy { id, fullName }` on appointments and job orders;
+      `POST /appointments/:id/contacted` and `POST /job-orders/:id/contacted` (staff, admin; no body;
+      return the item; 409 `invalid_status` when the visit is closed or the job order released or
+      cancelled). The "called" mark is saved on the server for every computer (no on-device fallback).
+      Steps, one at a time:
+      1. **Tomorrow's visits:** `api/appointments.ts` carries `phone`, `hasAccount`, `lastContactedOn`
+         (Manila day) and `contactedBy` (name) into `Appointment`; `markAppointmentContacted(id)`; a
+         list for tomorrow with `open=true`. Fake server: the fields and `/contacted` with its 409.
+      2. **The tabs:** Recalls page with `FilterTabs` (Checkups due, Tomorrow's visits, Glasses ready);
+         rows in the `RecallActions` look; one wording helper in `recalls/format.ts`
+         ("Called Mon by Rica", "Notified in the app"). Buttons disabled while sending; a 409 shows a
+         toast and refreshes the list; invalidate `['appointments']` after a mark.
+      3. **Glasses ready:** `listJobOrders({ status, branchId })` and `markJobOrderContacted(id)` in
+         `api/orders.ts`; fake server `GET /job-orders` and its `/contacted`. ⏳ Job orders send no
+         patient phone (question 10): no call link until Renz adds it.
+      4. Tests: the conversion (hasAccount, contactedBy), the 409, the "Notified in the app" row.
+      The recalls tab says "Called Mon" without a name until Renz adds `contactedBy` (question 11).
 - [ ] **37. Staff dashboard "Send pickup texts":** no texting (SMS is out of scope). Rename it to
-      "View ready orders", opening the ready list (#33 / #75).
+      "View ready orders", opening the Glasses ready tab (#75).
+- [ ] **76. Fake server hours match staging:** add Dr. Jun at Taguig Tue/Thu 3:30–5:00 PM (Renz's
+      seed of 8 Dec). The other rows already match.
 - [ ] **38. Settings notification switches** are kept for one visit only and no settings API is
       planned: save them in the browser or remove them.
 
@@ -183,6 +225,11 @@ scope). A patient with no login gets no message, so staff phone them (#75).
       reason, transfer, reorder level, stock history; the accessory and service categories; product
       create and edit for admin and doctors. Hide the cost price from staff (the API only sends it to
       admin and doctors).
+- [ ] **77. Lens type picker** (new, 8 Dec): the patient chooses the kind of lens, e.g.
+      photochromic, transition, double vista (bifocal), reading, anti-radiation, anti-UV and the
+      other UV kinds. **Not stock:** the clinic keeps no lenses in inventory; it is only the
+      patient's choice, saved with the order (#32) and shown on the job order (#33) for the lab.
+      ⏳ Question 15 for Renz (where it is saved, and whether the price changes with it).
 - [ ] **28. Orders and glasses status for patients** (`/me/orders`): balance and job order stage.
 - [ ] **51. Frame finder** for patients and staff. ⏳ Frame recommendation not built on the backend.
 
@@ -196,8 +243,31 @@ scope). A patient with no login gets no message, so staff phone them (#75).
       (`/me/patient`, `/me/appointments`, `/me/exams`), latest prescription (`/me/prescriptions`).
 - [ ] **22. The staff dashboard's New menu opens the create forms** (new patient, new appointment, new
       bill, new job order, new exam) instead of only opening those screens, once each form exists.
-- [ ] **41. EOD report** (Phase 10). ⏳ Not built on the backend yet.
-- [ ] **48. Admin Reports overview** across both branches. ⏳ Reports endpoints not built.
+- [ ] **41. EOD report** (Phase 10). Backend done 8 Dec:
+      - `GET /reports/eod/preview?branchId&date?` (admin, staff, doctor): the day as it is now; doctors
+        see only their own visits and exams; 422 under `date` for a future day.
+      - `POST /reports/eod { branchId, date? }` (admin, staff): saving again replaces it; the nightly
+        job saves every branch at 9 PM (`generatedBy: null`).
+      - `GET /reports/eod?branchId&from&to` (newest first, up to 90) and `GET /reports/eod/:id`.
+      - Data: `visits { total, seen, walkIns, online, byStatus, unfinished[] }`, `exams { finalized,
+        drafts, byOptometrist[] }`, `newPatients`, `ordersConfirmed`, `jobOrders { pending, atLab,
+        ready, releasedToday, overdue }`, `stock { movements, low[] }`, `money` (**null except for the
+        admin**). `seen` = completed only; job orders and low stock are as of now, not that day.
+      Steps:
+      1. New `api/reports.ts` (preview, save, list, get; Manila time for `unfinished[].startsAt`).
+      2. `EodReportPage`: the preview query keyed by branch and date replaces the demo job orders and
+         stock and the hand-filtered visits. "Patients seen" = `seen` of `total`; "Needs attention" =
+         `unfinished` (a visit left at Exam done is not seen until staff complete it); job orders by
+         stage; Restock = `stock.low` (`out` = none left); exams per doctor. Walk-ins and online do not
+         add up to the total (staff bookings are neither): show them on their own.
+      3. Staff: **Save report** for today only (past days would mix in today's stock), "Saved at
+         6:12 PM" or "Saved by the nightly job"; **Past reports** list; browser print.
+      4. Doctors: preview only, worded "Your visits today"; no Save or Past reports (403).
+      5. No money block when `money` is null. Date picker blocks future days.
+      6. Fake server: the four routes, `money: null` for staff and doctor. Tests: no money for staff,
+         no Save for doctors, unfinished list, future day refused.
+- [ ] **48. Admin Reports overview** across both branches: the EOD reports with `money` (sales,
+      discounts, payments by cash, GCash and card), admin only (#41 endpoints).
 
 ## 8. Admin
 
@@ -295,14 +365,36 @@ Answered 3 Dec (live on staging):
 5. ~~Several statuses at once~~: `GET /patients?status=has_balance,overdue_recall` matches any of them.
 - Patient history in one call: `GET /patients/:id/history` (see #14).
 
+Answered 8 Dec (on `develop`):
+
+7. ~~OCR~~: `POST /exams/:id/ocr` (see #52; blocked on 12 and 13).
+8. ~~To call~~: `hasAccount` and the "called" marks on appointments and job orders (see #75).
+
 Still open:
 
 2. Undo a cancel: remove it, or add an un-cancel while the time is still free?
 3. Services: send the chosen service as `reason`, or add a services list with a length for each?
 4. A public optometrists list for the public Doctors page.
 6. Companies and field visits: sent 3 Dec (see "Company field work" in `frontend-roadmap.md`).
-7. OCR for the slip photo (#52): sent 6 Dec.
-8. For the "To call" list (#75): `patient.hasAccount` on appointments and job orders, and a "called" mark on both.
 9. Booking a visit (`POST /appointments`) leaves the patient's open recall pending until the nightly job.
    Could the booking close it (as booked) right away? The frontend calls `/recalls/:id/booked` after a
    booking from the Recalls list for now; bookings made elsewhere wait for the night.
+10. Job orders (and orders) send no patient `phone`, so the Glasses ready tab (#75) has no call link.
+    Could they send it, like appointments and recalls? (to send 8 Dec)
+11. Recalls: `contactedBy { id, fullName }` like appointments and job orders (needs a
+    `lastContactedById` column on `Recall`). (to send 8 Dec)
+12. ~~OCR timing~~ (Renz, 9 Dec, PR #83): Flash-Lite first, most reads take 1–5 s (tested on
+    staging: all 6 readings in ~2 s). When Google is busy it still retries and falls back (3 calls ×
+    25 s at worst), so keep the "Reading the slip…" state and treat a 504 like `ocr_busy`.
+    `maxDuration` is still unset, which only matters on a busy day.
+13. ~~Lensmeter or auto-refractor~~ (answered 8 Dec by the user): the clinic's lensmeter is the
+    manual kind with **no printout**, so the only slip photographed is the **auto-refractor
+    printout** (the eyes). OCR filling the exam boxes is right. Tell Renz: test with an
+    auto-refractor printout, not an LM-8 slip, and word the prompt for it.
+14. Staff notifications (#31): today only patients get notified. The clinic wants staff notified of
+    **low stock**, **appointments** (e.g. a new online booking to confirm) and **recalls** (due), to
+    every staff member of that branch, with ids in `data` (`productId`, `appointmentId`,
+    `recallId`). (to send 8 Dec)
+15. Lens type (#77): the patient picks a lens kind (photochromic, transition, double vista, reading,
+    anti-radiation, anti-UV, ...). Not stock. Where should it be saved (order item, order or job
+    order), as a fixed list or free text, and does it change the price? (to send 8 Dec)

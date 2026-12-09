@@ -23,12 +23,13 @@ import { PatientRecordsPage } from '@/features/patients/PatientRecordsPage';
 import { RecallsPage } from '@/features/recalls/RecallsPage';
 import { MyRecordsPage } from '@/features/exams/MyRecordsPage';
 import { EodReportPage } from '@/features/reports/EodReportPage';
+import { NotificationsPage } from '@/features/notifications/NotificationsPage';
 import { SettingsPage } from '@/features/settings/SettingsPage';
 
 // Pages every signed-in area has. The menu (src/app/nav.ts) links to settings; the bell to notifications.
 const shared = [
   { path: 'settings', element: <SettingsPage /> },
-  { path: 'notifications', element: <Placeholder title="Notifications" /> },
+  { path: 'notifications', element: <NotificationsPage /> },
   { path: 'change-password', element: <ChangePasswordPage /> },
 ];
 

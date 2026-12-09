@@ -234,3 +234,14 @@ export interface Exam {
   rx: { eye: string; reading: Reading }[];
   pd: string;
 }
+
+// One of the signed-in person's notifications (GET /me/notifications). `type` is the server's, e.g.
+// "appointment_confirmed"; `at` is when it was sent (ISO).
+export interface Notice {
+  id: string;
+  type: string;
+  title: string;
+  body: string;
+  read: boolean;
+  at: string;
+}

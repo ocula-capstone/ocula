@@ -10,8 +10,6 @@ export const primaryButton = `${base} bg-brand px-5 text-white hover:bg-brand-ho
 export const outlineButton = `${base} border border-field-border px-4 text-ink hover:bg-page focus-visible:ring-brand-link`;
 // The confirm button of a destructive question (cancel, mark as no-show).
 export const dangerButton = `${base} bg-danger px-5 text-white hover:bg-danger-hover focus-visible:ring-danger focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50`;
-// White button on the navy block.
-export const lightButton = `${base} bg-white px-5 text-navy-900 hover:bg-page focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-navy-900`;
 // The buttons on a row of a list (Check in, Complete, Open records):
 // small, to sit beside the small status badges, and one size so a column of them lines up. Every
 // action is the same width. Two looks only: solid for the step that is waiting on you (Complete),
