@@ -1,16 +1,17 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
-import { useForm } from 'react-hook-form';
+import { useForm, type FieldErrors, type UseFormRegister } from 'react-hook-form';
 import { z } from 'zod';
-import { givePortalAccess, updatePatient } from '@/api/patients';
+import { createPatient, givePortalAccess, updatePatient } from '@/api/patients';
+import { useBranch } from '@/features/branches/branchContext';
 import { isBirthDate } from '@/lib/dates';
 import { handleSubmitError } from '@/lib/formErrors';
 import { formatPhone, normalizePhone } from '@/lib/phone';
 import { showUndo } from '@/lib/undoToast';
 import type { PatientDetails } from '@/types/clinic';
 
-// The patient record's two forms (edit details, give a login): their checks, with the server's
+// The patient forms (new patient, edit details, give a login): their checks, with the server's
 // limits and wording, and their submit. The dialogs in PatientDialogs only lay them out.
 
 const PHONE_MESSAGE = 'Enter a valid mobile number, e.g. 0917 123 4567';
@@ -46,6 +47,17 @@ export const detailsSchema = z.object({
 type DetailsInput = z.input<typeof detailsSchema>;
 type DetailsValues = z.output<typeof detailsSchema>;
 const DETAILS_FIELDS = Object.keys(detailsSchema.shape) as (keyof DetailsInput)[];
+// What the shared details boxes need from either form.
+export type DetailsFieldsProps = {
+  register: UseFormRegister<DetailsInput>;
+  errors: FieldErrors<DetailsInput>;
+};
+
+// A new file must have its birth date (the clinic's rule; the server takes it as optional).
+export const newPatientSchema = detailsSchema.extend({
+  birthDate: z.string().refine((v) => isBirthDate(v), 'Enter the birth date (a day in the past).'),
+});
+type NewPatientValues = z.output<typeof newPatientSchema>;
 
 // The boxes start from the file as it is.
 const detailsOf = (p: PatientDetails): DetailsInput => ({
@@ -76,6 +88,33 @@ export function useEditDetailsForm(patient: PatientDetails, onSaved: () => void)
       await queryClient.invalidateQueries({ queryKey: ['patients'] });
       showUndo(`${changes.fullName}'s details saved`);
       onSaved();
+    } catch (err) {
+      handleSubmitError(err, { setError: form.setError, setFormError, fields: DETAILS_FIELDS });
+    }
+  });
+
+  return { ...form, formError, onSubmit };
+}
+
+// Opens a new file (POST /patients) at the branch being worked in, refreshes the list, then
+// `onCreated` with the new file's id (the screen opens its record).
+export function useNewPatientForm(onCreated: (id: string) => void) {
+  const queryClient = useQueryClient();
+  const { current } = useBranch();
+  const [formError, setFormError] = useState('');
+  const form = useForm<DetailsInput, unknown, NewPatientValues>({
+    resolver: zodResolver(newPatientSchema),
+    mode: 'onTouched',
+    defaultValues: Object.fromEntries(DETAILS_FIELDS.map((f) => [f, ''])) as DetailsInput,
+  });
+
+  const onSubmit = form.handleSubmit(async (values) => {
+    setFormError('');
+    try {
+      const id = await createPatient({ ...values, homeBranchId: current?.id ?? null });
+      await queryClient.invalidateQueries({ queryKey: ['patients'] });
+      showUndo(`${values.fullName}'s file created`);
+      onCreated(id);
     } catch (err) {
       handleSubmitError(err, { setError: form.setError, setFormError, fields: DETAILS_FIELDS });
     }

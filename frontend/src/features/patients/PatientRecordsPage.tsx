@@ -1,16 +1,17 @@
 import { useState } from 'react';
-import { useSearchParams } from 'react-router';
+import { useNavigate, useSearchParams } from 'react-router';
 import { EmptyState, ErrorState } from '@/components/EmptyState';
 import { FilterField } from '@/components/FilterField';
 import { FilterSearch } from '@/components/SearchBox';
 import { FilterTabs } from '@/components/FilterTabs';
 import { OptionMenu } from '@/components/OptionMenu';
-import { PageHeader } from '@/components/PageHeader';
+import { PageHeader, PrimaryAction } from '@/components/PageHeader';
 import { Pagination } from '@/components/Pagination';
 import type { BookingStart } from '@/features/appointments/booking';
 import { StaffBookingModal } from '@/features/appointments/StaffBookingModal';
 import { useAuth } from '@/features/auth/authContext';
 import { PatientCards, PatientTable } from '@/features/patients/PatientList';
+import { NewPatientDialog } from '@/features/patients/PatientDialogs';
 import { PAGE_SIZES, usePatientCount, usePatientList } from '@/features/patients/usePatientList';
 import { useIsTablet } from '@/lib/useMediaQuery';
 import { manilaToday } from '@/lib/dates';
@@ -28,10 +29,13 @@ export function PatientRecordsPage() {
   const today = manilaToday();
   // Staff book a patient straight from the list: the booking window opens with them filled in.
   const [booking, setBooking] = useState<BookingStart | null>(null);
-  const onBook =
-    user?.role === 'staff'
-      ? (p: PatientSummary) => setBooking({ day: today, patient: p.name, patientId: p.id })
-      : undefined;
+  const isStaff = user?.role === 'staff';
+  const onBook = isStaff
+    ? (p: PatientSummary) => setBooking({ day: today, patient: p.name, patientId: p.id })
+    : undefined;
+  // New patient (staff): once saved, their record opens, where staff give a login or book.
+  const [creating, setCreating] = useState(false);
+  const navigate = useNavigate();
   const isWide = useIsTablet();
   const [view, setView] = useState('Table');
   const asCards = !isWide || view === 'Cards';
@@ -84,6 +88,7 @@ export function PatientRecordsPage() {
               ? 'Patients from Pasay and Taguig will appear here'
               : `${plural(count, 'patient')} across Pasay and Taguig`
         }
+        actions={isStaff && <PrimaryAction label="New patient" onClick={() => setCreating(true)} />}
       />
 
       <section
@@ -165,6 +170,9 @@ export function PatientRecordsPage() {
         />
       )}
       {booking && <StaffBookingModal start={booking} onClose={() => setBooking(null)} />}
+      {creating && (
+        <NewPatientDialog onCreated={(id) => navigate(id)} onClose={() => setCreating(false)} />
+      )}
     </>
   );
 }
