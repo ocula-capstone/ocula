@@ -18,6 +18,8 @@ settled (decided 5 Dec 2026).
 
 Updated 8 Dec 2026 after Renz's backend updates (To call marks, EOD report, OCR, real clinic hours;
 all on `develop`, checked against `backend/src`). One task per branch and PR into `develop`.
+**9 Dec: the user says every endpoint is ready to switch**, so each remaining screen goes straight to
+the real API (with its fake-server route for tests and demo mode).
 
 1. **#31 Notifications** (where we left off before the updates).
 2. Set aside until #31 is done (user, 8 Dec): **#75 "To call" list** with #37 and #76 (the Glasses
@@ -246,7 +248,12 @@ scope). A patient with no login gets no message, so staff phone them (#75).
       (`/me/patient`, `/me/appointments`, `/me/exams`), latest prescription (`/me/prescriptions`).
 - [ ] **22. The staff dashboard's New menu opens the create forms** (new patient, new appointment, new
       bill, new job order, new exam) instead of only opening those screens, once each form exists.
-- [ ] **41. EOD report** (Phase 10). Backend done 8 Dec:
+- [ ] **41. EOD report** (Phase 10). **9 Dec, the user:** the report shows only **revenue, the patients
+      who visited, job orders and stocks**, for admin, staff and doctors (revenue waits on question 16),
+      and prints or saves as a **one-page PDF** with its own layout. Then (same day): no EOD page or menu
+      item; the dashboard's **EOD report** button prints today's report straight away (a report sheet
+      with letterhead, tables, signatures). Done 9 Dec. Saving reports and past days are not used.
+      Backend done 8 Dec:
       - `GET /reports/eod/preview?branchId&date?` (admin, staff, doctor): the day as it is now; doctors
         see only their own visits and exams; 422 under `date` for a future day.
       - `POST /reports/eod { branchId, date? }` (admin, staff): saving again replaces it; the nightly
@@ -269,6 +276,15 @@ scope). A patient with no login gets no message, so staff phone them (#75).
       5. No money block when `money` is null. Date picker blocks future days.
       6. Fake server: the four routes, `money: null` for staff and doctor. Tests: no money for staff,
          no Save for doctors, unfinished list, future day refused.
+- [ ] **78. "Checked" approval on the EOD report** (new, 9 Dec): the person who checks the day presses
+      **Checked**; the server saves who and when, so every sheet printed or saved after that, by anyone,
+      shows "Checked by: Dr. Jun, 6:12 PM" instead of the blank signature line. ⏳ Question 17 for Renz.
+- [ ] **79. EOD reports archive** (new, 9 Dec): the "EOD reports" menu item comes back as the list of
+      saved reports (`GET /reports/eod?branchId&from&to`, the nightly 9 PM save and manual saves),
+      newest first, each marked "Checked by … " or "Not checked yet", with **Print** (that day's sheet,
+      `GET /reports/eod/:id`; its patients from that day's appointments) and **Check** (#78). The
+      dashboard button still prints today straight away. Staff and doctors both see it and may check
+      (user, 9 Dec); today the list is admin and staff only (403 for doctors): question 18 for Renz.
 - [ ] **48. Admin Reports overview** across both branches: the EOD reports with `money` (sales,
       discounts, payments by cash, GCash and card), admin only (#41 endpoints).
 
@@ -401,6 +417,17 @@ Still open:
 15. Lens type (#77): the patient picks a lens kind (photochromic, transition, double vista, reading,
     anti-radiation, anti-UV, ...). Not stock. Where should it be saved (order item, order or job
     order), as a fixed list or free text, and does it change the price? (to send 8 Dec)
+16. **Revenue for staff and doctors (#41):** the user decided 9 Dec that the end-of-day report shows
+    the day's revenue to **admin, staff and doctors** (this replaces "staff never see revenue").
+    `/reports/eod` sends `money` only to the admin today. Could it send it to staff and
+    optometrists too? (to send 9 Dec)
+17. **EOD approval (#78):** could a saved EOD report store `checkedBy { id, fullName }` and
+    `checkedAt`, set by e.g. `POST /reports/eod/:id/check`, and return them in the list and get?
+    **The user decided 9 Dec: staff and doctors may check.** Should saving the day again keep or clear
+    it? (to send 9 Dec)
+18. **EOD archive for doctors (#79):** `GET /reports/eod` and `/:id` are admin and staff only. Should
+    doctors see past reports too? **The user decided 9 Dec: yes, doctors see past reports** (and may
+    check them, question 17). Their own figures only, like the preview? (to send 9 Dec)
 21. **Consent on the patient file (#26):** the Data Privacy consent needs to be saved with the patient
     (who agreed, when, which version of the text). `POST /patients` and register have no consent
     field. Could you add `consentAt` (and the text version) on Patient, set at register and when staff
