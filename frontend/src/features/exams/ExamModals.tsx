@@ -23,6 +23,9 @@ import type { Appointment, Scan } from '@/types/clinic';
 
 export type Doctor = { id: string; name: string };
 const EMPTY: Readings = { od: ['', '', ''], os: ['', '', ''], add: ['', ''], pd: '' };
+// At least one box has something typed.
+const typed = ({ od, os, add, pd }: Readings) =>
+  [...od, ...os, ...add, pd].some((x) => x.trim() !== '');
 
 // "Prescribed by" or "Doctor": who is responsible, from the doctors seen today.
 function DoctorMenu({
@@ -127,8 +130,7 @@ export function StartExamModal({
   const { error, setError, boxes, refused } = useRefusal();
   const start = useStartExam();
   const visit = waiting.find((v) => v.id === visitId);
-  const { od, os, add, pd } = readings;
-  const hasReading = Boolean(photo) || [...od, ...os, ...add, pd].some((x) => x.trim() !== '');
+  const hasReading = Boolean(photo) || typed(readings);
   return (
     <Modal
       onClose={onClose}
@@ -276,8 +278,6 @@ export function OutsidePrescriptionModal({
   const [expiresOn, setExpiresOn] = useState('');
   const { error, boxes, refused } = useRefusal();
   const add = useAddOutsidePrescription();
-  const { od, os, add: adds, pd } = readings;
-  const hasReading = [...od, ...os, ...adds, pd].some((x) => x.trim() !== '');
   return (
     <Modal onClose={onClose} title="Add outside prescription" description={patient}>
       <div className="flex flex-col gap-5">
@@ -305,7 +305,7 @@ export function OutsidePrescriptionModal({
       <FormFooter
         error={error}
         label="Add prescription"
-        disabled={!hasReading || add.isPending}
+        disabled={!typed(readings) || add.isPending}
         onCancel={onClose}
         onSave={() =>
           add.mutate(

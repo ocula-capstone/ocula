@@ -169,6 +169,15 @@ export interface PatientOrder {
   job: JobStage | 'Cancelled' | null;
 }
 
+// A product as an order picks it: its price and the stock at the branch.
+export interface ProductChoice {
+  id: string;
+  name: string;
+  price: number;
+  // Pieces on the shelf at the branch; null for what has no stock (a service such as the exam).
+  inStock: number | null;
+}
+
 export type PaymentMethod = 'cash' | 'gcash' | 'card';
 
 // An order as Billing shows it: who, what was bought, and every payment.

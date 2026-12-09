@@ -105,6 +105,42 @@ export const listBills = (
   return api<{ items: ApiBill[] }>(`/orders?${params}`).then((res) => res.items.map(toBill));
 };
 
+// What a new order holds; the server prices each item and takes the discount off the whole order.
+export interface NewOrder {
+  patientId: string;
+  branchId: string;
+  prescriptionId: string | null;
+  items: { productId: string; quantity: number }[];
+  discount: number;
+  notes: string | null;
+}
+
+// A draft order (no stock taken yet). 409 product_inactive.
+export const createOrder = (order: NewOrder) =>
+  api<ApiBill>('/orders', { method: 'POST', body: order }).then(toBill);
+
+// Changes a draft: the items sent replace the whole list. The patient and branch stay.
+export const updateOrder = (id: string, { prescriptionId, items, discount, notes }: NewOrder) =>
+  api<ApiBill>(`/orders/${id}`, {
+    method: 'PATCH',
+    body: { prescriptionId, items, discount, notes },
+  }).then(toBill);
+
+// Confirms a draft: the stock is taken, and with a job order (glasses to make) the glasses go on the
+// job-order board with the promised day and notes for the lab. 409 insufficient_stock (the draft
+// stays, to change and confirm again).
+export interface JobOrderStart {
+  promisedDate: string;
+  notes: string | null;
+}
+export const confirmOrder = (id: string, job: JobOrderStart | null) =>
+  api<ApiBill>(`/orders/${id}/confirm`, {
+    method: 'POST',
+    body: job
+      ? { createJobOrder: true, promisedDate: job.promisedDate || null, notes: job.notes }
+      : { createJobOrder: false },
+  }).then(toBill);
+
 // A payment on a confirmed order; GCash and card need the reference. 409 overpayment when it is more
 // than the balance, order_not_confirmed for a draft.
 export const recordPayment = (

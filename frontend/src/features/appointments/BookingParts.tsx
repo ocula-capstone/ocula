@@ -1,5 +1,5 @@
-import { Check, CircleAlert } from 'lucide-react';
-import { STEPS, SERVICES } from '@/features/appointments/booking';
+import { CircleAlert } from 'lucide-react';
+import { SERVICES } from '@/features/appointments/booking';
 import { formatWeekday } from '@/lib/dates';
 import { cn } from '@/lib/utils';
 import type { ReactNode } from 'react';
@@ -9,112 +9,6 @@ import { CalendarPanel } from '@/components/CalendarPanel';
 import { TimeGrid } from '@/features/appointments/TimeGrid';
 import { from24 } from '@/features/appointments/days';
 import type { GridTime } from '@/features/appointments/rules';
-
-// The three steps down the left, each with what was chosen under it once it is done. A finished
-// step can be tapped to go back; the steps ahead cannot be jumped to.
-export function BookingStepRail({
-  step,
-  summaries,
-  onGo,
-}: {
-  step: number;
-  summaries: string[];
-  onGo: (i: number) => void;
-}) {
-  return (
-    <ol aria-label="Booking steps" className="flex flex-col">
-      {STEPS.map((s, i) => {
-        const done = i < step;
-        const here = i === step;
-        const text = (
-          <>
-            <span className={cn('block text-sm font-semibold', here ? 'text-ink' : 'text-subtle')}>
-              {s.title}
-            </span>
-            {done && summaries[i] && (
-              <span className="mt-0.5 block text-[13px] leading-snug text-subtle">
-                {summaries[i]}
-              </span>
-            )}
-          </>
-        );
-        return (
-          <li key={s.title} aria-current={here ? 'step' : undefined} className="flex gap-3">
-            <div className="flex flex-col items-center">
-              <span
-                className={cn(
-                  'grid size-7 shrink-0 place-items-center rounded-full text-[13px] font-semibold',
-                  here && 'bg-brand text-white',
-                  done && 'bg-brand-link text-white',
-                  !here && !done && 'border border-field-border bg-surface text-subtle',
-                )}
-              >
-                {done ? <Check aria-hidden strokeWidth={3} className="size-3.5" /> : i + 1}
-              </span>
-              {i < STEPS.length - 1 && (
-                <span
-                  aria-hidden
-                  className={cn('my-1.5 w-px flex-1', done ? 'bg-brand-link' : 'bg-line')}
-                />
-              )}
-            </div>
-            <div className={cn('min-w-0 pt-[3px]', i < STEPS.length - 1 && 'pb-6')}>
-              {done ? (
-                <button
-                  type="button"
-                  onClick={() => onGo(i)}
-                  className="-m-1 rounded-md p-1 text-left outline-none hover:bg-surface focus-visible:ring-2 focus-visible:ring-brand-link"
-                >
-                  {text}
-                  <span className="sr-only">: go back to this step</span>
-                </button>
-              ) : (
-                text
-              )}
-            </div>
-          </li>
-        );
-      })}
-    </ol>
-  );
-}
-
-// The centred card used both to review before booking and to confirm after: an icon, a heading,
-// when, then who and what, then the buttons.
-export function AppointmentCard({
-  icon,
-  title,
-  when,
-  rows,
-  children,
-}: {
-  icon: ReactNode;
-  title: string;
-  when: string;
-  rows: [string, string][];
-  children: ReactNode;
-}) {
-  return (
-    <div className="mx-auto flex w-full max-w-md flex-col items-center gap-6">
-      <div className="flex flex-col items-center gap-2 text-center">
-        <span className="grid size-14 place-items-center rounded-full bg-brand-link/10 text-brand-link">
-          {icon}
-        </span>
-        <h3 className="mt-1 text-2xl font-bold text-ink">{title}</h3>
-        <p className="text-base font-semibold text-brand-text">{when}</p>
-      </div>
-      <dl className="w-full divide-y divide-line rounded-xl bg-page px-5">
-        {rows.map(([name, value]) => (
-          <div key={name} className="flex items-baseline justify-between gap-6 py-3 text-sm">
-            <dt className="shrink-0 text-subtle">{name}</dt>
-            <dd className="text-right font-semibold wrap-break-word text-ink">{value}</dd>
-          </div>
-        ))}
-      </dl>
-      {children}
-    </div>
-  );
-}
 
 function Label({ children }: { children: ReactNode }) {
   return <span className="text-sm font-semibold text-ink">{children}</span>;

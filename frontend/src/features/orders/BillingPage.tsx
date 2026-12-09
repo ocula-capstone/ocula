@@ -2,12 +2,13 @@ import { useState } from 'react';
 import { textLink } from '@/components/buttons';
 import { DataTable, type Column } from '@/components/DataTable';
 import { FilterTabs } from '@/components/FilterTabs';
-import { PageHeader } from '@/components/PageHeader';
+import { PageHeader, PrimaryAction } from '@/components/PageHeader';
 import { SearchBox } from '@/components/SearchBox';
 import { StatusBadge } from '@/components/Status';
 import { statusTone } from '@/components/statusTone';
 import { useBranch } from '@/features/branches/branchContext';
 import { BillModal } from '@/features/orders/BillModal';
+import { NewOrderModal } from '@/features/orders/NewOrderModal';
 import { useBills, type BillTab } from '@/features/orders/useBilling';
 import { formatShortDate } from '@/lib/dates';
 import { formatPeso } from '@/lib/money';
@@ -46,13 +47,14 @@ const columnsFor = (open: (b: Bill) => void): Column<Bill>[] => [
   },
 ];
 
-// The branch's orders: those with money still owed, or today's. Opening one shows what was bought
-// and its payments, and takes a payment or a cancel.
+// The branch's orders: those with money still owed, or today's. New order makes one; opening one
+// shows what was bought and its payments, and takes a payment or a cancel.
 export function BillingPage() {
   const { current } = useBranch();
   const [tab, setTab] = useState<BillTab>('Unpaid');
   const [query, setQuery] = useState('');
   const [openId, setOpenId] = useState<string | null>(null);
+  const [adding, setAdding] = useState(false);
   const { bills, isLoading, error, retry } = useBills(tab);
   const rows = bills.filter((b) => matchesSearch(query, b.patient, b.code));
   // Looked up by id, so the window shows the refreshed order after a payment.
@@ -63,6 +65,7 @@ export function BillingPage() {
       <PageHeader
         title="Billing"
         description={current ? `Orders and payments at ${current.name}` : 'Orders and payments'}
+        actions={<PrimaryAction label="New order" onClick={() => setAdding(true)} />}
       />
       <div className="flex flex-wrap items-center gap-3">
         <SearchBox label="Search patient or order" value={query} onChange={setQuery} />
@@ -91,6 +94,7 @@ export function BillingPage() {
         label="Orders"
       />
       {open && <BillModal bill={open} onClose={() => setOpenId(null)} />}
+      {adding && <NewOrderModal onClose={() => setAdding(false)} />}
     </>
   );
 }

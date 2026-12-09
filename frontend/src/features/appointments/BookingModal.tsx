@@ -2,12 +2,9 @@ import { CalendarCheck, Check } from 'lucide-react';
 import { useState } from 'react';
 import { primaryButton, outlineButton } from '@/components/buttons';
 import { Modal } from '@/components/Modal';
-import {
-  AppointmentCard,
-  BookingStepRail,
-  DateTimeStep,
-  PatientStep,
-} from '@/features/appointments/BookingParts';
+import { StepWindow } from '@/components/StepWindow';
+import { SummaryCard } from '@/components/SummaryCard';
+import { DateTimeStep, PatientStep } from '@/features/appointments/BookingParts';
 import {
   SERVICES,
   STEPS,
@@ -97,13 +94,6 @@ export function BookingModal({
     }
   }
 
-  function submit(e: React.SyntheticEvent) {
-    e.preventDefault();
-    if (!canGo) return;
-    if (step < STEPS.length - 1) setStep(step + 1);
-    else void book();
-  }
-
   function another() {
     setBooked(false);
     setStep(0);
@@ -124,10 +114,10 @@ export function BookingModal({
     >
       {booked ? (
         <div aria-live="polite" className="px-6 pt-10 pb-6 md:px-8 md:pb-8">
-          <AppointmentCard
+          <SummaryCard
             icon={<Check aria-hidden className="size-7" strokeWidth={2.5} />}
             title={moving ? 'Appointment moved' : 'Appointment booked'}
-            when={when}
+            subtitle={when}
             rows={rows}
           >
             {/* Staff get two buttons sharing the row; Done alone is a compact button in the middle. */}
@@ -145,154 +135,106 @@ export function BookingModal({
                 Done
               </button>
             )}
-          </AppointmentCard>
+          </SummaryCard>
         </div>
       ) : (
-        <div className="grid md:grid-cols-[15rem_minmax(0,1fr)]">
-          <aside className="hidden border-r border-line bg-page p-6 md:block">
-            <BookingStepRail
-              step={step}
-              onGo={(i) => {
-                setStep(i);
+        <StepWindow
+          label="Booking steps"
+          steps={STEPS}
+          step={step}
+          onStep={(i) => {
+            setStep(i);
+            setError('');
+          }}
+          summaries={[
+            [patient?.name, service].filter(Boolean).join(' · '),
+            time ? `${formatWeekday(day)} · ${from24(time)}` : '',
+            '',
+          ]}
+          canGo={canGo}
+          hint={hint}
+          onCancel={onClose}
+          onFinish={() => void book()}
+        >
+          {step === 0 && (
+            <PatientStep
+              patient={patient}
+              onPatient={setPatient}
+              locked={moving || Boolean(self)}
+              branchChoices={branchChoices}
+              showBranch={!moving}
+              branch={branch}
+              branchName={branchName}
+              onBranch={(code) => {
+                setBranch(code);
+                setTime('');
                 setError('');
               }}
-              summaries={[
-                [patient?.name, service].filter(Boolean).join(' · '),
-                time ? `${formatWeekday(day)} · ${from24(time)}` : '',
-                '',
-              ]}
+              service={service}
+              onService={setService}
             />
-          </aside>
-          <form
-            onSubmit={submit}
-            noValidate
-            className="flex min-h-128 min-w-0 flex-col gap-6 p-5 md:p-8"
-          >
-            <div className="flex gap-1.5 md:hidden" aria-hidden>
-              {STEPS.map((st, i) => (
-                <span
-                  key={st.title}
-                  className={cn('h-1 flex-1 rounded-full', i <= step ? 'bg-brand' : 'bg-line')}
-                />
-              ))}
-            </div>
-            {step < 2 && (
-              <div>
-                <div className="flex items-baseline justify-between gap-3">
-                  <h3 className="text-xl font-bold text-ink">{STEPS[step].title}</h3>
-                  <span className="text-[13px] text-subtle md:hidden">
-                    {step + 1} of {STEPS.length}
-                  </span>
-                </div>
-                <p className="mt-1 text-sm text-subtle">{STEPS[step].hint}</p>
-              </div>
-            )}
+          )}
 
-            {step === 0 && (
-              <PatientStep
-                patient={patient}
-                onPatient={setPatient}
-                locked={moving || Boolean(self)}
-                branchChoices={branchChoices}
-                showBranch={!moving}
-                branch={branch}
-                branchName={branchName}
-                onBranch={(code) => {
-                  setBranch(code);
-                  setTime('');
-                  setError('');
-                }}
-                service={service}
-                onService={setService}
-              />
-            )}
+          {step === 1 && (
+            <DateTimeStep
+              today={today}
+              day={day}
+              onDay={(d) => {
+                // A time picked on another day may be taken or already passed on this one.
+                setDay(d);
+                setTime('');
+                setError('');
+              }}
+              isDisabled={source.isDisabled}
+              times={source.times}
+              notice={source.notice}
+              time={time}
+              onTime={(t) => {
+                setTime(t);
+                setError('');
+              }}
+              doctors={source.doctors}
+              doctorId={source.doctorId}
+              onDoctor={(id) => {
+                source.onDoctor?.(id);
+                setTime('');
+                setError('');
+              }}
+              conflict={source.conflict}
+              error={error}
+            />
+          )}
 
-            {step === 1 && (
-              <DateTimeStep
-                today={today}
-                day={day}
-                onDay={(d) => {
-                  // A time picked on another day may be taken or already passed on this one.
-                  setDay(d);
-                  setTime('');
-                  setError('');
-                }}
-                isDisabled={source.isDisabled}
-                times={source.times}
-                notice={source.notice}
-                time={time}
-                onTime={(t) => {
-                  setTime(t);
-                  setError('');
-                }}
-                doctors={source.doctors}
-                doctorId={source.doctorId}
-                onDoctor={(id) => {
-                  source.onDoctor?.(id);
-                  setTime('');
-                  setError('');
-                }}
-                conflict={source.conflict}
-                error={error}
-              />
-            )}
-
-            {step === 2 && (
-              <AppointmentCard
-                icon={<CalendarCheck aria-hidden className="size-7" strokeWidth={2} />}
-                title="Review and confirm"
-                when={when}
-                rows={rows}
-              >
-                <div className="grid w-full grid-cols-2 gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setStep(1)}
-                    className={cn(outlineButton, 'w-full')}
-                  >
-                    Back
-                  </button>
-                  {/* Faded while saving, so a slow server never looks like a dead button. */}
-                  <button
-                    type="submit"
-                    disabled={source.saving}
-                    className={cn(
-                      primaryButton,
-                      'w-full disabled:pointer-events-none disabled:opacity-50',
-                    )}
-                  >
-                    {moving ? 'Save new time' : 'Book appointment'}
-                  </button>
-                </div>
-              </AppointmentCard>
-            )}
-
-            {step < 2 && (
-              <div className="mt-auto flex items-center justify-between gap-3 border-t border-line pt-5">
+          {step === 2 && (
+            <SummaryCard
+              icon={<CalendarCheck aria-hidden className="size-7" strokeWidth={2} />}
+              title="Review and confirm"
+              subtitle={when}
+              rows={rows}
+            >
+              <div className="grid w-full grid-cols-2 gap-2">
                 <button
                   type="button"
-                  onClick={() => (step === 0 ? onClose() : setStep(step - 1))}
-                  className={outlineButton}
+                  onClick={() => setStep(1)}
+                  className={cn(outlineButton, 'w-full')}
                 >
-                  {step === 0 ? 'Cancel' : 'Back'}
+                  Back
                 </button>
-                <div className="flex min-w-0 items-center gap-3">
-                  {hint && <p className="min-w-0 text-right text-[13px] text-subtle">{hint}</p>}
-                  <button
-                    type="submit"
-                    disabled={!canGo}
-                    className={cn(
-                      primaryButton,
-                      'shrink-0 disabled:pointer-events-none disabled:opacity-50',
-                    )}
-                  >
-                    Next
-                  </button>
-                </div>
+                {/* Faded while saving, so a slow server never looks like a dead button. */}
+                <button
+                  type="submit"
+                  disabled={source.saving}
+                  className={cn(
+                    primaryButton,
+                    'w-full disabled:pointer-events-none disabled:opacity-50',
+                  )}
+                >
+                  {moving ? 'Save new time' : 'Book appointment'}
+                </button>
               </div>
-            )}
-          </form>
-        </div>
+            </SummaryCard>
+          )}
+        </StepWindow>
       )}
     </Modal>
   );

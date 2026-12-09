@@ -224,8 +224,10 @@ scope). A patient with no login gets no message, so staff phone them (#75).
 - [ ] **32. Billing on orders** (Phase 4): new order (patient, prescription, products, discount),
       confirm (takes stock, optional job order), payments (cash, GCash, card with reference,
       partial), balance, cancel, printable receipt (`OR-` number). Done 10 Dec: the list (Unpaid,
-      Today, search) and the order window with payments and cancel. Left: new order and confirm,
-      the receipt.
+      Today, search), the order window with payments and cancel, and New order (confirmed on save,
+      frame and lenses picked
+      separately, lens options, own frame, discount type with 20% for seniors and PWDs, down payment;
+      job order made when lenses are picked). Left: the receipt; salary deduction (question 22).
 - [ ] **33. Job orders on the real API** (Phase 5): Ordered = pending, In lab = at_lab, Ready = ready
       (sends "Your glasses are ready", #31), Picked up = released; edit lab and promised date; "Mark
       picked up" is the real release, blocked while a balance is due (`409 balance_due`); "delayed"
@@ -241,6 +243,9 @@ scope). A patient with no login gets no message, so staff phone them (#75).
       ⏳ Question 15 for Renz (where it is saved, and whether the price changes with it).
 - [ ] **28. Orders and glasses status for patients** (`/me/orders`): balance and job order stage.
 - [ ] **51. Frame finder** for patients and staff. ⏳ Frame recommendation not built on the backend.
+      Agreed 10 Dec: the patient taps "Save to my picks" on frames they like (nothing is bought:
+      frames need fitting, lenses a prescription); staff see "Patient's picks" at the top of the
+      Frame model dropdown in New order (#32), confirm the fit and save. Needs question 25.
 
 ## 7. Dashboards and reports
 
@@ -411,4 +416,14 @@ Still open:
     (who agreed, when, which version of the text). `POST /patients` and register have no consent
     field. Could you add `consentAt` (and the text version) on Patient, set at register and when staff
     open a file? (to send 9 Dec)
+22. **Salary deduction (#32):** some patients pay through their company's payroll. Could
+    `PAYMENT_METHODS` add `salary_deduction` (reference = company or employee number)? (to send 10 Dec)
+23. **Discount type (#32):** orders take a peso `discount` only. Could orders store its type
+    (`senior`, `pwd`, `promo`, `other`)? The revenue report groups discounts by it. Until then the
+    frontend writes "Discount: Senior" in the order notes. (to send 10 Dec)
+24. **Lens options (question 15):** until there is a field, New order writes "Lens: Photochromic,
+    Anti-UV" in the order notes and the job order notes, so the lab sees it. (to send 10 Dec)
+25. **Frame picks (#51):** somewhere to save the frames a patient picks in the frame finder (e.g.
+    `POST/GET/DELETE /me/frame-picks` with `productId`, and staff read them per patient), plus the
+    frame recommendation itself. (to send 10 Dec)
 

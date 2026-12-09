@@ -1,15 +1,15 @@
 import { useState } from 'react';
 import { ApiError, errorMessage } from '@/api/client';
 import { outlineButton, primaryButton } from '@/components/buttons';
-import { FormError, FormField, FormSelect } from '@/components/FormField';
+import { FormError, FormField } from '@/components/FormField';
 import { ConfirmDialog, Modal, ModalFooter } from '@/components/Modal';
+import { METHOD } from '@/features/orders/format';
+import { PaymentFields, type PaymentDraft } from '@/features/orders/PaymentFields';
 import { useCancelOrder, useRecordPayment } from '@/features/orders/useBilling';
 import { formatShortDate } from '@/lib/dates';
 import { formatPeso } from '@/lib/money';
 import { cn } from '@/lib/utils';
-import type { Bill, PaymentMethod } from '@/types/clinic';
-
-const METHOD: Record<PaymentMethod, string> = { cash: 'Cash', gcash: 'GCash', card: 'Card' };
+import type { Bill } from '@/types/clinic';
 
 // One label and amount on its own line, e.g. "Discount  −₱500.00".
 function Line({ label, amount, strong }: { label: string; amount: string; strong?: boolean }) {
@@ -25,9 +25,11 @@ function Line({ label, amount, strong }: { label: string; amount: string; strong
 // with a balance takes a payment (cash, or GCash and card with their reference); an order with no
 // payment yet can be cancelled with a reason. Mount it only while open.
 export function BillModal({ bill, onClose }: { bill: Bill; onClose: () => void }) {
-  const [amount, setAmount] = useState(String(bill.balance));
-  const [method, setMethod] = useState<PaymentMethod>('cash');
-  const [reference, setReference] = useState('');
+  const [payment, setPayment] = useState<PaymentDraft>({
+    amount: String(bill.balance),
+    method: 'cash',
+    reference: '',
+  });
   const [cancelling, setCancelling] = useState(false);
   const [reason, setReason] = useState('');
   const [problem, setProblem] = useState<unknown>(null);
@@ -45,7 +47,8 @@ export function BillModal({ bill, onClose }: { bill: Bill; onClose: () => void }
           {bill.items.map((item, i) => (
             <li key={i} className="flex justify-between gap-4 py-2">
               <span>
-                {item.quantity} × {item.name}
+                {item.quantity > 1 && `${item.quantity} × `}
+                {item.name}
               </span>
               <span className="tabular-nums">{formatPeso(item.lineTotal)}</span>
             </li>
@@ -81,37 +84,7 @@ export function BillModal({ bill, onClose }: { bill: Bill; onClose: () => void }
         )}
         {canPay && (
           <section aria-label="Record payment">
-            <div className="grid gap-4 sm:grid-cols-3">
-              <FormField
-                label="Amount (₱)"
-                name="pay-amount"
-                inputMode="decimal"
-                value={amount}
-                error={fields.amount}
-                onChange={(e) => setAmount(e.target.value)}
-              />
-              <FormSelect
-                label="Paid by"
-                name="pay-method"
-                value={method}
-                onChange={(e) => setMethod(e.target.value as PaymentMethod)}
-              >
-                {Object.entries(METHOD).map(([value, label]) => (
-                  <option key={value} value={value}>
-                    {label}
-                  </option>
-                ))}
-              </FormSelect>
-              {method !== 'cash' && (
-                <FormField
-                  label="Reference no."
-                  name="pay-reference"
-                  value={reference}
-                  error={fields.reference}
-                  onChange={(e) => setReference(e.target.value)}
-                />
-              )}
-            </div>
+            <PaymentFields name="pay" value={payment} onChange={setPayment} errors={fields} />
           </section>
         )}
       </div>
@@ -128,7 +101,7 @@ export function BillModal({ bill, onClose }: { bill: Bill; onClose: () => void }
             onClick={() => {
               setProblem(null);
               pay.mutate(
-                { bill, amount: Number(amount), method, reference },
+                { bill, ...payment, amount: Number(payment.amount) },
                 { onSuccess: onClose, onError: setProblem },
               );
             }}

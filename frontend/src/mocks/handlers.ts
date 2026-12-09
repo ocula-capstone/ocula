@@ -1,6 +1,7 @@
 import { delay, HttpResponse, http } from 'msw';
 import { users, addRegisteredUser, saveUsers, toApiUser, type MockUser } from '@/mocks/users';
-import { formatManilaTime, isBirthDate, manilaDayKey, manilaToday } from '@/lib/dates';
+import { addDays, formatManilaTime, isBirthDate, manilaDayKey, manilaToday } from '@/lib/dates';
+import { toCentavos } from '@/lib/money';
 import { matchesSearch } from '@/lib/search';
 import { daysSince } from '@/features/patients/format';
 import { patients } from '@/mocks/samples';
@@ -8,16 +9,24 @@ import { formatDocNo } from '@/lib/format';
 import { formatPhone, normalizePhone } from '@/lib/phone';
 import { readSavedList, writeSavedList } from '@/mocks/storage';
 import { branches } from '@/mocks/branches';
-import { orderHandlers } from '@/mocks/orders';
 import { from24, to24 } from '@/features/appointments/days';
 import {
   agenda,
   doctors,
   jobOrders as seededJobs,
+  receipts,
   recalls as seededRecalls,
   scans,
+  stock,
 } from '@/mocks/samples';
-import type { Appointment, JobOrder, Reading, Recall, VisitStatus } from '@/types/clinic';
+import type {
+  Appointment,
+  JobOrder,
+  Reading,
+  Recall,
+  StockItem,
+  VisitStatus,
+} from '@/types/clinic';
 
 // Helpers shared by every mock handler file.
 
@@ -937,8 +946,8 @@ const patientLogins = new Map<string, { email: string | null; phone: string; isA
 const temporaryPassword = () => `Temp-${Math.random().toString(36).slice(2, 8)}`;
 
 // One patient's file: its whole history from the stores above (each final exam stands in for its
-// prescription), and the staff actions on it (edit, give a login, reset its password).
-// shortcut: no orders yet (the fake server has none); doctors get null as on the real server.
+// prescription), and the staff actions on it (edit, give a login, reset its password). Doctors get
+// no orders (null), as on the real server.
 const patientFileHandlers = [
   http.get('*/api/patients/:id/history', async ({ request, params }) => {
     await wait();
@@ -991,7 +1000,11 @@ const patientFileHandlers = [
         .map(toApiAppointment),
       exams: exams.map(toApiExam),
       prescriptions,
-      orders: seesMoney ? [] : null,
+      orders: seesMoney
+        ? allOrders()
+            .filter((o) => o.patient.id === p.id)
+            .map(toApiOrder)
+        : null,
       recalls: allRecalls().filter(mine).map(toApiRecall),
     });
   }),
@@ -1204,6 +1217,276 @@ const jobOrderHandlers = [
       return error(409, 'invalid_status', `This job order is already ${API_JOB[job.stage]}.`);
     Object.assign(job, { lastContactedOn: manilaToday(), contactedBy: user.fullName });
     return HttpResponse.json(toApiJob(job));
+  }),
+];
+
+// Products and orders as the server keeps them. Products are the demo stock (the same count at every
+// branch, at a demo price per category) plus the eye exam fee. Orders start from the demo receipts on
+// first use (tests replace the samples): one item each at the patient's home branch, half paid when
+// Partial. New orders, payments and cancels change them for the rest of the visit.
+
+// Each demo stock category's server category and demo price.
+const KIND: Record<StockItem['category'], [string, number]> = {
+  Frames: ['frame', 2500],
+  Lenses: ['lens', 1500],
+  'Contact lenses': ['contact_lens', 1200],
+  Solutions: ['solution', 350],
+};
+interface MockProduct {
+  id: string;
+  name: string;
+  category: string;
+  price: number;
+  qty: number | null;
+}
+let productList: MockProduct[] | undefined;
+const allProducts = () =>
+  (productList ??= [
+    ...stock.map((s) => {
+      const [category, price] = KIND[s.category];
+      return { id: s.sku, name: s.item, category, price, qty: s.qty };
+    }),
+    { id: 'SVC-EXAM', name: 'Eye exam', category: 'service', price: 500, qty: null },
+  ]);
+
+interface MockItem {
+  productId: string;
+  name: string;
+  quantity: number;
+  unitPrice: number;
+}
+interface MockPayment {
+  id: string;
+  amount: number;
+  method: string;
+  reference: string | null;
+  paidAt: string;
+  receivedBy: { fullName: string };
+}
+interface MockOrder {
+  id: string;
+  patient: { id: string; fullName: string };
+  branch: string;
+  items: MockItem[];
+  discount: number;
+  prescriptionId: string | null;
+  status: 'draft' | 'confirmed' | 'cancelled';
+  createdAt: string;
+  payments: MockPayment[];
+  job: boolean;
+}
+
+const payment = (id: string, amount: number, paidAt: string, by: string): MockPayment => ({
+  id,
+  amount,
+  method: 'cash',
+  reference: null,
+  paidAt,
+  receivedBy: { fullName: by },
+});
+
+let orderList: MockOrder[] | undefined;
+const allOrders = () =>
+  (orderList ??= receipts.map((r): MockOrder => {
+    const patient = patients.find((p) => p.name === r.patient);
+    const day = addDays(manilaToday(), -r.ageDays);
+    const paid = r.status === 'Paid' ? r.amount : r.status === 'Partial' ? r.amount / 2 : 0;
+    return {
+      id: r.id,
+      patient: { id: patient?.id ?? r.patient, fullName: r.patient },
+      branch: patient?.branch ?? '',
+      items: [{ productId: r.id, name: r.items, quantity: 1, unitPrice: r.amount }],
+      discount: 0,
+      prescriptionId: null,
+      status: 'confirmed',
+      createdAt: `${day}T10:00:00+08:00`,
+      payments: paid ? [payment(`${r.id}-p1`, paid, `${day}T10:05:00+08:00`, 'Rica Santos')] : [],
+      job: false,
+    };
+  }));
+
+const subtotalOf = (o: MockOrder) => o.items.reduce((s, i) => s + i.unitPrice * i.quantity, 0);
+const totalOf = (o: MockOrder) => Math.max(0, subtotalOf(o) - o.discount);
+const paidOf = (o: MockOrder) => o.payments.reduce((sum, p) => sum + p.amount, 0);
+const balanceOf = (o: MockOrder) => (o.status === 'confirmed' ? totalOf(o) - paidOf(o) : 0);
+
+const toApiOrder = (o: MockOrder) => ({
+  id: o.id,
+  code: o.id,
+  status: o.status,
+  createdAt: o.createdAt,
+  patient: o.patient,
+  prescriptionId: o.prescriptionId,
+  items: o.items.map((i) => ({
+    product: { name: i.name },
+    quantity: i.quantity,
+    unitPrice: i.unitPrice,
+    lineTotal: i.unitPrice * i.quantity,
+  })),
+  subtotal: subtotalOf(o),
+  discount: o.discount,
+  total: totalOf(o),
+  amountPaid: paidOf(o),
+  balance: balanceOf(o),
+  payments: o.payments,
+  jobOrder: o.job ? { status: 'pending' } : null,
+});
+
+const find = (id: unknown) => allOrders().find((o) => o.id === id);
+
+// The items sent, priced from the products; a 422 response when the list is empty or names an
+// unknown product.
+function itemsFrom(sent: unknown): MockItem[] | Response {
+  const list = Array.isArray(sent) ? (sent as { productId?: unknown; quantity?: unknown }[]) : [];
+  if (list.length === 0)
+    return error(422, 'validation_failed', 'Add at least one item.', {
+      items: 'Add at least one item.',
+    });
+  const items = list.map((i) => {
+    const p = allProducts().find((x) => x.id === i.productId);
+    return p && { productId: p.id, name: p.name, quantity: Number(i.quantity), unitPrice: p.price };
+  });
+  return items.every(Boolean)
+    ? (items as MockItem[])
+    : error(422, 'validation_failed', 'A product was not found.');
+}
+
+const productHandlers = [
+  http.get('*/api/products', async ({ request }) => {
+    await wait();
+    if (!authedUser(request)) return unauthorized();
+    const q = new URL(request.url).searchParams;
+    const category = q.get('category');
+    const items = allProducts()
+      .filter(
+        (p) =>
+          (!category || p.category === category) &&
+          matchesSearch(q.get('search') ?? '', p.name, p.id),
+      )
+      .slice(0, 8)
+      .map((p) => ({
+        id: p.id,
+        name: p.name,
+        brand: null,
+        category: p.category,
+        price: p.price,
+        stocked: p.qty !== null,
+        stock:
+          p.qty === null ? [] : branches.map((b) => ({ branch: { id: b.id }, quantity: p.qty })),
+      }));
+    return HttpResponse.json({ items, total: items.length, page: 1, pageSize: 8 });
+  }),
+];
+
+export const orderHandlers = [
+  ...productHandlers,
+  http.get('*/api/orders', async ({ request }) => {
+    await wait();
+    if (!authedUser(request)) return unauthorized();
+    const q = new URL(request.url).searchParams;
+    const branch = branches.find((b) => b.id === q.get('branchId'));
+    const from = q.get('from');
+    const to = q.get('to');
+    const items = allOrders()
+      .filter((o) => !branch || o.branch === branch.name)
+      .filter((o) => q.get('withBalance') !== 'true' || balanceOf(o) > 0)
+      .filter((o) => !from || manilaDayKey(o.createdAt) >= from)
+      .filter((o) => !to || manilaDayKey(o.createdAt) <= to)
+      .map(toApiOrder);
+    return HttpResponse.json({ items, total: items.length, page: 1, pageSize: 100 });
+  }),
+  http.post('*/api/orders', async ({ request }) => {
+    await wait();
+    if (!authedUser(request)) return unauthorized();
+    const sent = await body(request);
+    const items = itemsFrom(sent.items);
+    if (items instanceof Response) return items;
+    const patient = patients.find((p) => p.id === sent.patientId);
+    const branch = branches.find((b) => b.id === sent.branchId);
+    if (!patient || !branch) return error(422, 'validation_failed', 'Choose the patient.');
+    const order: MockOrder = {
+      id: `OR-${String(9000 + allOrders().length).padStart(6, '0')}`,
+      patient: { id: patient.id, fullName: patient.name },
+      branch: branch.name,
+      items,
+      discount: Number(sent.discount ?? 0),
+      prescriptionId: typeof sent.prescriptionId === 'string' ? sent.prescriptionId : null,
+      status: 'draft',
+      createdAt: new Date().toISOString(),
+      payments: [],
+      job: false,
+    };
+    allOrders().push(order);
+    return HttpResponse.json(toApiOrder(order), { status: 201 });
+  }),
+  http.patch('*/api/orders/:id', async ({ request, params }) => {
+    await wait();
+    if (!authedUser(request)) return unauthorized();
+    const order = find(params.id);
+    if (!order) return error(404, 'not_found', 'Order not found.');
+    if (order.status !== 'draft') return error(409, 'order_not_draft', 'Only a draft can change.');
+    const sent = await body(request);
+    const items = itemsFrom(sent.items);
+    if (items instanceof Response) return items;
+    Object.assign(order, { items, discount: Number(sent.discount ?? 0) });
+    return HttpResponse.json(toApiOrder(order));
+  }),
+  // Takes the stock: a product with fewer on the shelf than ordered refuses the whole order.
+  http.post('*/api/orders/:id/confirm', async ({ request, params }) => {
+    await wait();
+    if (!authedUser(request)) return unauthorized();
+    const order = find(params.id);
+    if (!order) return error(404, 'not_found', 'Order not found.');
+    if (order.status !== 'draft') return error(409, 'order_not_draft', 'Only a draft can change.');
+    const short = order.items.find((i) => {
+      const p = allProducts().find((x) => x.id === i.productId);
+      return p?.qty != null && p.qty < i.quantity;
+    });
+    if (short) return error(409, 'insufficient_stock', `Not enough ${short.name} in stock.`);
+    for (const i of order.items) {
+      const p = allProducts().find((x) => x.id === i.productId);
+      if (p?.qty != null) p.qty -= i.quantity;
+    }
+    const sent = await body(request);
+    Object.assign(order, { status: 'confirmed', job: sent.createJobOrder === true });
+    return HttpResponse.json(toApiOrder(order));
+  }),
+  http.post('*/api/orders/:id/payments', async ({ request, params }) => {
+    await wait();
+    const user = authedUser(request);
+    if (!user) return unauthorized();
+    const order = find(params.id);
+    if (!order) return error(404, 'not_found', 'Order not found.');
+    const { amount, method, reference } = await body(request);
+    const ref = typeof reference === 'string' ? reference.trim() : '';
+    const fields: Record<string, string> = {};
+    if (typeof amount !== 'number' || !(amount > 0)) fields.amount = 'Enter an amount above 0.';
+    if (method !== 'cash' && !ref) fields.reference = 'Enter the reference number.';
+    if (Object.keys(fields).length)
+      return error(422, 'validation_failed', 'Please check the highlighted fields.', fields);
+    if (toCentavos(amount as number) > toCentavos(balanceOf(order)))
+      return error(409, 'overpayment', 'This is more than the balance.');
+    order.payments.push({
+      ...payment(
+        `${order.id}-p${order.payments.length + 1}`,
+        amount as number,
+        new Date().toISOString(),
+        user.fullName,
+      ),
+      method: String(method),
+      reference: ref || null,
+    });
+    return HttpResponse.json(toApiOrder(order), { status: 201 });
+  }),
+  http.post('*/api/orders/:id/cancel', async ({ request, params }) => {
+    await wait();
+    if (!authedUser(request)) return unauthorized();
+    const order = find(params.id);
+    if (!order) return error(404, 'not_found', 'Order not found.');
+    if (order.payments.length)
+      return error(409, 'has_payments', 'This order has payments, so it cannot be cancelled.');
+    order.status = 'cancelled';
+    return HttpResponse.json(toApiOrder(order));
   }),
 ];
 

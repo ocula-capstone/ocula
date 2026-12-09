@@ -2,17 +2,20 @@ import { Search, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 // A search field with a magnifier. The label is read by screen readers and shown as the hint.
+// `className` replaces the width (a full-width box inside a form).
 export function SearchBox({
   label,
   value,
   onChange,
+  className,
 }: {
   label: string;
   value: string;
   onChange: (value: string) => void;
+  className?: string;
 }) {
   return (
-    <label className="relative block w-full sm:w-72">
+    <label className={cn('relative block w-full sm:w-72', className)}>
       <span className="sr-only">{label}</span>
       <Search
         aria-hidden

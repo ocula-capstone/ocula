@@ -31,6 +31,11 @@ vi.mock('@/mocks/samples', () => {
     jobOrders: [],
     recalls: [],
     scans: [],
+    stock: [
+      { sku: 'FR-1', item: 'Round frame', category: 'Frames', qty: 0, min: 1 },
+      { sku: 'FR-2', item: 'Square frame', category: 'Frames', qty: 3, min: 1 },
+      { sku: 'LN-1', item: 'Single vision lens', category: 'Lenses', qty: 5, min: 1 },
+    ],
     patients: [
       p('P-1', 'Owes Patient'),
       p('P-2', 'Paid Patient'),
@@ -66,7 +71,7 @@ describe('Billing', () => {
     const dialog = await screen.findByRole('dialog');
     // The amount starts at the balance: half of 3,000 was paid.
     expect(within(dialog).getByLabelText('Amount (₱)')).toHaveValue('1500');
-    await userEvent.selectOptions(within(dialog).getByLabelText('Paid by'), 'GCash');
+    await userEvent.selectOptions(within(dialog).getByLabelText('Mode of payment'), 'GCash');
     await userEvent.click(within(dialog).getByRole('button', { name: 'Record payment' }));
     expect(await within(dialog).findByText('Enter the reference number.')).toBeInTheDocument();
 
@@ -92,5 +97,76 @@ describe('Billing', () => {
     await vi.waitFor(() =>
       expect(screen.queryByRole('button', { name: 'Owes Patient' })).toBeNull(),
     );
+  });
+
+  it('makes an order step by step from the frame and lens dropdowns, with a down payment', async () => {
+    renderPage();
+    await userEvent.click(await screen.findByRole('button', { name: 'New order' }));
+    const dialog = await screen.findByRole('dialog');
+    const pick = async (search: string, typed: string, name: RegExp) => {
+      await userEvent.type(within(dialog).getByLabelText(search), typed);
+      await userEvent.click(await within(dialog).findByRole('button', { name }));
+    };
+    const next = () => userEvent.click(within(dialog).getByRole('button', { name: 'Next' }));
+
+    expect(within(dialog).getByRole('button', { name: 'Next' })).toBeDisabled();
+    await pick('Search patients', 'Paid', /Paid Patient/);
+    await next();
+    // The frame dropdown lists frames only; what is out of stock cannot be picked.
+    const frames = within(dialog).getByLabelText('Frame model');
+    expect(await within(frames).findByRole('option', { name: /Square frame/ })).toBeEnabled();
+    expect(within(frames).getByRole('option', { name: /Round frame/ })).toBeDisabled();
+    expect(within(frames).queryByRole('option', { name: /Single vision lens/ })).toBeNull();
+    await userEvent.selectOptions(frames, 'FR-2');
+    const lenses = within(dialog).getByLabelText('Lens type');
+    await within(lenses).findByRole('option', { name: /Single vision lens/ });
+    await userEvent.selectOptions(lenses, 'LN-1');
+    await userEvent.click(within(dialog).getByLabelText('Photochromic'));
+    await next();
+    // A senior gets 20% of 4,000 filled in.
+    await userEvent.selectOptions(within(dialog).getByLabelText('Type'), 'Senior');
+    expect(within(dialog).getByLabelText('Discount (₱)')).toHaveValue('800');
+    await next();
+    expect(within(dialog).getByText('Total ₱3,200.00')).toBeInTheDocument();
+    expect(within(dialog).getByText('Single vision lens, Photochromic')).toBeInTheDocument();
+    await userEvent.type(within(dialog).getByLabelText('Amount (₱)'), '1000');
+
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Save order' }));
+    await vi.waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+
+    // Saved, with the down payment taken off the balance.
+    await userEvent.click(screen.getByRole('button', { name: 'Today' }));
+    expect(await screen.findAllByRole('button', { name: 'Paid Patient' })).toHaveLength(1);
+    expect(screen.getByText('₱2,200.00')).toBeInTheDocument();
+  });
+
+  it('keeps the form when stock runs short, and the fixed order is saved once, not twice', async () => {
+    renderPage();
+    await userEvent.click(await screen.findByRole('button', { name: 'New order' }));
+    const dialog = await screen.findByRole('dialog');
+    const next = () => userEvent.click(within(dialog).getByRole('button', { name: 'Next' }));
+    await userEvent.type(within(dialog).getByLabelText('Search patients'), 'Taguig');
+    await userEvent.click(await within(dialog).findByRole('button', { name: /Taguig Patient/ }));
+    await next();
+    await next();
+    // Shades as another item: the out-of-stock frame, and the eye exam.
+    for (const [typed, name] of [
+      ['Round', /Round frame/],
+      ['exam', /Eye exam/],
+    ] as const) {
+      await userEvent.type(within(dialog).getByLabelText(/Add shades/), typed);
+      await userEvent.click(await within(dialog).findByRole('button', { name }));
+    }
+    await next();
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Save order' }));
+    expect(await within(dialog).findByText('Not enough Round frame in stock.')).toBeInTheDocument();
+
+    await next();
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Remove Round frame' }));
+    await next();
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Save order' }));
+    await vi.waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await userEvent.click(screen.getByRole('button', { name: 'Today' }));
+    expect(await screen.findAllByRole('button', { name: 'Taguig Patient' })).toHaveLength(1);
   });
 });

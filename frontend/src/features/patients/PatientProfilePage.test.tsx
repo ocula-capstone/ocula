@@ -11,6 +11,7 @@ import { fakeUser, renderWithProviders } from '@/test/render';
 // a draft, a visit next week, a cancelled one later, a past one and an open recall. The fake server
 // keeps changes for the whole file, so the tests run in order.
 vi.mock('@/mocks/samples', () => ({
+  receipts: [],
   patients: [
     {
       id: 'uuid-1',
