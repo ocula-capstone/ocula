@@ -84,7 +84,13 @@ export const orderSelect = {
   createdAt: true,
   updatedAt: true,
   patient: {
-    select: { id: true, patientNo: true, fullName: true, userId: true },
+    select: {
+      id: true,
+      patientNo: true,
+      fullName: true,
+      phone: true,
+      userId: true,
+    },
   },
   branch: { select: { id: true, code: true, name: true } },
   createdBy: { select: { id: true, fullName: true } },
@@ -140,6 +146,7 @@ export interface OrderRow {
     id: string;
     patientNo: number;
     fullName: string;
+    phone: string | null;
     userId: string | null;
   };
   branch: BranchRef;
@@ -182,6 +189,8 @@ export type PatientRef = {
   id: string;
   code: string;
   fullName: string;
+  /** For the To call list. */
+  phone: string | null;
   hasAccount: boolean;
 };
 
@@ -260,6 +269,7 @@ export const toOrderView = (row: OrderRow): OrderView => {
       id: row.patient.id,
       code: patientCode(row.patient.patientNo),
       fullName: row.patient.fullName,
+      phone: row.patient.phone,
       hasAccount: row.patient.userId !== null,
     },
     branch: row.branch,

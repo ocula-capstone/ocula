@@ -425,6 +425,8 @@ export function createFakePrisma() {
     ...e,
     branch: branchRef(e.branchId),
     generatedBy: userRef(e.generatedById),
+    checkedAt: (e.checkedAt as Date | null | undefined) ?? null,
+    checkedBy: userRef((e.checkedById as string | null | undefined) ?? null),
   });
   const jobOrders: (Row & {
     jobNo: number;
@@ -445,6 +447,7 @@ export function createFakePrisma() {
         id: p.id,
         patientNo: p.patientNo,
         fullName: p.fullName,
+        phone: p.phone ?? null,
         userId: p.userId,
       },
       branch: branchRef(o.branchId),
@@ -523,6 +526,7 @@ export function createFakePrisma() {
           ? { email: users.find((u) => u.id === p.userId)?.email ?? null }
           : null,
       },
+      lastContactedBy: userRef((r.lastContactedById as string | null) ?? null),
       branch: r.branchId ? branchRef(r.branchId) : null,
     };
   };
@@ -1397,6 +1401,18 @@ export function createFakePrisma() {
       findUnique: async ({ where }: { where: Where }) => {
         const e = eodReports.find((x) => plain(x, where));
         return e ? withEodRelations(e) : null;
+      },
+      update: async ({
+        where,
+        data,
+      }: {
+        where: Where;
+        data: Record<string, unknown>;
+      }) => {
+        const e = eodReports.find((x) => plain(x, where));
+        if (!e) throw new Error('not found');
+        Object.assign(e, data);
+        return withEodRelations(e);
       },
     },
 

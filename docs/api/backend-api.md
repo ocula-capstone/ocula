@@ -113,6 +113,7 @@ This page is the overview: who can call what, the status flows and the error cod
 
 | Method | Path | Who | Notes |
 |---|---|---|---|
+| GET | `/catalog/optometrists` 🌐 | anyone | Public Doctors page: active optometrists `[{ id, fullName, branches[{ id, code, name }] }]`. No phone or email. |
 | GET | `/catalog/products` 🌐 | anyone | Public frames/services page: active only, no cost, `availability[{ branch, inStock }]`. `search`, `category`, `branchId`. |
 | GET | `/products[/:id]` | clinic | With stock at your branches. `cost` only for admin and optometrists. |
 | POST/PATCH | `/products[/:id]` | admin, optometrist | SKU unique (409 `sku_taken`), category fixed, `isActive:false` to retire. |
@@ -137,7 +138,7 @@ This page is the overview: who can call what, the status flows and the error cod
 | POST | `/orders/:id/job-order` | admin, staff | For a confirmed order without one. 409 `job_order_exists`. |
 | GET/PATCH | `/job-orders[/:id]` | admin, staff | Edit `lab`, `promisedDate`, `notes`. |
 | POST | `/job-orders/:id/status` | admin, staff | `{ status: at_lab\|ready }`. Ready notifies the patient. |
-| POST | `/job-orders/:id/contacted` | admin, staff | "Called" mark (e.g. glasses ready): sets `lastContactedAt` and `contactedBy`. 409 `invalid_status` if released or cancelled. Job orders (and orders) now also return `patient.hasAccount`; job orders return `lastContactedAt` + `contactedBy` (not shown in `/me/orders`). |
+| POST | `/job-orders/:id/contacted` | admin, staff | "Called" mark (e.g. glasses ready): sets `lastContactedAt` and `contactedBy`. 409 `invalid_status` if released or cancelled. Job orders (and orders) also return `patient.hasAccount` and **`patient.phone`** (for the call button); job orders return `lastContactedAt` + `contactedBy` (not shown in `/me/orders`). |
 | POST | `/job-orders/:id/release` | admin, staff | 409 `balance_due`. |
 | GET | `/me/orders` | patient | Own non-draft orders, payments, balance, job order stage. |
 
@@ -151,7 +152,7 @@ A patient is due for a checkup **`recallIntervalMonths` (default 12) after their
 | Method | Path | Who | Notes |
 |---|---|---|---|
 | GET | `/recalls` | admin, staff, optometrist | The call list. Default: open (`pending,notified`) and overdue or due within the window. `due=overdue\|today\|upcoming\|all`, `status=pending,notified,…`, `branchId`, `search` (name or phone). Item: `{ id, patient { id, code, fullName, phone, email, hasAccount }, branch, dueDate, daysOverdue, reason, status, lastContactedAt }`. |
-| POST | `/recalls/:id/contacted` · `/booked` · `/dismiss` | admin, staff | Dismiss takes `{ reason? }`. Closed recalls → 409 `invalid_status`. |
+| POST | `/recalls/:id/contacted` · `/booked` · `/dismiss` | admin, staff | Dismiss takes `{ reason? }`. Closed recalls → 409 `invalid_status`. `contacted` also sets **`contactedBy { id, fullName }`** (returned on every recall; null for app reminders). **Booking an appointment** (online or by staff) marks the patient's open recall **booked right away**. |
 | POST | `/recalls/run` | admin | Update recalls and notify due patients now. |
 
 ## Notifications
@@ -177,8 +178,9 @@ Report data: `{ branch, date, visits { total, seen, walkIns, online, byStatus { 
 |---|---|---|---|
 | GET | `/reports/eod/preview?branchId&date?` | admin, staff, optometrist | The day as it is now (default today). Optometrists see only **their own** visits and exams. 422 for a future date. |
 | POST | `/reports/eod` | admin, staff | `{ branchId, date? }` → `{ id, branch, date, generatedAt, generatedBy (null = nightly job), data }`. |
-| GET | `/reports/eod?branchId&from&to` | admin, staff | Saved reports, newest first (up to 90). |
-| GET | `/reports/eod/:id` | admin, staff | One saved report. |
+| GET | `/reports/eod?branchId&from&to` | admin, staff, optometrist | Saved reports, newest first (up to 90). Each has **`checkedBy { id, fullName }`** and **`checkedAt`** (null until approved). |
+| POST | `/reports/eod/:id/check` | admin, staff, optometrist | Approve the saved day (sets `checkedBy`, `checkedAt`). **Saving the day again clears the approval**, since the numbers changed. |
+| GET | `/reports/eod/:id` | admin, staff, optometrist | One saved report. |
 
 ## Coming next
 

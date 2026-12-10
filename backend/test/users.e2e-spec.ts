@@ -176,6 +176,40 @@ describe('Users and branches (e2e)', () => {
     expect(doctors.body.total).toBe(1);
   });
 
+  it('public doctors list: active optometrists with branches, no contact details', async () => {
+    db.addUser(
+      {
+        email: 'jun@mrb.test',
+        phone: '+639170000005',
+        passwordHash: 'x',
+        fullName: 'Dr. Jun Bueza',
+        role: 'optometrist',
+      },
+      [TAGUIG, PASAY],
+    );
+    db.addUser(
+      {
+        email: 'old@mrb.test',
+        passwordHash: 'x',
+        fullName: 'Dr. Gone',
+        role: 'optometrist',
+        isActive: false,
+      },
+      [PASAY],
+    );
+    const res = await http().get('/api/catalog/optometrists').expect(200);
+    expect(res.body).toEqual([
+      {
+        id: expect.any(String),
+        fullName: 'Dr. Jun Bueza',
+        branches: [
+          { id: PASAY, code: 'PASAY', name: 'MRB Pasay' },
+          { id: TAGUIG, code: 'TAGUIG', name: 'MRB Taguig' },
+        ],
+      },
+    ]);
+  });
+
   it('never lists patients', async () => {
     await http()
       .post('/api/auth/register')
