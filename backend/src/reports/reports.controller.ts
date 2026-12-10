@@ -2,6 +2,7 @@ import {
   Body,
   Controller,
   Get,
+  HttpCode,
   Param,
   ParseUUIDPipe,
   Post,
@@ -54,15 +55,27 @@ export class ReportsController {
   }
 
   @Get()
-  @Roles('admin', 'staff')
+  @Roles('admin', 'staff', 'optometrist')
   @ApiOperation({ summary: 'Saved reports, newest first (up to 90)' })
   @ApiOkResponse()
   list(@Query() query: ListEodQueryDto, @CurrentUser() user: AuthUser) {
     return this.reports.list(query, user);
   }
 
+  @Post(':id/check')
+  @Roles('admin', 'staff', 'optometrist')
+  @HttpCode(200)
+  @ApiOperation({
+    summary:
+      'Approve a saved day: sets checkedBy and checkedAt. Saving the day again clears it.',
+  })
+  @ApiOkResponse()
+  check(@Param('id', ParseUUIDPipe) id: string, @CurrentUser() user: AuthUser) {
+    return this.reports.check(id, user);
+  }
+
   @Get(':id')
-  @Roles('admin', 'staff')
+  @Roles('admin', 'staff', 'optometrist')
   @ApiOkResponse()
   get(@Param('id', ParseUUIDPipe) id: string, @CurrentUser() user: AuthUser) {
     return this.reports.get(id, user);

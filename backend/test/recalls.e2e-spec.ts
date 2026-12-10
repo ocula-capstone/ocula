@@ -211,6 +211,19 @@ describe('Recalls and reminders (e2e)', () => {
     expect(db.recalls[0].status).toBe('booked');
   });
 
+  it('a new booking marks the open recall booked right away', async () => {
+    finalExam(patientId, 12, 5);
+    await run();
+    expect(['pending', 'notified']).toContain(db.recalls[0].status);
+    // Staff book a walk-in for the patient now; no nightly job needed.
+    await http()
+      .post('/api/appointments')
+      .set(staff)
+      .send({ patientId, branchId: PASAY, source: 'walk_in' })
+      .expect(201);
+    expect(db.recalls[0].status).toBe('booked');
+  });
+
   it('call list: overdue, today, upcoming; branch guard; search', async () => {
     const overdue = await newFile('Overdue Olga', '09170000011');
     const dueToday = await newFile('Today Tomas', '09170000012');
@@ -284,6 +297,10 @@ describe('Recalls and reminders (e2e)', () => {
       .expect(200);
     expect(contacted.body.status).toBe('notified');
     expect(contacted.body.lastContactedAt).toBeTruthy();
+    expect(contacted.body.contactedBy).toEqual({
+      id: expect.any(String),
+      fullName: 'Ana',
+    });
     await http()
       .post(`/api/recalls/${idOf(a)}/booked`)
       .set(staff)

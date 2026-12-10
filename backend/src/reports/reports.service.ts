@@ -104,6 +104,9 @@ export interface SavedEodView {
   generatedAt: Date;
   /** Null when saved by the nightly job. */
   generatedBy: Ref | null;
+  /** Staff or doctor who approved the day. Saving the day again clears it. */
+  checkedBy: Ref | null;
+  checkedAt: Date | null;
   data: EodData;
 }
 
@@ -114,6 +117,8 @@ const savedSelect = {
   summary: true,
   branch: { select: { id: true, code: true, name: true } },
   generatedBy: { select: { id: true, fullName: true } },
+  checkedAt: true,
+  checkedBy: { select: { id: true, fullName: true } },
 } as const;
 
 interface SavedRow {
@@ -123,6 +128,8 @@ interface SavedRow {
   summary: unknown;
   branch: BranchRef;
   generatedBy: Ref | null;
+  checkedAt: Date | null;
+  checkedBy: Ref | null;
 }
 
 const cents = (v: unknown) => Math.round((decimalToNumber(v) ?? 0) * 100);
@@ -186,6 +193,9 @@ export class ReportsService {
       summary: data as unknown as Prisma.InputJsonValue,
       generatedById: user?.id ?? null,
       generatedAt: new Date(),
+      // New numbers need a new approval.
+      checkedById: null,
+      checkedAt: null,
     };
     const row = (await this.prisma.eodReport.upsert({
       where: {
@@ -233,6 +243,22 @@ export class ReportsService {
     return rows.map((r) => this.toSaved(r, user));
   }
 
+  /** A staff member or doctor approves (checks) a saved day. */
+  async check(id: string, user: AuthUser): Promise<SavedEodView> {
+    const current = (await this.prisma.eodReport.findUnique({
+      where: { id },
+      select: savedSelect,
+    })) as SavedRow | null;
+    if (!current || !(await this.access.canAccess(user, current.branch.id)))
+      throw notFound();
+    const row = (await this.prisma.eodReport.update({
+      where: { id },
+      data: { checkedById: user.id, checkedAt: new Date() },
+      select: savedSelect,
+    })) as SavedRow;
+    return this.toSaved(row, user);
+  }
+
   async get(id: string, user: AuthUser): Promise<SavedEodView> {
     const row = (await this.prisma.eodReport.findUnique({
       where: { id },
@@ -264,6 +290,8 @@ export class ReportsService {
       date: fromDateColumn(row.reportDate),
       generatedAt: row.generatedAt,
       generatedBy: row.generatedBy,
+      checkedBy: row.checkedBy ?? null,
+      checkedAt: row.checkedAt ?? null,
       data: this.forUser(row.summary as EodData, user),
     };
   }
