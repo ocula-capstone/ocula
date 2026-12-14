@@ -56,7 +56,7 @@ export function JobOrdersPage() {
       />
       {error && <ErrorState error={error} onRetry={retry} />}
       {!isLoading && !error && (
-        <div className="grid items-start gap-4 md:grid-cols-2 xl:grid-cols-4">
+        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
           {JOB_STAGES.map((stage) => {
             const orders = shown.filter((j) => j.stage === stage);
             const headingId = `stage-${stage.replace(/\s+/g, '-').toLowerCase()}`;
