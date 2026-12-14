@@ -1,21 +1,8 @@
 import { formatShortDate } from '@/lib/dates';
-import type {
-  Bill,
-  DiscountType,
-  JobOrder,
-  LensOption,
-  PaymentMethod,
-  ProductChoice,
-} from '@/types/clinic';
+import { METHOD } from '@/lib/format';
+import type { Bill, DiscountType, JobOrder, LensOption, ProductChoice } from '@/types/clinic';
 
 // How Billing and the job-order board say things.
-
-export const METHOD: Record<PaymentMethod, string> = {
-  cash: 'Cash',
-  gcash: 'GCash',
-  card: 'Card',
-  salary_deduction: 'Salary deduction',
-};
 
 export const DISCOUNT: Record<DiscountType, string> = {
   senior: 'Senior',

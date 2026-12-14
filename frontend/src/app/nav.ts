@@ -41,7 +41,6 @@ export const NAV: Record<Role, NavItem[]> = {
     { to: '/staff/job-orders', label: 'Job orders', icon: ClipboardList, group: 'Operations' },
     { to: '/staff/inventory', label: 'Inventory', icon: Boxes, group: 'Operations' },
     { to: '/staff/frame-finder', label: 'Frame finder', icon: Glasses, group: 'Tools' },
-    { to: '/staff/reports', label: 'EOD report', icon: ChartColumn, group: 'Tools' },
   ],
   optometrist: [
     { to: '/doctor', label: 'Dashboard', icon: LayoutDashboard, end: true },
@@ -49,7 +48,6 @@ export const NAV: Record<Role, NavItem[]> = {
     { to: '/doctor/patients', label: 'Patient records', icon: Users, group: 'Clinic' },
     { to: '/doctor/auto-refractor', label: 'Eye exams', icon: ScanEye, group: 'Clinic' },
     { to: '/doctor/inventory', label: 'Inventory', icon: Boxes, group: 'Operations' },
-    { to: '/doctor/reports', label: 'EOD report', icon: ChartColumn, group: 'Tools' },
   ],
   admin: [
     { to: '/admin', label: 'Dashboard', icon: LayoutDashboard, end: true },

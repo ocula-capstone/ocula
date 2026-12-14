@@ -1,4 +1,5 @@
 import { formatPeso } from '@/lib/money';
+import type { PaymentMethod } from '@/types/clinic';
 
 // Document numbers as the schema comments show them: P-000123, OR-000123, JO-000123.
 // Numbers past six digits are kept whole, never truncated.
@@ -27,3 +28,11 @@ export const initials = (fullName: string): string =>
 
 // What is still owed at pickup (job orders, To call): "₱500.00 to pay", or "Paid".
 export const owedWords = (balance = 0) => (balance ? `${formatPeso(balance)} to pay` : 'Paid');
+
+// How money was paid or given back (Billing, the receipt and the revenue report).
+export const METHOD: Record<PaymentMethod, string> = {
+  cash: 'Cash',
+  gcash: 'GCash',
+  card: 'Card',
+  salary_deduction: 'Salary deduction',
+};

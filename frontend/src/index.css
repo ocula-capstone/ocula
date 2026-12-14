@@ -254,10 +254,10 @@
   }
 }
 
-/* Printed pages (a receipt, a report): A4 with a margin on every page, so a page that continues
-   never starts at the paper's edge. A table row never splits across two pages, and a section title
-   never sits alone at the bottom of one. While a print preview is open (a .print-sheet inside a
-   Modal), only the sheet prints, not the app. */
+/* Printed pages (a receipt, the end-of-day report): A4 with a margin on every page, so a page that
+   continues never starts at the paper's edge. A table row never splits across two pages, and a
+   section title never sits alone at the bottom of one. While a print preview is open (a
+   .print-sheet inside a Modal), only the sheet prints, not the app. */
 @page {
   size: A4;
   margin: 14mm 12mm;

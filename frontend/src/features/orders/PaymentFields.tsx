@@ -1,6 +1,6 @@
 import type { Payment } from '@/api/orders';
 import { FormField, FormSelect } from '@/components/FormField';
-import { METHOD } from '@/features/orders/format';
+import { METHOD } from '@/lib/format';
 
 // The payment as typed: the amount is still text (the payment hooks send it as a number).
 export type PaymentDraft = Omit<Payment, 'amount'> & { amount: string };

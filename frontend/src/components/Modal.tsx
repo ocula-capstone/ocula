@@ -6,7 +6,8 @@ import { cn } from '@/lib/utils';
 
 // A padded box in the middle of the screen over a dimmed page. Focus stays inside it; Escape, the
 // close button or a click outside call `onClose`. Mount it only while it is open. For a task that
-// needs the desk's full attention. Printed (a print preview), only its content goes on paper.
+// needs the desk's full attention. Printed (a receipt or the EOD report preview), only its content
+// goes on paper.
 const ON_PAPER =
   'print:static print:max-h-none print:w-auto print:max-w-none print:translate-x-0 print:translate-y-0 print:overflow-visible print:rounded-none print:border-0 print:p-0 print:shadow-none';
 

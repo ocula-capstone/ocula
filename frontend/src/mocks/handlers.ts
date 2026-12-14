@@ -7,6 +7,7 @@ import { daysSince } from '@/features/patients/format';
 import { patients } from '@/mocks/samples';
 import { formatDocNo } from '@/lib/format';
 import { formatPhone, normalizePhone } from '@/lib/phone';
+import { reportHandlers } from '@/mocks/reports';
 import { readSavedList, readSavedListOr, writeSavedList } from '@/mocks/storage';
 import { branches } from '@/mocks/branches';
 import { from24, to24 } from '@/features/appointments/days';
@@ -1846,4 +1847,5 @@ export const handlers = [
   ...notificationHandlers,
   ...jobOrderHandlers,
   ...orderHandlers,
+  ...reportHandlers,
 ];
