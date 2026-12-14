@@ -1085,9 +1085,9 @@ const patientFileHandlers = [
   }),
 ];
 
-// Every mock endpoint. Later phases add their own handlers and list them here.
-// Each person's notifications, newest first. As on the real server today only patients get any;
-// the demo patient starts with three unread and one read (the titles the server uses).
+// Each person's notifications, newest first, with the titles the server uses: the demo patient
+// starts with three unread and one read; the demo staff with a booking to confirm and low stock
+// unread, and the checkup calls read.
 const hoursAgo = (h: number) => new Date(Date.now() - h * 3_600_000).toISOString();
 interface MockNotice {
   id: string;
@@ -1137,6 +1137,38 @@ const notices = new Map<string, MockNotice[]>([
         data: { recallId: null },
         readAt: hoursAgo(40),
         createdAt: hoursAgo(72),
+      },
+    ],
+  ],
+  [
+    'u-staff',
+    [
+      {
+        id: 'ns-3',
+        type: 'online_booking',
+        title: 'New online booking',
+        body: 'Pat Patient booked Tue, Dec 15, 10:00 AM at MRB Optical Clinic Pasay. Please confirm it.',
+        data: { appointmentId: null, patientId: null, branchId: 'b-pasay' },
+        readAt: null,
+        createdAt: hoursAgo(2),
+      },
+      {
+        id: 'ns-2',
+        type: 'low_stock',
+        title: 'Low stock',
+        body: 'Blue-light lens 1.56 (pair) (LN-2003) is down to 2 at MRB Optical Clinic Pasay.',
+        data: { productId: 'LN-2003', branchId: 'b-pasay' },
+        readAt: null,
+        createdAt: hoursAgo(6),
+      },
+      {
+        id: 'ns-1',
+        type: 'recalls_due',
+        title: 'Recalls to call',
+        body: '3 patients are due for a checkup call on Tue, Dec 15 (1 already overdue).',
+        data: { branchId: 'b-pasay', date: null, due: '3', overdue: '1' },
+        readAt: hoursAgo(20),
+        createdAt: hoursAgo(22),
       },
     ],
   ],
@@ -1924,6 +1956,7 @@ const reportHandlers = [
   }),
 ];
 
+// Every mock endpoint. Later phases add their own handlers and list them here.
 export const handlers = [
   ...authHandlers,
   ...branchHandlers,
