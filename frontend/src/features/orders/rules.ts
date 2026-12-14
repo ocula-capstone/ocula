@@ -35,17 +35,19 @@ export const isShades = (p: Pick<ProductChoice, 'name' | 'category'>) =>
 // and eyeglass frames are both 'frame' on the server, and plain shades are handed over at once. A
 // frame alone (the patient's lenses fitted to it) is ticked by hand.
 export const needsLab = (bill: Bill) =>
-  bill.items.some((i) => i.category === 'lens') || bill.items.some(isRepair);
+  bill.items.some((i) => i.category === 'lens' || isRepair(i));
 
 // A repair (e.g. Frame repair): a service named so. It goes out to the repair shop and is tracked
-// on Job orders like glasses.
+// on Job orders like glasses. shortcut: found by name, until the server marks repair services.
 export const isRepair = (p: Pick<ProductChoice, 'name' | 'category'>) =>
   p.category === 'service' && /repair/i.test(p.name);
 
-// Where a job order's work goes: the repair shop for a repair alone; glasses (a frame or lenses)
-// go to the lab (null), and one order has one job order, so glasses with a repair go there too.
+// Where a job order's work goes: glasses (lenses, or an eyeglass frame the lenses are cut for) go
+// to the lab (null), and one order has one job order, so glasses with a repair go there too. A
+// repair with no glasses, or with plain shades (handed over at once), goes to the repair shop.
 export const jobPlace = (items: Pick<ProductChoice, 'name' | 'category'>[]) =>
-  items.some(isRepair) && !items.some((i) => i.category === 'lens' || i.category === 'frame')
+  items.some(isRepair) &&
+  !items.some((i) => i.category === 'lens' || (i.category === 'frame' && !isShades(i)))
     ? REPAIR_SHOP
     : null;
 

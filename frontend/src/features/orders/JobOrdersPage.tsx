@@ -6,7 +6,7 @@ import { ErrorState } from '@/components/EmptyState';
 import { PageHeader } from '@/components/PageHeader';
 import { SearchBox } from '@/components/SearchBox';
 import { BillModal } from '@/features/orders/BillModal';
-import { JOB_NEXT, jobTimeWords, STAGE_TITLE } from '@/features/orders/format';
+import { JOB_NEXT, jobKindWords, jobTimeWords, STAGE_TITLE } from '@/features/orders/format';
 import { paysFirst } from '@/features/orders/rules';
 import { useOpenBill } from '@/features/orders/useBilling';
 import { useAdvanceJob, useJobBoard } from '@/features/orders/useJobOrders';
@@ -16,7 +16,7 @@ import { matchesSearch } from '@/lib/search';
 import { cn } from '@/lib/utils';
 import type { JobOrder, JobStage } from '@/types/clinic';
 
-// Each column's dot: grey ordered, blue in the lab, green ready, teal picked up.
+// Each column's dot: grey ordered, blue processing, green ready, teal picked up.
 const STAGE_DOT: Record<JobStage, string> = {
   Ordered: 'bg-icon',
   'In lab': 'bg-action',
@@ -36,7 +36,7 @@ const STEP_BUTTON: Partial<Record<JobStage, string>> = {
 };
 
 // A tracker of where each order's glasses are (the lab is another company), and frame repairs (an
-// outside shop): ordered, in the lab, ready for pickup, picked up, left to right. Each card names
+// outside shop): ordered, processing, ready for pickup, picked up, left to right. Each card names
 // the patient, the job order and what it is, when it last moved, and its one next step; ready ones
 // show the balance, Hand over and Call patient. Hand over on one that owes opens its order's
 // payment first (paid in full, the glasses are handed over and the receipt opens). Four columns on
@@ -102,9 +102,7 @@ export function JobOrdersPage() {
                           {j.item}
                         </span>
                       </div>
-                      <p className="text-[13px] text-subtle">
-                        {j.repair ? 'Frame repair · Outside shop' : 'Eyeglasses'}
-                      </p>
+                      <p className="text-[13px] text-subtle">{jobKindWords(j)}</p>
                       <p className="mt-2 text-[13px] text-subtle">{jobTimeWords(j)}</p>
                       {stage === 'Ready' && (
                         <p className="mt-3 flex items-baseline justify-between text-sm">
@@ -135,7 +133,7 @@ export function JobOrdersPage() {
                             {openingId && openingId === j.orderId ? 'Opening…' : next.label}
                           </button>
                           {stage === 'Ready' && j.phone && (
-                            <CallLink link phone={j.phone} name={j.patient} />
+                            <CallLink variant="link" phone={j.phone} name={j.patient} />
                           )}
                         </div>
                       )}

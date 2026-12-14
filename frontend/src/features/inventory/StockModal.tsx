@@ -7,15 +7,13 @@ import { FormError, FormField, FormSelect } from '@/components/FormField';
 import { Modal, ModalFooter } from '@/components/Modal';
 import { useBranches } from '@/features/branches/branchContext';
 import { changeWords, MOVEMENT } from '@/features/inventory/format';
-import { useMovements, useStockChange, type StockChange } from '@/features/inventory/useInventory';
+import { stockChange, wholeOf } from '@/features/inventory/rules';
+import { useMovements, useStockChange } from '@/features/inventory/useInventory';
 import { formatManilaTime, formatShortDate, manilaDayKey } from '@/lib/dates';
 import type { StockRow } from '@/types/clinic';
 
 const TABS = ['Receive', 'Count', 'Transfer', 'Reorder level', 'History'] as const;
 type Tab = (typeof TABS)[number];
-
-// A whole number typed in a box, or null while it is not one yet.
-const wholeOf = (typed: string) => (/^\d+$/.test(typed.trim()) ? Number(typed) : null);
 
 // The product's stock history at this branch, newest first: what changed, by how much, who did it
 // and when, and the note.
@@ -62,31 +60,7 @@ export function StockModal({ row, onClose }: { row: StockRow; onClose: () => voi
   const toBranch = branches.find((b) => b.id === toBranchId);
 
   const n = wholeOf(tab === 'Count' ? count : tab === 'Reorder level' ? reorder : quantity);
-  // What the tab would send, or null while something it needs is missing.
-  const ready: StockChange | null =
-    n === null
-      ? null
-      : tab === 'Receive'
-        ? n > 0
-          ? { kind: 'receive', quantity: n, reason: reason.trim() }
-          : null
-        : tab === 'Count'
-          ? n !== row.quantity && reason.trim().length >= 3
-            ? { kind: 'count', count: n, reason: reason.trim() }
-            : null
-          : tab === 'Transfer'
-            ? n > 0 && toBranch
-              ? {
-                  kind: 'transfer',
-                  toBranchId: toBranch.id,
-                  toBranch: toBranch.name,
-                  quantity: n,
-                  reason: reason.trim(),
-                }
-              : null
-            : tab === 'Reorder level'
-              ? { kind: 'reorder', reorderLevel: n }
-              : null;
+  const ready = stockChange(tab, n, reason, row.quantity, toBranch);
 
   return (
     <Modal title={row.name} description={`${row.sku} · ${row.quantity} on hand`} onClose={onClose}>

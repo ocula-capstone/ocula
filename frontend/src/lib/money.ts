@@ -3,6 +3,9 @@
 
 const AMOUNT = /^-?\d+(\.\d{1,2})?$/;
 
+// A peso amount as typed in a box: whole pesos or up to two decimals, never negative.
+export const isAmount = (typed: string) => /^\d+(\.\d{1,2})?$/.test(typed.trim());
+
 // Accepts a Decimal string from the API ("1234.50") or a number. Throws on anything else.
 export function toCentavos(value: string | number): number {
   // toFixed(2) turns a number like 12.5 into "12.50" so both inputs share one parser.

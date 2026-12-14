@@ -11,7 +11,6 @@ interface ApiStock {
     category: ProductCategory;
     brand: string | null;
     price: number;
-    isActive: boolean;
   };
   branch: { id: string };
   quantity: number;
@@ -25,7 +24,6 @@ const toStockRow = (s: ApiStock): StockRow => ({
   name: s.product.brand ? `${s.product.brand} ${s.product.name}` : s.product.name,
   category: s.product.category,
   price: s.product.price,
-  active: s.product.isActive,
   branchId: s.branch.id,
   quantity: s.quantity,
   reorderLevel: s.reorderLevel,

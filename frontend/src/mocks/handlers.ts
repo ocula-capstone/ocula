@@ -10,6 +10,7 @@ import { formatPhone, normalizePhone } from '@/lib/phone';
 import { readSavedList, readSavedListOr, writeSavedList } from '@/mocks/storage';
 import { branches } from '@/mocks/branches';
 import { from24, to24 } from '@/features/appointments/days';
+import { REPAIR_SHOP } from '@/api/orders';
 import { DISCOUNT, LENS_OPTION } from '@/features/orders/format';
 import {
   agenda,
@@ -1254,7 +1255,7 @@ const toApiJob = (j: JobOrder) => {
     id: j.id,
     code: j.id,
     status: API_JOB[j.stage],
-    lab: j.repair ? 'Repair shop' : null,
+    lab: j.repair ? REPAIR_SHOP : null,
     // Samples: ordered 2 to 5 days ago and moved a day later, by their number.
     createdAt:
       j.orderedAt ??
@@ -2053,7 +2054,7 @@ const orderHandlers = [
         stage: 'Ordered',
         orderedAt: new Date().toISOString(),
         movedAt: new Date().toISOString(),
-        ...(sent.lab === 'Repair shop' && { repair: true }),
+        ...(sent.lab === REPAIR_SHOP && { repair: true }),
       });
     }
     return HttpResponse.json(toApiOrder(order));

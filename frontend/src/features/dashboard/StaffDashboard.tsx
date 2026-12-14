@@ -321,7 +321,7 @@ function RecallsToCall({ recalls }: { recalls: Recall[] }) {
                 {`${r.reason} · ${dueWords(r)}`}
               </span>
             }
-            action={r.phone && <CallLink icon phone={r.phone} name={r.patient} />}
+            action={r.phone && <CallLink variant="icon" phone={r.phone} name={r.patient} />}
           />
         ))}
       </ul>

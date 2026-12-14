@@ -156,7 +156,7 @@ function RegisterDesktop({ form }: { form: RegisterForm }) {
             <Button
               type="submit"
               disabled={isSubmitting}
-              className="mt-3 h-12 w-full rounded-xl bg-action text-base font-semibold text-white shadow-[0_2px_8px_-2px_rgba(47,79,216,0.35)] hover:bg-action-hover"
+              className="mt-3 h-12 w-full rounded-xl bg-action text-base font-semibold text-white shadow-[0_2px_8px_-2px_color-mix(in_oklab,var(--color-action)_35%,transparent)] hover:bg-action-hover"
             >
               {isSubmitting && <LoaderCircle className="size-4 animate-spin" aria-hidden />}
               {isSubmitting ? 'Creating account…' : 'Create Account'}

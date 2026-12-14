@@ -79,7 +79,7 @@ describe('Job orders', () => {
     await userEvent.click(
       await screen.findByRole('button', { name: 'Send for processing, Ordered Patient' }),
     );
-    const mark = await within(column('In lab')).findByRole('button', {
+    const mark = await within(column('Processing')).findByRole('button', {
       name: 'Mark ready, Ordered Patient',
     });
     await userEvent.click(mark);

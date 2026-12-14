@@ -169,7 +169,6 @@ export interface PatientOrder {
   job: JobStage | 'Cancelled' | null;
 }
 
-// A product as an order picks it: its price and the stock at the branch.
 // One product's stock at one branch (GET /inventory). `low`: at or below its reorder level.
 export interface StockRow {
   productId: string;
@@ -177,13 +176,13 @@ export interface StockRow {
   name: string;
   category: ProductCategory;
   price: number;
-  active: boolean;
   branchId: string;
   quantity: number;
   reorderLevel: number;
   low: boolean;
 }
 
+// A product as an order picks it: its price and the stock at the branch.
 export interface ProductChoice {
   id: string;
   name: string;

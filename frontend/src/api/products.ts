@@ -59,7 +59,6 @@ export const createProduct = (product: NewProduct) =>
 // admins and doctors).
 export interface ProductDetails extends NewProduct {
   id: string;
-  active: boolean;
 }
 interface ApiProductDetails {
   id: string;
@@ -69,7 +68,6 @@ interface ApiProductDetails {
   brand: string | null;
   price: number;
   cost?: number | null;
-  isActive: boolean;
   frame: Record<
     'frameModel' | 'frameColor' | 'frameSize' | 'frameMaterial' | 'frameShape',
     string | null
@@ -84,7 +82,6 @@ export const getProduct = (id: string) =>
     brand: p.brand,
     price: p.price,
     cost: p.cost ?? null,
-    active: p.isActive,
     frameModel: p.frame?.frameModel ?? null,
     frameColor: p.frame?.frameColor ?? null,
     frameSize: p.frame?.frameSize ?? null,

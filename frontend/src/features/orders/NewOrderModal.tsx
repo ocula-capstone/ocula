@@ -15,7 +15,7 @@ import { isRepair, jobPlace, lawDiscount, orderTotals } from '@/features/orders/
 import { useSaveOrder } from '@/features/orders/useBilling';
 import { usePatientProfile } from '@/features/patients/usePatientProfile';
 import { formatShortDate } from '@/lib/dates';
-import { formatPeso } from '@/lib/money';
+import { formatPeso, isAmount } from '@/lib/money';
 import { cn } from '@/lib/utils';
 import type { DiscountType, LensOption, ProductChoice } from '@/types/clinic';
 
@@ -42,8 +42,7 @@ const OTHER_KINDS = [
 function OthersField({ onAdd }: { onAdd: (p: ProductChoice) => void }) {
   const [what, setWhat] = useState('');
   const [amount, setAmount] = useState('');
-  const ok =
-    what.trim().length >= 3 && /^\d+(\.\d{1,2})?$/.test(amount.trim()) && Number(amount) > 0;
+  const ok = what.trim().length >= 3 && isAmount(amount) && Number(amount) > 0;
   return (
     <Group title="Others">
       <div className="grid gap-4 sm:grid-cols-[1fr_10rem_auto] sm:items-end">

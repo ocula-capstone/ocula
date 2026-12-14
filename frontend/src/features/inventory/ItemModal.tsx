@@ -7,12 +7,8 @@ import { FormError, FormField, FormSelect } from '@/components/FormField';
 import { Modal, ModalFooter } from '@/components/Modal';
 import { useAuth } from '@/features/auth/authContext';
 import { useBranch } from '@/features/branches/branchContext';
-import {
-  keepsStock,
-  useProductDetails,
-  useRemoveItem,
-  useSaveItem,
-} from '@/features/inventory/useInventory';
+import { itemReady, keepsStock } from '@/features/inventory/rules';
+import { useProductDetails, useRemoveItem, useSaveItem } from '@/features/inventory/useInventory';
 import { CATEGORY_LABEL } from '@/lib/format';
 import type { ProductCategory } from '@/types/clinic';
 
@@ -90,11 +86,7 @@ export function ItemModal({ editing, onClose }: { editing?: ProductDetails; onCl
       setTyped((t) => ({ ...t, [key]: e.target.value })),
   });
   const text = (v: string) => v.trim() || null;
-  const ready =
-    typed.sku.trim() !== '' &&
-    typed.name.trim().length >= 2 &&
-    /^\d+(\.\d{1,2})?$/.test(typed.price.trim()) &&
-    (!stocked || typed.stock.trim() === '' || /^\d+$/.test(typed.stock.trim()));
+  const ready = itemReady(stocked ? typed : { ...typed, stock: '' });
 
   return (
     <Modal

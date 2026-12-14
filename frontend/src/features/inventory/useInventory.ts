@@ -15,6 +15,8 @@ import {
   transferStock,
 } from '@/api/inventory';
 import { useBranch } from '@/features/branches/branchContext';
+import { stockChangeWords } from '@/features/inventory/format';
+import { keepsStock, type StockChange } from '@/features/inventory/rules';
 import { showUndo } from '@/lib/undoToast';
 import { useRefresh } from '@/lib/useRefresh';
 import type { StockRow } from '@/types/clinic';
@@ -49,14 +51,6 @@ export function useMovements(row: StockRow) {
   };
 }
 
-// One change to a row's stock: a delivery received, the shelf counted (the change is the count
-// less what the system has), stock sent to another branch, or a new reorder level.
-export type StockChange =
-  | { kind: 'receive'; quantity: number; reason: string }
-  | { kind: 'count'; count: number; reason: string }
-  | { kind: 'transfer'; toBranchId: string; toBranch: string; quantity: number; reason: string }
-  | { kind: 'reorder'; reorderLevel: number };
-
 const send = (row: StockRow, c: StockChange) => {
   const at = { branchId: row.branchId, productId: row.productId };
   switch (c.kind) {
@@ -77,29 +71,15 @@ const send = (row: StockRow, c: StockChange) => {
   }
 };
 
-const done = (row: StockRow, c: StockChange) =>
-  c.kind === 'receive'
-    ? `${c.quantity} × ${row.name} received`
-    : c.kind === 'count'
-      ? `${row.name} counted: ${c.count}`
-      : c.kind === 'transfer'
-        ? `${c.quantity} × ${row.name} sent to ${c.toBranch}`
-        : `${row.name} is low at ${c.reorderLevel} or fewer`;
-
 // Every change refreshes the stock lists here and in New order (its products show the stock).
 export function useStockChange(row: StockRow) {
   const refresh = useRefresh('inventory', 'products');
   return useMutation({
     mutationFn: (c: StockChange) => send(row, c),
-    onSuccess: (_, c) => showUndo(done(row, c)),
+    onSuccess: (_, c) => showUndo(stockChangeWords(row, c)),
     onSettled: refresh,
   });
 }
-
-// What has no shelf stock: services, and lenses (bought or made for each patient's order). They
-// are price-list entries only.
-export const keepsStock = (category: NewProduct['category']) =>
-  category !== 'service' && category !== 'lens';
 
 // One product's details, for its edit window.
 export const useProductDetails = (id: string) =>
@@ -121,20 +101,10 @@ export function useSaveItem() {
       startingStock: number;
     }) => {
       if (editing) {
-        // The category stays: the server does not change it.
-        const { sku, name, brand, price, cost, ...frame } = product;
-        return void (await updateProduct(editing.id, {
-          sku,
-          name,
-          brand,
-          price,
-          ...(cost !== null && { cost }),
-          frameModel: frame.frameModel,
-          frameColor: frame.frameColor,
-          frameSize: frame.frameSize,
-          frameMaterial: frame.frameMaterial,
-          frameShape: frame.frameShape,
-        }));
+        // The category stays (the server does not change it); no cost is sent when not seen.
+        const changes: Partial<NewProduct> = { ...product, cost: product.cost ?? undefined };
+        delete changes.category;
+        return void (await updateProduct(editing.id, changes));
       }
       const productId = await createProduct(product);
       if (startingStock > 0 && current && keepsStock(product.category))

@@ -40,6 +40,9 @@ describe('order and product rules', () => {
     expect(jobPlace([repair, exam])).toBe('Repair shop');
     expect(jobPlace([repair, lens])).toBeNull();
     expect(jobPlace([exam])).toBeNull();
+    // Plain shades are handed over at once, so the repair still goes to the shop.
+    expect(jobPlace([repair, { name: 'Aviator shades', category: 'frame' }])).toBe('Repair shop');
+    expect(jobPlace([repair, { name: 'Round frame', category: 'frame' }])).toBeNull();
   });
 
   it('reads OR-000123, OR123 and 123 as an order number, and a name as not one', () => {

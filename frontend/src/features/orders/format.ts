@@ -45,8 +45,7 @@ export const itemWords = (item: Bill['items'][number]) =>
 export const paymentWords = (p: Bill['payments'][number]) =>
   `${formatShortDate(p.day)} · ${METHOD[p.method]}${p.reference ? ` ${p.reference}` : ''}`;
 
-// "3 in stock", "out of stock", or "service" for what has no stock (the eye exam).
-// What has no stock: lenses are made to order, the rest (the eye exam) is a service.
+// "3 in stock", "out of stock", "made to order" for lenses, or "service" (the eye exam).
 export const stockWords = (p: ProductChoice) =>
   p.inStock === null
     ? p.category === 'lens'
@@ -80,10 +79,18 @@ export const JOB_NEXT: Partial<Record<JobOrder['stage'], { label: string; done: 
 // The board's column titles.
 export const STAGE_TITLE: Record<JobStage, string> = {
   Ordered: 'Ordered',
-  'In lab': 'In lab',
+  'In lab': 'Processing',
   Ready: 'Ready for pickup',
   'Picked up': 'Picked up',
 };
+
+// What a card is: glasses, or a frame repair (at the repair shop while it is out).
+export const jobKindWords = (j: JobOrder) =>
+  !j.repair
+    ? 'Eyeglasses'
+    : j.stage === 'In lab'
+      ? 'Frame repair · At the repair shop'
+      : 'Frame repair · Outside shop';
 
 // A card's time line: when it was ordered, sent, made ready or picked up.
 export function jobTimeWords(j: JobOrder): string {
