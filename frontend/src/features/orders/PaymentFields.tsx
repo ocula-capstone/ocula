@@ -1,8 +1,9 @@
+import type { Payment } from '@/api/orders';
 import { FormField, FormSelect } from '@/components/FormField';
 import { METHOD } from '@/features/orders/format';
-import type { PaymentMethod } from '@/types/clinic';
 
-export type PaymentDraft = { amount: string; method: PaymentMethod; reference: string };
+// The payment as typed: the amount is still text (the payment hooks send it as a number).
+export type PaymentDraft = Omit<Payment, 'amount'> & { amount: string };
 
 // A payment as typed: the amount, how it was paid, and for GCash and card the reference number.
 // `name` keeps the box ids apart when two forms are open.
@@ -31,7 +32,7 @@ export function PaymentFields({
         label="Mode of payment"
         name={`${name}-method`}
         value={value.method}
-        onChange={(e) => onChange({ ...value, method: e.target.value as PaymentMethod })}
+        onChange={(e) => onChange({ ...value, method: e.target.value as Payment['method'] })}
       >
         {Object.entries(METHOD).map(([method, label]) => (
           <option key={method} value={method}>

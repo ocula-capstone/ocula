@@ -240,6 +240,9 @@ export function buildDemo(now: Date = new Date()) {
     ['FR-1002', 'Metal aviator frame, gold', 'Frames', 15, 8],
     ['FR-1003', 'Titanium rimless frame, silver', 'Frames', 4, 6],
     ['FR-1004', 'Kids flexible frame, blue', 'Frames', 0, 8],
+    // Plain shades, sold and handed over at once (frames on the server too).
+    ['FR-1005', 'Polarized shades, black', 'Frames', 10, 4],
+    ['FR-1006', 'Aviator shades, brown', 'Frames', 6, 4],
     ['LN-2001', 'Single-vision lens 1.56 (pair)', 'Lenses', 40, 20],
     ['LN-2002', 'Progressive lens 1.60 (pair)', 'Lenses', 12, 5],
     ['LN-2003', 'Blue-light lens 1.56 (pair)', 'Lenses', 2, 5],

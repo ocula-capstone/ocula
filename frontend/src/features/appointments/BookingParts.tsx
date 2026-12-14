@@ -4,7 +4,7 @@ import { formatWeekday } from '@/lib/dates';
 import { cn } from '@/lib/utils';
 import type { ReactNode } from 'react';
 import { OptionMenu } from '@/components/OptionMenu';
-import { PatientPicker, type PatientChoice } from '@/features/appointments/PatientPicker';
+import { PatientPicker, type PatientChoice } from '@/features/patients/PatientPicker';
 import { CalendarPanel } from '@/components/CalendarPanel';
 import { TimeGrid } from '@/features/appointments/TimeGrid';
 import { from24 } from '@/features/appointments/days';
@@ -29,7 +29,8 @@ export function PatientStep({
 }: {
   patient: PatientChoice | null;
   onPatient: (patient: PatientChoice | null) => void;
-  // The patient cannot be changed (a patient booking for themselves, or an appointment being moved).
+  // The patient cannot be changed (a patient booking for themselves, or an appointment being
+  // moved).
   locked: boolean;
   branchChoices?: { code: string; name: string }[];
   showBranch: boolean;

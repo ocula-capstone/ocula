@@ -7,9 +7,9 @@ import { PatientProfilePage } from '@/features/patients/PatientProfilePage';
 import { startFakeServer } from '@/test/fakeServer';
 import { fakeUser, renderWithProviders } from '@/test/render';
 
-// "Now" is Thursday 26 Nov 2026 in Manila. Ana has a final exam today (so a current prescription) and
-// a draft, a visit next week, a cancelled one later, a past one and an open recall. The fake server
-// keeps changes for the whole file, so the tests run in order.
+// "Now" is Thursday 26 Nov 2026 in Manila. Ana has a final exam today (so a current prescription)
+// and a draft, a visit next week, a cancelled one later, a past one and an open recall. The fake
+// server keeps changes for the whole file, so the tests run in order.
 vi.mock('@/mocks/samples', () => ({
   receipts: [
     {

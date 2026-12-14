@@ -66,8 +66,14 @@ interface RequestOptions {
 // VITE_API_URL is the backend address without /api; empty means same origin.
 // A trailing slash or /api is stripped, so a mistyped value cannot produce /api/api/...
 // It is read on every call (not once at load) so tests can change it.
+// With the fake server on (dev), requests stay on this origin: one the fake server misses (a page
+// reloading after a code change) must not reach the real API with a fake token, which answers 401
+// and signs the user out.
 export function apiUrl(path: string): string {
-  const base = (import.meta.env.VITE_API_URL ?? '').replace(/\/+$/, '').replace(/\/api$/, '');
+  const mocked = import.meta.env.DEV && import.meta.env.VITE_USE_MOCKS === 'true';
+  const base = mocked
+    ? ''
+    : (import.meta.env.VITE_API_URL ?? '').replace(/\/+$/, '').replace(/\/api$/, '');
   return `${base}/api${path}`;
 }
 

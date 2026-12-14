@@ -78,10 +78,10 @@ export const toPrescription = (p: ApiPrescription): Prescription => ({
   pd: plain(p.pd),
 });
 
-// A typed box back to the number the server wants; an empty box is "not measured". The server checks
-// the ranges and steps (sphere ±30 in 0.25 steps, cylinder −10 to 0, axis 1–180 with a cylinder,
-// add +0.75 to +4.00, PD 50 to 75 mm). Text that is not a number ("1.25x") goes as typed, so the
-// server refuses it under its box instead of it being saved as not measured.
+// A typed box back to the number the server wants; an empty box is "not measured". The server
+// checks the ranges and steps (sphere ±30 in 0.25 steps, cylinder −10 to 0, axis 1–180 with a
+// cylinder, add +0.75 to +4.00, PD 50 to 75 mm). Text that is not a number ("1.25x") goes as typed,
+// so the server refuses it under its box instead of it being saved as not measured.
 const num = (s: string): number | string | null => {
   if (s.trim() === '') return null;
   const n = Number(s.replace(/^\+/, ''));
@@ -105,9 +105,8 @@ const toNumbers = ({
 });
 
 // The exams at a branch (every branch without one), either on one Manila day or still under review
-// (drafts, whatever their day).
-// shortcut: one page of 100 is a day's exams, or the open drafts, at one branch; page through it if a
-// branch ever has more.
+// (drafts, whatever their day). shortcut: one page of 100 is a day's exams, or the open drafts, at
+// one branch; page through it if a branch ever has more.
 export const listExams = (
   branchId: string | undefined,
   filter: { day: string } | { status: 'draft' },
@@ -128,15 +127,15 @@ export interface NewExam {
   readings: Readings;
 }
 
-// A draft exam for a checked-in visit, with the readings taken. The server moves the visit to In exam
-// once the exam has a reading. 409 appointment_has_exam or invalid_status.
+// A draft exam for a checked-in visit, with the readings taken. The server moves the visit to In
+// exam once the exam has a reading. 409 appointment_has_exam or invalid_status.
 export const createExam = ({ readings, ...rest }: NewExam) =>
   api<ApiExam>('/exams', { method: 'POST', body: { ...rest, ...toNumbers(readings) } }).then(
     toScan,
   );
 
-// The final prescription for an exam, with the numbers the doctor settled on. It finalizes the exam,
-// and the server moves the visit to Exam done.
+// The final prescription for an exam, with the numbers the doctor settled on. It finalizes the
+// exam, and the server moves the visit to Exam done.
 export const saveFinalPrescription = (examId: string, readings: Readings, prescribedById: string) =>
   api<unknown>('/prescriptions', {
     method: 'POST',
@@ -165,10 +164,10 @@ export const addOutsidePrescription = (input: {
 export const PHOTO_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
 export const PHOTO_MAX_BYTES = 10 * 1024 * 1024;
 
-// Attaches the machine slip's photo to a draft exam in three steps: the server gives an upload link,
-// the photo goes straight to file storage, then the server attaches it (and moves the visit to In
-// exam). shortcut: until OCR exists the photo is only kept and shown; once POST /ocr reads it, its
-// numbers fill the exam by themselves.
+// Attaches the machine slip's photo to a draft exam in three steps: the server gives an upload
+// link, the photo goes straight to file storage, then the server attaches it (and moves the visit
+// to In exam). shortcut: until OCR exists the photo is only kept and shown; once POST /ocr reads
+// it, its numbers fill the exam by themselves.
 export async function attachSlipPhoto(examId: string, photo: File) {
   const link = await api<{ path: string; uploadUrl: string; contentType: string }>(
     `/exams/${examId}/image/upload-url`,

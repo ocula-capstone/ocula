@@ -58,7 +58,8 @@ vi.mock('@/mocks/samples', () => {
       v('v3', 'Cancelled Tomorrow', '2026-11-27', '10:00 AM', 'P-v3', 'Cancelled'),
       v('v4', 'Today Visit', '2026-11-26', '3:00 PM', 'P-v4'),
     ],
-    // Each recall's patient lives at Pasay (the fake server files a recall under its patient's branch).
+    // Each recall's patient lives at Pasay (the fake server files a recall under its patient's
+    // branch).
     patients: [
       ...[
         ['r1', 'Miguel Santos'],

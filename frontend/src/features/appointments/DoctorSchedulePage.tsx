@@ -39,6 +39,7 @@ export function DoctorSchedulePage() {
       />
       <FilterTabs label="Range" options={TABS} value={tab} onChange={setTab} />
       {error && visits.length === 0 && <ErrorState error={error} onRetry={retry} />}
+      {isLoading && <p className="text-sm text-subtle">Loading your visits…</p>}
       {!error && !isLoading && mine.length === 0 && (
         <EmptyState
           title={tab === 'Next 7 days' ? 'No visits in the next 7 days' : 'No visits today'}

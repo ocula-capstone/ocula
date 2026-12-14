@@ -34,6 +34,7 @@ vi.mock('@/mocks/samples', () => {
     stock: [
       { sku: 'FR-1', item: 'Round frame', category: 'Frames', qty: 0, min: 1 },
       { sku: 'FR-2', item: 'Square frame', category: 'Frames', qty: 3, min: 1 },
+      { sku: 'FR-3', item: 'Polarized shades', category: 'Frames', qty: 2, min: 1 },
       { sku: 'LN-1', item: 'Single vision lens', category: 'Lenses', qty: 5, min: 1 },
     ],
     patients: [
@@ -123,6 +124,11 @@ describe('Billing', () => {
     expect(await within(frames).findByRole('option', { name: /Square frame/ })).toBeEnabled();
     expect(within(frames).getByRole('option', { name: /Round frame/ })).toBeDisabled();
     expect(within(frames).queryByRole('option', { name: /Single vision lens/ })).toBeNull();
+    // Shades have their own dropdown, out of the frames.
+    expect(within(frames).queryByRole('option', { name: /Polarized shades/ })).toBeNull();
+    const shades = within(dialog).getByLabelText('Shades model');
+    expect(within(shades).getByRole('option', { name: /Polarized shades/ })).toBeEnabled();
+    expect(within(shades).queryByRole('option', { name: /Square frame/ })).toBeNull();
     await userEvent.selectOptions(frames, 'FR-2');
     const lenses = within(dialog).getByLabelText('Lens type');
     await within(lenses).findByRole('option', { name: /Single vision lens/ });
@@ -155,12 +161,12 @@ describe('Billing', () => {
     await userEvent.click(await within(dialog).findByRole('button', { name: /Taguig Patient/ }));
     await next();
     await next();
-    // Shades as another item: the out-of-stock frame, and the eye exam.
+    // Another item: the out-of-stock frame, and the eye exam.
     for (const [typed, name] of [
       ['Round', /Round frame/],
       ['exam', /Eye exam/],
     ] as const) {
-      await userEvent.type(within(dialog).getByLabelText(/Add shades/), typed);
+      await userEvent.type(within(dialog).getByLabelText(/Add contact lenses/), typed);
       await userEvent.click(await within(dialog).findByRole('button', { name }));
     }
     await next();
@@ -205,7 +211,7 @@ describe('Billing', () => {
     const dialog = await screen.findByRole('dialog');
     const next = () => userEvent.click(within(dialog).getByRole('button', { name: 'Next' }));
     const add = async (typed: string, name: RegExp) => {
-      await userEvent.type(within(dialog).getByLabelText(/Add shades/), typed);
+      await userEvent.type(within(dialog).getByLabelText(/Add contact lenses/), typed);
       await userEvent.click(await within(dialog).findByRole('button', { name }));
     };
     await userEvent.type(within(dialog).getByLabelText('Search patients'), 'Owes');
@@ -228,6 +234,10 @@ describe('Billing', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Today' }));
     await userEvent.click(await screen.findByRole('button', { name: 'Owes Patient' }));
     const bill = await screen.findByRole('dialog');
+    // Shades with no lenses are handed over at once: no job order unless ticked.
+    expect(
+      within(bill).getByRole('checkbox', { name: /Send glasses to the lab/ }),
+    ).not.toBeChecked();
     await userEvent.click(within(bill).getByRole('button', { name: 'Confirm order' }));
     expect(await within(bill).findByText('Not enough Round frame in stock.')).toBeInTheDocument();
   });

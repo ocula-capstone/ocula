@@ -121,7 +121,10 @@ export const authHandlers = [
     const userId = refreshTokens.get(token);
     const user = users.find((u) => u.id === userId);
     if (!user) return error(401, 'invalid_refresh_token', 'Invalid refresh token');
-    refreshTokens.delete(token);
+    // Unlike the server, the token just used stays valid until the new one is used: in dev every
+    // code change reloads the page, often mid-refresh, which would lose the new token and sign the
+    // user out. So this user's other tokens go, this one stays.
+    for (const [t, id] of refreshTokens) if (id === user.id && t !== token) refreshTokens.delete(t);
     // issueTokens saves the token list, so no saveTokens() here.
     return HttpResponse.json(issueTokens(user));
   }),
@@ -332,7 +335,8 @@ const API_STATUS: Record<VisitStatus, string> = {
   'No-show': 'no_show',
 };
 let visits: Appointment[] = [...agenda];
-// Which status a step needs the visit to be in, and where it goes (the server answers 409 otherwise).
+// Which status a step needs the visit to be in, and where it goes (the server answers 409
+// otherwise).
 const STEPS: Record<string, { from: VisitStatus[]; to: VisitStatus }> = {
   confirm: { from: ['Pending'], to: 'Booked' },
   'check-in': { from: ['Booked'], to: 'Waiting' },
@@ -363,8 +367,8 @@ const toApiAppointment = (v: Appointment) => ({
   contactedBy: v.contactedBy ? { id: v.contactedBy, fullName: v.contactedBy } : null,
 });
 // The real clinic week (1 = Monday … 5 = Friday): Taguig in the day by doctor, Pasay in the evening
-// for both, and Dr. Jun's Pasay morning when someone books it. doctors[0] is Dr. Jun, doctors[1] Dr.
-// Daisie; the doctor's id is the name. Times are "HH:MM", 30-minute slots.
+// for both, and Dr. Jun's Pasay morning when someone books it. doctors[0] is Dr. Jun, doctors[1]
+// Dr. Daisie; the doctor's id is the name. Times are "HH:MM", 30-minute slots.
 const WEEKDAYS = [1, 2, 3, 4, 5];
 // Built when asked, not on load: tests replace the doctors list with their own.
 function schedule() {
@@ -385,8 +389,8 @@ const active = (v: Appointment) => v.status !== 'Cancelled' && v.status !== 'No-
 // Visits the server counts as closed: no more steps or calls.
 const CLOSED: VisitStatus[] = ['Completed', 'Cancelled', 'No-show'];
 
-// Is `doctor` busy at `time` on `day` for `branch`? Busy with their own visit at either branch (or a
-// morning visit at the other branch), or with a visit that has no doctor at this branch. A visit
+// Is `doctor` busy at `time` on `day` for `branch`? Busy with their own visit at either branch (or
+// a morning visit at the other branch), or with a visit that has no doctor at this branch. A visit
 // being moved (`moving`) never blocks its own new time.
 const held = (branch: string, day: string, time: string, doctor: string, moving?: string) =>
   visits.some(
@@ -614,9 +618,9 @@ export const appointmentHandlers = [
   }),
 ];
 
-// Exams as the server keeps them: today's demo scans to begin with. Start exam adds a draft, and the
-// final prescription makes it final; each moves its visit on (In exam, then Exam done), as the server
-// does. The doctor's id is the name, as for the slots.
+// Exams as the server keeps them: today's demo scans to begin with. Start exam adds a draft, and
+// the final prescription makes it final; each moves its visit on (In exam, then Exam done), as the
+// server does. The doctor's id is the name, as for the slots.
 const RX = [
   'odSphere',
   'odCylinder',
@@ -685,8 +689,8 @@ const toApiExam = (e: MockExam) => ({
 });
 // Photos sent to the fake file storage, by path, as links the browser can show.
 const stored = new Map<string, string>();
-// The numbers sent, checked as the server does (422 with a message per field). Missing ones are left
-// out, so a prescription keeps the exam's.
+// The numbers sent, checked as the server does (422 with a message per field). Missing ones are
+// left out, so a prescription keeps the exam's.
 function rxFrom(sent: Record<string, unknown>) {
   const fields: Record<string, string> = {};
   const out: Partial<Rx> = {};
@@ -859,8 +863,9 @@ const examHandlers = [
   }),
 ];
 
-// Recalls as the server keeps them: the demo ones to begin with, built when first asked (tests replace
-// the samples). The call list is the open ones (pending or notified), overdue or due within 30 days.
+// Recalls as the server keeps them: the demo ones to begin with, built when first asked (tests
+// replace the samples). The call list is the open ones (pending or notified), overdue or due within
+// 30 days.
 let recallList: Recall[] | null = null;
 const allRecalls = () => (recallList ??= [...seededRecalls]);
 const RECALL_WINDOW = 30;
@@ -940,7 +945,8 @@ const recallHandlers = [
   }),
 ];
 
-// What staff changed on a file (PATCH), laid over the sample, and the logins they gave, by patient id.
+// What staff changed on a file (PATCH), laid over the sample, and the logins they gave, by patient
+// id.
 const patientEdits = new Map<string, Record<string, unknown>>();
 const patientLogins = new Map<string, { email: string | null; phone: string; isActive: boolean }>();
 const temporaryPassword = () => `Temp-${Math.random().toString(36).slice(2, 8)}`;
@@ -1278,14 +1284,16 @@ const jobOrderHandlers = [
         `Collect the balance of ₱${owed.toFixed(2)} before releasing.`,
       );
     job.stage = 'Picked up';
+    const order = jobOrderOf(job);
+    if (order) completeIfDone(order);
     return HttpResponse.json(toApiJob(job));
   }),
 ];
 
-// Products and orders as the server keeps them. Products are the demo stock (the same count at every
-// branch, at a demo price per category) plus the eye exam fee. Orders start from the demo receipts on
-// first use (tests replace the samples): one item each at the patient's home branch, half paid when
-// Partial. New orders, payments and cancels change them for the rest of the visit.
+// Products and orders as the server keeps them. Products are the demo stock (the same count at
+// every branch, at a demo price per category) plus the eye exam fee. Orders start from the demo
+// receipts on first use (tests replace the samples): one item each at the patient's home branch,
+// half paid when Partial. New orders, payments and cancels change them for the rest of the visit.
 
 // Each demo stock category's server category and demo price.
 const KIND: Record<StockItem['category'], [string, number]> = {
@@ -1314,6 +1322,7 @@ const allProducts = () =>
 interface MockItem {
   productId: string;
   name: string;
+  category: string;
   quantity: number;
   unitPrice: number;
 }
@@ -1333,7 +1342,7 @@ interface MockOrder {
   discount: number;
   prescriptionId: string | null;
   notes: string | null;
-  status: 'draft' | 'confirmed' | 'cancelled';
+  status: 'draft' | 'confirmed' | 'completed' | 'cancelled';
   createdAt: string;
   payments: MockPayment[];
   job: boolean;
@@ -1358,11 +1367,14 @@ const allOrders = () =>
       id: r.id,
       patient: { id: patient?.id ?? r.patient, fullName: r.patient },
       branch: patient?.branch ?? '',
-      items: [{ productId: r.id, name: r.items, quantity: 1, unitPrice: r.amount }],
+      items: [
+        { productId: r.id, name: r.items, category: 'other', quantity: 1, unitPrice: r.amount },
+      ],
       discount: 0,
       prescriptionId: null,
       notes: null,
-      status: 'confirmed',
+      // Paid in full with no glasses to make: completed, as the server leaves it.
+      status: paid === r.amount ? 'completed' : 'confirmed',
       createdAt: `${day}T10:00:00+08:00`,
       payments: paid ? [payment(`${r.id}-p1`, paid, `${day}T10:05:00+08:00`, 'Rica Santos')] : [],
       job: false,
@@ -1389,7 +1401,7 @@ const toApiOrder = (o: MockOrder) => ({
   prescriptionId: o.prescriptionId,
   notes: o.notes,
   items: o.items.map((i) => ({
-    product: { name: i.name },
+    product: { name: i.name, category: i.category },
     quantity: i.quantity,
     unitPrice: i.unitPrice,
     lineTotal: i.unitPrice * i.quantity,
@@ -1405,6 +1417,13 @@ const toApiOrder = (o: MockOrder) => ({
 
 const find = (id: unknown) => allOrders().find((o) => o.id === id);
 
+// Paid in full, and its glasses (if any) picked up: the order is completed, as on the server.
+const completeIfDone = (o: MockOrder) => {
+  const job = allJobs().find((j) => j.id === o.id.replace('OR', 'JO'));
+  if (o.status === 'confirmed' && balanceOf(o) === 0 && (!o.job || job?.stage === 'Picked up'))
+    o.status = 'completed';
+};
+
 // The items sent, priced from the products; a 422 response when the list is empty or names an
 // unknown product.
 function itemsFrom(sent: unknown): MockItem[] | Response {
@@ -1415,7 +1434,15 @@ function itemsFrom(sent: unknown): MockItem[] | Response {
     });
   const items = list.map((i) => {
     const p = allProducts().find((x) => x.id === i.productId);
-    return p && { productId: p.id, name: p.name, quantity: Number(i.quantity), unitPrice: p.price };
+    return (
+      p && {
+        productId: p.id,
+        name: p.name,
+        category: p.category,
+        quantity: Number(i.quantity),
+        unitPrice: p.price,
+      }
+    );
   });
   return items.every(Boolean)
     ? (items as MockItem[])
@@ -1463,6 +1490,14 @@ export const orderHandlers = [
         return { ...view, payments: view.payments.map((p) => ({ ...p, receivedBy: undefined })) };
       });
     return HttpResponse.json(mine);
+  }),
+  http.get('*/api/orders/:id', async ({ request, params }) => {
+    await wait();
+    if (!authedUser(request)) return unauthorized();
+    const order = find(params.id);
+    return order
+      ? HttpResponse.json(toApiOrder(order))
+      : error(404, 'not_found', 'Order not found.');
   }),
   http.get('*/api/orders', async ({ request }) => {
     await wait();
@@ -1570,6 +1605,10 @@ export const orderHandlers = [
     if (method !== 'cash' && !ref) fields.reference = 'Enter the reference number.';
     if (Object.keys(fields).length)
       return error(422, 'validation_failed', 'Please check the highlighted fields.', fields);
+    if (order.status === 'draft')
+      return error(409, 'order_not_confirmed', 'Confirm the order before taking payments.');
+    if (order.status === 'cancelled')
+      return error(409, 'invalid_status', 'This order was cancelled.');
     if (toCentavos(amount as number) > toCentavos(balanceOf(order)))
       return error(409, 'overpayment', 'This is more than the balance.');
     order.payments.push({
@@ -1582,6 +1621,7 @@ export const orderHandlers = [
       method: String(method),
       reference: ref || null,
     });
+    completeIfDone(order);
     return HttpResponse.json(toApiOrder(order), { status: 201 });
   }),
   http.post('*/api/orders/:id/cancel', async ({ request, params }) => {
@@ -1589,6 +1629,8 @@ export const orderHandlers = [
     if (!authedUser(request)) return unauthorized();
     const order = find(params.id);
     if (!order) return error(404, 'not_found', 'Order not found.');
+    if (order.status !== 'draft' && order.status !== 'confirmed')
+      return error(409, 'invalid_status', `A ${order.status} order can't be cancelled.`);
     if (order.payments.length)
       return error(409, 'has_payments', 'This order has payments, so it cannot be cancelled.');
     order.status = 'cancelled';

@@ -75,7 +75,15 @@ export function leaveLogin() {
   writeSaved(TAB, NONE, 'session');
 }
 
-// Did another tab just end this tab's login? (The browser tells every tab but the one that changed it.)
+// Runs `task` while no other code renews this account's login: refresh tokens work once, so a
+// renewal that is cut short (two tabs at once, or a page reload mid-way) loses the new token and
+// signs the user out. shortcut: without navigator.locks (Safari before 15.4) it runs unlocked; add
+// a localStorage-based lock if those browsers must be supported.
+export const withLoginLock = <T>(task: () => Promise<T>): Promise<T> =>
+  navigator.locks ? navigator.locks.request(loginKey(tabAccount() ?? 'none'), task) : task();
+
+// Did another tab just end this tab's login? (The browser tells every tab but the one that changed
+// it.)
 export const endsThisLogin = (e: StorageEvent): boolean => {
   // key null: all saved data was cleared at once.
   if (e.key === null) return true;

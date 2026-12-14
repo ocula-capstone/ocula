@@ -231,7 +231,7 @@ scope). A patient with no login gets no message, so staff phone them (#75).
       Today, search), the order window with payments and cancel, and New order (confirmed on save,
       frame and lenses picked
       separately, lens options, own frame, discount type with 20% for seniors and PWDs, down payment;
-      job order made when lenses are picked). The receipt prints from
+      job order made when a frame (in the Frame step) or lenses are picked: the lab cuts the lenses to fit the frame; plain shades are handed over at once, no job order). The receipt prints from
       the order window ("Order receipt", not a BIR official receipt). 14 Dec: any order found by its
       number (server search), orders opened and New order started from the patient record, Confirm
       on a draft left over when stock was short, the senior/PWD 20% follows the items, and a Paid tab
@@ -443,4 +443,12 @@ Still open:
 26. **Refunds (#32):** an order with a payment cannot be cancelled (`409 has_payments`) and there is
     no refund endpoint. Could there be `POST /orders/:id/refund` (amount, method, reason), taking
     the money off what is paid and putting the stock back? (to send 14 Dec)
+27. **Refresh token grace:** a page reload mid-refresh (an app update arriving as it opens) loses
+    the new token, and reusing the old one revokes the whole family, signing the user out. Could a
+    token just rotated stay usable for ~30 s (answering with the same new pair)? (to send 14 Dec)
+28. **Shades category:** shades are `frame` products, so New order tells them apart by name
+    ("shades"/"sunglasses"). Could `ProductCategory` add `shades`? (to send 14 Dec)
+29. **Orders and job orders filters:** `GET /orders?paid=true` (fully paid, confirmed or completed)
+    for Billing's Paid tab, and `GET /job-orders?releasedFrom=` (or sort by `releasedAt`) for the
+    board's Picked up column (last 7 days). (to send 14 Dec)
 

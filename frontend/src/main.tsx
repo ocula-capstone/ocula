@@ -5,8 +5,21 @@ import { RouterProvider } from 'react-router';
 import { queryClient } from '@/app/queryClient';
 import { router } from '@/app/router';
 import { AuthProvider } from '@/features/auth/AuthProvider';
+import { withLoginLock } from '@/features/auth/savedLogin';
 import { BranchProvider } from '@/features/branches/BranchProvider';
+import { registerSW } from 'virtual:pwa-register';
 import './index.css';
+
+// A new version reloads the page, but never in the middle of renewing the sign-in (a new version
+// usually arrives as the app opens, which is when it renews): the reload would lose the new refresh
+// token and sign the user out. The lock is kept until the page goes; 10 s in case it never does.
+registerSW({
+  onNeedReload: () =>
+    void withLoginLock(() => {
+      window.location.reload();
+      return new Promise((resolve) => setTimeout(resolve, 10_000));
+    }),
+});
 
 async function enableMocking() {
   if (!import.meta.env.DEV || import.meta.env.VITE_USE_MOCKS !== 'true') return;

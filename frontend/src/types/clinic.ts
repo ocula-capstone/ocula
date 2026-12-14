@@ -185,7 +185,14 @@ export interface Bill extends PatientOrder {
   patient: string;
   patientId: string;
   branchId: string;
-  items: { name: string; quantity: number; unitPrice: number; lineTotal: number }[];
+  // category as the server names it: 'frame', 'lens', 'service', …
+  items: {
+    name: string;
+    category: string;
+    quantity: number;
+    unitPrice: number;
+    lineTotal: number;
+  }[];
   subtotal: number;
   discount: number;
   // What the server has no field for yet: lens options, own frame, discount type.

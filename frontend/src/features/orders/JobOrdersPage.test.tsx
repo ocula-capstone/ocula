@@ -1,12 +1,15 @@
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { HttpResponse, http } from 'msw';
 import { describe, expect, it, vi } from 'vitest';
 import { JobOrdersPage } from '@/features/orders/JobOrdersPage';
+import { currentToast } from '@/lib/undoToast';
 import { startFakeServer } from '@/test/fakeServer';
 import { fakeUser, renderWithProviders } from '@/test/render';
 
 // The fake server keeps the job orders for the whole file, so the tests run in order. JO-12 belongs
-// to order OR-12 (1,000 pesos, half paid); a job with no order of its own and an odd number is paid.
+// to order OR-12 (1,000 pesos, half paid); a job with no order of its own and an odd number is
+// paid.
 vi.mock('@/mocks/samples', () => {
   const p = (id: string, name: string, phone: string | null = null) => ({
     id,
@@ -50,7 +53,7 @@ vi.mock('@/mocks/samples', () => {
   };
 });
 
-startFakeServer();
+const server = startFakeServer();
 
 const renderPage = () =>
   renderWithProviders(<JobOrdersPage />, {
@@ -74,6 +77,24 @@ describe('Job orders', () => {
     expect(
       await within(column('Ready')).findByRole('button', { name: 'Ordered Patient' }),
     ).toBeInTheDocument();
+  });
+
+  it('says so when the order cannot be loaded, and leaves the buttons working', async () => {
+    server.use(
+      http.get('*/api/orders/:id', () =>
+        HttpResponse.json(
+          { error: { code: 'server_error', message: 'The server is down.' } },
+          { status: 500 },
+        ),
+      ),
+    );
+    renderPage();
+    const pickup = await screen.findByRole('button', { name: 'Picked up, Owing Patient' });
+    await userEvent.click(pickup);
+    await vi.waitFor(() => expect(currentToast()?.message).toBe('The server is down.'));
+    expect(pickup).toBeEnabled();
+    expect(pickup).toHaveTextContent('Picked up');
+    expect(screen.queryByRole('dialog')).toBeNull();
   });
 
   it('hands over paid glasses, and takes the balance first when money is owed', async () => {

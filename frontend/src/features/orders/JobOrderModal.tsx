@@ -4,8 +4,8 @@ import type { JobOrderFields } from '@/api/orders';
 import { primaryButton } from '@/components/buttons';
 import { FormError, FormField, FormTextArea } from '@/components/FormField';
 import { Modal, ModalFooter } from '@/components/Modal';
+import { owedWords } from '@/features/orders/format';
 import { useSaveJob } from '@/features/orders/useJobOrders';
-import { formatPeso } from '@/lib/money';
 import type { JobOrder } from '@/types/clinic';
 
 // One job order: where it is made and the notes for the lab (the lens options New order wrote).
@@ -25,11 +25,7 @@ export function JobOrderModal({ job, onClose }: { job: JobOrder; onClose: () => 
   return (
     <Modal
       title={job.item}
-      description={[
-        job.patient,
-        job.stage,
-        job.balance ? `${formatPeso(job.balance)} to pay` : 'Paid',
-      ].join(' · ')}
+      description={`${job.patient} · ${job.stage} · ${owedWords(job.balance)}`}
       onClose={onClose}
     >
       <form

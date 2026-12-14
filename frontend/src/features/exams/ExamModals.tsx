@@ -262,8 +262,8 @@ export function FinalPrescriptionModal({
   );
 }
 
-// A prescription the patient brought from another clinic, typed from the paper: the numbers, glasses
-// or contact lenses, and its expiry when written on it. Mount it only while open.
+// A prescription the patient brought from another clinic, typed from the paper: the numbers,
+// glasses or contact lenses, and its expiry when written on it. Mount it only while open.
 export function OutsidePrescriptionModal({
   patientId,
   patient,

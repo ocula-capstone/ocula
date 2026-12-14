@@ -11,6 +11,7 @@ import {
 } from '@/api/orders';
 import { useBranch } from '@/features/branches/branchContext';
 import { JOB_NEXT } from '@/features/orders/format';
+import { useOrdersRefresh } from '@/features/orders/useBilling';
 import { addDays, manilaToday } from '@/lib/dates';
 import { showUndo } from '@/lib/undoToast';
 import type { JobOrder } from '@/types/clinic';
@@ -57,21 +58,10 @@ export function useReadyJobOrders() {
   };
 }
 
-// After a change: the board, the orders (picking up completes the order) and the patient's record.
-function useRefresh() {
-  const queryClient = useQueryClient();
-  return () =>
-    Promise.all(
-      ['job-orders', 'orders', 'patients'].map((key) =>
-        queryClient.invalidateQueries({ queryKey: [key] }),
-      ),
-    );
-}
-
 // A card's next step (JOB_NEXT): to the lab, ready, or picked up. A refusal (money still owed, or
 // moved meanwhile) shows in the toast, and the board refreshes either way.
 export function useAdvanceJob() {
-  const refresh = useRefresh();
+  const refresh = useOrdersRefresh();
   return useMutation({
     mutationFn: (j: JobOrder) =>
       j.stage === 'Ordered'
@@ -86,7 +76,7 @@ export function useAdvanceJob() {
 }
 
 export function useSaveJob() {
-  const refresh = useRefresh();
+  const refresh = useOrdersRefresh();
   return useMutation({
     mutationFn: ({ job, fields }: { job: JobOrder; fields: JobOrderFields }) =>
       updateJobOrder(job.id, fields),
@@ -95,8 +85,8 @@ export function useSaveJob() {
   });
 }
 
-// "Mark called" on a job order; a 409 (picked up or cancelled meanwhile) shows in the toast, and the
-// list refreshes either way.
+// "Mark called" on a job order; a 409 (picked up or cancelled meanwhile) shows in the toast, and
+// the list refreshes either way.
 export function useMarkJobCalled() {
   const queryClient = useQueryClient();
   const { mutate, isPending } = useMutation({

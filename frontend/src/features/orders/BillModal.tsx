@@ -3,41 +3,30 @@ import { ApiError, errorMessage } from '@/api/client';
 import { outlineButton, primaryButton } from '@/components/buttons';
 import { FormCheck, FormError, FormField } from '@/components/FormField';
 import { ConfirmDialog, Modal, ModalFooter } from '@/components/Modal';
-import { METHOD } from '@/features/orders/format';
+import { itemWords, needsLab, paymentWords } from '@/features/orders/format';
 import { PaymentFields, type PaymentDraft } from '@/features/orders/PaymentFields';
+import { AmountRow, ReceiptPreview } from '@/features/orders/ReceiptPreview';
 import { useCancelOrder, useConfirmOrder, useRecordPayment } from '@/features/orders/useBilling';
-import { formatShortDate } from '@/lib/dates';
 import { formatPeso } from '@/lib/money';
-import { cn } from '@/lib/utils';
 import type { Bill } from '@/types/clinic';
-
-// One label and amount on its own line, e.g. "Discount  −₱500.00".
-function Line({ label, amount, strong }: { label: string; amount: string; strong?: boolean }) {
-  return (
-    <div className={cn('flex justify-between gap-4 text-sm', strong && 'font-semibold text-ink')}>
-      <span>{label}</span>
-      <span className="tabular-nums">{amount}</span>
-    </div>
-  );
-}
 
 // One order: what was bought, the totals, every payment, and what is still owed. A confirmed order
 // with a balance takes a payment (cash, or GCash and card with their reference); an order with no
-// payment yet can be cancelled with a reason; a confirmed one prints its receipt; a draft left over
-// (stock was short) is confirmed once the stock is in. Mount it only while open.
+// payment yet can be cancelled with a reason; a confirmed one shows its receipt in place of this
+// window (two windows would both print); a draft left over (stock was short) is confirmed once the
+// stock is in. Mount it only while open.
 export function BillModal({
   bill,
-  onReceipt,
   onPaidInFull,
   onClose,
 }: {
   bill: Bill;
-  // Opens the receipt in place of this window (two windows would both print); no button without it.
-  onReceipt?: () => void;
-  // After a payment that clears the balance (the job-order board then hands the glasses over).
+  // Given (the job-order board hands the glasses over): a payment that clears the balance calls it
+  // and shows the receipt. Otherwise the window closes after a payment.
   onPaidInFull?: () => void;
   onClose: () => void;
 }) {
+  const [receipt, setReceipt] = useState(false);
   const [payment, setPayment] = useState<PaymentDraft>({
     amount: String(bill.balance),
     method: 'cash',
@@ -46,7 +35,7 @@ export function BillModal({
   const [cancelling, setCancelling] = useState(false);
   const [reason, setReason] = useState('');
   const [problem, setProblem] = useState<unknown>(null);
-  const [jobOrder, setJobOrder] = useState(true);
+  const [jobOrder, setJobOrder] = useState(needsLab(bill));
   const pay = useRecordPayment();
   const confirm = useConfirmOrder();
   const cancel = useCancelOrder();
@@ -54,6 +43,7 @@ export function BillModal({
   const canPay = bill.status === 'Confirmed' && bill.balance > 0;
   const canCancel = ['Draft', 'Confirmed'].includes(bill.status) && bill.payments.length === 0;
 
+  if (receipt) return <ReceiptPreview bill={bill} onClose={onClose} />;
   return (
     <Modal title={bill.code} description={`${bill.patient} · ${bill.status}`} onClose={onClose}>
       <div className="flex flex-col gap-5">
@@ -61,24 +51,25 @@ export function BillModal({
         <ul className="divide-y divide-line text-sm">
           {bill.items.map((item, i) => (
             <li key={i} className="flex justify-between gap-4 py-2">
-              <span>
-                {item.quantity > 1 && `${item.quantity} × `}
-                {item.name}
-              </span>
+              <span>{itemWords(item)}</span>
               <span className="tabular-nums">{formatPeso(item.lineTotal)}</span>
             </li>
           ))}
         </ul>
-        <div className="flex flex-col gap-1 text-subtle">
+        <div className="flex flex-col gap-1 text-sm text-subtle">
           {bill.discount > 0 && (
             <>
-              <Line label="Subtotal" amount={formatPeso(bill.subtotal)} />
-              <Line label="Discount" amount={`−${formatPeso(bill.discount)}`} />
+              <AmountRow label="Subtotal">{formatPeso(bill.subtotal)}</AmountRow>
+              <AmountRow label="Discount">−{formatPeso(bill.discount)}</AmountRow>
             </>
           )}
-          <Line label="Total" amount={formatPeso(bill.total)} strong />
-          <Line label="Paid" amount={formatPeso(bill.paid)} />
-          <Line label="Balance" amount={formatPeso(bill.balance)} strong />
+          <AmountRow label="Total" strong>
+            {formatPeso(bill.total)}
+          </AmountRow>
+          <AmountRow label="Paid">{formatPeso(bill.paid)}</AmountRow>
+          <AmountRow label="Balance" strong>
+            {formatPeso(bill.balance)}
+          </AmountRow>
         </div>
         {bill.payments.length > 0 && (
           <section aria-label="Payments">
@@ -87,8 +78,7 @@ export function BillModal({
               {bill.payments.map((p) => (
                 <li key={p.id} className="flex justify-between gap-4 py-1">
                   <span>
-                    {formatShortDate(p.day)} · {METHOD[p.method]}
-                    {p.reference && ` ${p.reference}`}
+                    {paymentWords(p)}
                     {p.by && ` · ${p.by}`}
                   </span>
                   <span className="tabular-nums">{formatPeso(p.amount)}</span>
@@ -111,8 +101,8 @@ export function BillModal({
         )}
       </div>
       <ModalFooter>
-        {onReceipt && ['Confirmed', 'Completed'].includes(bill.status) && (
-          <button type="button" onClick={onReceipt} className={outlineButton}>
+        {['Confirmed', 'Completed'].includes(bill.status) && (
+          <button type="button" onClick={() => setReceipt(true)} className={outlineButton}>
             Print receipt
           </button>
         )}
@@ -141,11 +131,12 @@ export function BillModal({
             onClick={() => {
               setProblem(null);
               pay.mutate(
-                { bill, ...payment, amount: Number(payment.amount) },
+                { bill, payment },
                 {
                   onSuccess: (paid) => {
-                    onClose();
-                    if (paid.balance === 0) onPaidInFull?.();
+                    if (paid.balance > 0 || !onPaidInFull) return onClose();
+                    onPaidInFull();
+                    setReceipt(true);
                   },
                   onError: setProblem,
                 },

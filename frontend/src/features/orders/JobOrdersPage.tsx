@@ -6,13 +6,11 @@ import { ErrorState } from '@/components/EmptyState';
 import { PageHeader } from '@/components/PageHeader';
 import { SearchBox } from '@/components/SearchBox';
 import { BillModal } from '@/features/orders/BillModal';
-import { JOB_NEXT } from '@/features/orders/format';
+import { JOB_NEXT, owedWords } from '@/features/orders/format';
 import { JobOrderModal } from '@/features/orders/JobOrderModal';
-import { ReceiptPreview } from '@/features/orders/ReceiptPreview';
-import { usePatientBills } from '@/features/orders/useBilling';
+import { useOpenBill } from '@/features/orders/useBilling';
 import { useAdvanceJob, useJobBoard } from '@/features/orders/useJobOrders';
 import { plural } from '@/lib/format';
-import { formatPeso } from '@/lib/money';
 import { matchesSearch } from '@/lib/search';
 import { cn } from '@/lib/utils';
 import type { JobOrder } from '@/types/clinic';
@@ -27,11 +25,9 @@ export function JobOrdersPage() {
   const advance = useAdvanceJob();
   const [query, setQuery] = useState('');
   const [openId, setOpenId] = useState<string | null>(null);
-  // The order of a card being paid at pickup, then its receipt.
-  const [billFor, setBillFor] = useState<{ job: JobOrder; show: 'pay' | 'receipt' } | null>(null);
-  const bill = usePatientBills(billFor?.job.patientId ?? '', billFor !== null).find(
-    (b) => b.id === billFor?.job.orderId,
-  );
+  // The card being paid at pickup; its order opens once loaded.
+  const [paying, setPaying] = useState<JobOrder | null>(null);
+  const { bill, openingId, openBill } = useOpenBill(paying?.orderId ?? '');
   const shown = jobOrders.filter((j) => matchesSearch(query, j.patient, j.item));
   // Looked up by id, so the window shows the refreshed job order after a save.
   const open = jobOrders.find((j) => j.id === openId);
@@ -84,24 +80,22 @@ export function JobOrdersPage() {
                       <p className="text-[13px] text-subtle">{j.item}</p>
                       {j.lab && <p className="text-[13px] text-subtle">{j.lab}</p>}
                       {stage === 'Ready' && (
-                        <p className="text-[13px] font-medium text-ink">
-                          {j.balance ? `${formatPeso(j.balance)} to pay` : 'Paid'}
-                        </p>
+                        <p className="text-[13px] font-medium text-ink">{owedWords(j.balance)}</p>
                       )}
                       {next && (
                         <div className="mt-2 flex items-center gap-2">
                           <button
                             type="button"
                             aria-label={`${next.label}, ${j.patient}`}
-                            disabled={advance.isPending || billFor !== null}
+                            disabled={advance.isPending || openingId !== null}
                             onClick={() =>
-                              stage === 'Ready' && j.balance
-                                ? setBillFor({ job: j, show: 'pay' })
+                              stage === 'Ready' && j.balance && j.orderId
+                                ? openBill(j.orderId, () => setPaying(j))
                                 : advance.mutate(j)
                             }
                             className={rowAction}
                           >
-                            {billFor?.job.id === j.id && !bill ? 'Opening…' : next.label}
+                            {openingId && openingId === j.orderId ? 'Opening…' : next.label}
                           </button>
                           {stage === 'Ready' && j.phone && (
                             <CallLink icon phone={j.phone} name={j.patient} />
@@ -120,19 +114,12 @@ export function JobOrdersPage() {
         </div>
       )}
       {open && <JobOrderModal job={open} onClose={() => setOpenId(null)} />}
-      {billFor?.show === 'pay' && bill && (
+      {paying && bill && (
         <BillModal
           bill={bill}
-          onReceipt={() => setBillFor({ ...billFor, show: 'receipt' })}
-          onPaidInFull={() => {
-            advance.mutate(billFor.job);
-            setBillFor({ ...billFor, show: 'receipt' });
-          }}
-          onClose={() => setBillFor(null)}
+          onPaidInFull={() => advance.mutate(paying)}
+          onClose={() => setPaying(null)}
         />
-      )}
-      {billFor?.show === 'receipt' && bill && (
-        <ReceiptPreview bill={bill} onClose={() => setBillFor(null)} />
       )}
     </>
   );

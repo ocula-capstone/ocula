@@ -1,28 +1,30 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useRef } from 'react';
+import { useRef, useState } from 'react';
 import { errorMessage } from '@/api/client';
 import {
   cancelOrder,
   confirmOrder,
   createOrder,
+  getOrder,
   listBills,
   recordPayment,
   updateOrder,
   type JobOrderStart,
   type NewOrder,
 } from '@/api/orders';
-import { listProducts } from '@/api/products';
+import type { PaymentDraft } from '@/features/orders/PaymentFields';
 import { useBranch } from '@/features/branches/branchContext';
 import { manilaToday } from '@/lib/dates';
 import { formatPeso } from '@/lib/money';
 import { matchesSearch } from '@/lib/search';
 import { showUndo } from '@/lib/undoToast';
 import { useDebounced } from '@/lib/useDebounced';
-import type { Bill, PaymentMethod } from '@/types/clinic';
+import { useRefresh } from '@/lib/useRefresh';
+import type { Bill } from '@/types/clinic';
 
-// Billing's orders at the branch being worked in (GET /orders), kept under 'orders', and the changes:
-// a new order, a payment and a cancel. Each refreshes the orders, the patient's record (its balance)
-// and the job orders (pickup waits on the balance).
+// Billing's orders at the branch being worked in (GET /orders), kept under 'orders', and the
+// changes: a new order, a payment and a cancel. Each refreshes the orders, the patient's record
+// (its balance) and the job orders (pickup waits on the balance).
 
 export type BillTab = 'Unpaid' | 'Paid' | 'Today';
 
@@ -67,58 +69,42 @@ export function useBills(tab: BillTab, query: string) {
   };
 }
 
-// One patient's orders at every branch, for the patient's record; fetched only while one is open.
-export function usePatientBills(patientId: string, enabled: boolean) {
-  return (
-    useQuery({
-      queryKey: ['orders', 'patient', patientId],
-      queryFn: () => listBills(undefined, { patientId }),
-      enabled,
-    }).data ?? []
-  );
-}
+// One order by id, for a window opened from the patient's record or the job-order board.
+const billQuery = (id: string) => ({
+  queryKey: ['orders', 'one', id],
+  queryFn: () => getOrder(id),
+});
 
-function useRefresh() {
+// Opening an order: it is loaded first (openingId says which, for an "Opening…" button), then
+// onOpen runs; a failed load shows in the toast. `bill` is the open order, kept fresh after a
+// payment.
+export function useOpenBill(openId: string) {
   const queryClient = useQueryClient();
-  return () =>
-    Promise.all(
-      ['orders', 'patients', 'job-orders'].map((key) =>
-        queryClient.invalidateQueries({ queryKey: [key] }),
-      ),
-    );
+  const [openingId, setOpeningId] = useState<string | null>(null);
+  const bill = useQuery({ ...billQuery(openId), enabled: openId !== '' }).data;
+  const openBill = (id: string, onOpen: () => void) => {
+    setOpeningId(id);
+    queryClient
+      .fetchQuery(billQuery(id))
+      .then(onOpen, (e: unknown) => showUndo(errorMessage(e)))
+      .finally(() => setOpeningId(null));
+  };
+  return { bill, openingId, openBill };
 }
 
-// The products matching what is typed, with the stock at this branch.
-export function useProductSearch(q: string) {
-  const { current } = useBranch();
-  const searched = useDebounced(q.trim(), 300);
-  const result = useQuery({
-    queryKey: ['products', current?.id ?? 'all', 'search', searched],
-    queryFn: () => listProducts({ search: searched }, current?.id),
-    enabled: searched !== '',
-  });
-  return { matches: result.data ?? [], searching: q.trim() !== searched || result.isFetching };
-}
+// After an order changes: the order lists, the patient's record (its balance) and the job orders
+// (pickup waits on the balance; picking up completes the order).
+export const useOrdersRefresh = () => useRefresh('orders', 'patients', 'job-orders');
 
-// Every product of one category ('frame', 'lens'), with the stock at this branch, for a dropdown.
-export function useCategoryProducts(category: string) {
-  const { current } = useBranch();
-  return (
-    useQuery({
-      queryKey: ['products', current?.id ?? 'all', category],
-      queryFn: () => listProducts({ category }, current?.id),
-    }).data ?? []
-  );
-}
+// The amount as typed, sent as a number.
+const toPayment = (d: PaymentDraft) => ({ ...d, amount: Number(d.amount) });
 
-export type Payment = { amount: number; method: PaymentMethod; reference: string };
-
-// Saves a new order, confirms it, then takes the down payment when there is one. When the confirm is
-// refused (not enough stock), the draft is kept and the next save changes it instead of making
+// Saves a new order, confirms it, then takes the down payment when there is one. When the confirm
+// is refused (not enough stock), the draft is kept and the next save changes it instead of making
 // another (unless the patient changed). A refused down payment leaves the order saved: the toast
 // says so, and the payment is taken from the order later.
 export function useSaveOrder() {
-  const refresh = useRefresh();
+  const refresh = useOrdersRefresh();
   const draft = useRef<{ id: string; patientId: string } | null>(null);
   return useMutation({
     mutationFn: async ({
@@ -128,7 +114,7 @@ export function useSaveOrder() {
     }: {
       order: NewOrder;
       job: JobOrderStart | null;
-      downPayment: Payment | null;
+      downPayment: PaymentDraft | null;
     }) => {
       if (draft.current?.patientId === order.patientId) await updateOrder(draft.current.id, order);
       else draft.current = { id: (await createOrder(order)).id, patientId: order.patientId };
@@ -136,7 +122,7 @@ export function useSaveOrder() {
       draft.current = null;
       if (!downPayment) return { bill, paymentError: null };
       try {
-        await recordPayment(bill.id, downPayment);
+        await recordPayment(bill.id, toPayment(downPayment));
         return { bill, paymentError: null };
       } catch (e) {
         return { bill, paymentError: errorMessage(e) };
@@ -153,11 +139,12 @@ export function useSaveOrder() {
 }
 
 export function useRecordPayment() {
-  const refresh = useRefresh();
+  const refresh = useOrdersRefresh();
   return useMutation({
-    mutationFn: ({ bill, ...payment }: { bill: Bill } & Payment) => recordPayment(bill.id, payment),
-    onSuccess: (_, { bill, amount }) =>
-      showUndo(`${formatPeso(amount)} received from ${bill.patient}`),
+    mutationFn: ({ bill, payment }: { bill: Bill; payment: PaymentDraft }) =>
+      recordPayment(bill.id, toPayment(payment)),
+    onSuccess: (_, { bill, payment }) =>
+      showUndo(`${formatPeso(Number(payment.amount))} received from ${bill.patient}`),
     onSettled: refresh,
   });
 }
@@ -165,7 +152,7 @@ export function useRecordPayment() {
 // Confirms an order left as a draft (its stock was short when it was made), with a job order for
 // the lab when it has glasses to make. 409 insufficient_stock while the stock is still short.
 export function useConfirmOrder() {
-  const refresh = useRefresh();
+  const refresh = useOrdersRefresh();
   return useMutation({
     mutationFn: ({ bill, job }: { bill: Bill; job: boolean }) =>
       confirmOrder(bill.id, job ? { notes: bill.notes } : null),
@@ -175,7 +162,7 @@ export function useConfirmOrder() {
 }
 
 export function useCancelOrder() {
-  const refresh = useRefresh();
+  const refresh = useOrdersRefresh();
   return useMutation({
     mutationFn: ({ bill, reason }: { bill: Bill; reason: string }) => cancelOrder(bill.id, reason),
     onSuccess: (_, { bill }) => showUndo(`${bill.code} cancelled`),

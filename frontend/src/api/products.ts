@@ -13,10 +13,10 @@ interface ApiProduct {
   stock: { branch: { id: string }; quantity: number }[];
 }
 
-// Active products with the stock at `branchId`: those matching `search` (name, brand or SKU), of one
-// category when given ('frame', 'lens'). A search shows the first 8; a whole category (no search)
-// the first 100.
-// shortcut: 100 frames or lenses per category; page through them if the catalog grows past that.
+// Active products with the stock at `branchId`: those matching `search` (name, brand or SKU), of
+// one category when given ('frame', 'lens'). A search shows the first 8; a whole category (no
+// search) the first 100. shortcut: 100 frames or lenses per category; page through them if the
+// catalog grows past that.
 export const listProducts = (
   { search = '', category }: { search?: string; category?: string },
   branchId: string | undefined,

@@ -177,7 +177,8 @@ function VisitList({ visits, today }: { visits: Appointment[]; today: string }) 
 
 // Upcoming visits (soonest first), then past ones (newest first).
 export function Visits({ visits, today }: { visits: Appointment[]; today: string }) {
-  // Open visits from today on, and any later day whatever its status (a cancelled one keeps its pill).
+  // Open visits from today on, and any later day whatever its status (a cancelled one keeps its
+  // pill).
   const open = new Set(upcomingOf(visits, today));
   const upcoming = visits.filter((v) => v.day > today || open.has(v)).reverse();
   const past = visits.filter((v) => !upcoming.includes(v));

@@ -9,8 +9,7 @@ import { useAuth } from '@/features/auth/authContext';
 import { FinalPrescriptionModal, OutsidePrescriptionModal } from '@/features/exams/ExamModals';
 import { BillModal } from '@/features/orders/BillModal';
 import { NewOrderModal } from '@/features/orders/NewOrderModal';
-import { ReceiptPreview } from '@/features/orders/ReceiptPreview';
-import { usePatientBills } from '@/features/orders/useBilling';
+import { useOpenBill } from '@/features/orders/useBilling';
 import { formatLastVisit } from '@/features/patients/format';
 import {
   EditDetailsDialog,
@@ -34,14 +33,14 @@ import type { Scan } from '@/types/clinic';
 // The window open over the record, one at a time.
 type Open =
   | { kind: 'edit' | 'login' | 'reset' | 'outside' | 'order' }
-  | { kind: 'bill' | 'receipt'; orderId: string }
+  | { kind: 'bill'; orderId: string }
   | { kind: 'book'; start: BookingStart }
   | { kind: 'finish'; exam: Scan };
 
-// One patient's whole file (GET /patients/:id/history), opened from the patient list: prescriptions,
-// exams, visits, orders (staff only) and recalls from both branches, newest first. Staff book, edit
-// the file, manage its login, make and open its orders and work its recalls; doctors finish draft exams; both add a
-// prescription brought from another clinic. On a phone the
+// One patient's whole file (GET /patients/:id/history), opened from the patient list:
+// prescriptions, exams, visits, orders (staff only) and recalls from both branches, newest first.
+// Staff book, edit the file, manage its login, make and open its orders and work its recalls;
+// doctors finish draft exams; both add a prescription brought from another clinic. On a phone the
 // sections stack, prescriptions first.
 export function PatientProfilePage() {
   const { id = '' } = useParams();
@@ -49,8 +48,7 @@ export function PatientProfilePage() {
   const { data, error, refetch } = usePatientProfile(id);
   const [open, setOpen] = useState<Open | null>(null);
   const close = () => setOpen(null);
-  const orderId = open && 'orderId' in open ? open.orderId : '';
-  const bill = usePatientBills(id, orderId !== '').find((b) => b.id === orderId);
+  const { bill, openBill } = useOpenBill(open?.kind === 'bill' ? open.orderId : '');
 
   const back = (
     <Link to=".." relative="path" className={cn(textLink, 'self-start')}>
@@ -112,7 +110,11 @@ export function PatientProfilePage() {
               profile={data}
               today={today}
               onAdd={isStaff ? () => setOpen({ kind: 'order' }) : undefined}
-              onOpen={isStaff ? (orderId) => setOpen({ kind: 'bill', orderId }) : undefined}
+              onOpen={
+                isStaff
+                  ? (orderId) => openBill(orderId, () => setOpen({ kind: 'bill', orderId }))
+                  : undefined
+              }
             />
           )}
         </div>
@@ -147,14 +149,7 @@ export function PatientProfilePage() {
           onClose={close}
         />
       )}
-      {open?.kind === 'bill' && bill && (
-        <BillModal
-          bill={bill}
-          onReceipt={() => setOpen({ kind: 'receipt', orderId: bill.id })}
-          onClose={close}
-        />
-      )}
-      {open?.kind === 'receipt' && bill && <ReceiptPreview bill={bill} onClose={close} />}
+      {open?.kind === 'bill' && bill && <BillModal bill={bill} onClose={close} />}
       {open?.kind === 'finish' && user && (
         <FinalPrescriptionModal
           scan={open.exam}

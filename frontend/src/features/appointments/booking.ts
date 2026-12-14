@@ -1,4 +1,4 @@
-import type { PatientChoice } from '@/features/appointments/PatientPicker';
+import type { PatientChoice } from '@/features/patients/PatientPicker';
 import type { GridTime } from '@/features/appointments/rules';
 
 // What a booking offers and how it is laid out: the services, the three steps, the shape of what a

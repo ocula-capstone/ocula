@@ -6,9 +6,9 @@ import { FormCheck, FormError, FormField, FormSelect } from '@/components/FormFi
 import { Modal } from '@/components/Modal';
 import { StepWindow } from '@/components/StepWindow';
 import { SummaryCard } from '@/components/SummaryCard';
-import { PatientPicker, type PatientChoice } from '@/features/appointments/PatientPicker';
+import { PatientPicker, type PatientChoice } from '@/features/patients/PatientPicker';
 import { useBranch } from '@/features/branches/branchContext';
-import { ORDER_STEPS } from '@/features/orders/format';
+import { isShades, ORDER_STEPS } from '@/features/orders/format';
 import { PaymentFields, type PaymentDraft } from '@/features/orders/PaymentFields';
 import { PickedProduct, ProductSearch, ProductSelect } from '@/features/orders/ProductPicker';
 import {
@@ -37,11 +37,11 @@ function Group({ title, children }: { title: string; children: ReactNode }) {
 }
 
 // A new order at this branch, in the booking window's steps: the patient; the frame (or their own)
-// and the lenses with their options and prescription; other items (shades, contact lenses,
+// shades, and the lenses with their options and prescription; other items (contact lenses,
 // solution) and the discount; then a review with an optional down payment. One of each item: a
-// second pair is another item. Lenses make a job order for the lab. Saving confirms the order, which
-// takes the stock. Opened from a patient's record, it starts with that patient. Mount it only while
-// open.
+// second pair is another item. Lenses make a job order for the lab. Saving confirms the order,
+// which takes the stock. Opened from a patient's record, it starts with that patient. Mount it only
+// while open.
 export function NewOrderModal({
   forPatient,
   onClose,
@@ -54,6 +54,7 @@ export function NewOrderModal({
   const [patient, setPatient] = useState<PatientChoice | null>(forPatient ?? null);
   const [frame, setFrame] = useState<ProductChoice | null>(null);
   const [ownFrame, setOwnFrame] = useState(false);
+  const [shades, setShades] = useState<ProductChoice | null>(null);
   const [lens, setLens] = useState<ProductChoice | null>(null);
   const [lensOptions, setLensOptions] = useState<string[]>([]);
   const [prescriptionId, setPrescriptionId] = useState<string | null>(null);
@@ -71,7 +72,7 @@ export function NewOrderModal({
   const rx = prescriptions.find((p) => p.id === rxId);
   const fields = problem instanceof ApiError ? (problem.fields ?? {}) : {};
   const bought = ownFrame ? null : frame;
-  const items = [...(bought ? [bought] : []), ...(lens ? [lens] : []), ...extras];
+  const items = [bought, shades, lens, ...extras].filter((p): p is ProductChoice => p !== null);
   const prices = items.map((p) => p.price);
   const { subtotal } = orderTotals(prices, '');
   // Seniors and PWDs get the 20% the law gives, until the desk types another amount.
@@ -90,6 +91,7 @@ export function NewOrderModal({
     [
       ['Patient', patient?.name],
       ['Frame', ownFrame ? 'Own frame' : (frame?.name ?? 'None')],
+      ['Shades', shades?.name],
       ['Lenses', lens ? [lens.name, ...lensOptions].join(', ') : 'None'],
       ['Prescription', lens && rx && `${formatShortDate(rx.day)} · ${rx.doctor ?? 'Outside'}`],
       ['Other items', extras.map((p) => p.name).join(', ')],
@@ -111,8 +113,10 @@ export function NewOrderModal({
           discount: Number(discount || 0),
           notes,
         },
-        job: lens ? { notes } : null,
-        downPayment: payNow.amount.trim() ? { ...payNow, amount: Number(payNow.amount) } : null,
+        // A frame (the lab cuts the lenses to fit it) or lenses, which also makes graded shades;
+        // plain shades and other items are handed over at once.
+        job: bought || lens ? { notes } : null,
+        downPayment: payNow.amount.trim() ? payNow : null,
       },
       {
         onSuccess: onClose,
@@ -140,7 +144,9 @@ export function NewOrderModal({
         onStep={setStep}
         summaries={[
           patient?.name ?? '',
-          [ownFrame ? 'Own frame' : frame?.name, lens?.name].filter(Boolean).join(' · '),
+          [ownFrame ? 'Own frame' : frame?.name, shades?.name, lens?.name]
+            .filter(Boolean)
+            .join(' · '),
           formatPeso(total),
           '',
         ]}
@@ -174,10 +180,24 @@ export function NewOrderModal({
                   label="Frame model"
                   none="Choose a frame"
                   category="frame"
+                  only={(p) => !isShades(p)}
                   value={frame}
                   onChange={setFrame}
                 />
               )}
+            </Group>
+            <Group title="Shades">
+              <ProductSelect
+                label="Shades model"
+                none="No shades"
+                category="frame"
+                only={isShades}
+                value={shades}
+                onChange={setShades}
+              />
+              <p className="text-[13px] text-subtle">
+                With a grade, also pick the lenses: they go to the lab.
+              </p>
             </Group>
             <Group title="Lenses">
               <ProductSelect
@@ -244,7 +264,7 @@ export function NewOrderModal({
                 />
               ))}
               <ProductSearch
-                label="Add shades, contact lenses, solution…"
+                label="Add contact lenses, solution or another item"
                 onPick={(p) => setExtras((xs) => [...xs, p])}
               />
             </Group>

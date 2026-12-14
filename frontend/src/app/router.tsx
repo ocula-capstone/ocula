@@ -28,7 +28,8 @@ import { EodReportPage } from '@/features/reports/EodReportPage';
 import { NotificationsPage } from '@/features/notifications/NotificationsPage';
 import { SettingsPage } from '@/features/settings/SettingsPage';
 
-// Pages every signed-in area has. The menu (src/app/nav.ts) links to settings; the bell to notifications.
+// Pages every signed-in area has. The menu (src/app/nav.ts) links to settings; the bell to
+// notifications.
 const shared = [
   { path: 'settings', element: <SettingsPage /> },
   { path: 'notifications', element: <NotificationsPage /> },

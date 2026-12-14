@@ -11,7 +11,7 @@ import {
   type BookingStart,
   type UseBookingSource,
 } from '@/features/appointments/booking';
-import type { PatientChoice } from '@/features/appointments/PatientPicker';
+import type { PatientChoice } from '@/features/patients/PatientPicker';
 import { from24, to24 } from '@/features/appointments/days';
 import { useBranch } from '@/features/branches/branchContext';
 import { formatLongDay, formatWeekday } from '@/lib/dates';
@@ -19,8 +19,8 @@ import { cn } from '@/lib/utils';
 
 // The booking window: books a visit, or moves one (`start.rescheduleId`), in three steps: who and
 // what, which day and time, then a review. Where the times come from and how it saves is
-// `useSource` (StaffBookingModal, SelfBookingModal). Mount it only while open so each opening starts
-// fresh.
+// `useSource` (StaffBookingModal, SelfBookingModal). Mount it only while open so each opening
+// starts fresh.
 export function BookingModal({
   start,
   today,
@@ -48,8 +48,8 @@ export function BookingModal({
   );
   const [service, setService] = useState(start.service ?? SERVICES[0]);
   const [day, setDay] = useState(start.day);
-  // A new visit starts on the time it was opened from (a free-time row). Staff moving a visit pick a
-  // new one: on the server's free times its own time shows as booked.
+  // A new visit starts on the time it was opened from (a free-time row). Staff moving a visit pick
+  // a new one: on the server's free times its own time shows as booked.
   const [time, setTime] = useState(start.time && (self || !moving) ? to24(start.time) : '');
   const [error, setError] = useState('');
   // A visit being moved already has its patient and service, so it opens on the date.
@@ -79,7 +79,8 @@ export function BookingModal({
 
   async function book() {
     if (!patient || !time) return;
-    // The times refreshed while on the review and the pick was taken: back to the times, which say so.
+    // The times refreshed while on the review and the pick was taken: back to the times, which say
+    // so.
     if (source.conflict) {
       setStep(1);
       return;

@@ -1,4 +1,4 @@
-import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQueries, useQuery } from '@tanstack/react-query';
 import {
   addOutsidePrescription,
   attachSlipPhoto,
@@ -13,6 +13,7 @@ import { ApiError, errorMessage } from '@/api/client';
 import { useBranch } from '@/features/branches/branchContext';
 import { manilaToday } from '@/lib/dates';
 import { showUndo } from '@/lib/undoToast';
+import { useRefresh } from '@/lib/useRefresh';
 import type { Scan } from '@/types/clinic';
 
 // The exams at the branch being worked in (GET /exams), and the two saves that move a visit on:
@@ -57,21 +58,13 @@ export const examError = (e: unknown) =>
 export const boxErrors = (e: unknown): Record<string, string> =>
   e instanceof ApiError && e.fields ? e.fields : {};
 
-function useRefresh() {
-  const queryClient = useQueryClient();
-  return () =>
-    Promise.all([
-      queryClient.invalidateQueries({ queryKey: ['exams'] }),
-      queryClient.invalidateQueries({ queryKey: ['appointments'] }),
-      // The patient's record lists the exam and its prescription.
-      queryClient.invalidateQueries({ queryKey: ['patients'] }),
-    ]);
-}
+// The patient's record lists the exam and its prescription.
+const useExamRefresh = () => useRefresh('exams', 'appointments', 'patients');
 
 // Starts the exam, then attaches the slip photo when one was taken. A photo that fails to save does
 // not undo the exam: the toast says so, and the numbers typed are kept.
 export function useStartExam() {
-  const refresh = useRefresh();
+  const refresh = useExamRefresh();
   return useMutation({
     mutationFn: async ({ photo, ...input }: NewExam & { patient: string; photo: File | null }) => {
       const exam = await createExam(input);
@@ -105,7 +98,7 @@ export function useSlipPhoto(scan: Scan) {
 }
 
 export function useFinishExam() {
-  const refresh = useRefresh();
+  const refresh = useExamRefresh();
   return useMutation({
     mutationFn: ({
       scan,
@@ -122,7 +115,7 @@ export function useFinishExam() {
 }
 
 export function useAddOutsidePrescription() {
-  const refresh = useRefresh();
+  const refresh = useExamRefresh();
   return useMutation({
     mutationFn: addOutsidePrescription,
     onSuccess: () => showUndo('Outside prescription added'),
@@ -132,7 +125,7 @@ export function useAddOutsidePrescription() {
 
 // Attaches or replaces the slip photo of an exam still under review.
 export function useAttachPhoto() {
-  const refresh = useRefresh();
+  const refresh = useExamRefresh();
   return useMutation({
     mutationFn: ({ scan, photo }: { scan: Scan; photo: File }) => attachSlipPhoto(scan.id, photo),
     onSuccess: (_, { scan }) => showUndo(`Slip photo saved for ${scan.patient}`),

@@ -2,14 +2,14 @@ import type { ReactNode } from 'react';
 import { primaryButton } from '@/components/buttons';
 import { Modal } from '@/components/Modal';
 import { useBranches } from '@/features/branches/branchContext';
-import { METHOD } from '@/features/orders/format';
-import { formatLongDay, formatShortDate } from '@/lib/dates';
+import { itemWords, paymentWords } from '@/features/orders/format';
+import { formatLongDay } from '@/lib/dates';
 import { formatPeso } from '@/lib/money';
 import { cn } from '@/lib/utils';
 import type { Bill } from '@/types/clinic';
 
-// A label and an amount on one line of the receipt.
-function Row({
+// A label and an amount on one line, e.g. "Discount  −₱500.00" (the receipt and the order window).
+export function AmountRow({
   label,
   children,
   strong,
@@ -19,16 +19,17 @@ function Row({
   strong?: boolean;
 }) {
   return (
-    <div className={cn('flex justify-between gap-4', strong && 'text-base font-bold text-ink')}>
+    <div className={cn('flex justify-between gap-4', strong && 'font-semibold text-ink')}>
       <span>{label}</span>
       <span className="tabular-nums">{children}</span>
     </div>
   );
 }
 
-// The order's receipt (for staff and for the patient's own orders), previewed before "Print or save PDF": the branch, the order
-// number and day, what was bought, the totals, every payment, the balance and the lens notes. Not a
-// BIR official receipt, and it says so. Only the sheet prints. Mount it only while open.
+// The order's receipt (for staff and for the patient's own orders), previewed before "Print or save
+// PDF": the branch, the order number and day, what was bought, the totals, every payment, the
+// balance and the lens notes. Not a BIR official receipt, and it says so. Only the sheet prints.
+// Mount it only while open.
 export function ReceiptPreview({ bill, onClose }: { bill: Bill; onClose: () => void }) {
   const branch = useBranches().data?.find((b) => b.id === bill.branchId);
 
@@ -72,10 +73,7 @@ export function ReceiptPreview({ bill, onClose }: { bill: Bill; onClose: () => v
             <tbody className="text-ink">
               {bill.items.map((item, i) => (
                 <tr key={i} className="border-t border-line">
-                  <td className="py-2">
-                    {item.quantity > 1 && `${item.quantity} × `}
-                    {item.name}
-                  </td>
+                  <td className="py-2">{itemWords(item)}</td>
                   <td className="py-2 text-right tabular-nums">{formatPeso(item.lineTotal)}</td>
                 </tr>
               ))}
@@ -85,28 +83,25 @@ export function ReceiptPreview({ bill, onClose }: { bill: Bill; onClose: () => v
           <div className="flex flex-col gap-1 border-b border-line py-4">
             {bill.discount > 0 && (
               <>
-                <Row label="Subtotal">{formatPeso(bill.subtotal)}</Row>
-                <Row label="Discount">−{formatPeso(bill.discount)}</Row>
+                <AmountRow label="Subtotal">{formatPeso(bill.subtotal)}</AmountRow>
+                <AmountRow label="Discount">−{formatPeso(bill.discount)}</AmountRow>
               </>
             )}
-            <Row label="Total" strong>
+            <AmountRow label="Total" strong>
               {formatPeso(bill.total)}
-            </Row>
+            </AmountRow>
           </div>
 
           <div className="flex flex-col gap-1 border-b border-line py-4">
             {bill.payments.length === 0 && <p>No payment yet.</p>}
             {bill.payments.map((p) => (
-              <Row
-                key={p.id}
-                label={`${formatShortDate(p.day)} · ${METHOD[p.method]}${p.reference ? ` ${p.reference}` : ''}`}
-              >
+              <AmountRow key={p.id} label={paymentWords(p)}>
                 {formatPeso(p.amount)}
-              </Row>
+              </AmountRow>
             ))}
-            <Row label="Balance" strong>
+            <AmountRow label="Balance" strong>
               {formatPeso(bill.balance)}
-            </Row>
+            </AmountRow>
           </div>
 
           {bill.notes && <p className="py-4 whitespace-pre-line">{bill.notes}</p>}

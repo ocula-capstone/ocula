@@ -7,10 +7,9 @@ import {
   endsThisLogin,
   forgetLogin,
   leaveLogin,
-  loginKey,
   readLogin,
   saveLogin,
-  tabAccount,
+  withLoginLock,
 } from '@/features/auth/savedLogin';
 import type { AuthResponse, AuthTokens, AuthUser } from '@/types/auth';
 
@@ -61,17 +60,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         return null;
       }
     };
-    // Refresh tokens work once, and every tab on the same account shares the saved one: one tab
-    // refreshes at a time, or two tabs reuse a token and the server signs the account out. Tabs on
-    // different accounts hold different tokens and locks, so they never wait on each other.
-    // shortcut: without navigator.locks (Safari before 15.4) the refresh runs unlocked, so two tabs
-    // can still reuse one token; add a localStorage-based lock if those browsers must be supported.
-    const lock = loginKey(tabAccount() ?? 'none');
-    refreshing.current ??= (navigator.locks ? navigator.locks.request(lock, run) : run()).finally(
-      () => {
-        refreshing.current = null;
-      },
-    );
+    // Every tab on the same account shares the saved token, so one tab refreshes at a time (and an
+    // update's reload waits, see main.tsx). Tabs on different accounts hold different locks.
+    refreshing.current ??= withLoginLock(run).finally(() => {
+      refreshing.current = null;
+    });
     return refreshing.current;
   }, [saveTokens, clearSession]);
 

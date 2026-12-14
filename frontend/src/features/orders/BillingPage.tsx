@@ -9,7 +9,6 @@ import { statusTone } from '@/components/statusTone';
 import { useBranch } from '@/features/branches/branchContext';
 import { BillModal } from '@/features/orders/BillModal';
 import { NewOrderModal } from '@/features/orders/NewOrderModal';
-import { ReceiptPreview } from '@/features/orders/ReceiptPreview';
 import { useBills, type BillTab } from '@/features/orders/useBilling';
 import { formatShortDate } from '@/lib/dates';
 import { formatPeso } from '@/lib/money';
@@ -47,19 +46,17 @@ const columnsFor = (open: (b: Bill) => void): Column<Bill>[] => [
   },
 ];
 
-// The branch's orders: those with money still owed, or today's. New order makes one; opening one
-// shows what was bought and its payments, and takes a payment or a cancel.
+// The branch's orders: those with money still owed, those paid in full, or today's. New order makes
+// one; opening one shows what was bought and its payments, and takes a payment or a cancel.
 export function BillingPage() {
   const { current } = useBranch();
   const [tab, setTab] = useState<BillTab>('Unpaid');
   const [query, setQuery] = useState('');
   const [openId, setOpenId] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
-  const [receiptId, setReceiptId] = useState<string | null>(null);
   const { bills, isLoading, error, retry } = useBills(tab, query);
   // Looked up by id, so the window shows the refreshed order after a payment.
   const open = bills.find((b) => b.id === openId);
-  const receipt = bills.find((b) => b.id === receiptId);
 
   return (
     <>
@@ -92,17 +89,7 @@ export function BillingPage() {
         }
         label="Orders"
       />
-      {open && (
-        <BillModal
-          bill={open}
-          onReceipt={() => {
-            setOpenId(null);
-            setReceiptId(open.id);
-          }}
-          onClose={() => setOpenId(null)}
-        />
-      )}
-      {receipt && <ReceiptPreview bill={receipt} onClose={() => setReceiptId(null)} />}
+      {open && <BillModal bill={open} onClose={() => setOpenId(null)} />}
       {adding && <NewOrderModal onClose={() => setAdding(false)} />}
     </>
   );

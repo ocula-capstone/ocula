@@ -11,6 +11,7 @@ import { SearchBox } from '@/components/SearchBox';
 import type { BookingStart } from '@/features/appointments/booking';
 import { StaffBookingModal } from '@/features/appointments/StaffBookingModal';
 import { useTomorrowVisits, useVisitActions } from '@/features/appointments/useVisits';
+import { owedWords } from '@/features/orders/format';
 import { useMarkJobCalled, useReadyJobOrders } from '@/features/orders/useJobOrders';
 import {
   callWords,
@@ -19,13 +20,12 @@ import {
   RECALL_GROUPS,
   recallGroup,
 } from '@/features/recalls/format';
-import { formatPeso } from '@/lib/money';
 import { RecallActions } from '@/features/recalls/RecallActions';
 import { useRecalls } from '@/features/recalls/useRecalls';
 
-// The staff's one call list, a tab per reason to phone: checkups due (GET /recalls), tomorrow's visits
-// and glasses ready for pickup. Patients with a login are told by the app; "Mark called" is saved on
-// the server for every computer.
+// The staff's one call list, a tab per reason to phone: checkups due (GET /recalls), tomorrow's
+// visits and glasses ready for pickup. Patients with a login are told by the app; "Mark called" is
+// saved on the server for every computer.
 const TABS = ['Checkups due', "Tomorrow's visits", 'Glasses ready'];
 
 export function RecallsPage() {
@@ -96,8 +96,8 @@ function CheckupsDue() {
   );
 }
 
-// Tomorrow's open visits at this branch, in time order. Patients with a login get the app's reminder
-// at night; the rest are the ones to phone.
+// Tomorrow's open visits at this branch, in time order. Patients with a login get the app's
+// reminder at night; the rest are the ones to phone.
 function TomorrowsVisits() {
   const { visits, isLoading, error, retry } = useTomorrowVisits();
   const { markCalled, isCalling } = useVisitActions();
@@ -147,7 +147,7 @@ function GlassesReady() {
           <ListRow
             key={j.id}
             name={j.patient}
-            detail={`${j.item}${j.balance ? ` · ${formatPeso(j.balance)} to pay` : ' · Paid'}`}
+            detail={`${j.item} · ${owedWords(j.balance)}`}
             meta={callWords(j, 'Notified in the app')}
             action={
               <div className="flex items-center gap-2">

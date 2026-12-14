@@ -1,8 +1,9 @@
 import { useState, type ReactNode } from 'react';
+import { errorMessage } from '@/api/client';
 import { FormSelect } from '@/components/FormField';
 import { SearchBox } from '@/components/SearchBox';
 import { stockWords } from '@/features/orders/format';
-import { useCategoryProducts, useProductSearch } from '@/features/orders/useBilling';
+import { useCategoryProducts, useProductSearch } from '@/features/orders/useProducts';
 import { formatPeso } from '@/lib/money';
 import type { ProductChoice } from '@/types/clinic';
 
@@ -17,7 +18,7 @@ export function ProductSearch({
   onPick: (product: ProductChoice) => void;
 }) {
   const [query, setQuery] = useState('');
-  const { matches, searching } = useProductSearch(query);
+  const { matches, searching, error } = useProductSearch(query);
   return (
     <div className="flex flex-col gap-2">
       <SearchBox label={label} value={query} onChange={setQuery} className="sm:w-full" />
@@ -40,7 +41,8 @@ export function ProductSearch({
               </button>
             </li>
           ))}
-          {!searching && matches.length === 0 && (
+          {error && <li className="px-3.5 py-2.5 text-danger-ink">{errorMessage(error)}</li>}
+          {!searching && !error && matches.length === 0 && (
             <li className="px-3.5 py-2.5 text-subtle">No product found</li>
           )}
         </ul>
@@ -63,12 +65,14 @@ export function PickedProduct({ product, action }: { product: ProductChoice; act
   );
 }
 
-// One product of a kind (the frame, the lenses) from a dropdown of the whole category, each with its
-// price and stock here. What is out of stock shows but cannot be picked.
+// One product of a kind (the frame, the shades, the lenses) from a dropdown of the category (only
+// those `only` keeps, when given), each with its price and stock here. What is out of stock shows
+// but cannot be picked.
 export function ProductSelect({
   label,
   none,
   category,
+  only,
   value,
   onChange,
 }: {
@@ -76,18 +80,21 @@ export function ProductSelect({
   // The empty choice, e.g. "No lenses".
   none: string;
   category: string;
+  only?: (product: ProductChoice) => boolean;
   value: ProductChoice | null;
   onChange: (product: ProductChoice | null) => void;
 }) {
-  const products = useCategoryProducts(category);
+  const { products: all, isLoading, error } = useCategoryProducts(category);
+  const products = only ? all.filter(only) : all;
   return (
     <FormSelect
       label={label}
-      name={`order-${category}`}
+      name={`order-${label.toLowerCase().replace(/\W+/g, '-')}`}
       value={value?.id ?? ''}
+      error={error ? errorMessage(error) : undefined}
       onChange={(e) => onChange(products.find((p) => p.id === e.target.value) ?? null)}
     >
-      <option value="">{none}</option>
+      <option value="">{isLoading ? 'Loading…' : none}</option>
       {products.map((p) => (
         <option key={p.id} value={p.id} disabled={p.inStock === 0}>
           {p.name} · {formatPeso(p.price)} · {stockWords(p)}

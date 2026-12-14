@@ -55,7 +55,7 @@ interface ApiBill extends ApiOrder {
   branch: { id: string };
   notes?: string | null;
   items: {
-    product: { name: string };
+    product: { name: string; category: string };
     quantity: number;
     unitPrice: number;
     lineTotal: number;
@@ -77,7 +77,11 @@ const toBill = (o: ApiBill): Bill => ({
   patient: o.patient.fullName,
   patientId: o.patient.id,
   branchId: o.branch.id,
-  items: o.items.map(({ product, ...line }) => ({ name: product.name, ...line })),
+  items: o.items.map(({ product, ...line }) => ({
+    name: product.name,
+    category: product.category,
+    ...line,
+  })),
   subtotal: o.subtotal,
   discount: o.discount,
   notes: o.notes ?? null,
@@ -115,6 +119,9 @@ export const listBills = (
   return api<{ items: ApiBill[] }>(`/orders?${params}`).then((res) => res.items.map(toBill));
 };
 
+// One order, by id.
+export const getOrder = (id: string) => api<ApiBill>(`/orders/${id}`).then(toBill);
+
 // What a new order holds; the server prices each item and takes the discount off the whole order.
 export interface NewOrder {
   patientId: string;
@@ -136,9 +143,9 @@ export const updateOrder = (id: string, { prescriptionId, items, discount, notes
     body: { prescriptionId, items, discount, notes },
   }).then(toBill);
 
-// Confirms a draft: the stock is taken, and with a job order (glasses to make) the glasses go on the
-// job-order board with the notes for the lab. 409 insufficient_stock (the draft stays, to change and
-// confirm again).
+// Confirms a draft: the stock is taken, and with a job order (glasses to make) the glasses go on
+// the job-order board with the notes for the lab. 409 insufficient_stock (the draft stays, to
+// change and confirm again).
 export interface JobOrderStart {
   notes: string | null;
 }
@@ -151,12 +158,10 @@ export const confirmOrder = (id: string, job: JobOrderStart | null) =>
 // The signed-in patient's orders (not drafts), newest first, with their payments and glasses stage.
 export const listMyOrders = () => api<ApiBill[]>('/me/orders').then((rows) => rows.map(toBill));
 
-// A payment on a confirmed order; GCash and card need the reference. 409 overpayment when it is more
-// than the balance, order_not_confirmed for a draft.
-export const recordPayment = (
-  id: string,
-  payment: { amount: number; method: PaymentMethod; reference: string },
-) =>
+// A payment on a confirmed order; GCash and card need the reference. 409 overpayment when it is
+// more than the balance, order_not_confirmed for a draft.
+export type Payment = { amount: number; method: PaymentMethod; reference: string };
+export const recordPayment = (id: string, payment: Payment) =>
   api<ApiBill>(`/orders/${id}/payments`, {
     method: 'POST',
     body: { ...payment, reference: payment.reference || null },

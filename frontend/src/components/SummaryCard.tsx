@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 
-// The centred card that reviews a task before saving and confirms it after (a booking, an order): an
-// icon, a heading, the key line (when, or the total), the details as rows, then the buttons.
+// The centred card that reviews a task before saving and confirms it after (a booking, an order):
+// an icon, a heading, the key line (when, or the total), the details as rows, then the buttons.
 export function SummaryCard({
   icon,
   title,
