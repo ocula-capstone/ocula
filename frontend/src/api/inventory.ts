@@ -32,11 +32,16 @@ const toStockRow = (s: ApiStock): StockRow => ({
   low: s.isLow,
 });
 
-// The stock at a branch (every branch you work at when none is given), by name. shortcut: the first
-// 100 rows; page through them if a branch ever stocks more products than that.
+// The stock of the products still sold, at a branch (every branch you work at when none is given),
+// by name. shortcut: the first 100 rows; page through them if a branch ever stocks more products
+// than that.
 export const listStock = (branchId: string | undefined) =>
   api<{ items: ApiStock[] }>(
-    `/inventory?${new URLSearchParams({ pageSize: '100', ...(branchId && { branchId }) })}`,
+    `/inventory?${new URLSearchParams({
+      pageSize: '100',
+      isActive: 'true',
+      ...(branchId && { branchId }),
+    })}`,
   ).then((res) => res.items.map(toStockRow));
 
 // A change to one product's stock at one branch. The server answers 409 insufficient_stock (more
@@ -83,7 +88,7 @@ interface ApiMovement {
   createdBy: { fullName: string } | null;
   createdAt: string;
 }
-export interface Movement {
+interface Movement {
   id: string;
   type: MovementType;
   change: number;

@@ -1,5 +1,11 @@
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { createProduct, type NewProduct } from '@/api/products';
+import {
+  createProduct,
+  getProduct,
+  updateProduct,
+  type NewProduct,
+  type ProductDetails,
+} from '@/api/products';
 import {
   adjustStock,
   listMovements,
@@ -95,19 +101,41 @@ export function useStockChange(row: StockRow) {
 export const keepsStock = (category: NewProduct['category']) =>
   category !== 'service' && category !== 'lens';
 
-// A new item for the price list; with a starting count at the branch being worked in, it is
-// received there too, so it shows in Inventory at once.
-export function useAddItem() {
+// One product's details, for its edit window.
+export const useProductDetails = (id: string) =>
+  useQuery({ queryKey: ['products', 'one', id], queryFn: () => getProduct(id) });
+
+// A new item for the price list, or changes to one. A new one with a starting count at the branch
+// being worked in is received there too, so it shows in Inventory at once.
+export function useSaveItem() {
   const { current } = useBranch();
   const refresh = useRefresh('inventory', 'products');
   return useMutation({
     mutationFn: async ({
+      editing,
       product,
       startingStock,
     }: {
+      editing?: ProductDetails;
       product: NewProduct;
       startingStock: number;
     }) => {
+      if (editing) {
+        // The category stays: the server does not change it.
+        const { sku, name, brand, price, cost, ...frame } = product;
+        return void (await updateProduct(editing.id, {
+          sku,
+          name,
+          brand,
+          price,
+          ...(cost !== null && { cost }),
+          frameModel: frame.frameModel,
+          frameColor: frame.frameColor,
+          frameSize: frame.frameSize,
+          frameMaterial: frame.frameMaterial,
+          frameShape: frame.frameShape,
+        }));
+      }
       const productId = await createProduct(product);
       if (startingStock > 0 && current && keepsStock(product.category))
         await receiveStock({
@@ -117,7 +145,19 @@ export function useAddItem() {
           reason: 'Starting stock',
         });
     },
-    onSuccess: (_, { product }) => showUndo(`${product.name} added`),
+    onSuccess: (_, { editing, product }) =>
+      showUndo(`${product.name} ${editing ? 'saved' : 'added'}`),
     onSettled: refresh,
+  });
+}
+
+// Takes an item off sale (out of Inventory and New order), with Undo in the toast.
+export function useRetireItem() {
+  const refresh = useRefresh('inventory', 'products');
+  const setActive = (id: string, isActive: boolean) =>
+    updateProduct(id, { isActive }).finally(refresh);
+  return useMutation({
+    mutationFn: (p: ProductDetails) => setActive(p.id, false),
+    onSuccess: (_, p) => showUndo(`${p.name} retired`, () => void setActive(p.id, true)),
   });
 }

@@ -54,3 +54,46 @@ export interface NewProduct {
 }
 export const createProduct = (product: NewProduct) =>
   api<{ id: string }>('/products', { method: 'POST', body: product }).then((p) => p.id);
+
+// One product as its edit window shows it. `cost` is null for staff (the server sends it only to
+// admins and doctors).
+export interface ProductDetails extends NewProduct {
+  id: string;
+  active: boolean;
+}
+interface ApiProductDetails {
+  id: string;
+  sku: string;
+  name: string;
+  category: ProductCategory;
+  brand: string | null;
+  price: number;
+  cost?: number | null;
+  isActive: boolean;
+  frame: Record<
+    'frameModel' | 'frameColor' | 'frameSize' | 'frameMaterial' | 'frameShape',
+    string | null
+  > | null;
+}
+export const getProduct = (id: string) =>
+  api<ApiProductDetails>(`/products/${id}`).then((p): ProductDetails => ({
+    id: p.id,
+    sku: p.sku,
+    name: p.name,
+    category: p.category,
+    brand: p.brand,
+    price: p.price,
+    cost: p.cost ?? null,
+    active: p.isActive,
+    frameModel: p.frame?.frameModel ?? null,
+    frameColor: p.frame?.frameColor ?? null,
+    frameSize: p.frame?.frameSize ?? null,
+    frameMaterial: p.frame?.frameMaterial ?? null,
+    frameShape: p.frame?.frameShape ?? null,
+  }));
+
+// Changes to a product (its category stays); `isActive: false` retires it. 409 sku_taken.
+export const updateProduct = (
+  id: string,
+  changes: Partial<Omit<NewProduct, 'category'>> & { isActive?: boolean },
+) => api<unknown>(`/products/${id}`, { method: 'PATCH', body: changes });

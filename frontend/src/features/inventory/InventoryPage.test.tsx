@@ -2,6 +2,7 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { InventoryPage } from '@/features/inventory/InventoryPage';
+import { currentToast } from '@/lib/undoToast';
 import { startFakeServer } from '@/test/fakeServer';
 import { fakeUser, renderWithProviders } from '@/test/render';
 
@@ -162,5 +163,35 @@ describe('InventoryPage', () => {
     expect(
       within(dialog).getByText(/Price list only: lenses are made for each order/),
     ).toBeInTheDocument();
+  });
+
+  it('edits an item (its kind stays) and retires one, with Undo', async () => {
+    renderPage();
+    const table = await screen.findByRole('table', { name: 'Inventory' });
+    await userEvent.click(
+      await within(table).findByRole('button', { name: 'Edit Acetate frame, round, tortoise' }),
+    );
+    let dialog = await screen.findByRole('dialog', { name: 'Edit item' });
+    const price = await within(dialog).findByLabelText('Selling price (₱)');
+    expect(within(dialog).getByLabelText('Kind')).toBeDisabled();
+    await userEvent.clear(price);
+    await userEvent.type(price, '2000');
+    await userEvent.type(within(dialog).getByLabelText('Colour'), 'Tortoise');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
+    await waitFor(() =>
+      expect(
+        within(table).getByText('Acetate frame, round, tortoise').closest('tr'),
+      ).toHaveTextContent('₱2,000.00'),
+    );
+
+    await userEvent.click(
+      within(table).getByRole('button', { name: 'Edit Acetate frame, round, tortoise' }),
+    );
+    dialog = await screen.findByRole('dialog', { name: 'Edit item' });
+    expect(await within(dialog).findByLabelText('Colour')).toHaveValue('Tortoise');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Retire item' }));
+    await waitFor(() => expect(table).not.toHaveTextContent('Acetate frame, round, tortoise'));
+    expect(currentToast()?.message).toBe('Acetate frame, round, tortoise retired');
+    expect(currentToast()?.undo).toBeTypeOf('function');
   });
 });

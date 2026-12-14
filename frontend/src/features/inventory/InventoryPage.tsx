@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { rowAction } from '@/components/buttons';
+import { rowAction, textLink } from '@/components/buttons';
 import { DataTable, type Column } from '@/components/DataTable';
 import { FilterTabs } from '@/components/FilterTabs';
 import { PageHeader, PrimaryAction } from '@/components/PageHeader';
@@ -7,17 +7,34 @@ import { SearchBox } from '@/components/SearchBox';
 import { StatusBadge } from '@/components/Status';
 import { statusTone } from '@/components/statusTone';
 import { useBranch } from '@/features/branches/branchContext';
-import { AddItemModal } from '@/features/inventory/AddItemModal';
+import { EditItemModal, ItemModal } from '@/features/inventory/ItemModal';
 import { stockLevel } from '@/features/inventory/rules';
 import { StockModal } from '@/features/inventory/StockModal';
 import { useStock } from '@/features/inventory/useInventory';
 import { CATEGORY_LABEL, plural } from '@/lib/format';
 import { formatPeso } from '@/lib/money';
 import { matchesSearch } from '@/lib/search';
+import { cn } from '@/lib/utils';
 import type { ProductCategory, StockRow } from '@/types/clinic';
 
-const columnsFor = (onChange: (s: StockRow) => void): Column<StockRow>[] => [
-  { key: 'name', header: 'Item', cell: (s) => s.name },
+const columnsFor = (
+  onChange: (s: StockRow) => void,
+  onEdit: (s: StockRow) => void,
+): Column<StockRow>[] => [
+  {
+    key: 'name',
+    header: 'Item',
+    cell: (s) => (
+      <button
+        type="button"
+        aria-label={`Edit ${s.name}`}
+        onClick={() => onEdit(s)}
+        className={cn(textLink, 'min-h-0 text-left')}
+      >
+        {s.name}
+      </button>
+    ),
+  },
   { key: 'sku', header: 'SKU', cell: (s) => s.sku },
   { key: 'category', header: 'Category', cell: (s) => CATEGORY_LABEL[s.category] },
   {
@@ -69,7 +86,7 @@ const categoryOf = (tab: string) =>
 // The stock at the branch being worked in (GET /inventory). What is running out comes first: a
 // panel naming it, and those rows at the top of the table. Change stock on a row receives a
 // delivery, puts the count right, sends stock to the other branch or sets its reorder level; Add
-// item puts a new item on the price list.
+// item puts a new item on the price list; an item's name opens it to edit or retire.
 export function InventoryPage() {
   const { current } = useBranch();
   const { rows: all, isLoading, error, retry } = useStock();
@@ -77,6 +94,7 @@ export function InventoryPage() {
   const [query, setQuery] = useState('');
   const [tab, setTab] = useState('All');
   const [adding, setAdding] = useState(false);
+  const [editingId, setEditingId] = useState<string | null>(null);
   // Looked up by id, so the window shows the refreshed row after a change.
   const [changingId, setChangingId] = useState<string | null>(null);
   const changing = rows.find((s) => s.productId === changingId);
@@ -111,7 +129,10 @@ export function InventoryPage() {
         <FilterTabs label="Category" options={TABS} value={tab} onChange={setTab} />
       </div>
       <DataTable
-        columns={columnsFor((s) => setChangingId(s.productId))}
+        columns={columnsFor(
+          (s) => setChangingId(s.productId),
+          (s) => setEditingId(s.productId),
+        )}
         rows={shown}
         getRowId={(s) => `${s.productId}-${s.branchId}`}
         isLoading={isLoading}
@@ -121,7 +142,8 @@ export function InventoryPage() {
         label="Inventory"
       />
       {changing && <StockModal row={changing} onClose={() => setChangingId(null)} />}
-      {adding && <AddItemModal onClose={() => setAdding(false)} />}
+      {adding && <ItemModal onClose={() => setAdding(false)} />}
+      {editingId && <EditItemModal productId={editingId} onClose={() => setEditingId(null)} />}
     </>
   );
 }

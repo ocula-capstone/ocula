@@ -1349,10 +1349,13 @@ interface MockProduct {
   // On the shelf (the same at every branch here); null for what has no stock (a service).
   qty: number | null;
   reorderLevel: number;
+  // false once retired; the brand, cost and frame details staff typed.
+  active?: boolean;
+  details?: Record<string, string | number | null>;
 }
 let productList: MockProduct[] | undefined;
 const allProducts = () =>
-  (productList ??= readSavedListOr(SAVED.products, () => [
+  (productList ??= readSavedListOr<MockProduct>(SAVED.products, () => [
     ...stock.map((s) => {
       const [category, price] = KIND[s.category];
       // Lenses are made for each order: priced, never stocked (as the server will treat them).
@@ -1719,6 +1722,15 @@ const inventoryChangeHandlers = [
   }),
 ];
 
+// The brand, cost and frame details sent for a product (those not sent are left out).
+const FRAME_KEYS = ['frameModel', 'frameColor', 'frameSize', 'frameMaterial', 'frameShape'];
+const detailsOf = (sent: Record<string, unknown>) =>
+  Object.fromEntries(
+    ['brand', 'cost', ...FRAME_KEYS]
+      .filter((k) => sent[k] !== undefined)
+      .map((k) => [k, sent[k] as string | number | null]),
+  );
+
 const productHandlers = [
   ...inventoryChangeHandlers,
   // A new item (admin, staff, doctors). Lenses and services have no stock; the rest start with
@@ -1748,11 +1760,52 @@ const productHandlers = [
       qty: category === 'lens' || category === 'service' ? null : 0,
       reorderLevel: 3,
     };
-    allProducts().push(product);
+    allProducts().push({ ...product, details: detailsOf(sent) });
     return HttpResponse.json(
       { id: product.id, sku, name: product.name, category },
       { status: 201 },
     );
+  }),
+  // One product, as its edit window reads it; the cost only for admins and doctors.
+  http.get('*/api/products/:id', async ({ request, params }) => {
+    await wait();
+    const user = authedUser(request);
+    if (!user) return unauthorized();
+    const p = allProducts().find((x) => x.id === params.id);
+    if (!p) return error(404, 'not_found', 'Product not found.');
+    const d = p.details ?? {};
+    const framed = p.category === 'frame' || p.category === 'shades';
+    return HttpResponse.json({
+      id: p.id,
+      sku: p.id,
+      name: p.name,
+      category: p.category,
+      brand: d.brand ?? null,
+      price: p.price,
+      ...(user.role !== 'staff' && { cost: d.cost ?? null }),
+      isActive: p.active !== false,
+      frame: framed
+        ? Object.fromEntries(FRAME_KEYS.map((k) => [k, (d[k] as string | null) ?? null]))
+        : null,
+    });
+  }),
+  // Changes to a product (its category stays); isActive false retires it.
+  http.patch('*/api/products/:id', async ({ request, params }) => {
+    await wait();
+    const user = authedUser(request);
+    if (!user) return unauthorized();
+    if (user.role === 'patient') return error(403, 'forbidden', 'Clinic staff only.');
+    const sent = await body(request);
+    const p = allProducts().find((x) => x.id === params.id);
+    if (!p) return error(404, 'not_found', 'Product not found.');
+    const sku = sent.sku === undefined ? p.id : str(sent.sku).toUpperCase();
+    if (sku !== p.id && allProducts().some((x) => x.id === sku))
+      return error(409, 'sku_taken', 'Another product already uses this SKU.');
+    if (typeof sent.isActive === 'boolean') p.active = sent.isActive;
+    if (sent.name !== undefined) p.name = str(sent.name);
+    if (typeof sent.price === 'number') p.price = sent.price;
+    p.details = { ...p.details, ...detailsOf(sent) };
+    return HttpResponse.json({ id: p.id });
   }),
   // A product's (or a branch's) stock history, newest first.
   http.get('*/api/inventory/movements', async ({ request }) => {
@@ -1775,7 +1828,8 @@ const productHandlers = [
       });
     return HttpResponse.json({ items, total: items.length, page: 1, pageSize: 50 });
   }),
-  // Each stocked product at each branch you work at (or the one asked), by name; services have none.
+  // Each stocked product at each branch you work at (or the one asked), by name; services and
+  // lenses have none.
   http.get('*/api/inventory', async ({ request }) => {
     await wait();
     const user = authedUser(request);
@@ -1789,6 +1843,7 @@ const productHandlers = [
     );
     const items = allProducts()
       .filter((p) => p.qty !== null && (!q.get('category') || p.category === q.get('category')))
+      .filter((p) => q.get('isActive') !== 'true' || p.active !== false)
       .filter((p) => matchesSearch(q.get('search') ?? '', p.name, p.id))
       .flatMap((p) => at.map((b) => stockRowOf(p, b)))
       .filter((row) => q.get('lowStock') !== 'true' || row.isLow)
@@ -1804,6 +1859,7 @@ const productHandlers = [
     const items = allProducts()
       .filter(
         (p) =>
+          (q.get('isActive') !== 'true' || p.active !== false) &&
           (!category || p.category === category) &&
           matchesSearch(q.get('search') ?? '', p.name, p.id),
       )

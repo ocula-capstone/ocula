@@ -1,12 +1,18 @@
 import { useState } from 'react';
 import { ApiError, errorMessage } from '@/api/client';
-import type { NewProduct } from '@/api/products';
-import { primaryButton } from '@/components/buttons';
+import type { NewProduct, ProductDetails } from '@/api/products';
+import { outlineButton, primaryButton } from '@/components/buttons';
+import { ErrorState } from '@/components/EmptyState';
 import { FormError, FormField, FormSelect } from '@/components/FormField';
 import { Modal, ModalFooter } from '@/components/Modal';
 import { useAuth } from '@/features/auth/authContext';
 import { useBranch } from '@/features/branches/branchContext';
-import { keepsStock, useAddItem } from '@/features/inventory/useInventory';
+import {
+  keepsStock,
+  useProductDetails,
+  useRetireItem,
+  useSaveItem,
+} from '@/features/inventory/useInventory';
 import { CATEGORY_LABEL } from '@/lib/format';
 import type { ProductCategory } from '@/types/clinic';
 
@@ -33,33 +39,50 @@ type Typed = Record<
   string
 >;
 
-// A new item for the price list: what it is, its SKU and selling price, the buying cost (admins and
-// doctors only), the frame details for frames and shades, and how many are on the shelf here now.
-// Lenses and services have no shelf stock (lenses are made for each order). Mount it only while
-// open.
-export function AddItemModal({ onClose }: { onClose: () => void }) {
+// An item being edited: its details are loaded first.
+export function EditItemModal({ productId, onClose }: { productId: string; onClose: () => void }) {
+  const { data, error, refetch } = useProductDetails(productId);
+  if (data) return <ItemModal editing={data} onClose={onClose} />;
+  return (
+    <Modal title="Edit item" onClose={onClose}>
+      {error ? (
+        <ErrorState error={error} onRetry={() => void refetch()} />
+      ) : (
+        <p className="text-sm text-subtle">Loading the item…</p>
+      )}
+    </Modal>
+  );
+}
+
+// A new item for the price list, or one being edited: what it is, its SKU and selling price, the
+// buying cost (admins and doctors only), the frame details for frames and shades, and for a new one
+// how many are on the shelf here now. Lenses and services have no shelf stock (lenses are made for
+// each order). An item's kind cannot change; Retire takes it off sale. Mount it only while open.
+export function ItemModal({ editing, onClose }: { editing?: ProductDetails; onClose: () => void }) {
   const { user } = useAuth();
   const { current } = useBranch();
   const seesCost = user?.role === 'admin' || user?.role === 'optometrist';
-  const [category, setCategory] = useState<ProductCategory>('frame');
+  const [category, setCategory] = useState<ProductCategory>(editing?.category ?? 'frame');
   const [typed, setTyped] = useState<Typed>({
-    sku: '',
-    name: '',
-    brand: '',
-    price: '',
-    cost: '',
+    sku: editing?.sku ?? '',
+    name: editing?.name ?? '',
+    brand: editing?.brand ?? '',
+    price: editing ? String(editing.price) : '',
+    cost: editing?.cost != null ? String(editing.cost) : '',
     stock: '',
-    frameModel: '',
-    frameColor: '',
-    frameSize: '',
-    frameMaterial: '',
-    frameShape: '',
+    frameModel: editing?.frameModel ?? '',
+    frameColor: editing?.frameColor ?? '',
+    frameSize: editing?.frameSize ?? '',
+    frameMaterial: editing?.frameMaterial ?? '',
+    frameShape: editing?.frameShape ?? '',
   });
-  const add = useAddItem();
+  const add = useSaveItem();
+  const retire = useRetireItem();
   const fields = add.error instanceof ApiError ? (add.error.fields ?? {}) : {};
   const skuTaken = add.error instanceof ApiError && add.error.code === 'sku_taken';
   const framed = category === 'frame' || category === 'shades';
-  const stocked = keepsStock(category);
+  // A new shelf item takes its starting stock here.
+  const stocked = !editing && keepsStock(category);
   const field = (key: keyof Typed) => ({
     name: `item-${key}`,
     value: typed[key],
@@ -75,8 +98,14 @@ export function AddItemModal({ onClose }: { onClose: () => void }) {
 
   return (
     <Modal
-      title="Add item"
-      description={stocked && current ? `Starting stock goes to ${current.name}.` : undefined}
+      title={editing ? 'Edit item' : 'Add item'}
+      description={
+        editing
+          ? `${editing.sku} · ${CATEGORY_LABEL[editing.category]}`
+          : stocked && current
+            ? `Starting stock goes to ${current.name}.`
+            : undefined
+      }
       onClose={onClose}
     >
       <form
@@ -97,7 +126,7 @@ export function AddItemModal({ onClose }: { onClose: () => void }) {
             frameShape: framed ? text(typed.frameShape) : null,
           };
           add.mutate(
-            { product, startingStock: stocked ? Number(typed.stock || 0) : 0 },
+            { editing, product, startingStock: stocked ? Number(typed.stock || 0) : 0 },
             { onSuccess: onClose },
           );
         }}
@@ -107,6 +136,7 @@ export function AddItemModal({ onClose }: { onClose: () => void }) {
           label="Kind"
           name="item-category"
           value={category}
+          disabled={Boolean(editing)}
           onChange={(e) => setCategory(e.target.value as ProductCategory)}
         >
           {KINDS.map((c) => (
@@ -115,7 +145,7 @@ export function AddItemModal({ onClose }: { onClose: () => void }) {
             </option>
           ))}
         </FormSelect>
-        {!stocked && (
+        {!keepsStock(category) && (
           <p className="text-[13px] text-subtle">
             Price list only: {category === 'lens' ? 'lenses are made for each order' : 'no stock'},
             so it does not show in Inventory.
@@ -161,8 +191,18 @@ export function AddItemModal({ onClose }: { onClose: () => void }) {
           </fieldset>
         )}
         <ModalFooter>
+          {editing && (
+            <button
+              type="button"
+              disabled={retire.isPending}
+              onClick={() => retire.mutate(editing, { onSuccess: onClose })}
+              className={outlineButton}
+            >
+              Retire item
+            </button>
+          )}
           <button type="submit" disabled={!ready || add.isPending} className={primaryButton}>
-            {add.isPending ? 'Adding…' : 'Add item'}
+            {add.isPending ? 'Saving…' : editing ? 'Save' : 'Add item'}
           </button>
         </ModalFooter>
       </form>
