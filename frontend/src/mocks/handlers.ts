@@ -1085,7 +1085,6 @@ const patientFileHandlers = [
   }),
 ];
 
-// Every mock endpoint. Later phases add their own handlers and list them here.
 // Each person's notifications, newest first, with the titles the server uses: the demo patient
 // starts with three unread and one read; the demo staff with a booking to confirm and low stock
 // unread, and the checkup calls read.
@@ -1957,6 +1956,7 @@ const reportHandlers = [
   }),
 ];
 
+// Every mock endpoint. Later phases add their own handlers and list them here.
 export const handlers = [
   ...authHandlers,
   ...branchHandlers,
