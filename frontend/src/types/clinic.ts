@@ -230,6 +230,8 @@ export interface JobOrder {
   hasAccount?: boolean;
   lastContactedOn?: string;
   contactedBy?: string;
+  // The Manila day the glasses were handed over.
+  pickedUpOn?: string;
   // From the server too: its order (paid from the board at pickup), the lab, the notes for the lab
   // and the patient's phone for the call button.
   orderId?: string;

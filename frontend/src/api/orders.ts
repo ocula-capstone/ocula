@@ -173,6 +173,7 @@ interface ApiJobOrder {
   status: ApiJobStatus;
   lab: string | null;
   notes: string | null;
+  releasedAt: string | null;
   lastContactedAt: string | null;
   contactedBy: { id: string; fullName: string } | null;
   order: { id: string; code: string; balance: number };
@@ -192,6 +193,7 @@ const toJobOrder = (j: ApiJobOrder): JobOrder => ({
   phone: j.patient.phone,
   balance: j.order.balance,
   hasAccount: j.patient.hasAccount,
+  ...(j.releasedAt && { pickedUpOn: manilaDayKey(j.releasedAt) }),
   ...(j.lastContactedAt && { lastContactedOn: manilaDayKey(j.lastContactedAt) }),
   ...(j.contactedBy && { contactedBy: j.contactedBy.fullName }),
 });

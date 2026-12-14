@@ -83,11 +83,14 @@ describe('Job orders', () => {
     expect(
       within(column('Ready')).getByRole('link', { name: 'Call Owing Patient' }),
     ).toHaveAttribute('href', 'tel:+639170000002');
-    // Picked up opens the order's payment, starting at the balance; paid, the glasses go.
+    // Picked up opens the order's payment, starting at the balance; paid, the glasses go and the
+    // receipt opens.
     await userEvent.click(ready);
-    const dialog = await screen.findByRole('dialog', { name: /OR-12/ });
+    const dialog = await screen.findByRole('dialog', { name: /^OR-12/ });
     expect(within(dialog).getByLabelText('Amount (₱)')).toHaveValue('500');
     await userEvent.click(within(dialog).getByRole('button', { name: 'Record payment' }));
+    const receipt = await screen.findByRole('dialog', { name: 'Receipt OR-12' });
+    await userEvent.click(within(receipt).getByRole('button', { name: 'Close' }));
     expect(
       await within(column('Picked up')).findByRole('button', { name: 'Owing Patient' }),
     ).toBeInTheDocument();

@@ -1195,6 +1195,8 @@ const toApiJob = (j: JobOrder) => {
     status: API_JOB[j.stage],
     lab: j.lab ?? null,
     notes: j.notes ?? null,
+    // Every picked-up job (sample or released here) counts as handed over today.
+    releasedAt: j.stage === 'Picked up' ? `${manilaToday()}T10:00:00+08:00` : null,
     lastContactedAt: j.lastContactedOn ? `${j.lastContactedOn}T10:00:00+08:00` : null,
     contactedBy: j.contactedBy ? { id: j.contactedBy, fullName: j.contactedBy } : null,
     order: { id: orderId, code: orderId, balance: jobBalance(j) },

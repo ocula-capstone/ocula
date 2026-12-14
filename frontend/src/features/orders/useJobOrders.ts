@@ -11,6 +11,7 @@ import {
 } from '@/api/orders';
 import { useBranch } from '@/features/branches/branchContext';
 import { JOB_NEXT } from '@/features/orders/format';
+import { addDays, manilaToday } from '@/lib/dates';
 import { showUndo } from '@/lib/undoToast';
 import type { JobOrder } from '@/types/clinic';
 
@@ -19,10 +20,12 @@ import type { JobOrder } from '@/types/clinic';
 
 const BOARD: ApiJobStatus[] = ['pending', 'at_lab', 'ready', 'released'];
 
-// Every column of the board. shortcut: each column shows its newest 100; page through them if a
-// branch ever has more at one stage (Picked up grows: a date filter would need the server).
+// Every column of the board; Picked up keeps the last 7 days (older ones are in the patient's
+// record). shortcut: each column fetches its newest 100; page through them if a branch ever has
+// more at one stage, or more pickups in 7 days than that.
 export function useJobBoard() {
   const { current } = useBranch();
+  const since = addDays(manilaToday(), -6);
   const results = useQueries({
     queries: BOARD.map((status) => ({
       queryKey: ['job-orders', current?.id ?? 'all', status],
@@ -30,7 +33,9 @@ export function useJobBoard() {
     })),
   });
   return {
-    jobOrders: results.flatMap((r) => r.data ?? []),
+    jobOrders: results
+      .flatMap((r) => r.data ?? [])
+      .filter((j) => j.stage !== 'Picked up' || (j.pickedUpOn ?? since) >= since),
     isLoading: results.some((r) => r.isPending),
     error: results.find((r) => r.error)?.error ?? null,
     retry: () => results.forEach((r) => void r.refetch()),
