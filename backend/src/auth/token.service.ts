@@ -20,10 +20,19 @@ export function hashToken(token: string): string {
 }
 
 /**
+ * A refresh token rotated less than this long ago may be used again: the client gets a new
+ * pair in the same session instead of being logged out. This covers a lost response (phone
+ * drops off Wi-Fi mid-refresh) and two tabs refreshing at once. Past it, reuse is theft.
+ */
+export const REFRESH_REUSE_GRACE_MS = 30_000;
+
+/**
  * Access tokens: short-lived JWTs (15 min).
- * Refresh tokens: random strings stored only as a SHA-256 hash. Each one works once:
- * using it revokes it and issues a new one in the same "family". If a revoked token is
- * used again (a sign it was stolen), the whole family is revoked and the user must log in.
+ * Refresh tokens: random strings stored only as a SHA-256 hash. Using one revokes it and
+ * issues a new one in the same "family" (the session); `replacedBy` marks that it was rotated.
+ * Within REFRESH_REUSE_GRACE_MS of that rotation it may be used again for another pair in the
+ * same session, unless the session was ended (logout, password change, reuse caught). Any
+ * other use of a revoked token (a sign it was stolen) revokes the whole family.
  */
 @Injectable()
 export class TokenService {
@@ -61,33 +70,73 @@ export class TokenService {
     });
     if (!stored) throw invalidRefresh();
 
-    if (stored.revokedAt) {
-      // Reuse of an old token: end every session in this family.
-      await this.revokeFamily(stored.familyId);
-      throw invalidRefresh();
-    }
     if (stored.expiresAt <= new Date() || !stored.user.isActive) {
       await this.revokeFamily(stored.familyId);
       throw invalidRefresh();
     }
 
-    // Revoke the old token first, only if nobody else did in the meantime.
-    const revoked = await this.prisma.refreshToken.updateMany({
-      where: { id: stored.id, revokedAt: null },
-      data: { revokedAt: new Date() },
-    });
-    if (revoked.count === 0) {
-      await this.revokeFamily(stored.familyId);
-      throw invalidRefresh();
+    let rotated = {
+      revokedAt: stored.revokedAt,
+      replacedBy: stored.replacedBy,
+    };
+    if (!rotated.revokedAt) {
+      // Revoke it and name its successor in one step, only if nobody else did in the meantime.
+      const nextId = randomUUID();
+      const revoked = await this.prisma.refreshToken.updateMany({
+        where: { id: stored.id, revokedAt: null },
+        data: { revokedAt: new Date(), replacedBy: nextId },
+      });
+      if (revoked.count === 1) {
+        const pair = await this.createPair(
+          stored.user,
+          stored.familyId,
+          userAgent,
+          nextId,
+        );
+        return { ...pair, userId: stored.user.id };
+      }
+      // Another request rotated it a moment ago (e.g. two tabs): look again.
+      const now = await this.prisma.refreshToken.findUnique({
+        where: { id: stored.id },
+        select: { revokedAt: true, replacedBy: true },
+      });
+      rotated = {
+        revokedAt: now?.revokedAt ?? null,
+        replacedBy: now?.replacedBy ?? null,
+      };
     }
 
-    const pair = await this.createPair(
-      stored.user,
-      stored.familyId,
-      userAgent,
-      stored.id,
-    );
-    return { ...pair, userId: stored.user.id };
+    if (await this.inGrace(stored.familyId, rotated)) {
+      // Same session, a fresh pair. Nothing is revoked: the pair from the first use stays
+      // valid too, so a tab that did get it keeps working.
+      const pair = await this.createPair(
+        stored.user,
+        stored.familyId,
+        userAgent,
+      );
+      return { ...pair, userId: stored.user.id };
+    }
+
+    // Reuse of an old token: end every session in this family.
+    await this.revokeFamily(stored.familyId);
+    throw invalidRefresh();
+  }
+
+  /**
+   * Rotated (not revoked by logout or a security event) less than REFRESH_REUSE_GRACE_MS ago,
+   * and the session is still alive: no token in the family was revoked without a successor.
+   */
+  private async inGrace(
+    familyId: string,
+    token: { revokedAt: Date | null; replacedBy: string | null },
+  ): Promise<boolean> {
+    if (!token.revokedAt || !token.replacedBy) return false;
+    if (Date.now() - token.revokedAt.getTime() >= REFRESH_REUSE_GRACE_MS)
+      return false;
+    const ended = await this.prisma.refreshToken.count({
+      where: { familyId, revokedAt: { not: null }, replacedBy: null },
+    });
+    return ended === 0;
   }
 
   /** Logout: revoke this session. Unknown tokens are ignored. */
@@ -125,7 +174,7 @@ export class TokenService {
     user: { id: string; role: Role },
     familyId: string,
     userAgent?: string,
-    previousId?: string,
+    id: string = randomUUID(),
   ): Promise<TokenPair> {
     const payload: AccessTokenPayload = {
       sub: user.id,
@@ -137,8 +186,9 @@ export class TokenService {
     });
 
     const refreshToken = randomBytes(32).toString('base64url');
-    const created = await this.prisma.refreshToken.create({
+    await this.prisma.refreshToken.create({
       data: {
+        id,
         userId: user.id,
         tokenHash: hashToken(refreshToken),
         familyId,
@@ -147,12 +197,6 @@ export class TokenService {
       },
       select: { id: true },
     });
-    if (previousId) {
-      await this.prisma.refreshToken.update({
-        where: { id: previousId },
-        data: { replacedBy: created.id },
-      });
-    }
 
     return { accessToken, refreshToken, expiresIn: this.accessTtl };
   }

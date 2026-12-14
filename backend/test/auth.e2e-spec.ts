@@ -1,5 +1,6 @@
 import type { INestApplication } from '@nestjs/common';
 import request from 'supertest';
+import { hashToken } from './../src/auth/token.service.js';
 import { hashPassword } from './../src/common/password.js';
 import type { MailMessage } from './../src/mail/mail.service.js';
 import { createFakePrisma, FakePrisma } from './fake-prisma.js';
@@ -92,25 +93,84 @@ describe('Auth (e2e)', () => {
     expect(me.body).toEqual(body.user);
   });
 
-  it('rotates refresh tokens and detects reuse', async () => {
-    const { body: first } = await login('staff@mrb.test', 'staff-password');
+  describe('refresh token reuse', () => {
+    const refresh = (refreshToken: string) =>
+      request(app.getHttpServer())
+        .post('/api/auth/refresh')
+        .send({ refreshToken });
+    /** The session id inside an access token. */
+    const sid = (accessToken: string) =>
+      (
+        JSON.parse(
+          Buffer.from(accessToken.split('.')[1], 'base64url').toString(),
+        ) as { sid: string }
+      ).sid;
+    const row = (token: string) =>
+      db.refreshTokens.find((t) => t.tokenHash === hashToken(token))!;
 
-    const second = await request(app.getHttpServer())
-      .post('/api/auth/refresh')
-      .send({ refreshToken: first.refreshToken })
-      .expect(200);
-    expect(second.body.refreshToken).not.toBe(first.refreshToken);
+    it('within 30 s: a just-rotated token gets a new pair in the same session, nothing revoked', async () => {
+      const { body: first } = await login('staff@mrb.test', 'staff-password');
+      const second = (await refresh(first.refreshToken).expect(200)).body;
+      expect(second.refreshToken).not.toBe(first.refreshToken);
+      expect(row(first.refreshToken).replacedBy).toBe(
+        row(second.refreshToken).id,
+      );
 
-    // Using the old token again: rejected, and the newer token is revoked too.
-    await request(app.getHttpServer())
-      .post('/api/auth/refresh')
-      .send({ refreshToken: first.refreshToken })
-      .expect(401);
-    const after = await request(app.getHttpServer())
-      .post('/api/auth/refresh')
-      .send({ refreshToken: second.body.refreshToken })
-      .expect(401);
-    expect(after.body.error.code).toBe('invalid_refresh_token');
+      // The first response got lost (or another tab refreshed): use the old token again.
+      const retry = (await refresh(first.refreshToken).expect(200)).body;
+      expect(retry.refreshToken).not.toBe(first.refreshToken);
+      expect(retry.refreshToken).not.toBe(second.refreshToken);
+      expect(sid(retry.accessToken)).toBe(sid(first.accessToken));
+      expect(sid(second.accessToken)).toBe(sid(first.accessToken));
+      // No reuse alarm: both newer tokens still work.
+      expect(
+        db.refreshTokens.filter((t) => t.revokedAt && !t.replacedBy),
+      ).toHaveLength(0);
+      await refresh(second.refreshToken).expect(200);
+      const last = (await refresh(retry.refreshToken).expect(200)).body;
+      await request(app.getHttpServer())
+        .get('/api/auth/me')
+        .set('Authorization', `Bearer ${last.accessToken}`)
+        .expect(200);
+    });
+
+    it('two tabs refreshing with the same token at once both stay logged in', async () => {
+      const { body: first } = await login('staff@mrb.test', 'staff-password');
+      const [a, b] = await Promise.all([
+        refresh(first.refreshToken),
+        refresh(first.refreshToken),
+      ]);
+      expect([a.status, b.status]).toEqual([200, 200]);
+      expect(a.body.refreshToken).not.toBe(b.body.refreshToken);
+      expect(sid(a.body.accessToken)).toBe(sid(first.accessToken));
+      expect(sid(b.body.accessToken)).toBe(sid(first.accessToken));
+      await refresh(a.body.refreshToken).expect(200);
+      await refresh(b.body.refreshToken).expect(200);
+    });
+
+    it('after 30 s: reuse is treated as theft and ends the session', async () => {
+      const { body: first } = await login('staff@mrb.test', 'staff-password');
+      const second = (await refresh(first.refreshToken).expect(200)).body;
+      row(first.refreshToken).revokedAt = new Date(Date.now() - 30_001);
+
+      const reused = await refresh(first.refreshToken).expect(401);
+      expect(reused.body.error.code).toBe('invalid_refresh_token');
+      // The newer token is revoked too.
+      const after = await refresh(second.refreshToken).expect(401);
+      expect(after.body.error.code).toBe('invalid_refresh_token');
+    });
+
+    it('never brings back a session that was logged out, even within 30 s', async () => {
+      const { body: first } = await login('staff@mrb.test', 'staff-password');
+      const second = (await refresh(first.refreshToken).expect(200)).body;
+      await request(app.getHttpServer())
+        .post('/api/auth/logout')
+        .send({ refreshToken: second.refreshToken })
+        .expect(204);
+      await refresh(first.refreshToken).expect(401);
+      await refresh(second.refreshToken).expect(401);
+      expect(db.refreshTokens.filter((t) => !t.revokedAt)).toHaveLength(0);
+    });
   });
 
   it('logout ends the session', async () => {

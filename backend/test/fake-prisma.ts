@@ -1801,8 +1801,10 @@ export function createFakePrisma() {
         if (!row) return null;
         return include?.user
           ? { ...row, user: users.find((u) => u.id === row.userId) }
-          : row;
+          : { ...row };
       },
+      count: async ({ where }: { where?: Where } = {}) =>
+        refreshTokens.filter((t) => plain(t, where)).length,
       create: async ({
         data,
       }: {
