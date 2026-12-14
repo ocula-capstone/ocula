@@ -7,7 +7,7 @@ import {
   advanceJobOrder,
 } from '@/api/orders';
 import { useBranch } from '@/features/branches/branchContext';
-import { JOB_NEXT } from '@/features/orders/format';
+import { nextStep } from '@/features/orders/format';
 import { useOrdersRefresh } from '@/features/orders/useBilling';
 import { addDays, manilaToday } from '@/lib/dates';
 import { showUndo } from '@/lib/undoToast';
@@ -54,14 +54,14 @@ export function useReadyJobOrders() {
   };
 }
 
-// A card's next step (advanceJobOrder; JOB_NEXT says it): to the lab, ready, or picked up. A
+// A card's next step (advanceJobOrder; nextStep says it): to the lab, ready, or picked up. A
 // refusal (money still owed, or moved meanwhile) shows in the toast, and the board refreshes either
 // way.
 export function useAdvanceJob() {
   const refresh = useOrdersRefresh();
   return useMutation({
     mutationFn: advanceJobOrder,
-    onSuccess: (_, j) => showUndo(`${j.patient}: ${JOB_NEXT[j.stage]?.done}`),
+    onSuccess: (_, j) => showUndo(`${j.patient}: ${nextStep(j)?.done}`),
     onError: (e) => showUndo(errorMessage(e)),
     onSettled: refresh,
   });

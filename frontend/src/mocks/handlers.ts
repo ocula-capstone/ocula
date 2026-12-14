@@ -1211,7 +1211,7 @@ const notificationHandlers = [
 
 // Job orders as the server lists them: the demo board's, copied on first use (tests that never ask
 // need not supply them), plus one for each order confirmed with a job order (JO- for its OR-
-// number). Each belongs to its patient's home branch. A demo one owes 500 pesos when its number is
+// number). Each belongs to its order's branch (a sample with no order: its patient's home branch). A demo one owes 500 pesos when its number is
 // even, so both "to pay" and "Paid" show; one from an order owes that order's balance.
 const API_JOB: Record<JobOrder['stage'], string> = {
   Ordered: 'pending',
@@ -1277,7 +1277,7 @@ const jobOrderHandlers = [
     const branch = branches.find((b) => b.id === q.get('branchId'));
     const items = allJobs()
       .filter((j) => !status || API_JOB[j.stage] === status)
-      .filter((j) => !branch || jobPatient(j)?.branch === branch.name)
+      .filter((j) => !branch || (jobOrderOf(j)?.branch ?? jobPatient(j)?.branch) === branch.name)
       .map(toApiJob);
     return HttpResponse.json({ items, total: items.length, page: 1, pageSize: 100 });
   }),

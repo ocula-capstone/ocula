@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react';
+import { cleanup, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { BillingPage } from '@/features/orders/BillingPage';
@@ -351,8 +351,8 @@ describe('Billing', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'New order' }));
     const dialog = await screen.findByRole('dialog');
     const next = () => userEvent.click(within(dialog).getByRole('button', { name: 'Next' }));
-    await userEvent.type(within(dialog).getByLabelText('Search patients'), 'Paid');
-    await userEvent.click(await within(dialog).findByRole('button', { name: /Paid Patient/ }));
+    await userEvent.type(within(dialog).getByLabelText('Search patients'), 'Taguig');
+    await userEvent.click(await within(dialog).findByRole('button', { name: /Taguig Patient/ }));
     await next();
     await next();
     await addItem(dialog, 'Services', /Frame repair/);
@@ -369,14 +369,25 @@ describe('Billing', () => {
 
     await userEvent.click(screen.getByRole('button', { name: 'Today' }));
     // The new order: Frame repair ₱300 and the typed ₱150.
-    const row = await screen.findByRole('row', { name: /Paid Patient.*₱450\.00/ });
-    await userEvent.click(within(row).getByRole('button', { name: 'Paid Patient' }));
+    const row = await screen.findByRole('row', { name: /Taguig Patient.*₱450\.00/ });
+    await userEvent.click(within(row).getByRole('button', { name: 'Taguig Patient' }));
     const bill = await screen.findByRole('dialog');
     expect(within(bill).getByText('Nose pad replaced')).toBeInTheDocument();
     expect(within(bill).getByText('Frame repair')).toBeInTheDocument();
     await userEvent.click(within(bill).getByRole('button', { name: 'Close' }));
 
-    renderWithProviders(<JobOrdersPage />);
+    // On this branch's board (where the order was made, not the patient's home branch), with its
+    // first step to the repair shop.
+    cleanup();
+    renderWithProviders(<JobOrdersPage />, {
+      user: fakeUser({
+        role: 'staff',
+        branches: [{ id: 'b-pasay', code: 'PASAY', name: 'MRB Optical Clinic Pasay' }],
+      }),
+    });
     expect(await screen.findByText(/^Frame repair · JO-/)).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: 'Send to repair shop, Taguig Patient' }),
+    ).toBeInTheDocument();
   });
 });

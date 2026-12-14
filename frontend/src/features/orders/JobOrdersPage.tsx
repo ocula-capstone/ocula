@@ -6,7 +6,7 @@ import { ErrorState } from '@/components/EmptyState';
 import { PageHeader } from '@/components/PageHeader';
 import { SearchBox } from '@/components/SearchBox';
 import { BillModal } from '@/features/orders/BillModal';
-import { JOB_NEXT } from '@/features/orders/format';
+import { nextStep } from '@/features/orders/format';
 import { paysFirst } from '@/features/orders/rules';
 import { useOpenBill } from '@/features/orders/useBilling';
 import { useAdvanceJob, useJobBoard } from '@/features/orders/useJobOrders';
@@ -48,7 +48,6 @@ export function JobOrdersPage() {
           {JOB_STAGES.map((stage) => {
             const orders = shown.filter((j) => j.stage === stage);
             const headingId = `stage-${stage.replace(/\s+/g, '-').toLowerCase()}`;
-            const next = JOB_NEXT[stage];
             return (
               <section
                 key={stage}
@@ -62,41 +61,44 @@ export function JobOrdersPage() {
                   )}
                 </h2>
                 <ul className="space-y-3">
-                  {orders.map((j) => (
-                    <li
-                      key={j.id}
-                      className="flex flex-col gap-1 rounded-xl border border-line bg-surface p-4"
-                    >
-                      <p className="font-semibold text-ink">{j.patient}</p>
-                      <p className="text-[13px] text-subtle">{j.item}</p>
-                      {stage === 'In lab' && j.repair && (
-                        <p className="text-[13px] font-medium text-ink">At the repair shop</p>
-                      )}
-                      {stage === 'Ready' && (
-                        <p className="text-[13px] font-medium text-ink">{owedWords(j.balance)}</p>
-                      )}
-                      {next && (
-                        <div className="mt-2 flex items-center gap-2">
-                          <button
-                            type="button"
-                            aria-label={`${next.label}, ${j.patient}`}
-                            disabled={advance.isPending || openingId !== null}
-                            onClick={() => {
-                              if (!paysFirst(j)) return advance.mutate(j);
-                              setPaying(j);
-                              openBill(j.orderId);
-                            }}
-                            className={rowAction}
-                          >
-                            {openingId && openingId === j.orderId ? 'Opening…' : next.label}
-                          </button>
-                          {stage === 'Ready' && j.phone && (
-                            <CallLink icon phone={j.phone} name={j.patient} />
-                          )}
-                        </div>
-                      )}
-                    </li>
-                  ))}
+                  {orders.map((j) => {
+                    const next = nextStep(j);
+                    return (
+                      <li
+                        key={j.id}
+                        className="flex flex-col gap-1 rounded-xl border border-line bg-surface p-4"
+                      >
+                        <p className="font-semibold text-ink">{j.patient}</p>
+                        <p className="text-[13px] text-subtle">{j.item}</p>
+                        {stage === 'In lab' && j.repair && (
+                          <p className="text-[13px] font-medium text-ink">At the repair shop</p>
+                        )}
+                        {stage === 'Ready' && (
+                          <p className="text-[13px] font-medium text-ink">{owedWords(j.balance)}</p>
+                        )}
+                        {next && (
+                          <div className="mt-2 flex items-center gap-2">
+                            <button
+                              type="button"
+                              aria-label={`${next.label}, ${j.patient}`}
+                              disabled={advance.isPending || openingId !== null}
+                              onClick={() => {
+                                if (!paysFirst(j)) return advance.mutate(j);
+                                setPaying(j);
+                                openBill(j.orderId);
+                              }}
+                              className={rowAction}
+                            >
+                              {openingId && openingId === j.orderId ? 'Opening…' : next.label}
+                            </button>
+                            {stage === 'Ready' && j.phone && (
+                              <CallLink icon phone={j.phone} name={j.patient} />
+                            )}
+                          </div>
+                        )}
+                      </li>
+                    );
+                  })}
                   {orders.length === 0 && (
                     <li className="px-1 text-sm text-subtle">Nothing here.</li>
                   )}

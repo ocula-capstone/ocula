@@ -64,8 +64,14 @@ export const ORDER_STEPS = [
 ];
 
 // A job-order card's one button, and the toast once done. Picked up is the end.
-export const JOB_NEXT: Partial<Record<JobOrder['stage'], { label: string; done: string }>> = {
+const JOB_NEXT: Partial<Record<JobOrder['stage'] | 'Repair', { label: string; done: string }>> = {
   Ordered: { label: 'Send to lab', done: 'sent to the lab' },
+  // A frame repair's first step instead.
+  Repair: { label: 'Send to repair shop', done: 'sent to the repair shop' },
   'In lab': { label: 'Mark ready', done: 'ready for pickup' },
   Ready: { label: 'Picked up', done: 'picked up' },
 };
+
+// A job order card's next step: a repair's first step goes to the repair shop.
+export const nextStep = (j: Pick<JobOrder, 'stage' | 'repair'>) =>
+  JOB_NEXT[j.repair && j.stage === 'Ordered' ? 'Repair' : j.stage];
