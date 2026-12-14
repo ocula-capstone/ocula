@@ -19,8 +19,9 @@ import type { Scan } from '@/types/clinic';
 
 const TABS = ['All', 'Needs review', 'Exam done'];
 
-// Today's exams at this branch, and any still under review from an earlier day, one card each. Start exam takes the readings for a
-// checked-in visit (it becomes In exam); the final prescription finishes the exam (Exam done).
+// Today's exams at this branch, and any still under review from an earlier day, one card each.
+// Start exam takes the readings for a checked-in visit (it becomes In exam); the final prescription
+// finishes the exam (Exam done).
 export function AutoRefractorPage() {
   const { current } = useBranch();
   const today = manilaToday();
@@ -44,7 +45,7 @@ export function AutoRefractorPage() {
   return (
     <>
       <PageHeader
-        title="Auto-refractor"
+        title="Eye exams"
         description={current ? `Today's exams at ${current.name}` : "Today's exams"}
         actions={<PrimaryAction label="Start exam" onClick={() => setStarting(true)} />}
       />

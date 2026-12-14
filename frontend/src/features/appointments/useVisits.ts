@@ -20,7 +20,7 @@ import type { Appointment } from '@/types/clinic';
 // (one POST each, shown at once). Booking lives in useBooking. Lists are refetched after every
 // change, so the screen ends up showing what the server holds, including another person's change.
 
-export interface VisitRange {
+interface VisitRange {
   from: string;
   to: string;
   // Only visits still open (not completed, cancelled or no-show).
@@ -44,8 +44,8 @@ export function useVisits(range: VisitRange) {
   };
 }
 
-// The signed-in patient's own visits (GET /me/appointments): upcoming soonest first, then past. Kept
-// under 'appointments' so a cancel, booking or move refreshes it like the staff lists.
+// The signed-in patient's own visits (GET /me/appointments): upcoming soonest first, then past.
+// Kept under 'appointments' so a cancel, booking or move refreshes it like the staff lists.
 export function useMyVisits() {
   const result = useQuery({ queryKey: ['appointments', 'mine'], queryFn: listMyAppointments });
   return {

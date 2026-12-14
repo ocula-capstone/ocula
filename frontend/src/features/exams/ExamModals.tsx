@@ -1,11 +1,13 @@
 import { useState } from 'react';
 import { outlineButton, primaryButton } from '@/components/buttons';
+import { FormField, FormSelect } from '@/components/FormField';
 import { Modal, ModalFooter } from '@/components/Modal';
 import { OptionMenu } from '@/components/OptionMenu';
 import { PHOTO_TYPES, type Readings } from '@/api/exams';
 import {
   boxErrors,
   examError,
+  useAddOutsidePrescription,
   useFinishExam,
   useSlipPhoto,
   useStartExam,
@@ -13,14 +15,16 @@ import {
 import { ReadingFields } from '@/features/exams/ReadingFields';
 import { photoProblem, toSaved } from '@/features/exams/rules';
 import { useBranch } from '@/features/branches/branchContext';
-import { cn } from '@/lib/utils';
 import type { Appointment, Scan } from '@/types/clinic';
 
-// The Auto-refractor's two forms: starting an exam with the machine readings, and its final
-// prescription.
+// The reading forms: starting an exam with the machine readings, its final prescription, and a
+// prescription brought from another clinic.
 
 export type Doctor = { id: string; name: string };
 const EMPTY: Readings = { od: ['', '', ''], os: ['', '', ''], add: ['', ''], pd: '' };
+// At least one box has something typed.
+const typed = ({ od, os, add, pd }: Readings) =>
+  [...od, ...os, ...add, pd].some((x) => x.trim() !== '');
 
 // "Prescribed by" or "Doctor": who is responsible, from the doctors seen today.
 function DoctorMenu({
@@ -87,12 +91,7 @@ function FormFooter({
         <button type="button" onClick={onCancel} className={outlineButton}>
           Cancel
         </button>
-        <button
-          type="button"
-          disabled={disabled}
-          onClick={onSave}
-          className={cn(primaryButton, 'disabled:pointer-events-none disabled:opacity-50')}
-        >
+        <button type="button" disabled={disabled} onClick={onSave} className={primaryButton}>
           {label}
         </button>
       </ModalFooter>
@@ -101,26 +100,31 @@ function FormFooter({
 }
 
 // A new exam for a checked-in visit: the readings from the machine slip, typed in, and the doctor
-// responsible (the visit's own to begin with). Mount it only while open.
+// responsible (the visit's own to begin with). `picked` opens it on one visit, its doctor being the
+// visit's when listed, else the first listed (a doctor covering a colleague's patient). Mount it
+// only while open.
 export function StartExamModal({
   waiting,
   doctors,
+  picked,
   onClose,
 }: {
   waiting: Appointment[];
   doctors: Doctor[];
+  picked?: Appointment;
   onClose: () => void;
 }) {
   const { current } = useBranch();
-  const [visitId, setVisitId] = useState('');
-  const [doctorId, setDoctorId] = useState('');
+  const [visitId, setVisitId] = useState(picked?.id ?? '');
+  const [doctorId, setDoctorId] = useState(
+    picked ? ((doctors.find((d) => d.id === picked.doctorId) ?? doctors[0])?.id ?? '') : '',
+  );
   const [readings, setReadings] = useState<Readings>(EMPTY);
   const [photo, setPhoto] = useState<File | null>(null);
   const { error, setError, boxes, refused } = useRefusal();
   const start = useStartExam();
   const visit = waiting.find((v) => v.id === visitId);
-  const { od, os, add, pd } = readings;
-  const hasReading = Boolean(photo) || [...od, ...os, ...add, pd].some((x) => x.trim() !== '');
+  const hasReading = Boolean(photo) || typed(readings);
   return (
     <Modal
       onClose={onClose}
@@ -244,6 +248,67 @@ export function FinalPrescriptionModal({
         onSave={() =>
           finish.mutate(
             { scan, readings: toSaved(readings), doctorId },
+            { onSuccess: onClose, onError: refused },
+          )
+        }
+      />
+    </Modal>
+  );
+}
+
+// A prescription the patient brought from another clinic, typed from the paper: the numbers,
+// glasses or contact lenses, and its expiry when written on it. Mount it only while open.
+export function OutsidePrescriptionModal({
+  patientId,
+  patient,
+  onClose,
+}: {
+  patientId: string;
+  patient: string;
+  onClose: () => void;
+}) {
+  const [readings, setReadings] = useState<Readings>(EMPTY);
+  const [type, setType] = useState<'spectacles' | 'contact_lens'>('spectacles');
+  const [expiresOn, setExpiresOn] = useState('');
+  const { error, boxes, refused } = useRefusal();
+  const add = useAddOutsidePrescription();
+  return (
+    <Modal onClose={onClose} title="Add outside prescription" description={patient}>
+      <div className="flex flex-col gap-5">
+        <ReadingFields value={readings} errors={boxes} onChange={setReadings} />
+        <div className="grid gap-4 sm:grid-cols-2">
+          <FormSelect
+            label="For"
+            name="outside-kind"
+            value={type}
+            onChange={(e) => setType(e.target.value as typeof type)}
+          >
+            <option value="spectacles">Glasses</option>
+            <option value="contact_lens">Contact lenses</option>
+          </FormSelect>
+          <FormField
+            label="Expires (optional)"
+            name="outside-expires"
+            type="date"
+            value={expiresOn}
+            error={boxes.expiresAt}
+            onChange={(e) => setExpiresOn(e.target.value)}
+          />
+        </div>
+      </div>
+      <FormFooter
+        error={error}
+        label="Add prescription"
+        disabled={!typed(readings) || add.isPending}
+        onCancel={onClose}
+        onSave={() =>
+          add.mutate(
+            {
+              patientId,
+              type,
+              expiresOn,
+              readings: toSaved(readings),
+            },
             { onSuccess: onClose, onError: refused },
           )
         }

@@ -203,13 +203,18 @@ describe('sessions', () => {
     expect(me.json.branches).toHaveLength(1);
   });
 
-  it('a refresh token works once, then it is replaced', async () => {
-    const { refreshToken } = (await loginAs('staff@ocula.test')).json;
-    expect((await call('refresh', { body: { refreshToken } })).status).toBe(200);
-
-    const reused = await call('refresh', { body: { refreshToken } });
+  it('a refresh token stays valid until its replacement is used (a reload can lose the new one)', async () => {
+    const { refreshToken: first } = (await loginAs('staff@ocula.test')).json;
+    const second = (await call('refresh', { body: { refreshToken: first } })).json.refreshToken;
+    // The page reloaded before saving `second`: `first` still works.
+    const third = (await call('refresh', { body: { refreshToken: first } })).json.refreshToken;
+    expect(third).toBeTruthy();
+    // Using `third` retires the others.
+    expect((await call('refresh', { body: { refreshToken: third } })).status).toBe(200);
+    const reused = await call('refresh', { body: { refreshToken: second } });
     expect(reused.status).toBe(401);
     expect(reused.json.error.code).toBe('invalid_refresh_token');
+    expect((await call('refresh', { body: { refreshToken: first } })).status).toBe(401);
   });
 
   it('logout ends the session', async () => {

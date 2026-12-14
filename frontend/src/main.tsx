@@ -5,16 +5,31 @@ import { RouterProvider } from 'react-router';
 import { queryClient } from '@/app/queryClient';
 import { router } from '@/app/router';
 import { AuthProvider } from '@/features/auth/AuthProvider';
+import { mocksOn } from '@/api/client';
+import { withLoginLock } from '@/features/auth/savedLogin';
 import { BranchProvider } from '@/features/branches/BranchProvider';
+import { registerSW } from 'virtual:pwa-register';
 import './index.css';
 
+// A new version reloads the page, but never in the middle of renewing the sign-in (a new version
+// usually arrives as the app opens, which is when it renews): the reload would lose the new refresh
+// token and sign the user out. The lock is kept until the page goes; 10 s in case it never does.
+registerSW({
+  onNeedReload: () =>
+    void withLoginLock(() => {
+      window.location.reload();
+      return new Promise((resolve) => setTimeout(resolve, 10_000));
+    }),
+});
+
 async function enableMocking() {
-  if (!import.meta.env.DEV || import.meta.env.VITE_USE_MOCKS !== 'true') return;
+  if (!mocksOn()) return;
   const { worker } = await import('@/mocks/browser');
   await worker.start({ onUnhandledFrame: 'bypass' });
 }
 
-// The app starts even if the fake server fails to load (it then talks to the real API).
+// The app starts even if the fake server fails to load; its requests then get "not found" from the
+// dev server (they stay on this origin, see apiUrl), never the real API.
 enableMocking()
   .catch((error: unknown) => console.error('Mock server did not start:', error))
   .then(() => {

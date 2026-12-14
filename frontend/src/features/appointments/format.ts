@@ -5,8 +5,8 @@ import type { Appointment } from '@/types/clinic';
 // How the appointment screens say things: the list's summary line, a cancelled visit's note, a day
 // in words.
 
-// "Showing all 11 visits today, plus 2 that did not happen." The second part only when some did not.
-// `when` finishes the sentence: "today", or "on Fri, Nov 27".
+// "Showing all 11 visits today, plus 2 that did not happen." The second part only when some did
+// not. `when` finishes the sentence: "today", or "on Fri, Nov 27".
 export const summaryLine = (shown: number, away: number, when: string): string =>
   shown === 0
     ? `${plural(away, 'visit')} did not happen ${when}.`

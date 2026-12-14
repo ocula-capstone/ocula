@@ -19,13 +19,13 @@ import {
   RECALL_GROUPS,
   recallGroup,
 } from '@/features/recalls/format';
-import { formatPeso } from '@/lib/money';
 import { RecallActions } from '@/features/recalls/RecallActions';
 import { useRecalls } from '@/features/recalls/useRecalls';
+import { owedWords } from '@/lib/format';
 
-// The staff's one call list, a tab per reason to phone: checkups due (GET /recalls), tomorrow's visits
-// and glasses ready for pickup. Patients with a login are told by the app; "Mark called" is saved on
-// the server for every computer.
+// The staff's one call list, a tab per reason to phone: checkups due (GET /recalls), tomorrow's
+// visits and glasses ready for pickup. Patients with a login are told by the app; "Mark called" is
+// saved on the server for every computer.
 const TABS = ['Checkups due', "Tomorrow's visits", 'Glasses ready'];
 
 export function RecallsPage() {
@@ -96,8 +96,8 @@ function CheckupsDue() {
   );
 }
 
-// Tomorrow's open visits at this branch, in time order. Patients with a login get the app's reminder
-// at night; the rest are the ones to phone.
+// Tomorrow's open visits at this branch, in time order. Patients with a login get the app's
+// reminder at night; the rest are the ones to phone.
 function TomorrowsVisits() {
   const { visits, isLoading, error, retry } = useTomorrowVisits();
   const { markCalled, isCalling } = useVisitActions();
@@ -130,8 +130,7 @@ function TomorrowsVisits() {
 }
 
 // Glasses ready at this branch, with what is still owed at pickup. The server told patients with a
-// login when the job went Ready. shortcut: no call link until job orders send the patient's phone
-// (question 10 for Renz).
+// login when the job went Ready.
 function GlassesReady() {
   const { jobOrders, isLoading, error, retry } = useReadyJobOrders();
   const { markCalled, isCalling } = useMarkJobCalled();
@@ -148,10 +147,13 @@ function GlassesReady() {
           <ListRow
             key={j.id}
             name={j.patient}
-            detail={`${j.item}${j.balance ? ` · ${formatPeso(j.balance)} to pay` : ' · Paid'}`}
+            detail={`${j.item} · ${owedWords(j.balance)}`}
             meta={callWords(j, 'Notified in the app')}
             action={
-              <MarkCalled name={j.patient} disabled={isCalling} onClick={() => markCalled(j)} />
+              <div className="flex items-center gap-2">
+                {j.phone && <CallLink icon phone={j.phone} name={j.patient} />}
+                <MarkCalled name={j.patient} disabled={isCalling} onClick={() => markCalled(j)} />
+              </div>
             }
           />
         ))}

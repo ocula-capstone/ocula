@@ -73,6 +73,29 @@ export function FormTextArea({
   );
 }
 
+// A tick box with its label beside it.
+export function FormCheck({
+  label,
+  checked,
+  onChange,
+}: {
+  label: string;
+  checked: boolean;
+  onChange: (checked: boolean) => void;
+}) {
+  return (
+    <label className="flex items-center gap-2 text-sm text-ink">
+      <input
+        type="checkbox"
+        checked={checked}
+        onChange={(e) => onChange(e.target.checked)}
+        className="size-4 accent-brand"
+      />
+      {label}
+    </label>
+  );
+}
+
 // The message at the top of a form for an error that belongs to no single box.
 export function FormError({ message }: { message: string }) {
   return message ? (

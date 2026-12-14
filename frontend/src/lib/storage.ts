@@ -1,6 +1,7 @@
 // The browser's saved data (localStorage, or sessionStorage for one tab), safe to call anywhere.
 // Storage can be blocked (private windows, site data switched off) or full: a read then finds
-// nothing and a write is dropped, instead of throwing. Callers keep a copy in memory when it matters.
+// nothing and a write is dropped, instead of throwing. Callers keep a copy in memory when it
+// matters.
 
 type Area = 'local' | 'session';
 

@@ -4,7 +4,7 @@ import { FormError, FormSelect } from '@/components/FormField';
 import { Modal, ModalFooter } from '@/components/Modal';
 import { errorMessage } from '@/api/client';
 import { SERVICES } from '@/features/appointments/booking';
-import { PatientPicker, type PatientChoice } from '@/features/appointments/PatientPicker';
+import { PatientPicker, type PatientChoice } from '@/features/patients/PatientPicker';
 import { useSlotTimes, useWalkIn } from '@/features/appointments/useBooking';
 import { useBranch } from '@/features/branches/branchContext';
 import { NewPatientDialog } from '@/features/patients/PatientDialogs';

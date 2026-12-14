@@ -1,7 +1,8 @@
-// shortcut: the data each screen shows until its API exists. It is empty in a real build. Run the dev
-// server with VITE_USE_MOCKS=true (the same switch as the mock API) and demo.ts fills every screen
-// with made-up patients, visits, bills, job orders, stock and scans you can filter and click through.
-// Each feature phase replaces its block with an api/ call, a query hook and an MSW handler.
+// shortcut: the data each screen shows until its API exists. It is empty in a real build. Run the
+// dev server with VITE_USE_MOCKS=true (the same switch as the mock API) and demo.ts fills every
+// screen with made-up patients, visits, bills, job orders, stock and scans you can filter and click
+// through. Each feature phase replaces its block with an api/ call, a query hook and an MSW
+// handler.
 import { buildDemo } from '@/mocks/demo';
 import type {
   Appointment,

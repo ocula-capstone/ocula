@@ -90,20 +90,14 @@ vi.mock('@/mocks/samples', () => {
       rc('r3', 'Liza Mendoza', 'Contact lens check', '2026-11-26', 0, '09179876543'),
       rc('r4', 'Later Person', 'Check', '2026-12-01', -5, '09170000002'),
     ],
-    // Each recall's patient lives at Pasay (the fake server files a recall under its patient's branch).
+    // Each recall's patient lives at Pasay (the fake server files a recall under its patient's
+    // branch).
     patients: ['r1', 'r2', 'r3', 'r4'].map((id) => ({ id, branch: 'MRB Optical Clinic Pasay' })),
     jobOrders: [
-      {
-        id: 'JO-1042',
-        patient: 'Carlo Lim',
-        item: 'Lenses',
-        stage: 'In lab',
-        due: 'today',
-        delayed: true,
-      },
-      { id: 'JO-1050', patient: 'R1', item: 'Frame', stage: 'Ready', due: 'today' },
-      { id: 'JO-1051', patient: 'R2', item: 'Frame', stage: 'Ready', due: 'today' },
-      { id: 'JO-1052', patient: 'R3', item: 'Frame', stage: 'Ready', due: 'today' },
+      { id: 'JO-1042', patient: 'Carlo Lim', item: 'Lenses', stage: 'In lab' },
+      { id: 'JO-1050', patient: 'R1', item: 'Frame', stage: 'Ready' },
+      { id: 'JO-1051', patient: 'R2', item: 'Frame', stage: 'Ready' },
+      { id: 'JO-1052', patient: 'R3', item: 'Frame', stage: 'Ready' },
     ],
     receipts: [
       {
@@ -309,11 +303,9 @@ describe("StaffDashboard today's queue", () => {
 });
 
 describe('StaffDashboard side panels', () => {
-  it('needs attention lists late work, low stock and unpaid balances', () => {
+  it('needs attention lists low stock and unpaid balances', () => {
     renderPage();
     const panel = screen.getByRole('region', { name: 'Needs attention' });
-    expect(within(panel).getByText('Job order #1042 delayed at lab')).toBeInTheDocument();
-    expect(within(panel).getByText('Promised to Carlo Lim today')).toBeInTheDocument();
     expect(within(panel).getByText('Low stock: 1.56 blue-cut lenses')).toBeInTheDocument();
     expect(within(panel).getByText('4 left')).toBeInTheDocument();
     expect(within(panel).getByText('Unpaid balance · Grace Tan')).toBeInTheDocument();

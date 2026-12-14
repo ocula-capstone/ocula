@@ -33,9 +33,9 @@ const query = (params: Record<string, string | undefined>) =>
     Object.entries(params).filter((e): e is [string, string] => Boolean(e[1])),
   ).toString();
 
-// The call list: open recalls (pending or notified) that are overdue or due within the recall window,
-// soonest first, at `branchId` (every branch the person works at without one).
-// shortcut: one page of 100 is a branch's call list; page through it if a branch ever has more due.
+// The call list: open recalls (pending or notified) that are overdue or due within the recall
+// window, soonest first, at `branchId` (every branch the person works at without one). shortcut:
+// one page of 100 is a branch's call list; page through it if a branch ever has more due.
 export const listRecalls = (branchId: string | undefined, search: string) =>
   api<{ items: ApiRecall[] }>(
     `/recalls?${query({ branchId, search: search || undefined, pageSize: '100' })}`,
@@ -56,7 +56,8 @@ export const markContacted = (id: string) =>
 export const markBooked = (id: string) =>
   api<ApiRecall>(`/recalls/${id}/booked`, { method: 'POST' }).then(toRecall);
 
-// Closes the recall without a visit (moved away, has another clinic…). 409 invalid_status once closed.
+// Closes the recall without a visit (moved away, has another clinic…). 409 invalid_status once
+// closed.
 export const dismissRecall = (id: string, reason: string) =>
   api<ApiRecall>(`/recalls/${id}/dismiss`, {
     method: 'POST',

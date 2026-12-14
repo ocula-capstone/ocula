@@ -13,7 +13,8 @@ export function EmptyState({ title, description }: { title: string; description?
   );
 }
 
-// A failed load, said by the one error rule (errorMessage). A 403 has no Try again: retrying never helps.
+// A failed load, said by the one error rule (errorMessage). A 403 has no Try again: retrying never
+// helps.
 export function ErrorState({ error, onRetry }: { error: unknown; onRetry?: () => void }) {
   const forbidden = error instanceof ApiError && error.status === 403;
   return (

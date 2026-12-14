@@ -169,6 +169,70 @@ export interface PatientOrder {
   job: JobStage | 'Cancelled' | null;
 }
 
+// A product as an order picks it: its price and the stock at the branch.
+export interface ProductChoice {
+  id: string;
+  name: string;
+  // Shades are 'frame' on the server.
+  category: ProductCategory;
+  price: number;
+  // Pieces on the shelf at the branch; null for what has no stock (a service such as the exam).
+  inStock: number | null;
+}
+
+export type PaymentMethod = 'cash' | 'gcash' | 'card' | 'salary_deduction';
+// Senior and PWD stay apart (BIR); a peso discount with no type is saved as other.
+export type DiscountType = 'senior' | 'pwd' | 'promo' | 'other';
+// The lens type and options a patient picks for a lens item: a choice, with no price of its own.
+export type LensOption =
+  | 'single_vision'
+  | 'double_vista'
+  | 'progressive'
+  | 'reading'
+  | 'photochromic'
+  | 'transition'
+  | 'anti_radiation'
+  | 'anti_uv'
+  | 'blue_cut';
+
+// Money moved on an order: a payment taken, or a refund given back.
+interface MoneyLine {
+  id: string;
+  amount: number;
+  method: PaymentMethod;
+  reference: string | null;
+  day: string;
+  by: string | null;
+}
+
+// An order as Billing shows it: who, what was bought, every payment and refund. `paid` (from
+// PatientOrder) is what was paid less what was refunded.
+export interface Bill extends PatientOrder {
+  patient: string;
+  patientId: string;
+  branchId: string;
+  items: {
+    name: string;
+    category: ProductCategory;
+    quantity: number;
+    unitPrice: number;
+    lineTotal: number;
+    lensOptions: LensOption[];
+  }[];
+  subtotal: number;
+  discount: number;
+  discountType: DiscountType | null;
+  // The senior or PWD ID number, or the promo code.
+  discountReference: string | null;
+  // What the server has no field for: the patient brought their own frame.
+  notes: string | null;
+  payments: MoneyLine[];
+  refunds: (MoneyLine & { reason: string })[];
+  refunded: number;
+  // The Manila day it was cancelled, for a cancelled order.
+  cancelledOn: string | null;
+}
+
 type ReceiptStatus = 'Paid' | 'Unpaid' | 'Partial';
 
 export interface Receipt {
@@ -189,10 +253,6 @@ export interface JobOrder {
   patient: string;
   item: string;
   stage: JobStage | 'Cancelled';
-  // "today", "Nov 28": when the lab promised it.
-  due: string;
-  // Running late at the lab.
-  delayed?: boolean;
   // From the server: the patient's record, what is still owed at pickup, and the call fields as on
   // Appointment (a login means the app told them the glasses are ready).
   patientId?: string;
@@ -200,6 +260,12 @@ export interface JobOrder {
   hasAccount?: boolean;
   lastContactedOn?: string;
   contactedBy?: string;
+  // The Manila day the glasses were handed over.
+  pickedUpOn?: string;
+  // From the server too: its order (paid from the board at pickup) and the patient's phone for the
+  // call button.
+  orderId?: string;
+  phone?: string | null;
 }
 
 // One eye: sphere, cylinder, axis.
@@ -257,4 +323,51 @@ export interface Notice {
   body: string;
   read: boolean;
   at: string;
+}
+
+// The end-of-day revenue report (GET /reports/revenue), worked out live when opened: admin, staff
+// and doctors. Amounts in pesos.
+export type ProductCategory =
+  'frame' | 'shades' | 'lens' | 'contact_lens' | 'accessory' | 'solution' | 'service';
+
+export interface RevenueReport {
+  // "EOD-PASAY-20261214".
+  reportNo: string;
+  branch: { id: string; code: string; name: string };
+  // "YYYY-MM-DD", Manila.
+  date: string;
+  generatedAt: string;
+  // Who opened it (null: the nightly job).
+  generatedBy: string | null;
+  sales: {
+    gross: number;
+    discounts: number;
+    net: number;
+    orders: number;
+    // Orders cancelled, and money given back, that day.
+    cancelled: { count: number; amount: number };
+    refunds: { count: number; amount: number };
+  };
+  // One row per product and price (before discounts); the screen groups them by category.
+  items: {
+    productId: string;
+    name: string;
+    category: ProductCategory;
+    quantity: number;
+    unitPrice: number;
+    amount: number;
+  }[];
+  discountsByType: { type: DiscountType; count: number; amount: number }[];
+  collections: {
+    total: number;
+    count: number;
+    byMethod: { method: PaymentMethod; count: number; amount: number }[];
+  };
+  receivables: {
+    opening: number;
+    newCredit: number;
+    collectedOnEarlier: number;
+    closing: number;
+    aging: { current: number; days31to60: number; days61to90: number; over90: number };
+  };
 }

@@ -4,7 +4,8 @@ import { PageHeader } from '@/components/PageHeader';
 import { useChangePasswordForm } from '@/features/auth/forms';
 
 // Rendered inside the signed-in frame at /me, /staff, /doctor and /admin change-password (the frame
-// already holds the page's <main>). A user with a temporary password is held here until they change it.
+// already holds the page's <main>). A user with a temporary password is held here until they change
+// it.
 export function ChangePasswordPage() {
   const {
     register,

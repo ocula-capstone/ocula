@@ -83,7 +83,8 @@ describe('formatDateInput', () => {
   });
 
   it('does not double a slash the person types right after the one we added', () => {
-    // The placeholder says mm/dd/yyyy, so people type the slashes themselves. [box after keystroke, shown]
+    // The placeholder says mm/dd/yyyy, so people type the slashes themselves. [box after keystroke,
+    // shown]
     const keystrokes = [
       ['05//', '05/'],
       ['05/21//', '05/21/'],

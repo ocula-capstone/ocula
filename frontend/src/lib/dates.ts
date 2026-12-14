@@ -79,9 +79,10 @@ export function isBirthDate(value: string, now: Date = new Date()): boolean {
   return value >= '1900-01-01' && value < manilaToday(now);
 }
 
-// What a person types into the date of birth box -> "YYYY-MM-DD", or null if it is not in that shape.
-// Accepts mm/dd/yyyy, mm-dd-yyyy, mmddyyyy (the phone number keypad has no slash) and a browser's
-// autofilled yyyy-mm-dd. It only reshapes the text; isBirthDate decides if the day is real.
+// What a person types into the date of birth box -> "YYYY-MM-DD", or null if it is not in that
+// shape. Accepts mm/dd/yyyy, mm-dd-yyyy, mmddyyyy (the phone number keypad has no slash) and a
+// browser's autofilled yyyy-mm-dd. It only reshapes the text; isBirthDate decides if the day is
+// real.
 export function toIsoDate(typed: string): string | null {
   const text = typed.trim();
   if (/^\d{4}-\d{2}-\d{2}$/.test(text)) return text;

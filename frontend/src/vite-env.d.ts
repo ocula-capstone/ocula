@@ -1,4 +1,5 @@
 /// <reference types="vite/client" />
+/// <reference types="vite-plugin-pwa/client" />
 
 interface ImportMetaEnv {
   // Backend address without /api, e.g. https://ocula-mu.vercel.app. Unset = same origin.

@@ -1,8 +1,8 @@
 import { readSaved, writeSaved } from '@/lib/storage';
 
-// Where each account's refresh token is kept, so tabs signed in to the same account share one login
-// (signing out in one signs out all of them), while tabs signed in to different accounts never touch
-// each other's login.
+// Where each account's refresh token is kept, so tabs signed in to the same account share one
+// login (signing out in one signs out all of them), while tabs signed in to different accounts
+// never touch each other's login.
 //
 // - localStorage `ocula.login.<userId>`: that account's refresh token, shared by its tabs.
 // - localStorage `ocula.lastLogin`: the account signed in most recently; a new tab opens as it.
@@ -28,14 +28,14 @@ const memory = {
 writeSaved(OLD, null);
 
 // The account this tab is on; a tab that has none yet (a new tab) takes the latest sign-in.
-export function tabAccount(): string | null {
+function tabAccount(): string | null {
   const tab = memory.tab ?? readSaved(TAB, 'session');
   if (tab === NONE) return null;
   return tab ?? memory.last ?? readSaved(LAST);
 }
 
 // The name of the lock and the storage key for an account's login.
-export const loginKey = (account: string) => `${PREFIX}${account}`;
+const loginKey = (account: string) => `${PREFIX}${account}`;
 
 // This tab's refresh token, or null when it is signed out.
 export function readLogin(): string | null {
@@ -75,7 +75,15 @@ export function leaveLogin() {
   writeSaved(TAB, NONE, 'session');
 }
 
-// Did another tab just end this tab's login? (The browser tells every tab but the one that changed it.)
+// Runs `task` while no other code renews this account's login: refresh tokens work once, so a
+// renewal that is cut short (two tabs at once, or a page reload mid-way) loses the new token and
+// signs the user out. shortcut: without navigator.locks (Safari before 15.4) it runs unlocked; add
+// a localStorage-based lock if those browsers must be supported.
+export const withLoginLock = <T>(task: () => Promise<T>): Promise<T> =>
+  navigator.locks ? navigator.locks.request(loginKey(tabAccount() ?? 'none'), task) : task();
+
+// Did another tab just end this tab's login? (The browser tells every tab but the one that changed
+// it.)
 export const endsThisLogin = (e: StorageEvent): boolean => {
   // key null: all saved data was cleared at once.
   if (e.key === null) return true;

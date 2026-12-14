@@ -47,10 +47,8 @@ describe('AppShell menus', () => {
       'page',
     );
     expect(within(nav).getByRole('link', { name: 'Job orders' })).toBeInTheDocument();
-    expect(within(nav).getByRole('link', { name: 'EOD report' })).toHaveAttribute(
-      'href',
-      '/staff/reports',
-    );
+    // The EOD report opens from the dashboard, not the menu.
+    expect(within(nav).queryByRole('link', { name: 'EOD report' })).toBeNull();
     expect(within(nav).getByRole('link', { name: 'Frame finder' })).toHaveAttribute(
       'href',
       '/staff/frame-finder',
@@ -90,21 +88,27 @@ describe('AppShell menus', () => {
     expect(links.every((link) => link.querySelector('svg'))).toBe(true);
   });
 
-  it('other roles keep a flat menu with no group names', () => {
+  it('doctors get the same group names as staff; patients keep a flat menu', () => {
     renderShell(fakeUser({ role: 'optometrist', branches: [PASAY] }), '/doctor');
-    const nav = mainNav();
-    expect(within(nav).queryByText('Clinic')).toBeNull();
-    expect(within(nav).getAllByRole('link').length).toBeGreaterThan(4);
+    // The EOD report opens from the dashboard, so the doctor's menu has no Tools group.
+    for (const group of ['Clinic', 'Operations'])
+      expect(within(mainNav()).getByText(group)).toBeInTheDocument();
+    expect(within(mainNav()).queryByText('Tools')).toBeNull();
   });
 
-  it('doctor: has EOD report and Inventory, not Billing; Dashboard is current at /doctor', () => {
+  it('a patient menu has no group names', () => {
+    renderShell(fakeUser({ role: 'patient' }), '/me');
+    expect(within(mainNav()).queryByText('Clinic')).toBeNull();
+  });
+
+  it('doctor: has Inventory, not Billing or EOD report; Dashboard is current at /doctor', () => {
     renderShell(fakeUser({ role: 'optometrist', branches: [PASAY] }), '/doctor');
     const nav = mainNav();
     expect(within(nav).getByRole('link', { name: 'Dashboard' })).toHaveAttribute(
       'aria-current',
       'page',
     );
-    expect(within(nav).getByRole('link', { name: 'EOD report' })).toBeInTheDocument();
+    expect(within(nav).queryByRole('link', { name: 'EOD report' })).toBeNull();
     expect(within(nav).getByRole('link', { name: 'Inventory' })).toBeInTheDocument();
     expect(within(nav).queryByRole('link', { name: 'Billing' })).toBeNull();
   });
@@ -315,7 +319,7 @@ describe('AppShell on a phone', () => {
     expect(bar).not.toHaveTextContent(/Good \w+, Pat/);
   });
 
-  it('patient: a bottom bar with four tabs (Settings is in the account menu) and no branch picker', () => {
+  it('patient: a bottom bar with five tabs (Settings is in the account menu) and no branch picker', () => {
     usePhoneScreen();
     renderShell(fakeUser({ role: 'patient', branches: [] }), '/me/records');
     const nav = mainNav();
@@ -324,6 +328,7 @@ describe('AppShell on a phone', () => {
       'Dashboard',
       'My appointments',
       'My records',
+      'My orders',
       'Frame finder',
     ]);
     expect(within(nav).getByRole('link', { name: 'My records' })).toHaveAttribute(

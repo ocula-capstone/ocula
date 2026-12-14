@@ -2,8 +2,10 @@ import { Placeholder } from '@/components/PageHeader';
 import { createBrowserRouter } from 'react-router';
 import { AppShell } from '@/app/AppShell';
 import { AppointmentsPage } from '@/features/appointments/AppointmentsPage';
+import { DoctorSchedulePage } from '@/features/appointments/DoctorSchedulePage';
 import { BookRedirect } from '@/features/appointments/BookRedirect';
 import { MyAppointmentsPage } from '@/features/appointments/MyAppointmentsPage';
+import { MyOrdersPage } from '@/features/orders/MyOrdersPage';
 import { RequireRole } from '@/features/auth/RequireRole';
 import { ChangePasswordPage } from '@/features/auth/ChangePasswordPage';
 import { ForgotPasswordPage } from '@/features/auth/ForgotPasswordPage';
@@ -22,11 +24,12 @@ import { PatientProfilePage } from '@/features/patients/PatientProfilePage';
 import { PatientRecordsPage } from '@/features/patients/PatientRecordsPage';
 import { RecallsPage } from '@/features/recalls/RecallsPage';
 import { MyRecordsPage } from '@/features/exams/MyRecordsPage';
-import { EodReportPage } from '@/features/reports/EodReportPage';
 import { NotificationsPage } from '@/features/notifications/NotificationsPage';
+import { RevenueReportPage } from '@/features/reports/RevenueReportPage';
 import { SettingsPage } from '@/features/settings/SettingsPage';
 
-// Pages every signed-in area has. The menu (src/app/nav.ts) links to settings; the bell to notifications.
+// Pages every signed-in area has. The menu (src/app/nav.ts) links to settings; the bell to
+// notifications.
 const shared = [
   { path: 'settings', element: <SettingsPage /> },
   { path: 'notifications', element: <NotificationsPage /> },
@@ -68,7 +71,6 @@ export const router = createBrowserRouter([
           { path: 'recalls', element: <RecallsPage /> },
           { path: 'inventory', element: <InventoryPage /> },
           { path: 'frame-finder', element: <FrameFinderPage /> },
-          { path: 'reports', element: <EodReportPage /> },
           ...shared,
         ],
       },
@@ -82,11 +84,11 @@ export const router = createBrowserRouter([
         element: <AppShell />,
         children: [
           { index: true, element: <DoctorDashboard /> },
+          { path: 'schedule', element: <DoctorSchedulePage /> },
           { path: 'patients', element: <PatientRecordsPage /> },
           { path: 'patients/:id', element: <PatientProfilePage /> },
           { path: 'auto-refractor', element: <AutoRefractorPage /> },
           { path: 'inventory', element: <InventoryPage /> },
-          { path: 'reports', element: <EodReportPage /> },
           ...shared,
         ],
       },
@@ -103,7 +105,7 @@ export const router = createBrowserRouter([
           { path: 'users', element: <Placeholder title="Users" /> },
           { path: 'branches', element: <Placeholder title="Branches" /> },
           { path: 'inventory', element: <InventoryPage /> },
-          { path: 'reports', element: <Placeholder title="Reports" /> },
+          { path: 'reports', element: <RevenueReportPage /> },
           { path: 'audit-log', element: <Placeholder title="Audit log" /> },
           ...shared,
         ],
@@ -121,6 +123,7 @@ export const router = createBrowserRouter([
           { path: 'records', element: <MyRecordsPage /> },
           { path: 'frame-finder', element: <FrameFinderPage /> },
           { path: 'appointments', element: <MyAppointmentsPage /> },
+          { path: 'orders', element: <MyOrdersPage /> },
           ...shared,
         ],
       },

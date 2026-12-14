@@ -6,7 +6,10 @@ import { PageHeader, PrimaryAction } from '@/components/PageHeader';
 import type { BookingStart } from '@/features/appointments/booking';
 import { StaffBookingModal } from '@/features/appointments/StaffBookingModal';
 import { useAuth } from '@/features/auth/authContext';
-import { FinalPrescriptionModal } from '@/features/exams/ExamModals';
+import { FinalPrescriptionModal, OutsidePrescriptionModal } from '@/features/exams/ExamModals';
+import { BillModal } from '@/features/orders/BillModal';
+import { NewOrderModal } from '@/features/orders/NewOrderModal';
+import { useOpenBill } from '@/features/orders/useBilling';
 import { formatLastVisit } from '@/features/patients/format';
 import {
   EditDetailsDialog,
@@ -27,15 +30,16 @@ import { plural } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import type { Scan } from '@/types/clinic';
 
-// The window open over the record, one at a time.
+// The window open over the record, one at a time (an order opens in its own, from useOpenBill).
 type Open =
-  | { kind: 'edit' | 'login' | 'reset' }
+  | { kind: 'edit' | 'login' | 'reset' | 'outside' | 'order' }
   | { kind: 'book'; start: BookingStart }
   | { kind: 'finish'; exam: Scan };
 
-// One patient's whole file (GET /patients/:id/history), opened from the patient list: prescriptions,
-// exams, visits, orders (staff only) and recalls from both branches, newest first. Staff book, edit
-// the file, manage its login and work its recalls; doctors finish draft exams. On a phone the
+// One patient's whole file (GET /patients/:id/history), opened from the patient list:
+// prescriptions, exams, visits, orders (staff only) and recalls from both branches, newest first.
+// Staff book, edit the file, manage its login, make and open its orders and work its recalls;
+// doctors finish draft exams; both add a prescription brought from another clinic. On a phone the
 // sections stack, prescriptions first.
 export function PatientProfilePage() {
   const { id = '' } = useParams();
@@ -43,6 +47,7 @@ export function PatientProfilePage() {
   const { data, error, refetch } = usePatientProfile(id);
   const [open, setOpen] = useState<Open | null>(null);
   const close = () => setOpen(null);
+  const { bill, openBill, closeBill } = useOpenBill();
 
   const back = (
     <Link to=".." relative="path" className={cn(textLink, 'self-start')}>
@@ -88,14 +93,25 @@ export function PatientProfilePage() {
       />
       <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
         <div className="flex min-w-0 flex-col gap-4">
-          <Prescriptions profile={data} today={today} />
+          <Prescriptions
+            profile={data}
+            today={today}
+            onAdd={isStaff || isDoctor ? () => setOpen({ kind: 'outside' }) : undefined}
+          />
           <Exams
             profile={data}
             today={today}
             onFinish={isDoctor ? (exam) => setOpen({ kind: 'finish', exam }) : undefined}
           />
           <Visits visits={data.visits} today={today} />
-          {data.orders && <Orders profile={data} today={today} />}
+          {data.orders && (
+            <Orders
+              profile={data}
+              today={today}
+              onAdd={isStaff ? () => setOpen({ kind: 'order' }) : undefined}
+              onOpen={isStaff ? openBill : undefined}
+            />
+          )}
         </div>
         <div className="flex min-w-0 flex-col gap-4">
           <Details
@@ -118,7 +134,17 @@ export function PatientProfilePage() {
       {open?.kind === 'edit' && <EditDetailsDialog patient={patient} onClose={close} />}
       {open?.kind === 'login' && <GiveLoginDialog patient={patient} onClose={close} />}
       {open?.kind === 'reset' && <ResetPasswordDialog patient={patient} onClose={close} />}
+      {open?.kind === 'outside' && (
+        <OutsidePrescriptionModal patientId={patient.id} patient={patient.name} onClose={close} />
+      )}
       {open?.kind === 'book' && <StaffBookingModal start={open.start} onClose={close} />}
+      {open?.kind === 'order' && (
+        <NewOrderModal
+          forPatient={{ id: patient.id, code: patient.code, name: patient.name }}
+          onClose={close}
+        />
+      )}
+      {bill && <BillModal bill={bill} onClose={closeBill} />}
       {open?.kind === 'finish' && user && (
         <FinalPrescriptionModal
           scan={open.exam}

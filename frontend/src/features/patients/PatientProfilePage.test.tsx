@@ -7,10 +7,21 @@ import { PatientProfilePage } from '@/features/patients/PatientProfilePage';
 import { startFakeServer } from '@/test/fakeServer';
 import { fakeUser, renderWithProviders } from '@/test/render';
 
-// "Now" is Thursday 26 Nov 2026 in Manila. Ana has a final exam today (so a current prescription) and
-// a draft, a visit next week, a cancelled one later, a past one and an open recall. The fake server
-// keeps changes for the whole file, so the tests run in order.
+// "Now" is Thursday 26 Nov 2026 in Manila. Ana has a final exam today (so a current prescription)
+// and a draft, a visit next week, a cancelled one later, a past one and an open recall. The fake
+// server keeps changes for the whole file, so the tests run in order.
 vi.mock('@/mocks/samples', () => ({
+  receipts: [
+    {
+      id: 'OR-7',
+      patient: 'Ana Reyes',
+      items: 'Frame and lenses',
+      amount: 3000,
+      status: 'Partial',
+      ageDays: 3,
+    },
+  ],
+  stock: [],
   patients: [
     {
       id: 'uuid-1',
@@ -140,10 +151,24 @@ describe('Patient record', () => {
       expect.stringContaining('Dec 3, 5:00 PM'),
       expect.stringContaining('Dec 20, 9:00 AM'),
     ]);
-    expect(within(section('Orders')).getByText('No orders yet.')).toBeInTheDocument();
+    expect(within(section('Orders')).getByText(/^OR-7 ·/)).toBeInTheDocument();
     expect(
       within(section('Checkup recalls')).getByText('Annual eye exam · due Tue, Dec 1'),
     ).toBeInTheDocument();
+  });
+
+  it('opens an order to take a payment, and starts a new order for the patient', async () => {
+    open('uuid-1');
+    await heading();
+    await userEvent.click(within(section('Orders')).getByRole('button', { name: 'Open OR-7' }));
+    const bill = await screen.findByRole('dialog', { name: 'OR-7' });
+    expect(within(bill).getByRole('button', { name: 'Record payment' })).toBeInTheDocument();
+    await userEvent.click(within(bill).getByRole('button', { name: 'Close' }));
+
+    await userEvent.click(within(section('Orders')).getByRole('button', { name: 'New order' }));
+    // The patient is already chosen: it opens on the frame and lenses.
+    const order = await screen.findByRole('dialog', { name: 'New order' });
+    expect(within(order).getByLabelText('Frame model')).toBeInTheDocument();
   });
 
   it('hides orders from doctors (the server sends none)', async () => {

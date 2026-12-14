@@ -3,15 +3,16 @@ import { minutesOf } from '@/features/appointments/days';
 import { manilaMinutes, manilaToday } from '@/lib/dates';
 import type { Appointment, OpenSlot, Slot, VisitStatus } from '@/types/clinic';
 
-// The appointment rules, as pure functions of a list of visits or the server's free slots: no state,
-// no I/O. The screens use them to show what is free, and the tests call them directly.
+// The appointment rules, as pure functions of a list of visits or the server's free slots: no
+// state, no I/O. The screens use them to show what is free, and the tests call them directly.
 
 // A patient booking online can hold this many pending or confirmed visits at once (the server's
-// ONLINE_UPCOMING_CAP; it answers too_many_upcoming past it). Staff booking at the desk are not limited.
+// ONLINE_UPCOMING_CAP; it answers too_many_upcoming past it). Staff booking at the desk are not
+// limited.
 export const MAX_UPCOMING = 2;
 
 // shortcut: every visit lasts this long until services carry their own length.
-export const VISIT_MINUTES = 30;
+const VISIT_MINUTES = 30;
 
 // A visit that still holds a patient's place: not finished, cancelled or missed.
 const OPEN_STATUSES: VisitStatus[] = ['Pending', 'Booked', 'Waiting', 'In exam', 'Exam done'];
@@ -28,6 +29,13 @@ export const STEP_TO: Record<VisitAction | 'cancel', VisitStatus> = {
 // Cancelled and no-show visits free their time.
 export const isInactive = (v: Appointment): boolean =>
   v.status === 'Cancelled' || v.status === 'No-show';
+
+// A doctor's own visits, plus those booked for any doctor (someone must still see them), in time
+// order and without the cancelled or missed ones; every doctor's with `doctorId` null.
+export const doctorsVisits = (visits: Appointment[], doctorId: string | null): Appointment[] =>
+  visits
+    .filter((v) => !isInactive(v) && (!doctorId || !v.doctorId || v.doctorId === doctorId))
+    .sort((a, b) => minutesOf(a.time) - minutesOf(b.time));
 
 // The visits still ahead: today or later, and not finished, cancelled or missed (a patient's own
 // list holds only their visits).
@@ -101,11 +109,11 @@ export interface VisitGroup {
 const byTime = (a: Appointment, b: Appointment) => minutesOf(a.time) - minutesOf(b.time);
 
 // One day's visits in seven groups, each in its own order: who needs attention now (patients who
-// are waiting, by appointment time), which online bookings still need confirming, who is ready to complete (exam done, staff close the visit),
-// who is in the exam, who is still to come, who is completed, and who is not attending (cancelled
-// and missed). Each group holds one kind of visit, and a group with
-// nothing in it is left out.
-// `keepLater` keeps the "later" group even when empty, so open slots (shown inside it) still have a place.
+// are waiting, by appointment time), which online bookings still need confirming, who is ready to
+// complete (exam done, staff close the visit), who is in the exam, who is still to come, who is
+// completed, and who is not attending (cancelled and missed). Each group holds one kind of visit,
+// and a group with nothing in it is left out. `keepLater` keeps the "later" group even when empty,
+// so open slots (shown inside it) still have a place.
 export function groupVisits(
   visits: Appointment[],
   day: string,

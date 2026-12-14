@@ -130,11 +130,10 @@ describe('demo data: every filter has something to find', () => {
     expect(demo.receipts.some((r) => r.status !== 'Paid' && r.ageDays >= 14)).toBe(true);
   });
 
-  it('job orders: every stage, and something running late', () => {
+  it('job orders: every stage', () => {
     expect(new Set(demo.jobOrders.map((j) => j.stage))).toEqual(
       new Set(['Ordered', 'In lab', 'Ready', 'Picked up']),
     );
-    expect(demo.jobOrders.some((j) => j.delayed)).toBe(true);
   });
 
   it('inventory: every category, and stock that is out, low and fine', () => {

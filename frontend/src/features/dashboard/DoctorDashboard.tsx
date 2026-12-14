@@ -1,12 +1,14 @@
 import { Activity, Eye, Users } from 'lucide-react';
 import { Link } from 'react-router';
-import { textLink } from '@/components/buttons';
+import { outlineButton, textLink } from '@/components/buttons';
 import { ListRow } from '@/components/ListRow';
 import { PageHeader } from '@/components/PageHeader';
 import { Panel, PanelEmpty } from '@/components/Panel';
 import { StatCard } from '@/components/StatCard';
+import { doctorsVisits } from '@/features/appointments/rules';
 import { useTodayVisits } from '@/features/appointments/useVisits';
 import { useAuth } from '@/features/auth/authContext';
+import { PrintEodButton } from '@/features/reports/PrintEodButton';
 import { greetingFor } from '@/features/dashboard/format';
 import { formatLastVisit } from '@/features/patients/format';
 import { manilaToday } from '@/lib/dates';
@@ -18,13 +20,17 @@ export function DoctorDashboard() {
   const { user } = useAuth();
   const todayLine = useTodayLine();
   const today = manilaToday();
-  // shortcut: every doctor sees the whole branch's day until appointments carry the doctor's account.
-  const { visits: doctorSchedule } = useTodayVisits();
+  const { visits } = useTodayVisits();
+  const doctorSchedule = doctorsVisits(visits, user?.id ?? '');
   const done = doctorSchedule.filter((v) => v.status === 'Completed').length;
 
   return (
     <>
-      <PageHeader title={greetingFor(user?.fullName ?? '')} description={todayLine} />
+      <PageHeader
+        title={greetingFor(user?.fullName ?? '')}
+        description={todayLine}
+        actions={<PrintEodButton className={outlineButton} />}
+      />
       <div className="grid gap-3 sm:grid-cols-3 lg:gap-4">
         <StatCard
           label="Today's patients"
@@ -50,8 +56,8 @@ export function DoctorDashboard() {
           title="Schedule"
           count={doctorSchedule.length}
           action={
-            <Link to="/doctor/patients" className={textLink}>
-              All patients
+            <Link to="/doctor/schedule" className={textLink}>
+              Full schedule
             </Link>
           }
           className="lg:col-span-3"

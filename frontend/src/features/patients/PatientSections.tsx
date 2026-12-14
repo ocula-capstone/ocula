@@ -58,14 +58,33 @@ function Item({
   );
 }
 
-// The current prescription first, then the rest newest first; expired ones are marked.
-export function Prescriptions({ profile, today }: { profile: PatientProfile; today: string }) {
+// The current prescription first, then the rest newest first; expired ones are marked. `onAdd` puts
+// Add outside prescription in the corner.
+export function Prescriptions({
+  profile,
+  today,
+  onAdd,
+}: {
+  profile: PatientProfile;
+  today: string;
+  onAdd?: () => void;
+}) {
   const current = profile.summary.currentPrescriptionId;
   const list = [...profile.prescriptions].sort(
     (a, b) => Number(b.id === current) - Number(a.id === current),
   );
   return (
-    <Panel title="Prescriptions" count={list.length}>
+    <Panel
+      title="Prescriptions"
+      count={list.length}
+      action={
+        onAdd && (
+          <button type="button" onClick={onAdd} className={rowAction}>
+            Add outside prescription
+          </button>
+        )
+      }
+    >
       {list.length === 0 ? (
         <PanelEmpty>No prescriptions yet.</PanelEmpty>
       ) : (
@@ -158,7 +177,8 @@ function VisitList({ visits, today }: { visits: Appointment[]; today: string }) 
 
 // Upcoming visits (soonest first), then past ones (newest first).
 export function Visits({ visits, today }: { visits: Appointment[]; today: string }) {
-  // Open visits from today on, and any later day whatever its status (a cancelled one keeps its pill).
+  // Open visits from today on, and any later day whatever its status (a cancelled one keeps its
+  // pill).
   const open = new Set(upcomingOf(visits, today));
   const upcoming = visits.filter((v) => v.day > today || open.has(v)).reverse();
   const past = visits.filter((v) => !upcoming.includes(v));
@@ -181,14 +201,35 @@ export function Visits({ visits, today }: { visits: Appointment[]; today: string
   );
 }
 
-export function Orders({ profile, today }: { profile: PatientProfile; today: string }) {
+// Staff (`onAdd`, `onOpen`) start a new order for the patient and open one to take a payment or
+// print its receipt.
+export function Orders({
+  profile,
+  today,
+  onAdd,
+  onOpen,
+}: {
+  profile: PatientProfile;
+  today: string;
+  onAdd?: () => void;
+  onOpen?: (orderId: string) => void;
+}) {
   const orders = profile.orders ?? [];
   const balance = profile.summary.balance ?? 0;
   return (
     <Panel
       title="Orders"
       count={orders.length}
-      action={balance > 0 && <span className={BALANCE_CLASS}>{formatPeso(balance)} balance</span>}
+      action={
+        <div className="flex flex-wrap items-center gap-3">
+          {balance > 0 && <span className={BALANCE_CLASS}>{formatPeso(balance)} balance</span>}
+          {onAdd && (
+            <button type="button" onClick={onAdd} className={rowAction}>
+              New order
+            </button>
+          )}
+        </div>
+      }
     >
       {orders.length === 0 ? (
         <PanelEmpty>No orders yet.</PanelEmpty>
@@ -208,6 +249,18 @@ export function Orders({ profile, today }: { profile: PatientProfile; today: str
                 .join(' · ')}
               badges={
                 o.status !== 'Confirmed' && <StatusBadge tone="neutral">{o.status}</StatusBadge>
+              }
+              action={
+                onOpen && (
+                  <button
+                    type="button"
+                    aria-label={`Open ${o.code}`}
+                    onClick={() => onOpen(o.id)}
+                    className={rowAction}
+                  >
+                    Open
+                  </button>
+                )
               }
             />
           ))}

@@ -43,8 +43,8 @@ const summaryOf = (picked: string[], noun: string) =>
   picked.length === 0 ? null : picked.length <= 2 ? picked.join(', ') : `${picked.length} ${noun}`;
 
 // The desk's schedule. It opens as a list of the next 7 days. Day, Week and Month are one-tap
-// ranges, and the Date filter picks any range on the calendar. Doctor and Status narrow the list. Cancelled and missed
-// visits are listed too, in their own group under the others.
+// ranges, and the Date filter picks any range on the calendar. Doctor and Status narrow the list.
+// Cancelled and missed visits are listed too, in their own group under the others.
 export function AppointmentsPage() {
   const { current } = useBranch();
   const today = manilaToday();

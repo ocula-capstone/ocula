@@ -1,24 +1,36 @@
 import { delay, HttpResponse, http } from 'msw';
 import { users, addRegisteredUser, saveUsers, toApiUser, type MockUser } from '@/mocks/users';
-import { formatManilaTime, isBirthDate, manilaDayKey, manilaToday } from '@/lib/dates';
+import { addDays, formatManilaTime, isBirthDate, manilaDayKey, manilaToday } from '@/lib/dates';
+import { toCentavos } from '@/lib/money';
 import { matchesSearch } from '@/lib/search';
 import { daysSince } from '@/features/patients/format';
 import { patients } from '@/mocks/samples';
 import { formatDocNo } from '@/lib/format';
 import { formatPhone, normalizePhone } from '@/lib/phone';
-import { readSavedList, writeSavedList } from '@/mocks/storage';
+import { readSavedList, readSavedListOr, writeSavedList } from '@/mocks/storage';
 import { branches } from '@/mocks/branches';
 import { from24, to24 } from '@/features/appointments/days';
+import { DISCOUNT, LENS_OPTION } from '@/features/orders/format';
 import {
   agenda,
   doctors,
   jobOrders as seededJobs,
+  receipts,
   recalls as seededRecalls,
   scans,
+  stock,
 } from '@/mocks/samples';
-import type { Appointment, JobOrder, Reading, Recall, VisitStatus } from '@/types/clinic';
+import type {
+  Appointment,
+  JobOrder,
+  Reading,
+  Recall,
+  RevenueReport,
+  StockItem,
+  VisitStatus,
+} from '@/types/clinic';
 
-// Helpers shared by every mock handler file.
+// Helpers every handler uses (the tests use some too).
 
 // A short fake network delay in the browser, like a fast connection, so loading states still show;
 // none in tests, so they stay fast.
@@ -60,28 +72,30 @@ export const body = async (request: Request) =>
 
 const str = (v: unknown) => (typeof v === 'string' ? v.trim() : '');
 
-// refresh token -> user id; one-time use, rotated on every refresh.
-// Kept in localStorage so a page reload does not forget issued tokens (the real API stores them).
+// refresh token -> user id, rotated on every refresh. Kept in localStorage (the real API keeps them
+// in its database) and read afresh on every call: each tab runs its own copy of this fake server,
+// and a copy that remembered the list from when its tab loaded would refuse a token another tab
+// was just given, signing every tab out.
 const TOKENS_KEY = 'ocula.mock.refreshTokens';
 const isTokenEntry = (entry: unknown): entry is [string, string] =>
   Array.isArray(entry) &&
   entry.length === 2 &&
   typeof entry[0] === 'string' &&
   typeof entry[1] === 'string';
-const refreshTokens = new Map<string, string>(readSavedList(TOKENS_KEY).filter(isTokenEntry));
-const saveTokens = () => writeSavedList(TOKENS_KEY, [...refreshTokens]);
+const loadTokens = () => new Map<string, string>(readSavedList(TOKENS_KEY).filter(isTokenEntry));
+const saveTokens = (tokens: Map<string, string>) => writeSavedList(TOKENS_KEY, [...tokens]);
 
-function issueTokens(user: MockUser) {
+function issueTokens(user: MockUser, tokens = loadTokens()) {
   const refreshToken = `refresh-${user.id}-${crypto.randomUUID()}`;
-  refreshTokens.set(refreshToken, user.id);
-  saveTokens();
+  tokens.set(refreshToken, user.id);
+  saveTokens(tokens);
   return { accessToken: `access-${user.id}`, refreshToken, expiresIn: 900 };
 }
 
 // What login and register return: fresh tokens plus the user.
 const authResponse = (user: MockUser) => ({ ...issueTokens(user), user: toApiUser(user) });
 
-export const authHandlers = [
+const authHandlers = [
   http.post('*/api/auth/login', async ({ request }) => {
     await wait();
     const b = await body(request);
@@ -108,19 +122,24 @@ export const authHandlers = [
     await wait();
     const b = await body(request);
     const token = str(b.refreshToken);
-    const userId = refreshTokens.get(token);
+    const tokens = loadTokens();
+    const userId = tokens.get(token);
     const user = users.find((u) => u.id === userId);
     if (!user) return error(401, 'invalid_refresh_token', 'Invalid refresh token');
-    refreshTokens.delete(token);
+    // Unlike the server, the token just used stays valid until the new one is used: in dev every
+    // code change reloads the page, often mid-refresh, which would lose the new token and sign the
+    // user out. So this user's other tokens go, this one stays.
+    for (const [t, id] of tokens) if (id === user.id && t !== token) tokens.delete(t);
     // issueTokens saves the token list, so no saveTokens() here.
-    return HttpResponse.json(issueTokens(user));
+    return HttpResponse.json(issueTokens(user, tokens));
   }),
 
   http.post('*/api/auth/logout', async ({ request }) => {
     await wait();
     const b = await body(request);
-    refreshTokens.delete(str(b.refreshToken));
-    saveTokens();
+    const tokens = loadTokens();
+    tokens.delete(str(b.refreshToken));
+    saveTokens(tokens);
     return new HttpResponse(null, { status: 204 });
   }),
 
@@ -324,7 +343,8 @@ const API_STATUS: Record<VisitStatus, string> = {
   'No-show': 'no_show',
 };
 let visits: Appointment[] = [...agenda];
-// Which status a step needs the visit to be in, and where it goes (the server answers 409 otherwise).
+// Which status a step needs the visit to be in, and where it goes (the server answers 409
+// otherwise).
 const STEPS: Record<string, { from: VisitStatus[]; to: VisitStatus }> = {
   confirm: { from: ['Pending'], to: 'Booked' },
   'check-in': { from: ['Booked'], to: 'Waiting' },
@@ -355,8 +375,8 @@ const toApiAppointment = (v: Appointment) => ({
   contactedBy: v.contactedBy ? { id: v.contactedBy, fullName: v.contactedBy } : null,
 });
 // The real clinic week (1 = Monday … 5 = Friday): Taguig in the day by doctor, Pasay in the evening
-// for both, and Dr. Jun's Pasay morning when someone books it. doctors[0] is Dr. Jun, doctors[1] Dr.
-// Daisie; the doctor's id is the name. Times are "HH:MM", 30-minute slots.
+// for both, and Dr. Jun's Pasay morning when someone books it. doctors[0] is Dr. Jun, doctors[1]
+// Dr. Daisie; the doctor's id is the name. Times are "HH:MM", 30-minute slots.
 const WEEKDAYS = [1, 2, 3, 4, 5];
 // Built when asked, not on load: tests replace the doctors list with their own.
 function schedule() {
@@ -377,8 +397,8 @@ const active = (v: Appointment) => v.status !== 'Cancelled' && v.status !== 'No-
 // Visits the server counts as closed: no more steps or calls.
 const CLOSED: VisitStatus[] = ['Completed', 'Cancelled', 'No-show'];
 
-// Is `doctor` busy at `time` on `day` for `branch`? Busy with their own visit at either branch (or a
-// morning visit at the other branch), or with a visit that has no doctor at this branch. A visit
+// Is `doctor` busy at `time` on `day` for `branch`? Busy with their own visit at either branch (or
+// a morning visit at the other branch), or with a visit that has no doctor at this branch. A visit
 // being moved (`moving`) never blocks its own new time.
 const held = (branch: string, day: string, time: string, doctor: string, moving?: string) =>
   visits.some(
@@ -439,7 +459,7 @@ function slotsOn(branch: string, day: string) {
     );
 }
 
-export const appointmentHandlers = [
+const appointmentHandlers = [
   http.get('*/api/appointments/slots', async ({ request }) => {
     await wait();
     if (!authedUser(request)) return unauthorized();
@@ -606,9 +626,9 @@ export const appointmentHandlers = [
   }),
 ];
 
-// Exams as the server keeps them: today's demo scans to begin with. Start exam adds a draft, and the
-// final prescription makes it final; each moves its visit on (In exam, then Exam done), as the server
-// does. The doctor's id is the name, as for the slots.
+// Exams as the server keeps them: today's demo scans to begin with. Start exam adds a draft, and
+// the final prescription makes it final; each moves its visit on (In exam, then Exam done), as the
+// server does. The doctor's id is the name, as for the slots.
 const RX = [
   'odSphere',
   'odCylinder',
@@ -677,8 +697,8 @@ const toApiExam = (e: MockExam) => ({
 });
 // Photos sent to the fake file storage, by path, as links the browser can show.
 const stored = new Map<string, string>();
-// The numbers sent, checked as the server does (422 with a message per field). Missing ones are left
-// out, so a prescription keeps the exam's.
+// The numbers sent, checked as the server does (422 with a message per field). Missing ones are
+// left out, so a prescription keeps the exam's.
 function rxFrom(sent: Record<string, unknown>) {
   const fields: Record<string, string> = {};
   const out: Partial<Rx> = {};
@@ -823,10 +843,17 @@ const examHandlers = [
       : error(404, 'not_found', 'This exam has no photo.');
   }),
   // The final prescription for an exam: numbers left out come from the exam. It finalizes the exam.
+  // Without an exam it is an outside prescription, checked but not kept (the record lists exams).
   http.post('*/api/prescriptions', async ({ request }) => {
     await wait();
     if (!authedUser(request)) return unauthorized();
     const sent = await body(request);
+    if (!sent.examId) {
+      const { fields, out } = rxFrom(sent);
+      if (Object.keys(fields).length)
+        return error(422, 'validation_failed', 'Please check the highlighted fields.', fields);
+      return HttpResponse.json({ id: 'rx-outside', examId: null, ...out }, { status: 201 });
+    }
     const exam = allExams().find((e) => e.id === sent.examId);
     if (!exam) return error(404, 'not_found', 'Exam not found.');
     if (exam.status === 'final')
@@ -844,8 +871,9 @@ const examHandlers = [
   }),
 ];
 
-// Recalls as the server keeps them: the demo ones to begin with, built when first asked (tests replace
-// the samples). The call list is the open ones (pending or notified), overdue or due within 30 days.
+// Recalls as the server keeps them: the demo ones to begin with, built when first asked (tests
+// replace the samples). The call list is the open ones (pending or notified), overdue or due within
+// 30 days.
 let recallList: Recall[] | null = null;
 const allRecalls = () => (recallList ??= [...seededRecalls]);
 const RECALL_WINDOW = 30;
@@ -925,14 +953,15 @@ const recallHandlers = [
   }),
 ];
 
-// What staff changed on a file (PATCH), laid over the sample, and the logins they gave, by patient id.
+// What staff changed on a file (PATCH), laid over the sample, and the logins they gave, by patient
+// id.
 const patientEdits = new Map<string, Record<string, unknown>>();
 const patientLogins = new Map<string, { email: string | null; phone: string; isActive: boolean }>();
 const temporaryPassword = () => `Temp-${Math.random().toString(36).slice(2, 8)}`;
 
 // One patient's file: its whole history from the stores above (each final exam stands in for its
-// prescription), and the staff actions on it (edit, give a login, reset its password).
-// shortcut: no orders yet (the fake server has none); doctors get null as on the real server.
+// prescription), and the staff actions on it (edit, give a login, reset its password). Doctors get
+// no orders (null), as on the real server.
 const patientFileHandlers = [
   http.get('*/api/patients/:id/history', async ({ request, params }) => {
     await wait();
@@ -985,7 +1014,11 @@ const patientFileHandlers = [
         .map(toApiAppointment),
       exams: exams.map(toApiExam),
       prescriptions,
-      orders: seesMoney ? [] : null,
+      orders: seesMoney
+        ? allOrders()
+            .filter((o) => o.patient.id === p.id)
+            .map(toApiOrder)
+        : null,
       recalls: allRecalls().filter(mine).map(toApiRecall),
     });
   }),
@@ -1145,8 +1178,9 @@ const notificationHandlers = [
 ];
 
 // Job orders as the server lists them: the demo board's, copied on first use (tests that never ask
-// need not supply them). Each belongs to its patient's home branch; a ready one owes 500 pesos when
-// its number is even, so both "to pay" and "Paid" show.
+// need not supply them), plus one for each order confirmed with a job order (JO- for its OR-
+// number). Each belongs to its patient's home branch. A demo one owes 500 pesos when its number is
+// even, so both "to pay" and "Paid" show; one from an order owes that order's balance.
 const API_JOB: Record<JobOrder['stage'], string> = {
   Ordered: 'pending',
   'In lab': 'at_lab',
@@ -1154,22 +1188,48 @@ const API_JOB: Record<JobOrder['stage'], string> = {
   'Picked up': 'released',
   Cancelled: 'cancelled',
 };
+// Orders, job orders and stock change together (an order takes stock and makes a job order), so
+// in the browser they are saved after every change (saveMockData, called from browser.ts) and
+// survive a reload: the page reloads after every code change. Job orders point at orders, so the
+// three share one version: bump it to drop saved data when the seeds change. Handlers read the
+// request body before finding what they change, which narrows (not closes) the gap in which
+// another tab's save drops this tab's copy (forgetMockData): fine for one person testing.
+const SAVED_VERSION = 'v2';
+const SAVED = {
+  orders: `ocula.mock.orders.${SAVED_VERSION}`,
+  jobs: `ocula.mock.jobOrders.${SAVED_VERSION}`,
+  products: `ocula.mock.products.${SAVED_VERSION}`,
+};
 let jobList: JobOrder[] | undefined;
-const allJobs = () => (jobList ??= seededJobs.map((j) => ({ ...j })));
+const allJobs = () =>
+  (jobList ??= readSavedListOr(SAVED.jobs, () => seededJobs.map((j) => ({ ...j }))));
 const jobPatient = (j: JobOrder) => patients.find((p) => p.name === j.patient);
+// A job's order: the one made with it (OR↔JO), else (sample jobs) the patient's own order that has
+// no job order of its own, so Picked up on the board can open a real bill and two cards never
+// share one order (as on the server). No order: paid.
+const jobOrderOf = (j: JobOrder) =>
+  allOrders().find((o) => o.id === j.id.replace('JO', 'OR')) ??
+  allOrders().find((o) => !o.job && o.patient.fullName === j.patient);
+const jobBalance = (j: JobOrder) => {
+  const order = jobOrderOf(j);
+  return order ? balanceOf(order) : 0;
+};
 const toApiJob = (j: JobOrder) => {
   const patient = jobPatient(j);
+  const orderId = jobOrderOf(j)?.id ?? j.id.replace('JO', 'OR');
   return {
     id: j.id,
     code: j.id,
     status: API_JOB[j.stage],
-    promisedDate: null,
+    // Every picked-up job (sample or released here) counts as handed over today.
+    releasedAt: j.stage === 'Picked up' ? `${manilaToday()}T10:00:00+08:00` : null,
     lastContactedAt: j.lastContactedOn ? `${j.lastContactedOn}T10:00:00+08:00` : null,
     contactedBy: j.contactedBy ? { id: j.contactedBy, fullName: j.contactedBy } : null,
-    order: { code: j.id.replace('JO', 'OR'), balance: Number(j.id.slice(-1)) % 2 ? 0 : 500 },
+    order: { id: orderId, code: orderId, balance: jobBalance(j) },
     patient: {
       id: patient?.id ?? j.patient,
       fullName: j.patient,
+      phone: patient?.phone ?? null,
       hasAccount: Boolean(patient) && users.some((u) => u.patientId === patient?.id),
     },
   };
@@ -1199,6 +1259,669 @@ const jobOrderHandlers = [
     Object.assign(job, { lastContactedOn: manilaToday(), contactedBy: user.fullName });
     return HttpResponse.json(toApiJob(job));
   }),
+  // pending → at_lab → ready (pending → ready for in-house work), as on the server.
+  http.post('*/api/job-orders/:id/status', async ({ request, params }) => {
+    await wait();
+    if (!authedUser(request)) return unauthorized();
+    const { status } = await body(request);
+    const job = allJobs().find((j) => j.id === params.id);
+    if (!job) return error(404, 'not_found', 'Job order not found.');
+    const from: Record<string, JobOrder['stage'][]> = {
+      at_lab: ['Ordered'],
+      ready: ['Ordered', 'In lab'],
+    };
+    if (!from[String(status)]?.includes(job.stage))
+      return error(409, 'invalid_status', `A job order that is ${API_JOB[job.stage]} can't move.`);
+    job.stage = status === 'at_lab' ? 'In lab' : 'Ready';
+    return HttpResponse.json(toApiJob(job));
+  }),
+  http.post('*/api/job-orders/:id/release', async ({ request, params }) => {
+    await wait();
+    if (!authedUser(request)) return unauthorized();
+    const job = allJobs().find((j) => j.id === params.id);
+    if (!job) return error(404, 'not_found', 'Job order not found.');
+    if (job.stage !== 'Ready')
+      return error(409, 'invalid_status', 'Only a job order that is ready can be released.');
+    const owed = jobBalance(job);
+    if (owed > 0)
+      return error(
+        409,
+        'balance_due',
+        `Collect the balance of ₱${owed.toFixed(2)} before releasing.`,
+      );
+    job.stage = 'Picked up';
+    const order = jobOrderOf(job);
+    if (order) completeIfDone(order);
+    return HttpResponse.json(toApiJob(job));
+  }),
+];
+
+// Products and orders as the server keeps them. Products are the demo stock (the same count at
+// every branch, at a demo price per category) plus the eye exam fee. Orders start from the demo
+// receipts on first use (tests replace the samples): one item each at the patient's home branch,
+// half paid when Partial. New orders, payments and cancels change them for the rest of the visit.
+
+// Each demo stock category's server category and demo price.
+const KIND: Record<StockItem['category'], [string, number]> = {
+  Frames: ['frame', 2500],
+  Lenses: ['lens', 1500],
+  'Contact lenses': ['contact_lens', 1200],
+  Solutions: ['solution', 350],
+};
+interface MockProduct {
+  id: string;
+  name: string;
+  category: string;
+  price: number;
+  qty: number | null;
+}
+let productList: MockProduct[] | undefined;
+const allProducts = () =>
+  (productList ??= readSavedListOr(SAVED.products, () => [
+    ...stock.map((s) => {
+      const [category, price] = KIND[s.category];
+      return { id: s.sku, name: s.item, category, price, qty: s.qty };
+    }),
+    { id: 'SVC-EXAM', name: 'Eye exam', category: 'service', price: 500, qty: null },
+  ]));
+
+interface MockItem {
+  productId: string;
+  name: string;
+  category: string;
+  quantity: number;
+  unitPrice: number;
+  lensOptions: string[];
+}
+interface MockPayment {
+  id: string;
+  amount: number;
+  method: string;
+  reference: string | null;
+  paidAt: string;
+  receivedBy: { fullName: string };
+}
+interface MockOrder {
+  id: string;
+  patient: { id: string; fullName: string };
+  branch: string;
+  items: MockItem[];
+  discount: number;
+  discountType: string | null;
+  discountReference: string | null;
+  prescriptionId: string | null;
+  notes: string | null;
+  status: 'draft' | 'confirmed' | 'completed' | 'cancelled';
+  createdAt: string;
+  payments: MockPayment[];
+  refunds: MockRefund[];
+  cancelledAt?: string;
+  job: boolean;
+}
+interface MockRefund {
+  id: string;
+  amount: number;
+  method: string;
+  reference: string | null;
+  reason: string;
+  refundedAt: string;
+  refundedBy: { fullName: string };
+}
+
+// The reference each way of paying needs, as the server words it (cash needs none).
+const REFERENCE_FOR: Record<string, string | null> = {
+  cash: null,
+  gcash: 'Enter the GCash reference number.',
+  card: 'Enter the card reference number.',
+  salary_deduction: 'Enter the company or employee number.',
+};
+const DISCOUNT_TYPES = Object.keys(DISCOUNT);
+const LENS_OPTIONS = Object.keys(LENS_OPTION);
+
+// The discount fields as the server saves them: a discount sent without a type is "other", and no
+// discount keeps no type and no reference; a 422 response for a type it does not know.
+function discountFrom(sent: Record<string, unknown>) {
+  const discount = Number(sent.discount ?? 0);
+  const type =
+    typeof sent.discountType === 'string' && sent.discountType ? sent.discountType : null;
+  if (type && !DISCOUNT_TYPES.includes(type))
+    return error(422, 'validation_failed', 'Please check the highlighted fields.', {
+      discountType: 'Choose senior, PWD, promo or other.',
+    });
+  return discount > 0
+    ? {
+        discount,
+        discountType: type ?? 'other',
+        discountReference: str(sent.discountReference) || null,
+      }
+    : { discount: 0, discountType: null, discountReference: null };
+}
+
+const payment = (id: string, amount: number, paidAt: string, by: string): MockPayment => ({
+  id,
+  amount,
+  method: 'cash',
+  reference: null,
+  paidAt,
+  receivedBy: { fullName: by },
+});
+
+let orderList: MockOrder[] | undefined;
+const allOrders = () =>
+  (orderList ??= readSavedListOr(SAVED.orders, () =>
+    receipts.map((r): MockOrder => {
+      const patient = patients.find((p) => p.name === r.patient);
+      const day = addDays(manilaToday(), -r.ageDays);
+      const paid = r.status === 'Paid' ? r.amount : r.status === 'Partial' ? r.amount / 2 : 0;
+      return {
+        id: r.id,
+        patient: { id: patient?.id ?? r.patient, fullName: r.patient },
+        branch: patient?.branch ?? '',
+        items: [
+          {
+            productId: r.id,
+            name: r.items,
+            category: 'other',
+            quantity: 1,
+            unitPrice: r.amount,
+            lensOptions: [],
+          },
+        ],
+        discount: 0,
+        discountType: null,
+        discountReference: null,
+        prescriptionId: null,
+        notes: null,
+        // Paid in full with no glasses to make: completed, as the server leaves it.
+        status: paid === r.amount ? 'completed' : 'confirmed',
+        createdAt: `${day}T10:00:00+08:00`,
+        payments: paid ? [payment(`${r.id}-p1`, paid, `${day}T10:05:00+08:00`, 'Rica Santos')] : [],
+        refunds: [],
+        job: false,
+      };
+    }),
+  ));
+
+// Saves the orders, job orders and stock this page has loaded (browser only, after each answer).
+export function saveMockData() {
+  if (orderList) writeSavedList(SAVED.orders, orderList);
+  if (jobList) writeSavedList(SAVED.jobs, jobList);
+  if (productList) writeSavedList(SAVED.products, productList);
+}
+
+// Another tab saved newer data: load it on the next request instead of overwriting it.
+export function forgetMockData() {
+  orderList = jobList = productList = undefined;
+}
+
+const subtotalOf = (o: MockOrder) => o.items.reduce((s, i) => s + i.unitPrice * i.quantity, 0);
+const totalOf = (o: MockOrder) => Math.max(0, subtotalOf(o) - o.discount);
+const refundedOf = (o: MockOrder) => o.refunds.reduce((sum, r) => sum + r.amount, 0);
+// What was kept: paid less refunded (the server's amountPaid).
+const paidOf = (o: MockOrder) => o.payments.reduce((sum, p) => sum + p.amount, 0) - refundedOf(o);
+const balanceOf = (o: MockOrder) => (o.status === 'confirmed' ? totalOf(o) - paidOf(o) : 0);
+
+// The order's job order as the order carries it: where the glasses are.
+const toOrderJob = (o: MockOrder) => {
+  const job = allJobs().find((j) => j.id === o.id.replace('OR', 'JO'));
+  return { status: API_JOB[job?.stage ?? 'Ordered'] };
+};
+const toApiOrder = (o: MockOrder) => ({
+  id: o.id,
+  code: o.id,
+  status: o.status,
+  createdAt: o.createdAt,
+  patient: o.patient,
+  branch: { id: branches.find((b) => b.name === o.branch)?.id ?? '' },
+  prescriptionId: o.prescriptionId,
+  notes: o.notes,
+  items: o.items.map((i) => ({
+    product: { name: i.name, category: i.category },
+    quantity: i.quantity,
+    unitPrice: i.unitPrice,
+    lineTotal: i.unitPrice * i.quantity,
+    lensOptions: i.lensOptions,
+  })),
+  subtotal: subtotalOf(o),
+  discount: o.discount,
+  discountType: o.discountType,
+  discountReference: o.discountReference,
+  total: totalOf(o),
+  amountPaid: paidOf(o),
+  refunded: refundedOf(o),
+  balance: balanceOf(o),
+  payments: o.payments,
+  refunds: o.refunds,
+  cancelledAt: o.cancelledAt ?? null,
+  jobOrder: o.job ? toOrderJob(o) : null,
+});
+
+const find = (id: unknown) => allOrders().find((o) => o.id === id);
+
+// As the server lists them: newest first.
+const newestFirst = (orders: MockOrder[]) =>
+  [...orders].sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
+
+// Paid in full, and its glasses (if any) picked up: the order is completed, as on the server.
+const completeIfDone = (o: MockOrder) => {
+  const job = allJobs().find((j) => j.id === o.id.replace('OR', 'JO'));
+  if (o.status === 'confirmed' && balanceOf(o) === 0 && (!o.job || job?.stage === 'Picked up'))
+    o.status = 'completed';
+};
+
+// The items sent, priced from the products; a 422 response when the list is empty or names an
+// unknown product.
+function itemsFrom(sent: unknown): MockItem[] | Response {
+  const list = Array.isArray(sent)
+    ? (sent as { productId?: unknown; quantity?: unknown; lensOptions?: unknown }[])
+    : [];
+  if (list.length === 0)
+    return error(422, 'validation_failed', 'Add at least one item.', {
+      items: 'Add at least one item.',
+    });
+  const items = list.map((i) => {
+    const p = allProducts().find((x) => x.id === i.productId);
+    return (
+      p && {
+        productId: p.id,
+        name: p.name,
+        category: p.category,
+        quantity: Number(i.quantity),
+        unitPrice: p.price,
+        lensOptions: Array.isArray(i.lensOptions) ? i.lensOptions.map(String) : [],
+      }
+    );
+  });
+  if (!items.every(Boolean)) return error(422, 'validation_failed', 'A product was not found.');
+  // Lens options go on lens items only, from the server's list.
+  const badOptions = (items as MockItem[]).some(
+    (i) =>
+      i.lensOptions.length > 0 &&
+      (i.category !== 'lens' || i.lensOptions.some((o) => !LENS_OPTIONS.includes(o))),
+  );
+  return badOptions
+    ? error(422, 'validation_failed', 'Please check the highlighted fields.', {
+        items: 'Lens options go on lens items only.',
+      })
+    : (items as MockItem[]);
+}
+
+const productHandlers = [
+  http.get('*/api/products', async ({ request }) => {
+    await wait();
+    if (!authedUser(request)) return unauthorized();
+    const q = new URL(request.url).searchParams;
+    const category = q.get('category');
+    const pageSize = Number(q.get('pageSize')) || 20;
+    const items = allProducts()
+      .filter(
+        (p) =>
+          (!category || p.category === category) &&
+          matchesSearch(q.get('search') ?? '', p.name, p.id),
+      )
+      .slice(0, pageSize)
+      .map((p) => ({
+        id: p.id,
+        name: p.name,
+        brand: null,
+        category: p.category,
+        price: p.price,
+        stocked: p.qty !== null,
+        stock:
+          p.qty === null ? [] : branches.map((b) => ({ branch: { id: b.id }, quantity: p.qty })),
+      }));
+    return HttpResponse.json({ items, total: items.length, page: 1, pageSize });
+  }),
+];
+
+const orderHandlers = [
+  ...productHandlers,
+  // The patient's own orders, without drafts, notes or who took each payment (as on the server).
+  http.get('*/api/me/orders', async ({ request }) => {
+    await wait();
+    const user = authedUser(request);
+    if (!user) return unauthorized();
+    const mine = newestFirst(allOrders())
+      .filter((o) => o.patient.id === user.patientId && o.status !== 'draft')
+      .map((o) => {
+        const view = toApiOrder({ ...o, notes: null });
+        return {
+          ...view,
+          payments: view.payments.map((p) => ({ ...p, receivedBy: undefined })),
+          refunds: view.refunds.map((r) => ({ ...r, refundedBy: undefined })),
+        };
+      });
+    return HttpResponse.json(mine);
+  }),
+  http.get('*/api/orders/:id', async ({ request, params }) => {
+    await wait();
+    if (!authedUser(request)) return unauthorized();
+    const order = find(params.id);
+    return order
+      ? HttpResponse.json(toApiOrder(order))
+      : error(404, 'not_found', 'Order not found.');
+  }),
+  http.get('*/api/orders', async ({ request }) => {
+    await wait();
+    if (!authedUser(request)) return unauthorized();
+    const q = new URL(request.url).searchParams;
+    const branch = branches.find((b) => b.id === q.get('branchId'));
+    const from = q.get('from');
+    const to = q.get('to');
+    // The order number, as the server reads it: OR-000123, OR123 or 123.
+    const orderNo = q.get('search')?.replace(/\D/g, '');
+    const patientId = q.get('patientId');
+    const items = newestFirst(allOrders())
+      .filter((o) => !branch || o.branch === branch.name)
+      .filter((o) => !patientId || o.patient.id === patientId)
+      .filter((o) => !q.get('status') || o.status === q.get('status'))
+      .filter((o) => !orderNo || Number(o.id.replace(/\D/g, '')) === Number(orderNo))
+      .filter(
+        (o) => q.get('withBalance') !== 'true' || (o.status === 'confirmed' && balanceOf(o) > 0),
+      )
+      // paid=true: confirmed or completed with nothing owed; paid=false: still owing.
+      .filter((o) => {
+        const paid = q.get('paid');
+        if (paid === null) return true;
+        const done = (o.status === 'confirmed' || o.status === 'completed') && balanceOf(o) === 0;
+        return paid === 'true' ? done : o.status === 'confirmed' && balanceOf(o) > 0;
+      })
+      .filter((o) => !from || manilaDayKey(o.createdAt) >= from)
+      .filter((o) => !to || manilaDayKey(o.createdAt) <= to)
+      .map(toApiOrder);
+    return HttpResponse.json({ items, total: items.length, page: 1, pageSize: 100 });
+  }),
+  http.post('*/api/orders', async ({ request }) => {
+    await wait();
+    if (!authedUser(request)) return unauthorized();
+    const sent = await body(request);
+    const items = itemsFrom(sent.items);
+    if (items instanceof Response) return items;
+    const discount = discountFrom(sent);
+    if (discount instanceof Response) return discount;
+    const patient = patients.find((p) => p.id === sent.patientId);
+    const branch = branches.find((b) => b.id === sent.branchId);
+    if (!patient || !branch) return error(422, 'validation_failed', 'Choose the patient.');
+    const order: MockOrder = {
+      id: formatDocNo('OR', 9000 + allOrders().length),
+      patient: { id: patient.id, fullName: patient.name },
+      branch: branch.name,
+      items,
+      ...discount,
+      prescriptionId: typeof sent.prescriptionId === 'string' ? sent.prescriptionId : null,
+      notes: typeof sent.notes === 'string' ? sent.notes : null,
+      status: 'draft',
+      createdAt: new Date().toISOString(),
+      payments: [],
+      refunds: [],
+      job: false,
+    };
+    allOrders().push(order);
+    return HttpResponse.json(toApiOrder(order), { status: 201 });
+  }),
+  http.patch('*/api/orders/:id', async ({ request, params }) => {
+    await wait();
+    if (!authedUser(request)) return unauthorized();
+    const sent = await body(request);
+    const order = find(params.id);
+    if (!order) return error(404, 'not_found', 'Order not found.');
+    if (order.status !== 'draft') return error(409, 'order_not_draft', 'Only a draft can change.');
+    const items = itemsFrom(sent.items);
+    if (items instanceof Response) return items;
+    const discount = discountFrom(sent);
+    if (discount instanceof Response) return discount;
+    Object.assign(order, {
+      items,
+      ...discount,
+      notes: typeof sent.notes === 'string' ? sent.notes : null,
+    });
+    return HttpResponse.json(toApiOrder(order));
+  }),
+  // Takes the stock: a product with fewer on the shelf than ordered refuses the whole order.
+  http.post('*/api/orders/:id/confirm', async ({ request, params }) => {
+    await wait();
+    if (!authedUser(request)) return unauthorized();
+    const sent = await body(request);
+    const order = find(params.id);
+    if (!order) return error(404, 'not_found', 'Order not found.');
+    if (order.status !== 'draft') return error(409, 'order_not_draft', 'Only a draft can change.');
+    const short = order.items.find((i) => {
+      const p = allProducts().find((x) => x.id === i.productId);
+      return p?.qty != null && p.qty < i.quantity;
+    });
+    if (short) return error(409, 'insufficient_stock', `Not enough ${short.name} in stock.`);
+    for (const i of order.items) {
+      const p = allProducts().find((x) => x.id === i.productId);
+      if (p?.qty != null) p.qty -= i.quantity;
+    }
+    Object.assign(order, { status: 'confirmed', job: sent.createJobOrder === true });
+    if (order.job) {
+      allJobs().push({
+        id: order.id.replace('OR', 'JO'),
+        patient: order.patient.fullName,
+        item: order.items.map((i) => i.name).join(', '),
+        stage: 'Ordered',
+      });
+    }
+    return HttpResponse.json(toApiOrder(order));
+  }),
+  http.post('*/api/orders/:id/payments', async ({ request, params }) => {
+    await wait();
+    const user = authedUser(request);
+    if (!user) return unauthorized();
+    const { amount, method, reference } = await body(request);
+    const order = find(params.id);
+    if (!order) return error(404, 'not_found', 'Order not found.');
+    const ref = typeof reference === 'string' ? reference.trim() : '';
+    const fields: Record<string, string> = {};
+    if (typeof amount !== 'number' || !(amount > 0)) fields.amount = 'Enter an amount above 0.';
+    const needs = REFERENCE_FOR[String(method)];
+    if (needs === undefined) fields.method = 'Choose cash, GCash, card or salary deduction.';
+    else if (needs && !ref) fields.reference = needs;
+    if (Object.keys(fields).length)
+      return error(422, 'validation_failed', 'Please check the highlighted fields.', fields);
+    if (order.status === 'draft')
+      return error(409, 'order_not_confirmed', 'Confirm the order before taking payments.');
+    if (order.status === 'cancelled')
+      return error(409, 'invalid_status', 'This order was cancelled.');
+    if (toCentavos(amount as number) > toCentavos(balanceOf(order)))
+      return error(409, 'overpayment', 'This is more than the balance.');
+    order.payments.push({
+      ...payment(
+        `${order.id}-p${order.payments.length + 1}`,
+        amount as number,
+        new Date().toISOString(),
+        user.fullName,
+      ),
+      method: String(method),
+      reference: ref || null,
+    });
+    completeIfDone(order);
+    return HttpResponse.json(toApiOrder(order), { status: 201 });
+  }),
+  http.post('*/api/orders/:id/cancel', async ({ request, params }) => {
+    await wait();
+    const user = authedUser(request);
+    if (!user) return unauthorized();
+    const sent = await body(request);
+    const order = find(params.id);
+    if (!order) return error(404, 'not_found', 'Order not found.');
+    if (order.status !== 'draft' && order.status !== 'confirmed')
+      return error(409, 'invalid_status', `A ${order.status} order can't be cancelled.`);
+    const kept = paidOf(order);
+    const refundMethod = typeof sent.refundMethod === 'string' ? sent.refundMethod : null;
+    const refundReference = str(sent.refundReference) || null;
+    if (kept > 0 && !refundMethod)
+      return error(
+        409,
+        'has_payments',
+        `₱${kept.toFixed(2)} was paid. Refund it first, or send refundMethod to refund and cancel in one step.`,
+      );
+    if (kept > 0 && refundMethod && REFERENCE_FOR[refundMethod] && !refundReference)
+      return error(422, 'validation_failed', 'Please check the highlighted fields.', {
+        refundReference: REFERENCE_FOR[refundMethod]!,
+      });
+    const job = allJobs().find((j) => j.id === order.id.replace('OR', 'JO'));
+    if (job?.stage === 'Picked up')
+      return error(409, 'job_released', 'The glasses were already released.');
+    if (kept > 0 && refundMethod)
+      order.refunds.push(
+        refundOf(order, kept, refundMethod, refundReference, str(sent.reason), user),
+      );
+    // A confirmed order's stock goes back, and its glasses leave the board.
+    if (order.status === 'confirmed')
+      for (const i of order.items) {
+        const p = allProducts().find((x) => x.id === i.productId);
+        if (p?.qty != null) p.qty += i.quantity;
+      }
+    if (job) job.stage = 'Cancelled';
+    order.status = 'cancelled';
+    order.cancelledAt = new Date().toISOString();
+    return HttpResponse.json(toApiOrder(order));
+  }),
+  // Money given back on a confirmed order, up to what was kept.
+  http.post('*/api/orders/:id/refunds', async ({ request, params }) => {
+    await wait();
+    const user = authedUser(request);
+    if (!user) return unauthorized();
+    const { amount, method, reference, reason } = await body(request);
+    const order = find(params.id);
+    if (!order) return error(404, 'not_found', 'Order not found.');
+    const ref = str(reference);
+    const fields: Record<string, string> = {};
+    if (typeof amount !== 'number' || !(amount > 0)) fields.amount = 'Enter an amount above 0.';
+    const needs = REFERENCE_FOR[String(method)];
+    if (needs === undefined) fields.method = 'Choose how the money goes back.';
+    else if (needs && !ref) fields.reference = needs;
+    if (str(reason).length < 3) fields.reason = 'Say why the money is given back.';
+    if (Object.keys(fields).length)
+      return error(422, 'validation_failed', 'Please check the highlighted fields.', fields);
+    if (order.status !== 'confirmed')
+      return error(
+        409,
+        'invalid_status',
+        order.status === 'draft'
+          ? 'A draft has no payments to refund.'
+          : `A ${order.status} order can't be refunded.`,
+      );
+    if (toCentavos(amount as number) > toCentavos(paidOf(order)))
+      return error(409, 'refund_too_large', `Only ₱${paidOf(order).toFixed(2)} was paid.`);
+    order.refunds.push(
+      refundOf(order, amount as number, String(method), ref || null, str(reason), user),
+    );
+    return HttpResponse.json(toApiOrder(order), { status: 201 });
+  }),
+];
+
+function refundOf(
+  order: MockOrder,
+  amount: number,
+  method: string,
+  reference: string | null,
+  reason: string,
+  user: { fullName: string },
+): MockRefund {
+  return {
+    id: `${order.id}-r${order.refunds.length + 1}`,
+    amount,
+    method,
+    reference,
+    reason,
+    refundedAt: new Date().toISOString(),
+    refundedBy: { fullName: user.fullName },
+  };
+}
+
+// GET /reports/revenue as the server sends it (backend/src/reports/revenue.service.ts), with one
+// demo day for any branch and date: admin, staff and doctors (their own branches); patients get
+// 403, another branch 403 branch_forbidden, a future day 422.
+// shortcut: the same fixed day, not worked out from the fake orders; build it from them if a test
+// or a demo needs today's real numbers.
+
+const item = (
+  productId: string,
+  name: string,
+  category: RevenueReport['items'][number]['category'],
+  quantity: number,
+  unitPrice: number,
+) => ({ productId, name, category, quantity, unitPrice, amount: quantity * unitPrice });
+
+const DEMO_DAY: Omit<
+  RevenueReport,
+  'reportNo' | 'branch' | 'date' | 'generatedAt' | 'generatedBy'
+> = {
+  sales: {
+    gross: 13000,
+    discounts: 500,
+    net: 12500,
+    orders: 10,
+    cancelled: { count: 1, amount: 1800 },
+    refunds: { count: 0, amount: 0 },
+  },
+  items: [
+    item('fr-ca12', 'Classic Acetate CA-12', 'frame', 3, 800),
+    item('fr-tl05', 'Titan Lite TL-05', 'frame', 2, 1200),
+    item('fr-kf3', 'Kids Flex KF-3', 'frame', 1, 600),
+    item('ln-prog', 'Progressive, multicoat', 'lens', 1, 2200),
+    item('ln-svar', 'Single vision, anti-radiation', 'lens', 2, 900),
+    item('ln-svph', 'Single vision, photochromic', 'lens', 1, 800),
+    item('cl-mon6', 'Monthly clear, box of 6', 'contact_lens', 2, 600),
+    item('sv-exam', 'Comprehensive eye exam', 'service', 4, 200),
+    item('so-mp360', 'Multipurpose solution 360 ml', 'solution', 3, 150),
+    item('ac-case', 'Hard case', 'accessory', 3, 80),
+    item('ac-cloth', 'Microfiber lens cloth', 'accessory', 2, 55),
+  ],
+  discountsByType: [
+    { type: 'senior', count: 1, amount: 300 },
+    { type: 'pwd', count: 0, amount: 0 },
+    { type: 'promo', count: 1, amount: 200 },
+    { type: 'other', count: 0, amount: 0 },
+  ],
+  collections: {
+    total: 9800,
+    count: 8,
+    byMethod: [
+      { method: 'cash', count: 5, amount: 5800 },
+      { method: 'gcash', count: 2, amount: 3000 },
+      { method: 'card', count: 1, amount: 1000 },
+      { method: 'salary_deduction', count: 0, amount: 0 },
+    ],
+  },
+  receivables: {
+    opening: 18600,
+    newCredit: 4200,
+    collectedOnEarlier: 1500,
+    closing: 21300,
+    aging: { current: 15900, days31to60: 3400, days61to90: 1200, over90: 800 },
+  },
+};
+
+const reportHandlers = [
+  http.get('*/api/reports/revenue', async ({ request }) => {
+    await wait();
+    const user = authedUser(request);
+    if (!user) return unauthorized();
+    if (user.role === 'patient') return error(403, 'forbidden', 'Clinic staff only.');
+    const q = new URL(request.url).searchParams;
+    const branch = branches.find((b) => b.id === q.get('branchId'));
+    if (!branch) return error(404, 'not_found', 'Branch not found.');
+    if (user.role !== 'admin' && !user.branchIds.includes(branch.id))
+      return error(403, 'branch_forbidden', 'You do not work at this branch.');
+    const date = q.get('date') ?? manilaToday();
+    if (date > manilaToday())
+      return error(422, 'validation_failed', 'Please check the highlighted fields.', {
+        date: 'Choose today or an earlier day.',
+      });
+    const report: RevenueReport = {
+      reportNo: `EOD-${branch.code}-${date.replaceAll('-', '')}`,
+      branch: { id: branch.id, code: branch.code, name: branch.name },
+      date,
+      generatedAt: new Date().toISOString(),
+      generatedBy: user.fullName,
+      ...DEMO_DAY,
+    };
+    return HttpResponse.json(report);
+  }),
 ];
 
 export const handlers = [
@@ -1211,4 +1934,6 @@ export const handlers = [
   ...patientFileHandlers,
   ...notificationHandlers,
   ...jobOrderHandlers,
+  ...orderHandlers,
+  ...reportHandlers,
 ];

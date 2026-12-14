@@ -80,4 +80,15 @@ describe('useApplyTheme', () => {
     unmount();
     expect(document.documentElement).not.toHaveClass('dark');
   });
+
+  it('prints light: dark mode is off while printing and back after', () => {
+    systemPrefers(false);
+    localStorage.setItem('ocula-theme', 'dark');
+    const { unmount } = renderHook(() => useApplyTheme());
+    window.dispatchEvent(new Event('beforeprint'));
+    expect(document.documentElement).not.toHaveClass('dark');
+    window.dispatchEvent(new Event('afterprint'));
+    expect(document.documentElement).toHaveClass('dark');
+    unmount();
+  });
 });

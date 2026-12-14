@@ -20,6 +20,7 @@ import { StatCard } from '@/components/StatCard';
 import { useTodayVisits, useVisitActions } from '@/features/appointments/useVisits';
 import { WalkInModal } from '@/features/appointments/WalkInModal';
 import { useAuth } from '@/features/auth/authContext';
+import { PrintEodButton } from '@/features/reports/PrintEodButton';
 import { greetingFor, needsAttention } from '@/features/dashboard/format';
 import { formatManilaTodayShort } from '@/lib/dates';
 import { plural } from '@/lib/format';
@@ -83,6 +84,7 @@ export function StaffDashboard() {
             >
               Add walk-in
             </button>
+            <PrintEodButton className={cn(outlineButton, headerButton, 'bg-surface')} />
             <NewMenu />
           </div>
         }
@@ -148,7 +150,7 @@ export function StaffDashboard() {
       <div className="grid items-start gap-4 xl:grid-cols-3">
         <TodayQueue visits={todayQueue} className="xl:col-span-2" />
         <div className="space-y-4">
-          <NeedsAttention data={{ jobOrders, stock, receipts }} />
+          <NeedsAttention data={{ stock, receipts }} />
           <RecallsToCall recalls={recalls} />
         </div>
       </div>

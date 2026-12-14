@@ -6,7 +6,8 @@ export interface MockUser {
   id: string;
   // Optional at sign-up, as on the real API.
   email: string | null;
-  // Standard form +639XXXXXXXXX. Seeded accounts and accounts saved before phones existed have none.
+  // Standard form +639XXXXXXXXX. Seeded accounts and accounts saved before phones existed have
+  // none.
   phone: string | null;
   password: string;
   fullName: string;

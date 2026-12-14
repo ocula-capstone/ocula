@@ -43,6 +43,12 @@ describe('apiUrl', () => {
     vi.stubEnv('VITE_API_URL', '');
     expect(apiUrl('/branches')).toBe('/api/branches');
   });
+
+  it('stays on the same origin while the fake server is on, so a missed request never signs out', () => {
+    vi.stubEnv('VITE_API_URL', 'https://api.test');
+    vi.stubEnv('VITE_USE_MOCKS', 'true');
+    expect(apiUrl('/branches')).toBe('/api/branches');
+  });
 });
 
 describe('errorMessage', () => {

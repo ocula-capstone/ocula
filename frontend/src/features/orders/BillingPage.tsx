@@ -1,61 +1,94 @@
 import { useState } from 'react';
+import { textLink } from '@/components/buttons';
 import { DataTable, type Column } from '@/components/DataTable';
 import { FilterTabs } from '@/components/FilterTabs';
-import { PageHeader } from '@/components/PageHeader';
+import { PageHeader, PrimaryAction } from '@/components/PageHeader';
 import { SearchBox } from '@/components/SearchBox';
-import { matchesSearch } from '@/lib/search';
 import { StatusBadge } from '@/components/Status';
 import { statusTone } from '@/components/statusTone';
+import { useBranch } from '@/features/branches/branchContext';
+import { BillModal } from '@/features/orders/BillModal';
+import { NewOrderModal } from '@/features/orders/NewOrderModal';
+import { useBills, useOpenBill, type BillTab } from '@/features/orders/useBilling';
+import { formatShortDate } from '@/lib/dates';
 import { formatPeso } from '@/lib/money';
-import { receipts } from '@/mocks/samples';
-import type { Receipt } from '@/types/clinic';
+import type { Bill } from '@/types/clinic';
 
-const columns: Column<Receipt>[] = [
-  { key: 'patient', header: 'Patient', cell: (r) => r.patient },
-  { key: 'id', header: 'Receipt', cell: (r) => r.id },
-  { key: 'items', header: 'Items', cell: (r) => r.items },
+const TABS: BillTab[] = ['Unpaid', 'Paid', 'Today'];
+
+// The patient's name is the row's button, so the keyboard opens it too.
+const columnsFor = (open: (b: Bill) => void): Column<Bill>[] => [
   {
-    key: 'amount',
-    header: 'Amount',
-    cell: (r) => <span className="tabular-nums">{formatPeso(r.amount)}</span>,
+    key: 'patient',
+    header: 'Patient',
+    cell: (b) => (
+      <button type="button" onClick={() => open(b)} className={textLink}>
+        {b.patient}
+      </button>
+    ),
+  },
+  { key: 'code', header: 'Order', cell: (b) => `${b.code} · ${formatShortDate(b.day)}` },
+  { key: 'items', header: 'Items', cell: (b) => b.items.map((i) => i.name).join(', ') },
+  {
+    key: 'total',
+    header: 'Total',
+    cell: (b) => <span className="tabular-nums">{formatPeso(b.total)}</span>,
+  },
+  {
+    key: 'balance',
+    header: 'Balance',
+    cell: (b) => <span className="tabular-nums">{formatPeso(b.balance)}</span>,
   },
   {
     key: 'status',
     header: 'Status',
-    cell: (r) => <StatusBadge tone={statusTone(r.status)}>{r.status}</StatusBadge>,
+    cell: (b) => <StatusBadge tone={statusTone(b.status)}>{b.status}</StatusBadge>,
   },
 ];
 
-// Receipts to find and settle. Each receipt shows its amount; there are no day totals here.
+// The branch's orders: those with money still owed, those paid in full, or today's. New order makes
+// one; opening one shows what was bought and its payments, and takes a payment or a cancel.
 export function BillingPage() {
+  const { current } = useBranch();
+  const [tab, setTab] = useState<BillTab>('Unpaid');
   const [query, setQuery] = useState('');
-  const [status, setStatus] = useState('All');
-  const rows = receipts.filter(
-    (r) =>
-      (status === 'All' || r.status === status) && matchesSearch(query, r.patient, r.id, r.items),
-  );
+  const [adding, setAdding] = useState(false);
+  const { bills, isLoading, error, retry } = useBills(tab, query);
+  const { bill, openBill, closeBill } = useOpenBill();
 
   return (
     <>
-      <PageHeader title="Billing" description="Receipts and balances" />
+      <PageHeader
+        title="Billing"
+        description={current ? `Orders and payments at ${current.name}` : 'Orders and payments'}
+        actions={<PrimaryAction label="New order" onClick={() => setAdding(true)} />}
+      />
       <div className="flex flex-wrap items-center gap-3">
-        <SearchBox label="Search patient or receipt" value={query} onChange={setQuery} />
+        <SearchBox label="Search patient or order" value={query} onChange={setQuery} />
         <FilterTabs
-          label="Status"
-          options={['All', 'Unpaid', 'Partial', 'Paid']}
-          value={status}
-          onChange={setStatus}
+          label="Show"
+          options={TABS}
+          value={tab}
+          onChange={(t) => setTab(t as BillTab)}
         />
       </div>
       <DataTable
-        columns={columns}
-        rows={rows}
-        getRowId={(r) => r.id}
-        isLoading={false}
-        error={null}
-        emptyTitle={receipts.length === 0 ? 'No receipts yet' : 'No receipts match'}
-        label="Receipts"
+        columns={columnsFor(openBill)}
+        rows={bills}
+        getRowId={(b) => b.id}
+        isLoading={isLoading}
+        error={error}
+        onRetry={retry}
+        onRowClick={openBill}
+        emptyTitle={
+          query.trim()
+            ? 'No orders match'
+            : { Unpaid: 'Nothing owed', Paid: 'No paid orders', Today: 'No orders today' }[tab]
+        }
+        label="Orders"
       />
+      {bill && <BillModal bill={bill} onClose={closeBill} />}
+      {adding && <NewOrderModal onClose={() => setAdding(false)} />}
     </>
   );
 }

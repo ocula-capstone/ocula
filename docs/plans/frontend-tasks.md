@@ -18,6 +18,8 @@ settled (decided 5 Dec 2026).
 
 Updated 8 Dec 2026 after Renz's backend updates (To call marks, EOD report, OCR, real clinic hours;
 all on `develop`, checked against `backend/src`). One task per branch and PR into `develop`.
+**9 Dec: the user says every endpoint is ready to switch**, so each remaining screen goes straight to
+the real API (with its fake-server route for tests and demo mode).
 
 1. **#31 Notifications** (where we left off before the updates).
 2. Set aside until #31 is done (user, 8 Dec): **#75 "To call" list** with #37 and #76 (the Glasses
@@ -27,6 +29,10 @@ all on `develop`, checked against `backend/src`). One task per branch and PR int
 5. Orders and glasses: #32 Billing, #33 Job orders, #34 Inventory.
 6. Patient side: #23 dashboard, #24 My records, #28 My orders; then dashboards (#39, #40) and admin.
 7. **#52 OCR** (backend live 9 Dec; auto-refractor printouts only: question 13).
+
+New on `develop` 14 Dec (#88): `patient.phone` on orders and job orders (call button, #33),
+`contactedBy` on recalls, booking closes the open recall, EOD approve (`POST /reports/eod/:id/check`,
+doctors may list saved days; #41) and the public `GET /catalog/optometrists` (the `/doctors` page).
 
 ## 1. Sign-in and accounts
 
@@ -120,12 +126,16 @@ all on `develop`, checked against `backend/src`). One task per branch and PR int
         through `errorMessage`.
       - Fake server route with each error and a delay; tests: fills only empty boxes, `ocr_busy`
         message, loading state.
-- [ ] **17. Doctor Exams page** (`/doctor/exams`, new): the doctor's drafts and today's final exams,
-      open one to edit or finalize (`GET /exams`, `PATCH /exams/:id`, `POST /exams/:id/finalize`).
-- [ ] **18. Doctor Schedule page** (`/doctor/schedule`, new): the doctor's own day and week, and
-      starting the exam from a checked-in visit.
-- [ ] **19. Outside prescription:** staff add a prescription brought from another clinic
-      (`POST /prescriptions` with `patientId`), from the patient record page (#14).
+- [x] **17. Doctor Exams page:** covered by the Auto-refractor page, renamed **Eye exams** and moved
+      into the staff Clinic group (open drafts from any day plus today's exams; the final
+      prescription finalizes). Saving a draft without finishing (`PATCH /exams/:id`) is left out.
+- [x] **18. Doctor Schedule page** (`/doctor/schedule`, "My schedule"): the doctor's own visits plus
+      any-doctor ones, today or the next 7 days, and Start exam on a checked-in visit. The dashboard
+      now shows only the doctor's own day too. A Whole branch tab shows every doctor's day, to
+      cover a colleague's patient. The doctor menu has the staff groups (Clinic, Operations, Tools).
+- [x] **19. Outside prescription:** staff and doctors add a prescription brought from another
+      clinic (`POST /prescriptions` with `patientId`) from the patient record's Prescriptions card:
+      the numbers, glasses or contact lenses, and the expiry when written on it.
 - [ ] **24. My records on real data** (patients): final exams and prescriptions (`/me/exams`,
       `/me/prescriptions`), expired prescriptions marked.
 
@@ -207,8 +217,8 @@ scope). A patient with no login gets no message, so staff phone them (#75).
          ("Called Mon by Rica", "Notified in the app"). Buttons disabled while sending; a 409 shows a
          toast and refreshes the list; invalidate `['appointments']` after a mark.
       3. **Glasses ready:** `listJobOrders({ status, branchId })` and `markJobOrderContacted(id)` in
-         `api/orders.ts`; fake server `GET /job-orders` and its `/contacted`. ⏳ Job orders send no
-         patient phone (question 10): no call link until Renz adds it.
+         `api/orders.ts`; fake server `GET /job-orders` and its `/contacted`. Call link added 14 Dec
+         (`patient.phone`, #88).
       4. Tests: the conversion (hasAccount, contactedBy), the 409, the "Notified in the app" row.
       The recalls tab says "Called Mon" without a name until Renz adds `contactedBy` (question 11).
 - [x] **37. Staff dashboard "Send pickup texts"** (done 9 Dec, now "View ready orders"): no texting (SMS is out of scope). Rename it to
@@ -220,24 +230,46 @@ scope). A patient with no login gets no message, so staff phone them (#75).
 
 ## 6. Orders, billing, glasses and stock
 
-- [ ] **32. Billing on orders** (Phase 4): new order (patient, prescription, products, discount),
+- [x] **32. Billing on orders** (Phase 4): new order (patient, prescription, products, discount),
       confirm (takes stock, optional job order), payments (cash, GCash, card with reference,
-      partial), balance, cancel, printable receipt (`OR-` number).
-- [ ] **33. Job orders on the real API** (Phase 5): Ordered = pending, In lab = at_lab, Ready = ready
-      (sends "Your glasses are ready", #31), Picked up = released; edit lab and promised date; "Mark
-      picked up" is the real release, blocked while a balance is due (`409 balance_due`); "delayed"
-      when the promised date has passed.
+      partial), balance, cancel, printable receipt (`OR-` number). Done 10 Dec: the list (Unpaid,
+      Today, search), the order window with payments and cancel, and New order (confirmed on save,
+      frame and lenses picked
+      separately, lens options, own frame, discount type with 20% for seniors and PWDs, down payment;
+      job order made when a frame (in the Frame step) or lenses are picked: the lab cuts the lenses to fit the frame; plain shades are handed over at once, no job order). The receipt prints from
+      the order window ("Order receipt", not a BIR official receipt). 14 Dec: any order found by its
+      number (server search), orders opened and New order started from the patient record, Confirm
+      on a draft left over when stock was short, the senior/PWD 20% follows the items, and a Paid tab
+      (confirmed with nothing owed, and completed). The promised pickup day was dropped (not used).
+      Billing pack on the real API (14 Dec, backend #89): salary deduction (company or employee
+      no.), discount type and ID or promo code, lens type and options on the lens item, the Paid
+      tab on `paid=true`, refunds (part, with a reason) and cancel refunding all that was kept;
+      shown on the order window and the receipt. Order notes keep only "Own frame".
+- [x] **33. Job orders on the real API** (Phase 5): Ordered = pending, In lab = at_lab, Ready =
+      ready (sends "Your glasses are ready", #31), Picked up = released; "Mark picked up" is the
+      real release, blocked while a balance is due (`409 balance_due`). Done 14 Dec: one button per
+      card (Send to lab, Mark ready, Picked up), Call on Ready cards; no lab or notes window (the
+      lab is another company: the board only tracks where the glasses are); Picked up on a card that
+      owes opens its order's payment and hands the glasses over once paid in full. No promised date
+      and no in-house (Ordered to Ready) button: not used by the clinic. The Glasses ready tab (#75)
+      has its call link too. Left: the staff dashboard and EOD page still count the demo job orders
+      (#39, #41).
 - [ ] **34. Inventory on the real API** (Phase 8): stock per branch, low stock, receive, adjust with a
       reason, transfer, reorder level, stock history; the accessory and service categories; product
       create and edit for admin and doctors. Hide the cost price from staff (the API only sends it to
       admin and doctors).
-- [ ] **77. Lens type picker** (new, 8 Dec): the patient chooses the kind of lens, e.g.
+- [x] **77. Lens type picker** (new, 8 Dec): the patient chooses the kind of lens, e.g.
       photochromic, transition, double vista (bifocal), reading, anti-radiation, anti-UV and the
-      other UV kinds. **Not stock:** the clinic keeps no lenses in inventory; it is only the
-      patient's choice, saved with the order (#32) and shown on the job order (#33) for the lab.
-      ⏳ Question 15 for Renz (where it is saved, and whether the price changes with it).
-- [ ] **28. Orders and glasses status for patients** (`/me/orders`): balance and job order stage.
+      other UV kinds. **Not stock:** it is only the patient's choice, saved on the lens item of the
+      order (#32, `lensOptions`, no price of its own) and shown on the order window and receipt.
+      Not on the job order: job orders only track where the glasses are (the lab is another
+      company). Done 14 Dec.
+- [x] **28. Orders and glasses status for patients** (`/me/orders`, "My orders"): each order's
+      items, total, paid and balance, a glasses tracker (where the glasses are), and the receipt.
 - [ ] **51. Frame finder** for patients and staff. ⏳ Frame recommendation not built on the backend.
+      Agreed 10 Dec: the patient taps "Save to my picks" on frames they like (nothing is bought:
+      frames need fitting, lenses a prescription); staff see "Patient's picks" at the top of the
+      Frame model dropdown in New order (#32), confirm the fit and save. Needs question 25.
 
 ## 7. Dashboards and reports
 
@@ -249,7 +281,18 @@ scope). A patient with no login gets no message, so staff phone them (#75).
       (`/me/patient`, `/me/appointments`, `/me/exams`), latest prescription (`/me/prescriptions`).
 - [ ] **22. The staff dashboard's New menu opens the create forms** (new patient, new appointment, new
       bill, new job order, new exam) instead of only opening those screens, once each form exists.
-- [ ] **41. EOD report** (Phase 10). Backend done 8 Dec:
+- [x] **41. EOD report** (Phase 10). **9 Dec, replaced by the end-of-day revenue report** (design from
+      the design terminal): one report for admin, staff and doctors (not patients): summary cards, sales
+      by category and by item, discounts by type (senior / PWD separate for BIR), collections by
+      method, sales-to-collections, receivables with aging, cancellations and refunds, sign-off. Admin:
+      Reports page with branch and date; staff and doctors: the dashboard's EOD report button opens it in
+      a preview, then Print or save PDF. On the real `GET /reports/revenue` since 14 Dec (backend
+      #89, worked out live; refunds as count and amount, salary deduction in collections). The earlier notes below are history. **9 Dec, the user:** the report shows only **revenue, the patients
+      who visited, job orders and stocks**, for admin, staff and doctors (revenue waits on question 16),
+      and prints or saves as a **one-page PDF** with its own layout. Then (same day): no EOD page or menu
+      item; the dashboard's **EOD report** button prints today's report straight away (a report sheet
+      with letterhead, tables, signatures). Done 9 Dec. Saving reports and past days are not used.
+      Backend done 8 Dec:
       - `GET /reports/eod/preview?branchId&date?` (admin, staff, doctor): the day as it is now; doctors
         see only their own visits and exams; 422 under `date` for a future day.
       - `POST /reports/eod { branchId, date? }` (admin, staff): saving again replaces it; the nightly
@@ -272,7 +315,16 @@ scope). A patient with no login gets no message, so staff phone them (#75).
       5. No money block when `money` is null. Date picker blocks future days.
       6. Fake server: the four routes, `money: null` for staff and doctor. Tests: no money for staff,
          no Save for doctors, unfinished list, future day refused.
-- [ ] **48. Admin Reports overview** across both branches: the EOD reports with `money` (sales,
+- [ ] **78. "Checked" approval on the EOD report** (new, 9 Dec): the person who checks the day presses
+      **Checked**; the server saves who and when, so every sheet printed or saved after that, by anyone,
+      shows "Checked by: Dr. Jun, 6:12 PM" instead of the blank signature line. ⏳ Question 17 for Renz.
+- [ ] **79. EOD reports archive** (new, 9 Dec): the "EOD reports" menu item comes back as the list of
+      saved reports (`GET /reports/eod?branchId&from&to`, the nightly 9 PM save and manual saves),
+      newest first, each marked "Checked by … " or "Not checked yet", with **Print** (that day's sheet,
+      `GET /reports/eod/:id`; its patients from that day's appointments) and **Check** (#78). The
+      dashboard button still prints today straight away. Staff and doctors both see it and may check
+      (user, 9 Dec); today the list is admin and staff only (403 for doctors): question 18 for Renz.
+- [ ] **48. Admin Reports overview** (9 Dec: the admin's Reports page is now the revenue report, #41) across both branches: the EOD reports with `money` (sales,
       discounts, payments by cash, GCash and card), admin only (#41 endpoints).
 
 ## 8. Admin
@@ -378,8 +430,8 @@ Answered 8 Dec (on `develop`):
 
 Still open:
 
-2. Undo a cancel: remove it, or add an un-cancel while the time is still free?
-3. Services: send the chosen service as `reason`, or add a services list with a length for each?
+2. ~~Undo a cancel~~ (Renz, 14 Dec): no un-cancel; the delayed cancel (Undo toast) stays.
+3. ~~Services~~ (Renz, 14 Dec): the chosen service stays in `reason`.
 4. A public optometrists list for the public Doctors page.
 6. Companies and field visits: sent 3 Dec (see "Company field work" in `frontend-roadmap.md`).
 9. Booking a visit (`POST /appointments`) leaves the patient's open recall pending until the nightly job.
@@ -401,11 +453,50 @@ Still open:
     **low stock**, **appointments** (e.g. a new online booking to confirm) and **recalls** (due), to
     every staff member of that branch, with ids in `data` (`productId`, `appointmentId`,
     `recallId`). (to send 8 Dec)
-15. Lens type (#77): the patient picks a lens kind (photochromic, transition, double vista, reading,
+15. ~~Lens type~~ (done 14 Dec, `lensOptions`) (#77): the patient picks a lens kind (photochromic, transition, double vista, reading,
     anti-radiation, anti-UV, ...). Not stock. Where should it be saved (order item, order or job
     order), as a fixed list or free text, and does it change the price? (to send 8 Dec)
+16. ~~**Revenue for staff and doctors (#41):**~~ (done, backend #89) the user decided 9 Dec that the end-of-day report shows
+    the day's revenue to **admin, staff and doctors** (this replaces "staff never see revenue").
+    `/reports/eod` sends `money` only to the admin today. Could it send it to staff and
+    optometrists too? (to send 9 Dec)
+17. ~~**EOD approval (#78):**~~ (done, backend #88; saving the day again clears it) could a saved EOD report store `checkedBy { id, fullName }` and
+    `checkedAt`, set by e.g. `POST /reports/eod/:id/check`, and return them in the list and get?
+    **The user decided 9 Dec: staff and doctors may check.** Should saving the day again keep or clear
+    it? (to send 9 Dec)
+18. ~~**EOD archive for doctors (#79):**~~ (done, backend #88) `GET /reports/eod` and `/:id` are admin and staff only. Should
+    doctors see past reports too? **The user decided 9 Dec: yes, doctors see past reports** (and may
+    check them, question 17). Their own figures only, like the preview? (to send 9 Dec)
+20. ~~**End-of-day revenue report (#41, replaces 16 and 19):**~~ (done, backend #89) `GET /reports/revenue?branchId&date` for
+    admin, staff and optometrists (403 for patients), in pesos: `reportNo`, `branch`, `date`,
+    `generatedAt`, `generatedBy`, `sales { gross, discounts, net, orders, cancelled { count, amount },
+    refunds }`, `items [{ productId, name, category, quantity, unitPrice, amount }]` (one row per
+    product and price, from OrderItem), `discountsByType [{ type, count, amount }]` (needs a discount
+    type on Order: senior / pwd / promo / other), `collections { total, count, byMethod }`,
+    `receivables { opening, newCredit, collectedOnEarlier, closing, aging }`. (to send 9 Dec)
 21. **Consent on the patient file (#26):** the Data Privacy consent needs to be saved with the patient
     (who agreed, when, which version of the text). `POST /patients` and register have no consent
     field. Could you add `consentAt` (and the text version) on Patient, set at register and when staff
     open a file? (to send 9 Dec)
+22. ~~**Salary deduction (#32):**~~ (done 14 Dec) some patients pay through their company's payroll. Could
+    `PAYMENT_METHODS` add `salary_deduction` (reference = company or employee number)? (to send 10 Dec)
+23. ~~**Discount type (#32):**~~ (done 14 Dec) orders take a peso `discount` only. Could orders store its type
+    (`senior`, `pwd`, `promo`, `other`)? The revenue report groups discounts by it. Until then the
+    frontend writes "Discount: Senior" in the order notes. (to send 10 Dec)
+24. ~~**Lens options (question 15):**~~ (done 14 Dec) until there is a field, New order writes "Lens: Photochromic,
+    Anti-UV" in the order notes and the job order notes, so the lab sees it. (to send 10 Dec)
+25. **Frame picks (#51):** somewhere to save the frames a patient picks in the frame finder (e.g.
+    `POST/GET/DELETE /me/frame-picks` with `productId`, and staff read them per patient), plus the
+    frame recommendation itself. (to send 10 Dec)
+26. ~~**Refunds (#32):**~~ (done 14 Dec) an order with a payment cannot be cancelled (`409 has_payments`) and there is
+    no refund endpoint. Could there be `POST /orders/:id/refund` (amount, method, reason), taking
+    the money off what is paid and putting the stock back? (to send 14 Dec)
+27. **Refresh token grace:** a page reload mid-refresh (an app update arriving as it opens) loses
+    the new token, and reusing the old one revokes the whole family, signing the user out. Could a
+    token just rotated stay usable for ~30 s (answering with the same new pair)? (to send 14 Dec)
+28. ~~**Shades category:**~~ (done, backend #91; frames named shades still count until moved) shades are `frame` products, so New order tells them apart by name
+    ("shades"/"sunglasses"). Could `ProductCategory` add `shades`? (to send 14 Dec)
+29. **Orders and job orders filters:** (`paid` done 14 Dec; the job-order one still open) `GET /orders?paid=true` (fully paid, confirmed or completed)
+    for Billing's Paid tab, and `GET /job-orders?releasedFrom=` (or sort by `releasedAt`) for the
+    board's Picked up column (last 7 days). (to send 14 Dec)
 

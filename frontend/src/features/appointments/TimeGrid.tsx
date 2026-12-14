@@ -3,8 +3,8 @@ import { to24 } from '@/features/appointments/days';
 import { cn } from '@/lib/utils';
 
 // The chosen day's times, several to a row. Free times are plain and one tap; the picked one is
-// tinted blue; a taken one is muted and crossed out (not colour alone) and only says "Booked", never
-// who has it; a passed one is greyed out. `value` is "HH:MM".
+// tinted blue; a taken one is muted and crossed out (not colour alone) and only says "Booked",
+// never who has it; a passed one is greyed out. `value` is "HH:MM".
 export function TimeGrid({
   times,
   value,

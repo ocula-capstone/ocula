@@ -45,6 +45,14 @@ describe('dashboards with no data yet', () => {
     expect(screen.getByText('No patients yet')).toBeInTheDocument();
   });
 
+  it('staff and doctors have the EOD report button on their dashboard (it is not in the menu)', () => {
+    const staff = renderWithProviders(<StaffDashboard />, { user: fakeUser({ role: 'staff' }) });
+    expect(screen.getByRole('button', { name: 'EOD report' })).toBeInTheDocument();
+    staff.unmount();
+    renderWithProviders(<DoctorDashboard />, { user: fakeUser({ role: 'optometrist' }) });
+    expect(screen.getByRole('button', { name: 'EOD report' })).toBeInTheDocument();
+  });
+
   it('patient dashboard greets like staff, then shows the visit, summary and records', () => {
     renderWithProviders(<PatientDashboard />, {
       user: fakeUser({ role: 'patient', fullName: 'Pat Patient' }),

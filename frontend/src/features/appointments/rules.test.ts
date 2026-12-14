@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   canMarkNoShow,
   countNoShows,
+  doctorsVisits,
   groupVisits,
   openStretches,
   pickSlot,
@@ -34,6 +35,20 @@ describe('upcomingOf', () => {
       mine({ id: '6', status: 'Completed' }),
     ];
     expect(upcomingOf(visits, '2026-11-26').map((v) => v.id)).toEqual(['1', '2']);
+  });
+});
+
+describe('doctorsVisits', () => {
+  it("keeps the doctor's own and any-doctor visits, in time order, without cancelled or missed", () => {
+    const visits = [
+      visit({ id: 'late', doctorId: 'me', time: '6:30 PM' }),
+      visit({ id: 'other', doctorId: 'you', time: '5:00 PM' }),
+      visit({ id: 'any', time: '5:30 PM' }),
+      visit({ id: 'early', doctorId: 'me', time: '9:00 AM' }),
+      visit({ id: 'gone', doctorId: 'me', status: 'No-show' }),
+    ];
+    expect(doctorsVisits(visits, 'me').map((v) => v.id)).toEqual(['early', 'any', 'late']);
+    expect(doctorsVisits(visits, null).map((v) => v.id)).toEqual(['early', 'other', 'any', 'late']);
   });
 });
 

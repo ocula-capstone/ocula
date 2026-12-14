@@ -144,8 +144,8 @@ const LOGIN_TAKEN = {
   email_taken: ['email', 'Another account already uses this email'],
 } as const;
 
-// Gives a file its login (POST /patients/:id/portal-access). On success `password` holds the one-time
-// password to hand to the patient, shown once.
+// Gives a file its login (POST /patients/:id/portal-access). On success `password` holds the
+// one-time password to hand to the patient, shown once.
 export function useGiveLoginForm(patient: PatientDetails) {
   const queryClient = useQueryClient();
   const [formError, setFormError] = useState('');

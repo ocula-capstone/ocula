@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { readSavedList, writeSavedList } from '@/mocks/storage';
+import { readSavedList, readSavedListOr, writeSavedList } from '@/mocks/storage';
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -37,5 +37,15 @@ describe('writeSavedList', () => {
       throw new Error('quota exceeded');
     });
     expect(() => writeSavedList('k', [1])).not.toThrow();
+  });
+});
+
+describe('readSavedListOr', () => {
+  it('seeds until something is saved, then keeps what was saved, even an empty list', () => {
+    expect(readSavedListOr('k', () => ['seed'])).toEqual(['seed']);
+    writeSavedList('k', ['saved']);
+    expect(readSavedListOr('k', () => ['seed'])).toEqual(['saved']);
+    writeSavedList('k', []);
+    expect(readSavedListOr('k', () => ['seed'])).toEqual([]);
   });
 });
