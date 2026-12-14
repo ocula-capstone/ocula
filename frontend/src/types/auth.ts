@@ -18,6 +18,14 @@ export interface AuthUser {
   branches: BranchRef[];
 }
 
+// A clinic account as the admin's Users page shows it (GET /users): an admin, staff member or
+// optometrist. A disabled one cannot sign in. Times are ISO; `lastLoginAt` is null until they do.
+export interface StaffAccount extends Omit<AuthUser, 'patientId'> {
+  isActive: boolean;
+  lastLoginAt: string | null;
+  createdAt: string;
+}
+
 export interface AuthTokens {
   accessToken: string;
   refreshToken: string;

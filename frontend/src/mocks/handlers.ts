@@ -116,6 +116,13 @@ const authHandlers = [
     if (!user) {
       return error(401, 'invalid_credentials', 'Incorrect email, mobile number or password');
     }
+    if (user.isActive === false)
+      return error(
+        403,
+        'account_disabled',
+        'This account has been disabled. Please contact the clinic.',
+      );
+    user.lastLoginAt = new Date().toISOString();
     return HttpResponse.json(authResponse(user));
   }),
 
@@ -306,6 +313,8 @@ const patientHandlers = [
         (r) => r.lastVisit && daysSince(r.lastVisit.slice(0, 10), today) <= within,
       );
     }
+    const hasAccount = q.get('hasAccount');
+    if (hasAccount) rows = rows.filter((r) => patientLogins.has(r.id) === (hasAccount === 'true'));
     // status=a,b keeps a patient that matches at least one.
     if (statuses.length)
       rows = rows.filter(
@@ -2281,7 +2290,140 @@ const reportHandlers = [
 ];
 
 // Every mock endpoint. Later phases add their own handlers and list them here.
+// The clinic's accounts (admin only), as GET/POST/PATCH /users and their reset-password: the
+// demo logins themselves, so a new account can sign in with its one-time password. shortcut: a
+// seeded account's edits other than its password last for this visit only.
+const STAFF_ROLES: readonly string[] = ['admin', 'staff', 'optometrist'];
+const toApiStaff = (u: MockUser) => ({
+  id: u.id,
+  email: u.email,
+  phone: u.phone,
+  fullName: u.fullName,
+  role: u.role,
+  isActive: u.isActive !== false,
+  mustChangePassword: u.mustChangePassword,
+  lastLoginAt: u.lastLoginAt ?? null,
+  createdAt: '2026-11-01T09:00:00+08:00',
+  branches: branches
+    .filter((b) => u.branchIds.includes(b.id))
+    .map(({ id, code, name }) => ({ id, code, name })),
+});
+const adminOnly = (request: Request) => {
+  const me = authedUser(request);
+  if (!me) return { refused: unauthorized() };
+  if (me.role !== 'admin') return { refused: error(403, 'forbidden', 'Admins only.') };
+  return { me };
+};
+// The checks POST and PATCH share; `self` is the account being changed (its own email and phone
+// are not "taken").
+const staffInvalid = (b: Record<string, unknown>, partial: boolean, self?: MockUser) => {
+  const has = (key: string) => !partial || key in b;
+  const email = str(b.email).toLowerCase();
+  const phone = normalizePhone(b.phone);
+  const ids = Array.isArray(b.branchIds) ? b.branchIds : [];
+  const invalid = validate({
+    fullName: has('fullName') && !str(b.fullName) && 'Enter the full name.',
+    email: has('email') && !/^\S+@\S+\.\S+$/.test(email) && 'Enter a valid email address.',
+    phone: has('phone') && !phone && 'Enter a valid mobile number.',
+    role:
+      has('role') &&
+      b.role !== 'staff' &&
+      b.role !== 'optometrist' &&
+      'Choose staff or optometrist.',
+    branchIds:
+      has('branchIds') &&
+      (ids.length === 0 || !ids.every((id) => branches.some((x) => x.id === id))) &&
+      'Choose at least one branch.',
+  });
+  if (invalid) return invalid;
+  const others = users.filter((u) => u !== self);
+  if (has('email') && others.some((u) => u.email === email))
+    return error(409, 'email_taken', 'An account with this email already exists.');
+  if (has('phone') && others.some((u) => u.phone === phone))
+    return error(409, 'phone_taken', 'An account with this mobile number already exists.');
+  return null;
+};
+const staffAccount = (id: unknown) =>
+  users.find((u) => u.id === id && STAFF_ROLES.includes(u.role));
+
+const userHandlers = [
+  http.get('*/api/users', async ({ request }) => {
+    await wait();
+    const { refused } = adminOnly(request);
+    if (refused) return refused;
+    const q = new URL(request.url).searchParams;
+    const role = q.get('role');
+    const items = users
+      .filter((u) => STAFF_ROLES.includes(u.role) && (!role || u.role === role))
+      .filter((u) => matchesSearch(q.get('search') ?? '', u.fullName, u.email ?? '', u.phone ?? ''))
+      .map(toApiStaff);
+    return HttpResponse.json({ items, total: items.length, page: 1, pageSize: 100 });
+  }),
+  http.post('*/api/users', async ({ request }) => {
+    await wait();
+    const { refused } = adminOnly(request);
+    if (refused) return refused;
+    const b = await body(request);
+    const invalid = staffInvalid(b, false);
+    if (invalid) return invalid;
+    const password = temporaryPassword();
+    const user: MockUser = {
+      id: `u-${crypto.randomUUID()}`,
+      email: str(b.email).toLowerCase(),
+      phone: normalizePhone(b.phone),
+      password,
+      fullName: str(b.fullName),
+      role: b.role as MockUser['role'],
+      mustChangePassword: true,
+      branchIds: b.branchIds as string[],
+    };
+    addRegisteredUser(user);
+    return HttpResponse.json(
+      { user: toApiStaff(user), temporaryPassword: password },
+      { status: 201 },
+    );
+  }),
+  http.patch('*/api/users/:id', async ({ request, params }) => {
+    await wait();
+    const { me, refused } = adminOnly(request);
+    if (refused) return refused;
+    const user = staffAccount(params.id);
+    if (!user) return error(404, 'not_found', 'User not found.');
+    const b = await body(request);
+    if (user.role === 'admin' && ('role' in b || b.isActive === false || 'branchIds' in b))
+      return error(
+        403,
+        'admin_protected',
+        'The admin account can only have its name, email and phone changed.',
+      );
+    if (user.id === me.id && b.isActive === false)
+      return error(403, 'cannot_disable_self', 'You cannot disable your own account.');
+    const invalid = staffInvalid(b, true, user);
+    if (invalid) return invalid;
+    if ('fullName' in b) user.fullName = str(b.fullName);
+    if ('email' in b) user.email = str(b.email).toLowerCase();
+    if ('phone' in b) user.phone = normalizePhone(b.phone);
+    if ('role' in b) user.role = b.role as MockUser['role'];
+    if ('branchIds' in b) user.branchIds = b.branchIds as string[];
+    if (typeof b.isActive === 'boolean') user.isActive = b.isActive;
+    saveUsers();
+    return HttpResponse.json(toApiStaff(user));
+  }),
+  http.post('*/api/users/:id/reset-password', async ({ request, params }) => {
+    await wait();
+    const { refused } = adminOnly(request);
+    if (refused) return refused;
+    const user = staffAccount(params.id);
+    if (!user) return error(404, 'not_found', 'User not found.');
+    user.password = temporaryPassword();
+    user.mustChangePassword = true;
+    saveUsers();
+    return HttpResponse.json({ temporaryPassword: user.password });
+  }),
+];
+
 export const handlers = [
+  ...userHandlers,
   ...authHandlers,
   ...branchHandlers,
   ...patientHandlers,

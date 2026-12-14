@@ -341,8 +341,13 @@ scope). A patient with no login gets no message, so staff phone them (#75).
 
 ## 8. Admin
 
-- [ ] **42. Admin Users** (Phase 11): list by role, create staff or optometrist (temporary password
-      shown once), edit branches, deactivate, reset password.
+- [x] **42. Admin Users** (Phase 11): list by role, create staff or optometrist (temporary password
+      shown once), edit branches, deactivate, reset password. Done 15 Dec on `/users`: role tabs and search;
+      New user (name, email, mobile, staff or optometrist, branches) shows the one-time password
+      once; Edit; Reset password; Disable or Enable with Undo. The admin account has no actions
+      (the server lets only its name, email and phone change). Patient logins are on the patient file,
+      not `/users`: the admin menu has **Patients** (the staff list and record), where the admin
+      edits a file, gives an app login and resets its password; booking and billing stay staff's.
 - [ ] **43. Admin Branches:** name, address, phone, online booking on or off, closing time.
 - [ ] **44. Admin Settings:** recall interval and window (#30), low-stock threshold (#34)
       (`/settings`).
@@ -511,4 +516,8 @@ Still open:
 29. **Orders and job orders filters:** (`paid` done 14 Dec; the job-order one still open) `GET /orders?paid=true` (fully paid, confirmed or completed)
     for Billing's Paid tab, and `GET /job-orders?releasedFrom=` (or sort by `releasedAt`) for the
     board's Picked up column (last 7 days). (to send 14 Dec)
+30. **Patients' last sign-in:** the Patients list has an App login filter (has / no login, on
+    `hasAccount`) for staff and the admin. To also show "Not signed in yet" (a login given but never
+    used), could `account` on `GET /patients` and the record carry `lastLoginAt` and
+    `mustChangePassword`, with a filter such as `hasAccount=true&signedIn=false`? (to send 15 Dec)
 

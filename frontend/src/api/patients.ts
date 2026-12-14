@@ -20,6 +20,8 @@ export interface PatientQuery {
   // Any of these (the server matches a patient that fits at least one).
   status?: PatientStatus[];
   sort?: PatientSort;
+  // true: has an app login; false: the file only.
+  hasAccount?: boolean;
   // From 1.
   page: number;
   // At most 100.
@@ -67,6 +69,7 @@ export async function listPatients(query: PatientQuery): Promise<PatientPage> {
   if (query.lastVisit) params.set('lastVisit', query.lastVisit);
   if (query.status?.length) params.set('status', query.status.join(','));
   if (query.sort) params.set('sort', query.sort);
+  if (query.hasAccount !== undefined) params.set('hasAccount', String(query.hasAccount));
   const page = await api<{ items: ApiPatient[]; total: number }>(`/patients?${params}`);
   return { items: page.items.map(toPatientSummary), total: page.total };
 }

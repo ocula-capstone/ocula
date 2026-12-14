@@ -200,6 +200,19 @@ describe('Patient records', () => {
     await waitFor(() => expect(last().lastVisit).toBeUndefined());
   });
 
+  it('App login sends has or has not; both, or Any, sends nothing', async () => {
+    render();
+    await screen.findByText('Ana Reyes');
+    await pick(/^App login\s*Select/, /^No app login$/);
+    await waitFor(() => expect(last().hasAccount).toBe(false));
+    await pick(/^App login\s*No app login/, /^Has app login$/);
+    await waitFor(() => expect(last().hasAccount).toBeUndefined());
+    await pick(/^App login\s*Has app login, No app login/, /^No app login$/);
+    await waitFor(() => expect(last().hasAccount).toBe(true));
+    await pick(/^App login\s*Has app login/, /^Any$/);
+    await waitFor(() => expect(last().hasAccount).toBeUndefined());
+  });
+
   it('Sort by takes several picks: the first goes to the server, the next break its ties', async () => {
     render();
     await screen.findByText('Ana Reyes');
@@ -274,6 +287,8 @@ describe('Patient records', () => {
     await screen.findByText('Ana Reyes');
     expect(screen.queryByRole('button', { name: /Book an appointment for/ })).toBeNull();
     expect(screen.queryByRole('button', { name: 'New patient' })).toBeNull();
+    // Patient logins are for staff and the admin to look after.
+    expect(screen.queryByRole('button', { name: /^App login/ })).toBeNull();
   });
 
   it('shows the same patients as cards', async () => {

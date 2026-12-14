@@ -1,8 +1,8 @@
-import { useState } from 'react';
 import { errorMessage } from '@/api/client';
 import { outlineButton, primaryButton } from '@/components/buttons';
 import { FormError, FormField, FormSelect, FormTextArea } from '@/components/FormField';
 import { ConfirmDialog, Modal, ModalFooter } from '@/components/Modal';
+import { TemporaryPassword } from '@/components/TemporaryPassword';
 import {
   type DetailsFieldsProps,
   useEditDetailsForm,
@@ -122,7 +122,7 @@ export function GiveLoginDialog({ patient, onClose }: DialogProps) {
   if (password)
     return (
       <Modal title="Login created" onClose={onClose}>
-        <TemporaryPassword patient={patient} password={password} onClose={onClose} />
+        <TemporaryPassword name={patient.name} password={password} onClose={onClose} />
       </Modal>
     );
   return (
@@ -165,7 +165,7 @@ export function ResetPasswordDialog({ patient, onClose }: DialogProps) {
   if (reset.data)
     return (
       <Modal title="Password reset" onClose={onClose}>
-        <TemporaryPassword patient={patient} password={reset.data} onClose={onClose} />
+        <TemporaryPassword name={patient.name} password={reset.data} onClose={onClose} />
       </Modal>
     );
   return (
@@ -179,47 +179,5 @@ export function ResetPasswordDialog({ patient, onClose }: DialogProps) {
     >
       {reset.error && <FormError message={errorMessage(reset.error)} />}
     </ConfirmDialog>
-  );
-}
-
-// The one-time password to hand to the patient. The server never shows it again.
-function TemporaryPassword({
-  patient,
-  password,
-  onClose,
-}: {
-  patient: PatientDetails;
-  password: string;
-  onClose: () => void;
-}) {
-  const [copied, setCopied] = useState(false);
-  return (
-    <>
-      <p className="text-sm text-subtle">
-        Give this one-time password to {patient.name}. It is shown only once, and they must change
-        it when they first sign in.
-      </p>
-      <p className="mt-4 rounded-xl bg-page p-4 text-center font-mono text-2xl font-bold tracking-wider text-ink select-all">
-        {password}
-      </p>
-      <ModalFooter>
-        <button
-          type="button"
-          // No clipboard on plain http, and the browser may refuse: the password stays selectable.
-          onClick={() =>
-            void navigator.clipboard
-              ?.writeText(password)
-              .then(() => setCopied(true))
-              .catch(() => {})
-          }
-          className={outlineButton}
-        >
-          {copied ? 'Copied' : 'Copy'}
-        </button>
-        <button type="button" onClick={onClose} className={primaryButton}>
-          Done
-        </button>
-      </ModalFooter>
-    </>
   );
 }
