@@ -30,6 +30,8 @@ import {
   CreateJobOrderDto,
   CreateOrderDto,
   CreatePaymentDto,
+  CreateRefundDto,
+  DiscountTypeName,
   JobOrderStatusDto,
   JobStatusName,
   ListJobOrdersQueryDto,
@@ -78,9 +80,13 @@ export const orderSelect = {
   status: true,
   subtotal: true,
   discount: true,
+  discountType: true,
+  discountReference: true,
   total: true,
   notes: true,
   prescriptionId: true,
+  confirmedAt: true,
+  cancelledAt: true,
   createdAt: true,
   updatedAt: true,
   patient: {
@@ -100,6 +106,7 @@ export const orderSelect = {
       quantity: true,
       unitPrice: true,
       lineTotal: true,
+      lensOptions: true,
       product: { select: { id: true, sku: true, name: true, category: true } },
     },
   },
@@ -113,6 +120,18 @@ export const orderSelect = {
       receivedBy: { select: { id: true, fullName: true } },
     },
     orderBy: { paidAt: 'asc' },
+  },
+  refunds: {
+    select: {
+      id: true,
+      amount: true,
+      method: true,
+      reference: true,
+      reason: true,
+      refundedAt: true,
+      refundedBy: { select: { id: true, fullName: true } },
+    },
+    orderBy: { refundedAt: 'asc' },
   },
   jobOrder: { select: jobSelect },
 } as const;
@@ -137,9 +156,13 @@ export interface OrderRow {
   status: OrderStatusName;
   subtotal: unknown;
   discount: unknown;
+  discountType: DiscountTypeName | null;
+  discountReference: string | null;
   total: unknown;
   notes: string | null;
   prescriptionId: string | null;
+  confirmedAt: Date | null;
+  cancelledAt: Date | null;
   createdAt: Date;
   updatedAt: Date;
   patient: {
@@ -156,6 +179,7 @@ export interface OrderRow {
     quantity: number;
     unitPrice: unknown;
     lineTotal: unknown;
+    lensOptions: string[];
     product: { id: string; sku: string; name: string; category: string };
   }[];
   payments: {
@@ -165,6 +189,15 @@ export interface OrderRow {
     reference: string | null;
     paidAt: Date;
     receivedBy: PersonRef | null;
+  }[];
+  refunds: {
+    id: string;
+    amount: unknown;
+    method: PaymentMethodName;
+    reference: string | null;
+    reason: string;
+    refundedAt: Date;
+    refundedBy: PersonRef | null;
   }[];
   jobOrder: JobRow | null;
 }
@@ -207,11 +240,17 @@ export interface OrderView {
     quantity: number;
     unitPrice: number;
     lineTotal: number;
+    /** Lens items: the lens type and options the patient chose. */
+    lensOptions: string[];
   }[];
   subtotal: number;
   discount: number;
+  discountType: DiscountTypeName | null;
+  discountReference: string | null;
   total: number;
+  /** Paid minus refunded. */
   amountPaid: number;
+  refunded: number;
   balance: number;
   payments: {
     id: string;
@@ -221,9 +260,20 @@ export interface OrderView {
     paidAt: Date;
     receivedBy: PersonRef | null;
   }[];
+  refunds: {
+    id: string;
+    amount: number;
+    method: PaymentMethodName;
+    reference: string | null;
+    reason: string;
+    refundedAt: Date;
+    refundedBy: PersonRef | null;
+  }[];
   jobOrder: JobOrderSummary | null;
   notes: string | null;
   createdBy: PersonRef | null;
+  confirmedAt: Date | null;
+  cancelledAt: Date | null;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -255,8 +305,12 @@ const jobView = (j: JobRow): JobOrderSummary => ({
   updatedAt: j.updatedAt,
 });
 
-const paidCents = (row: Pick<OrderRow, 'payments'>) =>
-  row.payments.reduce((sum, p) => sum + cents(p.amount), 0);
+const refundedCents = (row: Pick<OrderRow, 'refunds'>) =>
+  row.refunds.reduce((sum, r) => sum + cents(r.amount), 0);
+/** Money kept: payments minus refunds. */
+const paidCents = (row: Pick<OrderRow, 'payments' | 'refunds'>) =>
+  row.payments.reduce((sum, p) => sum + cents(p.amount), 0) -
+  refundedCents(row);
 
 export const toOrderView = (row: OrderRow): OrderView => {
   const paid = paidCents(row);
@@ -280,11 +334,15 @@ export const toOrderView = (row: OrderRow): OrderView => {
       quantity: i.quantity,
       unitPrice: pesos(cents(i.unitPrice)),
       lineTotal: pesos(cents(i.lineTotal)),
+      lensOptions: i.lensOptions ?? [],
     })),
     subtotal: pesos(cents(row.subtotal)),
     discount: pesos(cents(row.discount)),
+    discountType: row.discountType,
+    discountReference: row.discountReference,
     total: pesos(total),
     amountPaid: pesos(paid),
+    refunded: pesos(refundedCents(row)),
     balance: row.status === 'cancelled' ? 0 : pesos(Math.max(total - paid, 0)),
     payments: row.payments.map((p) => ({
       id: p.id,
@@ -294,9 +352,20 @@ export const toOrderView = (row: OrderRow): OrderView => {
       paidAt: p.paidAt,
       receivedBy: p.receivedBy,
     })),
+    refunds: row.refunds.map((r) => ({
+      id: r.id,
+      amount: pesos(cents(r.amount)),
+      method: r.method,
+      reference: r.reference,
+      reason: r.reason,
+      refundedAt: r.refundedAt,
+      refundedBy: r.refundedBy,
+    })),
     jobOrder: row.jobOrder ? jobView(row.jobOrder) : null,
     notes: row.notes,
     createdBy: row.createdBy,
+    confirmedAt: row.confirmedAt,
+    cancelledAt: row.cancelledAt,
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
   };
@@ -305,9 +374,10 @@ export const toOrderView = (row: OrderRow): OrderView => {
 /** What a patient sees: no staff notes, no staff names, no drafts. */
 export type MyOrderView = Omit<
   OrderView,
-  'notes' | 'createdBy' | 'payments' | 'jobOrder'
+  'notes' | 'createdBy' | 'payments' | 'refunds' | 'jobOrder'
 > & {
   payments: Omit<OrderView['payments'][number], 'receivedBy'>[];
+  refunds: Omit<OrderView['refunds'][number], 'refundedBy'>[];
   jobOrder: Omit<
     JobOrderSummary,
     'notes' | 'lastContactedAt' | 'contactedBy'
@@ -321,6 +391,23 @@ const notFound = (what = 'Order') =>
 
 const conflict = (code: string, message: string) =>
   new ConflictException({ error: { code, message } });
+
+/** A discount always has a type (other if none was sent); no discount, no type. */
+const discountKind = (
+  discount: number,
+  type: DiscountTypeName | null | undefined,
+  reference: string | null | undefined,
+) =>
+  discount > 0
+    ? { discountType: type ?? 'other', discountReference: reference ?? null }
+    : { discountType: null, discountReference: null };
+
+const referenceFor: Record<PaymentMethodName, string | null> = {
+  cash: null,
+  gcash: 'Enter the GCash reference number.',
+  card: 'Enter the card reference number.',
+  salary_deduction: 'Enter the company or employee number.',
+};
 
 const promisedAt = (date: string | null | undefined) => {
   if (date === undefined) return undefined;
@@ -371,7 +458,11 @@ export class OrdersService {
       ...(query.patientId ? { patientId: query.patientId } : {}),
       ...(query.status ? { status: query.status } : {}),
       ...(orderNo === undefined ? {} : { orderNo }),
-      ...(query.withBalance ? { status: 'confirmed' as const } : {}),
+      ...(query.withBalance || query.paid === false
+        ? { status: 'confirmed' as const }
+        : query.paid
+          ? { status: { in: ['confirmed' as const, 'completed' as const] } }
+          : {}),
       ...(query.from || query.to
         ? {
             createdAt: {
@@ -382,14 +473,17 @@ export class OrdersService {
         : {}),
     };
 
-    if (query.withBalance) {
-      // The balance is total minus payments, so this filter runs here.
+    if (query.withBalance || query.paid !== undefined) {
+      // The balance is total minus payments, so these filters run here.
       const rows = (await this.prisma.order.findMany({
         where,
         select: orderSelect,
         orderBy: { createdAt: 'desc' },
       })) as OrderRow[];
-      const owing = rows.map(toOrderView).filter((o) => o.balance > 0);
+      const wantPaid = query.paid === true && !query.withBalance;
+      const owing = rows
+        .map(toOrderView)
+        .filter((o) => (wantPaid ? o.balance === 0 : o.balance > 0));
       const { skip, take } = pageArgs(query);
       return {
         items: owing.slice(skip, skip + take),
@@ -442,6 +536,11 @@ export class OrdersService {
             notes: dto.notes ?? null,
             createdById: user.id,
             ...totals,
+            ...discountKind(
+              totals.discount,
+              dto.discountType,
+              dto.discountReference,
+            ),
           },
           select: { id: true, orderNo: true },
         });
@@ -479,6 +578,7 @@ export class OrdersService {
           quantity: i.quantity,
           unitPrice: pesos(cents(i.unitPrice)),
           lineTotal: pesos(cents(i.lineTotal)),
+          lensOptions: i.lensOptions ?? [],
         }));
     const totals = this.totals(
       lines,
@@ -492,6 +592,15 @@ export class OrdersService {
           prescriptionId: dto.prescriptionId,
           notes: dto.notes,
           ...totals,
+          ...discountKind(
+            totals.discount,
+            dto.discountType === undefined
+              ? current.discountType
+              : dto.discountType,
+            dto.discountReference === undefined
+              ? current.discountReference
+              : dto.discountReference,
+          ),
         },
       });
       if (count === 0) throw this.notDraft();
@@ -590,11 +699,17 @@ export class OrdersService {
         `A ${order.status} order can't be cancelled.`,
       );
     }
-    if (order.payments.length > 0) {
+    const kept = paidCents(order);
+    if (kept > 0 && !dto.refundMethod) {
       throw conflict(
         'has_payments',
-        'This order already has payments, so it cannot be cancelled.',
+        `₱${pesos(kept).toFixed(2)} was paid. Refund it first, or send refundMethod to refund and cancel in one step.`,
       );
+    }
+    if (kept > 0 && dto.refundMethod) {
+      const needs = referenceFor[dto.refundMethod];
+      if (needs && !dto.refundReference)
+        throw fieldError({ refundReference: needs });
     }
     if (order.jobOrder?.status === 'released') {
       throw conflict('job_released', 'The glasses were already released.');
@@ -608,6 +723,7 @@ export class OrdersService {
         where: { id, status: order.status },
         data: {
           status: 'cancelled',
+          cancelledAt: new Date(),
           notes: order.notes ? `${order.notes}\n${note}` : note,
         },
       });
@@ -616,6 +732,18 @@ export class OrdersService {
           'invalid_status',
           'The order changed. Reload and try again.',
         );
+      if (kept > 0 && dto.refundMethod) {
+        await tx.refund.create({
+          data: {
+            orderId: id,
+            amount: pesos(kept),
+            method: dto.refundMethod,
+            reference: dto.refundReference ?? null,
+            reason: dto.reason,
+            refundedById: user.id,
+          },
+        });
+      }
       if (wasConfirmed) {
         for (const item of order.items) {
           if (!isStocked(item.product.category)) continue;
@@ -648,6 +776,7 @@ export class OrdersService {
         code: orderCode(order.orderNo),
         reason: dto.reason,
         stockReturned: wasConfirmed,
+        refunded: pesos(kept),
       },
     });
     return this.get(id, user);
@@ -660,11 +789,8 @@ export class OrdersService {
     dto: CreatePaymentDto,
     user: AuthUser,
   ): Promise<OrderView> {
-    if (dto.method !== 'cash' && !dto.reference) {
-      throw fieldError({
-        reference: 'Enter the GCash or card reference number.',
-      });
-    }
+    const needs = referenceFor[dto.method];
+    if (needs && !dto.reference) throw fieldError({ reference: needs });
     const order = await this.findVisible(id, user);
     await this.branches.assertAccess(user, order.branch.id);
     if (order.status === 'draft') {
@@ -708,6 +834,58 @@ export class OrdersService {
       },
     });
     await this.completeIfDone(id);
+    return this.get(id, user);
+  }
+
+  /** Gives money back on a confirmed order (e.g. a deposit). Never more than was kept. */
+  async refund(
+    id: string,
+    dto: CreateRefundDto,
+    user: AuthUser,
+  ): Promise<OrderView> {
+    const needs = referenceFor[dto.method];
+    if (needs && !dto.reference) throw fieldError({ reference: needs });
+    const order = await this.findVisible(id, user);
+    await this.branches.assertAccess(user, order.branch.id);
+    if (order.status !== 'confirmed') {
+      throw conflict(
+        'invalid_status',
+        order.status === 'draft'
+          ? 'A draft has no payments to refund.'
+          : `A ${order.status} order can't be refunded.`,
+      );
+    }
+    const kept = paidCents(order);
+    const amount = Math.round(dto.amount * 100);
+    if (amount > kept) {
+      throw conflict(
+        'refund_too_large',
+        `Only ₱${pesos(kept).toFixed(2)} was paid.`,
+      );
+    }
+    const refund = await this.prisma.refund.create({
+      data: {
+        orderId: id,
+        amount: pesos(amount),
+        method: dto.method,
+        reference: dto.reference ?? null,
+        reason: dto.reason,
+        refundedById: user.id,
+      },
+      select: { id: true },
+    });
+    await this.audit.log({
+      userId: user.id,
+      action: 'refund.create',
+      entity: 'order',
+      entityId: id,
+      data: {
+        refundId: refund.id,
+        amount: pesos(amount),
+        method: dto.method,
+        reason: dto.reason,
+      },
+    });
     return this.get(id, user);
   }
 
@@ -947,8 +1125,11 @@ export class OrdersService {
         items: view.items,
         subtotal: view.subtotal,
         discount: view.discount,
+        discountType: view.discountType,
+        discountReference: view.discountReference,
         total: view.total,
         amountPaid: view.amountPaid,
+        refunded: view.refunded,
         balance: view.balance,
         payments: view.payments.map((p) => ({
           id: p.id,
@@ -956,6 +1137,14 @@ export class OrdersService {
           method: p.method,
           reference: p.reference,
           paidAt: p.paidAt,
+        })),
+        refunds: view.refunds.map((r) => ({
+          id: r.id,
+          amount: r.amount,
+          method: r.method,
+          reference: r.reference,
+          reason: r.reason,
+          refundedAt: r.refundedAt,
         })),
         jobOrder: view.jobOrder
           ? {
@@ -969,6 +1158,8 @@ export class OrdersService {
               updatedAt: view.jobOrder.updatedAt,
             }
           : null,
+        confirmedAt: view.confirmedAt,
+        cancelledAt: view.cancelledAt,
         createdAt: view.createdAt,
         updatedAt: view.updatedAt,
       };
@@ -1041,8 +1232,20 @@ export class OrdersService {
     }
     const products = (await this.prisma.product.findMany({
       where: { id: { in: ids } },
-      select: { id: true, name: true, price: true, isActive: true },
-    })) as { id: string; name: string; price: unknown; isActive: boolean }[];
+      select: {
+        id: true,
+        name: true,
+        price: true,
+        isActive: true,
+        category: true,
+      },
+    })) as {
+      id: string;
+      name: string;
+      price: unknown;
+      isActive: boolean;
+      category: string;
+    }[];
     const byId = new Map(products.map((p) => [p.id, p]));
     return items.map((item) => {
       const product = byId.get(item.productId);
@@ -1053,12 +1256,18 @@ export class OrdersService {
           `${product.name} is retired and can't be sold.`,
         );
       }
+      const lensOptions = [...new Set(item.lensOptions ?? [])];
+      if (lensOptions.length && product.category !== 'lens')
+        throw fieldError({
+          items: `Lens options are only for lenses, not ${product.name}.`,
+        });
       const unit = cents(product.price);
       return {
         productId: item.productId,
         quantity: item.quantity,
         unitPrice: pesos(unit),
         lineTotal: pesos(unit * item.quantity),
+        lensOptions,
       };
     });
   }

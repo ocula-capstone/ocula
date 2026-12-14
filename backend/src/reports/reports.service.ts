@@ -30,13 +30,13 @@ const APPOINTMENT_STATUSES = [
 ] as const;
 type AppointmentStatus = (typeof APPOINTMENT_STATUSES)[number];
 const CLOSED: AppointmentStatus[] = ['completed', 'cancelled', 'no_show'];
-const PAYMENT_METHODS = ['cash', 'gcash', 'card'] as const;
+const PAYMENT_METHODS = ['cash', 'gcash', 'card', 'salary_deduction'] as const;
 type PaymentMethod = (typeof PAYMENT_METHODS)[number];
 
 type Ref = { id: string; fullName: string };
 type BranchRef = { id: string; code: string; name: string };
 
-/** One branch's day. `money` is only filled in for the admin (staff must not see revenue). */
+/** One branch's day. Admin, staff and doctors all see `money` (clinic decision, Dec 10). */
 export interface EodData {
   branch: BranchRef;
   date: string;
@@ -173,7 +173,7 @@ export class ReportsService {
       day,
       user.role === 'optometrist' ? user.id : undefined,
     );
-    return this.forUser(data, user);
+    return data;
   }
 
   /** Saves (or replaces) the report for that branch and day. */
@@ -205,7 +205,7 @@ export class ReportsService {
       update: values,
       select: savedSelect,
     })) as SavedRow;
-    return this.toSaved(row, user);
+    return this.toSaved(row);
   }
 
   /** The nightly job: saves today's report for every branch. */
@@ -240,7 +240,7 @@ export class ReportsService {
       orderBy: { reportDate: 'desc' },
       take: 90,
     })) as SavedRow[];
-    return rows.map((r) => this.toSaved(r, user));
+    return rows.map((r) => this.toSaved(r));
   }
 
   /** A staff member or doctor approves (checks) a saved day. */
@@ -256,7 +256,7 @@ export class ReportsService {
       data: { checkedById: user.id, checkedAt: new Date() },
       select: savedSelect,
     })) as SavedRow;
-    return this.toSaved(row, user);
+    return this.toSaved(row);
   }
 
   async get(id: string, user: AuthUser): Promise<SavedEodView> {
@@ -266,12 +266,13 @@ export class ReportsService {
     })) as SavedRow | null;
     if (!row || !(await this.access.canAccess(user, row.branch.id)))
       throw notFound();
-    return this.toSaved(row, user);
+    return this.toSaved(row);
   }
 
   // ── helpers ────────────────────────────────────────────────
 
-  private day(date: string | undefined): string {
+  /** Today by default; 422 for a bad or future date. */
+  day(date: string | undefined): string {
     const today = clinicDateOf(new Date());
     const day = date ?? today;
     if (!isValidDate(day)) throw dateError('Enter a real date.');
@@ -279,11 +280,7 @@ export class ReportsService {
     return day;
   }
 
-  private forUser(data: EodData, user: AuthUser | null): EodData {
-    return user && user.role !== 'admin' ? { ...data, money: null } : data;
-  }
-
-  private toSaved(row: SavedRow, user: AuthUser | null): SavedEodView {
+  private toSaved(row: SavedRow): SavedEodView {
     return {
       id: row.id,
       branch: row.branch,
@@ -292,7 +289,7 @@ export class ReportsService {
       generatedBy: row.generatedBy,
       checkedBy: row.checkedBy ?? null,
       checkedAt: row.checkedAt ?? null,
-      data: this.forUser(row.summary as EodData, user),
+      data: row.summary as EodData,
     };
   }
 
@@ -487,6 +484,7 @@ export class ReportsService {
           cash: pesos(byMethod.cash),
           gcash: pesos(byMethod.gcash),
           card: pesos(byMethod.card),
+          salary_deduction: pesos(byMethod.salary_deduction),
         },
       },
     };
