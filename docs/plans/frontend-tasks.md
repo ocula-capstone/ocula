@@ -28,6 +28,10 @@ all on `develop`, checked against `backend/src`). One task per branch and PR int
 6. Patient side: #23 dashboard, #24 My records, #28 My orders; then dashboards (#39, #40) and admin.
 7. **#52 OCR** (backend live 9 Dec; auto-refractor printouts only: question 13).
 
+New on `develop` 14 Dec (#88): `patient.phone` on orders and job orders (call button, #33),
+`contactedBy` on recalls, booking closes the open recall, EOD approve (`POST /reports/eod/:id/check`,
+doctors may list saved days; #41) and the public `GET /catalog/optometrists` (the `/doctors` page).
+
 ## 1. Sign-in and accounts
 
 - [x] Login (email or phone), register, forgot and reset password, forced change-password page; role
@@ -208,8 +212,8 @@ scope). A patient with no login gets no message, so staff phone them (#75).
          ("Called Mon by Rica", "Notified in the app"). Buttons disabled while sending; a 409 shows a
          toast and refreshes the list; invalidate `['appointments']` after a mark.
       3. **Glasses ready:** `listJobOrders({ status, branchId })` and `markJobOrderContacted(id)` in
-         `api/orders.ts`; fake server `GET /job-orders` and its `/contacted`. ⏳ Job orders send no
-         patient phone (question 10): no call link until Renz adds it.
+         `api/orders.ts`; fake server `GET /job-orders` and its `/contacted`. Call link added 14 Dec
+         (`patient.phone`, #88).
       4. Tests: the conversion (hasAccount, contactedBy), the 409, the "Notified in the app" row.
       The recalls tab says "Called Mon" without a name until Renz adds `contactedBy` (question 11).
 - [x] **37. Staff dashboard "Send pickup texts"** (done 9 Dec, now "View ready orders"): no texting (SMS is out of scope). Rename it to
@@ -228,12 +232,19 @@ scope). A patient with no login gets no message, so staff phone them (#75).
       frame and lenses picked
       separately, lens options, own frame, discount type with 20% for seniors and PWDs, down payment;
       job order made when lenses are picked). The receipt prints from
-      the order window ("Order receipt", not a BIR official receipt). Left: salary deduction
-      (question 22).
-- [ ] **33. Job orders on the real API** (Phase 5): Ordered = pending, In lab = at_lab, Ready = ready
+      the order window ("Order receipt", not a BIR official receipt). 14 Dec: any order found by its
+      number (server search), orders opened and New order started from the patient record, Confirm
+      on a draft left over when stock was short, the senior/PWD 20% follows the items, and a Paid tab
+      (confirmed with nothing owed, and completed). The promised pickup day was dropped (not used).
+      Left: salary deduction (question 22), refunds (question 26).
+- [x] **33. Job orders on the real API** (Phase 5): Ordered = pending, In lab = at_lab, Ready = ready
       (sends "Your glasses are ready", #31), Picked up = released; edit lab and promised date; "Mark
-      picked up" is the real release, blocked while a balance is due (`409 balance_due`); "delayed"
-      when the promised date has passed.
+      picked up" is the real release, blocked while a balance is due (`409 balance_due`). Done 14 Dec:
+      one button per card (Send to lab, Mark ready, Picked up), Call on Ready cards, the lab and notes
+      window; Picked up on a card that owes opens its order's payment and hands the glasses over once
+      paid in full. No promised date and no in-house (Ordered to Ready) button: not used by the
+      clinic. The Glasses ready tab (#75) has its call link too. Left: the staff dashboard and EOD
+      page still count the demo job orders (#39, #41).
 - [ ] **34. Inventory on the real API** (Phase 8): stock per branch, low stock, receive, adjust with a
       reason, transfer, reorder level, stock history; the accessory and service categories; product
       create and edit for admin and doctors. Hide the cost price from staff (the API only sends it to
@@ -429,4 +440,7 @@ Still open:
 25. **Frame picks (#51):** somewhere to save the frames a patient picks in the frame finder (e.g.
     `POST/GET/DELETE /me/frame-picks` with `productId`, and staff read them per patient), plus the
     frame recommendation itself. (to send 10 Dec)
+26. **Refunds (#32):** an order with a payment cannot be cancelled (`409 has_payments`) and there is
+    no refund endpoint. Could there be `POST /orders/:id/refund` (amount, method, reason), taking
+    the money off what is paid and putting the stock back? (to send 14 Dec)
 

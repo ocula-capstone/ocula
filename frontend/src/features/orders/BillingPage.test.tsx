@@ -81,6 +81,12 @@ describe('Billing', () => {
     await vi.waitFor(() =>
       expect(screen.queryByRole('button', { name: 'Half Patient' })).toBeNull(),
     );
+
+    // …and shows under Paid, with the order that was paid all along; owing ones stay out.
+    await userEvent.click(screen.getByRole('button', { name: 'Paid' }));
+    expect(await screen.findByRole('button', { name: 'Half Patient' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Paid Patient' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Owes Patient' })).toBeNull();
   });
 
   it('cancels an order with no payment, with a reason', async () => {
@@ -183,5 +189,46 @@ describe('Billing', () => {
     expect(within(receipt).getByText('This is not an official receipt.')).toBeInTheDocument();
     await userEvent.click(within(receipt).getByRole('button', { name: 'Print or save PDF' }));
     expect(print).toHaveBeenCalled();
+  });
+
+  it('finds an order that is not owing (here cancelled) by its number', async () => {
+    renderPage();
+    await screen.findByRole('button', { name: 'Taguig Patient' });
+    expect(screen.queryByRole('button', { name: 'Owes Patient' })).toBeNull();
+    await userEvent.type(screen.getByLabelText('Search patient or order'), 'OR-1');
+    expect(await screen.findByRole('button', { name: 'Owes Patient' })).toBeInTheDocument();
+  });
+
+  it('keeps the senior 20% in step with the items, and offers Confirm on a leftover draft', async () => {
+    renderPage();
+    await userEvent.click(await screen.findByRole('button', { name: 'New order' }));
+    const dialog = await screen.findByRole('dialog');
+    const next = () => userEvent.click(within(dialog).getByRole('button', { name: 'Next' }));
+    const add = async (typed: string, name: RegExp) => {
+      await userEvent.type(within(dialog).getByLabelText(/Add shades/), typed);
+      await userEvent.click(await within(dialog).findByRole('button', { name }));
+    };
+    await userEvent.type(within(dialog).getByLabelText('Search patients'), 'Owes');
+    await userEvent.click(await within(dialog).findByRole('button', { name: /Owes Patient/ }));
+    await next();
+    await next();
+    await add('exam', /Eye exam/);
+    await userEvent.selectOptions(within(dialog).getByLabelText('Type'), 'Senior');
+    expect(within(dialog).getByLabelText('Discount (₱)')).toHaveValue('100');
+    // The out-of-stock frame as shades: 20% of 3,000.
+    await add('Round', /Round frame/);
+    expect(within(dialog).getByLabelText('Discount (₱)')).toHaveValue('600');
+
+    await next();
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Save order' }));
+    await within(dialog).findByText('Not enough Round frame in stock.');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Close' }));
+
+    // The draft stays in today's orders, to confirm once the stock is in.
+    await userEvent.click(screen.getByRole('button', { name: 'Today' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Owes Patient' }));
+    const bill = await screen.findByRole('dialog');
+    await userEvent.click(within(bill).getByRole('button', { name: 'Confirm order' }));
+    expect(await within(bill).findByText('Not enough Round frame in stock.')).toBeInTheDocument();
   });
 });

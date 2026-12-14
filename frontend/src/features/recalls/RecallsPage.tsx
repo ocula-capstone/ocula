@@ -130,8 +130,7 @@ function TomorrowsVisits() {
 }
 
 // Glasses ready at this branch, with what is still owed at pickup. The server told patients with a
-// login when the job went Ready. shortcut: no call link until job orders send the patient's phone
-// (question 10 for Renz).
+// login when the job went Ready.
 function GlassesReady() {
   const { jobOrders, isLoading, error, retry } = useReadyJobOrders();
   const { markCalled, isCalling } = useMarkJobCalled();
@@ -151,7 +150,10 @@ function GlassesReady() {
             detail={`${j.item}${j.balance ? ` · ${formatPeso(j.balance)} to pay` : ' · Paid'}`}
             meta={callWords(j, 'Notified in the app')}
             action={
-              <MarkCalled name={j.patient} disabled={isCalling} onClick={() => markCalled(j)} />
+              <div className="flex items-center gap-2">
+                {j.phone && <CallLink icon phone={j.phone} name={j.patient} />}
+                <MarkCalled name={j.patient} disabled={isCalling} onClick={() => markCalled(j)} />
+              </div>
             }
           />
         ))}

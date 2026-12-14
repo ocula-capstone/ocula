@@ -1,0 +1,116 @@
+import { screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { describe, expect, it, vi } from 'vitest';
+import { JobOrdersPage } from '@/features/orders/JobOrdersPage';
+import { startFakeServer } from '@/test/fakeServer';
+import { fakeUser, renderWithProviders } from '@/test/render';
+
+// The fake server keeps the job orders for the whole file, so the tests run in order. JO-12 belongs
+// to order OR-12 (1,000 pesos, half paid); a job with no order of its own and an odd number is paid.
+vi.mock('@/mocks/samples', () => {
+  const p = (id: string, name: string, phone: string | null = null) => ({
+    id,
+    name,
+    phone,
+    branch: 'MRB Optical Clinic Pasay',
+  });
+  const j = (id: string, patient: string, stage: string) => ({
+    id,
+    patient,
+    item: 'Frame and lenses',
+    stage,
+    due: 'no date',
+  });
+  return {
+    agenda: [],
+    doctors: [],
+    recalls: [],
+    receipts: [
+      {
+        id: 'OR-12',
+        patient: 'Owing Patient',
+        items: 'Frame and lenses',
+        amount: 1000,
+        status: 'Partial',
+        ageDays: 3,
+      },
+    ],
+    scans: [],
+    stock: [],
+    patients: [
+      p('P-1', 'Ordered Patient'),
+      p('P-2', 'Owing Patient', '+639170000002'),
+      p('P-3', 'Paid Patient'),
+    ],
+    jobOrders: [
+      j('JO-11', 'Ordered Patient', 'Ordered'),
+      j('JO-12', 'Owing Patient', 'Ready'),
+      j('JO-13', 'Paid Patient', 'Ready'),
+    ],
+  };
+});
+
+startFakeServer();
+
+const renderPage = () =>
+  renderWithProviders(<JobOrdersPage />, {
+    user: fakeUser({
+      role: 'staff',
+      branches: [{ id: 'b-pasay', code: 'PASAY', name: 'MRB Optical Clinic Pasay' }],
+    }),
+  });
+const column = (name: string) => screen.getByRole('region', { name: new RegExp(`^${name}`) });
+
+describe('Job orders', () => {
+  it('moves glasses to the lab and to ready, one step at a time', async () => {
+    renderPage();
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Send to lab, Ordered Patient' }),
+    );
+    const mark = await within(column('In lab')).findByRole('button', {
+      name: 'Mark ready, Ordered Patient',
+    });
+    await userEvent.click(mark);
+    expect(
+      await within(column('Ready')).findByRole('button', { name: 'Ordered Patient' }),
+    ).toBeInTheDocument();
+  });
+
+  it('hands over paid glasses, and takes the balance first when money is owed', async () => {
+    renderPage();
+    const ready = await screen.findByRole('button', { name: 'Picked up, Owing Patient' });
+    expect(within(column('Ready')).getByText('₱500.00 to pay')).toBeInTheDocument();
+    expect(
+      within(column('Ready')).getByRole('link', { name: 'Call Owing Patient' }),
+    ).toHaveAttribute('href', 'tel:+639170000002');
+    // Picked up opens the order's payment, starting at the balance; paid, the glasses go.
+    await userEvent.click(ready);
+    const dialog = await screen.findByRole('dialog', { name: /OR-12/ });
+    expect(within(dialog).getByLabelText('Amount (₱)')).toHaveValue('500');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Record payment' }));
+    expect(
+      await within(column('Picked up')).findByRole('button', { name: 'Owing Patient' }),
+    ).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Picked up, Paid Patient' }));
+    expect(
+      await within(column('Picked up')).findByRole('button', { name: 'Paid Patient' }),
+    ).toBeInTheDocument();
+  });
+
+  it('saves the lab and the notes for it, until the glasses are picked up', async () => {
+    renderPage();
+    await userEvent.click(await screen.findByRole('button', { name: 'Paid Patient' }));
+    // Picked up: nothing left to change.
+    expect(within(screen.getByRole('dialog')).getByLabelText('Lab (optional)')).toBeDisabled();
+    await userEvent.click(
+      within(screen.getByRole('dialog')).getByRole('button', { name: 'Close' }),
+    );
+
+    await userEvent.click(screen.getByRole('button', { name: 'Ordered Patient' }));
+    const dialog = screen.getByRole('dialog');
+    await userEvent.type(within(dialog).getByLabelText('Lab (optional)'), 'Essilor Makati');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
+    expect(await within(column('Ready')).findByText('Essilor Makati')).toBeVisible();
+  });
+});

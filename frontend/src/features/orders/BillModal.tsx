@@ -1,11 +1,11 @@
 import { useState } from 'react';
 import { ApiError, errorMessage } from '@/api/client';
 import { outlineButton, primaryButton } from '@/components/buttons';
-import { FormError, FormField } from '@/components/FormField';
+import { FormCheck, FormError, FormField } from '@/components/FormField';
 import { ConfirmDialog, Modal, ModalFooter } from '@/components/Modal';
 import { METHOD } from '@/features/orders/format';
 import { PaymentFields, type PaymentDraft } from '@/features/orders/PaymentFields';
-import { useCancelOrder, useRecordPayment } from '@/features/orders/useBilling';
+import { useCancelOrder, useConfirmOrder, useRecordPayment } from '@/features/orders/useBilling';
 import { formatShortDate } from '@/lib/dates';
 import { formatPeso } from '@/lib/money';
 import { cn } from '@/lib/utils';
@@ -23,16 +23,19 @@ function Line({ label, amount, strong }: { label: string; amount: string; strong
 
 // One order: what was bought, the totals, every payment, and what is still owed. A confirmed order
 // with a balance takes a payment (cash, or GCash and card with their reference); an order with no
-// payment yet can be cancelled with a reason; a confirmed one prints its receipt. Mount it only while
-// open.
+// payment yet can be cancelled with a reason; a confirmed one prints its receipt; a draft left over
+// (stock was short) is confirmed once the stock is in. Mount it only while open.
 export function BillModal({
   bill,
   onReceipt,
+  onPaidInFull,
   onClose,
 }: {
   bill: Bill;
-  // Opens the receipt in place of this window (two windows would both print).
-  onReceipt: () => void;
+  // Opens the receipt in place of this window (two windows would both print); no button without it.
+  onReceipt?: () => void;
+  // After a payment that clears the balance (the job-order board then hands the glasses over).
+  onPaidInFull?: () => void;
   onClose: () => void;
 }) {
   const [payment, setPayment] = useState<PaymentDraft>({
@@ -43,7 +46,9 @@ export function BillModal({
   const [cancelling, setCancelling] = useState(false);
   const [reason, setReason] = useState('');
   const [problem, setProblem] = useState<unknown>(null);
+  const [jobOrder, setJobOrder] = useState(true);
   const pay = useRecordPayment();
+  const confirm = useConfirmOrder();
   const cancel = useCancelOrder();
   const fields = problem instanceof ApiError ? (problem.fields ?? {}) : {};
   const canPay = bill.status === 'Confirmed' && bill.balance > 0;
@@ -92,6 +97,13 @@ export function BillModal({
             </ul>
           </section>
         )}
+        {bill.status === 'Draft' && (
+          <FormCheck
+            label="Send glasses to the lab (job order)"
+            checked={jobOrder}
+            onChange={setJobOrder}
+          />
+        )}
         {canPay && (
           <section aria-label="Record payment">
             <PaymentFields name="pay" value={payment} onChange={setPayment} errors={fields} />
@@ -99,7 +111,7 @@ export function BillModal({
         )}
       </div>
       <ModalFooter>
-        {['Confirmed', 'Completed'].includes(bill.status) && (
+        {onReceipt && ['Confirmed', 'Completed'].includes(bill.status) && (
           <button type="button" onClick={onReceipt} className={outlineButton}>
             Print receipt
           </button>
@@ -107,6 +119,19 @@ export function BillModal({
         {canCancel && (
           <button type="button" onClick={() => setCancelling(true)} className={outlineButton}>
             Cancel order
+          </button>
+        )}
+        {bill.status === 'Draft' && (
+          <button
+            type="button"
+            disabled={confirm.isPending}
+            onClick={() => {
+              setProblem(null);
+              confirm.mutate({ bill, job: jobOrder }, { onError: setProblem });
+            }}
+            className={primaryButton}
+          >
+            {confirm.isPending ? 'Confirming…' : 'Confirm order'}
           </button>
         )}
         {canPay && (
@@ -117,7 +142,13 @@ export function BillModal({
               setProblem(null);
               pay.mutate(
                 { bill, ...payment, amount: Number(payment.amount) },
-                { onSuccess: onClose, onError: setProblem },
+                {
+                  onSuccess: (paid) => {
+                    onClose();
+                    if (paid.balance === 0) onPaidInFull?.();
+                  },
+                  onError: setProblem,
+                },
               );
             }}
             className={primaryButton}

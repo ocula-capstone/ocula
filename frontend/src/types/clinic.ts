@@ -185,8 +185,6 @@ export interface Bill extends PatientOrder {
   patient: string;
   patientId: string;
   branchId: string;
-  // The promised pickup day of the glasses (Manila), when one was given.
-  pickupBy: string | null;
   items: { name: string; quantity: number; unitPrice: number; lineTotal: number }[];
   subtotal: number;
   discount: number;
@@ -222,9 +220,8 @@ export interface JobOrder {
   patient: string;
   item: string;
   stage: JobStage | 'Cancelled';
-  // "today", "Nov 28": when the lab promised it.
-  due: string;
-  // Running late at the lab.
+  // Demo data only (the staff dashboard until #39): "Nov 28", and running late at the lab.
+  due?: string;
   delayed?: boolean;
   // From the server: the patient's record, what is still owed at pickup, and the call fields as on
   // Appointment (a login means the app told them the glasses are ready).
@@ -233,6 +230,12 @@ export interface JobOrder {
   hasAccount?: boolean;
   lastContactedOn?: string;
   contactedBy?: string;
+  // From the server too: its order (paid from the board at pickup), the lab, the notes for the lab
+  // and the patient's phone for the call button.
+  orderId?: string;
+  lab?: string | null;
+  notes?: string | null;
+  phone?: string | null;
 }
 
 // One eye: sphere, cylinder, axis.

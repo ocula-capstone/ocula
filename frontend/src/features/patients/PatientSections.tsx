@@ -200,14 +200,35 @@ export function Visits({ visits, today }: { visits: Appointment[]; today: string
   );
 }
 
-export function Orders({ profile, today }: { profile: PatientProfile; today: string }) {
+// Staff (`onAdd`, `onOpen`) start a new order for the patient and open one to take a payment or
+// print its receipt.
+export function Orders({
+  profile,
+  today,
+  onAdd,
+  onOpen,
+}: {
+  profile: PatientProfile;
+  today: string;
+  onAdd?: () => void;
+  onOpen?: (orderId: string) => void;
+}) {
   const orders = profile.orders ?? [];
   const balance = profile.summary.balance ?? 0;
   return (
     <Panel
       title="Orders"
       count={orders.length}
-      action={balance > 0 && <span className={BALANCE_CLASS}>{formatPeso(balance)} balance</span>}
+      action={
+        <div className="flex flex-wrap items-center gap-3">
+          {balance > 0 && <span className={BALANCE_CLASS}>{formatPeso(balance)} balance</span>}
+          {onAdd && (
+            <button type="button" onClick={onAdd} className={rowAction}>
+              New order
+            </button>
+          )}
+        </div>
+      }
     >
       {orders.length === 0 ? (
         <PanelEmpty>No orders yet.</PanelEmpty>
@@ -227,6 +248,18 @@ export function Orders({ profile, today }: { profile: PatientProfile; today: str
                 .join(' · ')}
               badges={
                 o.status !== 'Confirmed' && <StatusBadge tone="neutral">{o.status}</StatusBadge>
+              }
+              action={
+                onOpen && (
+                  <button
+                    type="button"
+                    aria-label={`Open ${o.code}`}
+                    onClick={() => onOpen(o.id)}
+                    className={rowAction}
+                  >
+                    Open
+                  </button>
+                )
               }
             />
           ))}

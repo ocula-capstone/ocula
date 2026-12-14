@@ -1,6 +1,6 @@
-import type { PaymentMethod, ProductChoice } from '@/types/clinic';
+import type { JobOrder, PaymentMethod, ProductChoice } from '@/types/clinic';
 
-// How Billing says things.
+// How Billing and the job-order board say things.
 
 export const METHOD: Record<PaymentMethod, string> = { cash: 'Cash', gcash: 'GCash', card: 'Card' };
 
@@ -18,3 +18,10 @@ export const ORDER_STEPS = [
   },
   { title: 'Review and pay', hint: 'Check the order, take a down payment if any, then save.' },
 ];
+
+// A job-order card's one button, and the toast once done. Picked up is the end.
+export const JOB_NEXT: Partial<Record<JobOrder['stage'], { label: string; done: string }>> = {
+  Ordered: { label: 'Send to lab', done: 'sent to the lab' },
+  'In lab': { label: 'Mark ready', done: 'ready for pickup' },
+  Ready: { label: 'Picked up', done: 'picked up' },
+};

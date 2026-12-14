@@ -1164,8 +1164,9 @@ const notificationHandlers = [
 ];
 
 // Job orders as the server lists them: the demo board's, copied on first use (tests that never ask
-// need not supply them). Each belongs to its patient's home branch; a ready one owes 500 pesos when
-// its number is even, so both "to pay" and "Paid" show.
+// need not supply them), plus one for each order confirmed with a job order (JO- for its OR-
+// number). Each belongs to its patient's home branch. A demo one owes 500 pesos when its number is
+// even, so both "to pay" and "Paid" show; one from an order owes that order's balance.
 const API_JOB: Record<JobOrder['stage'], string> = {
   Ordered: 'pending',
   'In lab': 'at_lab',
@@ -1176,19 +1177,31 @@ const API_JOB: Record<JobOrder['stage'], string> = {
 let jobList: JobOrder[] | undefined;
 const allJobs = () => (jobList ??= seededJobs.map((j) => ({ ...j })));
 const jobPatient = (j: JobOrder) => patients.find((p) => p.name === j.patient);
+// A job's order: the one made with it (OR↔JO), else (sample jobs) the patient's own order, so
+// Picked up on the board can open a real bill. No order: paid.
+const jobOrderOf = (j: JobOrder) =>
+  allOrders().find((o) => o.id === j.id.replace('JO', 'OR')) ??
+  allOrders().find((o) => o.patient.fullName === j.patient);
+const jobBalance = (j: JobOrder) => {
+  const order = jobOrderOf(j);
+  return order ? balanceOf(order) : 0;
+};
 const toApiJob = (j: JobOrder) => {
   const patient = jobPatient(j);
+  const orderId = jobOrderOf(j)?.id ?? j.id.replace('JO', 'OR');
   return {
     id: j.id,
     code: j.id,
     status: API_JOB[j.stage],
-    promisedDate: null,
+    lab: j.lab ?? null,
+    notes: j.notes ?? null,
     lastContactedAt: j.lastContactedOn ? `${j.lastContactedOn}T10:00:00+08:00` : null,
     contactedBy: j.contactedBy ? { id: j.contactedBy, fullName: j.contactedBy } : null,
-    order: { code: j.id.replace('JO', 'OR'), balance: Number(j.id.slice(-1)) % 2 ? 0 : 500 },
+    order: { id: orderId, code: orderId, balance: jobBalance(j) },
     patient: {
       id: patient?.id ?? j.patient,
       fullName: j.patient,
+      phone: patient?.phone ?? null,
       hasAccount: Boolean(patient) && users.some((u) => u.patientId === patient?.id),
     },
   };
@@ -1216,6 +1229,53 @@ const jobOrderHandlers = [
     if (job.stage === 'Picked up' || job.stage === 'Cancelled')
       return error(409, 'invalid_status', `This job order is already ${API_JOB[job.stage]}.`);
     Object.assign(job, { lastContactedOn: manilaToday(), contactedBy: user.fullName });
+    return HttpResponse.json(toApiJob(job));
+  }),
+  http.patch('*/api/job-orders/:id', async ({ request, params }) => {
+    await wait();
+    if (!authedUser(request)) return unauthorized();
+    const job = allJobs().find((j) => j.id === params.id);
+    if (!job) return error(404, 'not_found', 'Job order not found.');
+    if (job.stage === 'Picked up' || job.stage === 'Cancelled')
+      return error(409, 'invalid_status', `This job order is already ${API_JOB[job.stage]}.`);
+    const sent = await body(request);
+    Object.assign(job, {
+      lab: String(sent.lab ?? '') || null,
+      notes: String(sent.notes ?? '') || null,
+    });
+    return HttpResponse.json(toApiJob(job));
+  }),
+  // pending → at_lab → ready (pending → ready for in-house work), as on the server.
+  http.post('*/api/job-orders/:id/status', async ({ request, params }) => {
+    await wait();
+    if (!authedUser(request)) return unauthorized();
+    const job = allJobs().find((j) => j.id === params.id);
+    if (!job) return error(404, 'not_found', 'Job order not found.');
+    const { status } = await body(request);
+    const from: Record<string, JobOrder['stage'][]> = {
+      at_lab: ['Ordered'],
+      ready: ['Ordered', 'In lab'],
+    };
+    if (!from[String(status)]?.includes(job.stage))
+      return error(409, 'invalid_status', `A job order that is ${API_JOB[job.stage]} can't move.`);
+    job.stage = status === 'at_lab' ? 'In lab' : 'Ready';
+    return HttpResponse.json(toApiJob(job));
+  }),
+  http.post('*/api/job-orders/:id/release', async ({ request, params }) => {
+    await wait();
+    if (!authedUser(request)) return unauthorized();
+    const job = allJobs().find((j) => j.id === params.id);
+    if (!job) return error(404, 'not_found', 'Job order not found.');
+    if (job.stage !== 'Ready')
+      return error(409, 'invalid_status', 'Only a job order that is ready can be released.');
+    const owed = jobBalance(job);
+    if (owed > 0)
+      return error(
+        409,
+        'balance_due',
+        `Collect the balance of ₱${owed.toFixed(2)} before releasing.`,
+      );
+    job.stage = 'Picked up';
     return HttpResponse.json(toApiJob(job));
   }),
 ];
@@ -1312,6 +1372,11 @@ const totalOf = (o: MockOrder) => Math.max(0, subtotalOf(o) - o.discount);
 const paidOf = (o: MockOrder) => o.payments.reduce((sum, p) => sum + p.amount, 0);
 const balanceOf = (o: MockOrder) => (o.status === 'confirmed' ? totalOf(o) - paidOf(o) : 0);
 
+// The order's job order as the order carries it: where the glasses are.
+const toOrderJob = (o: MockOrder) => {
+  const job = allJobs().find((j) => j.id === o.id.replace('OR', 'JO'));
+  return { status: API_JOB[job?.stage ?? 'Ordered'] };
+};
 const toApiOrder = (o: MockOrder) => ({
   id: o.id,
   code: o.id,
@@ -1333,7 +1398,7 @@ const toApiOrder = (o: MockOrder) => ({
   amountPaid: paidOf(o),
   balance: balanceOf(o),
   payments: o.payments,
-  jobOrder: o.job ? { status: 'pending' } : null,
+  jobOrder: o.job ? toOrderJob(o) : null,
 });
 
 const find = (id: unknown) => allOrders().find((o) => o.id === id);
@@ -1404,9 +1469,17 @@ export const orderHandlers = [
     const branch = branches.find((b) => b.id === q.get('branchId'));
     const from = q.get('from');
     const to = q.get('to');
+    // The order number, as the server reads it: OR-000123, OR123 or 123.
+    const orderNo = q.get('search')?.replace(/\D/g, '');
+    const patientId = q.get('patientId');
     const items = allOrders()
       .filter((o) => !branch || o.branch === branch.name)
-      .filter((o) => q.get('withBalance') !== 'true' || balanceOf(o) > 0)
+      .filter((o) => !patientId || o.patient.id === patientId)
+      .filter((o) => !q.get('status') || o.status === q.get('status'))
+      .filter((o) => !orderNo || Number(o.id.replace(/\D/g, '')) === Number(orderNo))
+      .filter(
+        (o) => q.get('withBalance') !== 'true' || (o.status === 'confirmed' && balanceOf(o) > 0),
+      )
       .filter((o) => !from || manilaDayKey(o.createdAt) >= from)
       .filter((o) => !to || manilaDayKey(o.createdAt) <= to)
       .map(toApiOrder);
@@ -1471,6 +1544,15 @@ export const orderHandlers = [
     }
     const sent = await body(request);
     Object.assign(order, { status: 'confirmed', job: sent.createJobOrder === true });
+    if (order.job) {
+      allJobs().push({
+        id: order.id.replace('OR', 'JO'),
+        patient: order.patient.fullName,
+        item: order.items.map((i) => i.name).join(', '),
+        stage: 'Ordered',
+        notes: typeof sent.notes === 'string' ? sent.notes : null,
+      });
+    }
     return HttpResponse.json(toApiOrder(order));
   }),
   http.post('*/api/orders/:id/payments', async ({ request, params }) => {

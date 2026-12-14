@@ -8,13 +8,13 @@ import { PageHeader } from '@/components/PageHeader';
 import { StatusBadge } from '@/components/Status';
 import { statusTone } from '@/components/statusTone';
 import { ReceiptPreview } from '@/features/orders/ReceiptPreview';
-import { formatLongDay, formatWeekday } from '@/lib/dates';
+import { formatLongDay } from '@/lib/dates';
 import { formatPeso } from '@/lib/money';
 import { cn } from '@/lib/utils';
 import type { Bill, JobStage } from '@/types/clinic';
 
 // Where the glasses are, as four steps: Ordered, In lab, Ready, Picked up.
-function GlassesTracker({ stage, pickupBy }: { stage: JobStage; pickupBy: string | null }) {
+function GlassesTracker({ stage }: { stage: JobStage }) {
   const at = JOB_STAGES.indexOf(stage);
   return (
     <div className="rounded-xl bg-page p-4">
@@ -43,11 +43,6 @@ function GlassesTracker({ stage, pickupBy }: { stage: JobStage; pickupBy: string
           </li>
         ))}
       </ol>
-      {pickupBy && stage !== 'Picked up' && (
-        <p className="mt-3 text-center text-sm text-subtle">
-          Promised for pickup {formatWeekday(pickupBy)}
-        </p>
-      )}
     </div>
   );
 }
@@ -89,9 +84,7 @@ export function MyOrdersPage() {
               )}
             </div>
             <p className="text-sm text-ink">{o.items.map((i) => i.name).join(', ')}</p>
-            {o.job && o.job !== 'Cancelled' && (
-              <GlassesTracker stage={o.job} pickupBy={o.pickupBy} />
-            )}
+            {o.job && o.job !== 'Cancelled' && <GlassesTracker stage={o.job} />}
             <dl className="grid grid-cols-3 gap-2 text-sm">
               {(
                 [

@@ -13,10 +13,9 @@ import { ReceiptPreview } from '@/features/orders/ReceiptPreview';
 import { useBills, type BillTab } from '@/features/orders/useBilling';
 import { formatShortDate } from '@/lib/dates';
 import { formatPeso } from '@/lib/money';
-import { matchesSearch } from '@/lib/search';
 import type { Bill } from '@/types/clinic';
 
-const TABS: BillTab[] = ['Unpaid', 'Today'];
+const TABS: BillTab[] = ['Unpaid', 'Paid', 'Today'];
 
 // The patient's name is the row's button, so the keyboard opens it too.
 const columnsFor = (open: (b: Bill) => void): Column<Bill>[] => [
@@ -57,8 +56,7 @@ export function BillingPage() {
   const [openId, setOpenId] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
   const [receiptId, setReceiptId] = useState<string | null>(null);
-  const { bills, isLoading, error, retry } = useBills(tab);
-  const rows = bills.filter((b) => matchesSearch(query, b.patient, b.code));
+  const { bills, isLoading, error, retry } = useBills(tab, query);
   // Looked up by id, so the window shows the refreshed order after a payment.
   const open = bills.find((b) => b.id === openId);
   const receipt = bills.find((b) => b.id === receiptId);
@@ -81,18 +79,16 @@ export function BillingPage() {
       </div>
       <DataTable
         columns={columnsFor((b) => setOpenId(b.id))}
-        rows={rows}
+        rows={bills}
         getRowId={(b) => b.id}
         isLoading={isLoading}
         error={error}
         onRetry={retry}
         onRowClick={(b) => setOpenId(b.id)}
         emptyTitle={
-          bills.length > 0
+          query.trim()
             ? 'No orders match'
-            : tab === 'Unpaid'
-              ? 'Nothing owed'
-              : 'No orders today'
+            : { Unpaid: 'Nothing owed', Paid: 'No paid orders', Today: 'No orders today' }[tab]
         }
         label="Orders"
       />

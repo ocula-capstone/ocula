@@ -2,7 +2,7 @@ import { ReceiptText, X } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { ApiError, errorMessage } from '@/api/client';
 import { outlineButton, primaryButton } from '@/components/buttons';
-import { FormError, FormField, FormSelect } from '@/components/FormField';
+import { FormCheck, FormError, FormField, FormSelect } from '@/components/FormField';
 import { Modal } from '@/components/Modal';
 import { StepWindow } from '@/components/StepWindow';
 import { SummaryCard } from '@/components/SummaryCard';
@@ -36,47 +36,31 @@ function Group({ title, children }: { title: string; children: ReactNode }) {
   );
 }
 
-// A tick box with its label.
-function Check({
-  label,
-  checked,
-  onChange,
-}: {
-  label: string;
-  checked: boolean;
-  onChange: (checked: boolean) => void;
-}) {
-  return (
-    <label className="flex items-center gap-2 text-sm text-ink">
-      <input
-        type="checkbox"
-        checked={checked}
-        onChange={(e) => onChange(e.target.checked)}
-        className="size-4 accent-brand"
-      />
-      {label}
-    </label>
-  );
-}
-
 // A new order at this branch, in the booking window's steps: the patient; the frame (or their own)
 // and the lenses with their options and prescription; other items (shades, contact lenses,
 // solution) and the discount; then a review with an optional down payment. One of each item: a
 // second pair is another item. Lenses make a job order for the lab. Saving confirms the order, which
-// takes the stock. Mount it only while open.
-export function NewOrderModal({ onClose }: { onClose: () => void }) {
+// takes the stock. Opened from a patient's record, it starts with that patient. Mount it only while
+// open.
+export function NewOrderModal({
+  forPatient,
+  onClose,
+}: {
+  forPatient?: PatientChoice;
+  onClose: () => void;
+}) {
   const { current } = useBranch();
-  const [step, setStep] = useState(0);
-  const [patient, setPatient] = useState<PatientChoice | null>(null);
+  const [step, setStep] = useState(forPatient ? 1 : 0);
+  const [patient, setPatient] = useState<PatientChoice | null>(forPatient ?? null);
   const [frame, setFrame] = useState<ProductChoice | null>(null);
   const [ownFrame, setOwnFrame] = useState(false);
   const [lens, setLens] = useState<ProductChoice | null>(null);
   const [lensOptions, setLensOptions] = useState<string[]>([]);
   const [prescriptionId, setPrescriptionId] = useState<string | null>(null);
-  const [promisedDate, setPromisedDate] = useState('');
   const [extras, setExtras] = useState<ProductChoice[]>([]);
   const [discountType, setDiscountType] = useState<DiscountType | ''>('');
-  const [discount, setDiscount] = useState('');
+  // What the desk typed; null keeps the senior/PWD 20% following the items.
+  const [typedDiscount, setTypedDiscount] = useState<string | null>(null);
   const [payNow, setPayNow] = useState<PaymentDraft>({ amount: '', method: 'cash', reference: '' });
   const [problem, setProblem] = useState<unknown>(null);
   const profile = usePatientProfile(patient?.id ?? '').data;
@@ -88,10 +72,12 @@ export function NewOrderModal({ onClose }: { onClose: () => void }) {
   const fields = problem instanceof ApiError ? (problem.fields ?? {}) : {};
   const bought = ownFrame ? null : frame;
   const items = [...(bought ? [bought] : []), ...(lens ? [lens] : []), ...extras];
-  const { subtotal, total } = orderTotals(
-    items.map((p) => p.price),
-    discount,
-  );
+  const prices = items.map((p) => p.price);
+  const { subtotal } = orderTotals(prices, '');
+  // Seniors and PWDs get the 20% the law gives, until the desk types another amount.
+  const lawful = discountType === 'Senior' || discountType === 'PWD';
+  const discount = typedDiscount ?? (lawful ? lawDiscount(subtotal) : '');
+  const { total } = orderTotals(prices, discount);
   const canGo = [Boolean(patient), true, items.length > 0, !save.isPending][step];
   const hint =
     step === 0 && !patient
@@ -111,12 +97,6 @@ export function NewOrderModal({ onClose }: { onClose: () => void }) {
     ] as [string, string | null | undefined][]
   ).filter((row): row is [string, string] => Boolean(row[1]));
 
-  // Seniors and PWDs get the 20% the law gives, filled in for the desk to check.
-  const pickDiscount = (type: DiscountType | '') => {
-    setDiscountType(type);
-    setDiscount(type === 'Senior' || type === 'PWD' ? lawDiscount(subtotal) : '');
-  };
-
   const finish = () => {
     if (!patient?.id || !current) return;
     setProblem(null);
@@ -131,7 +111,7 @@ export function NewOrderModal({ onClose }: { onClose: () => void }) {
           discount: Number(discount || 0),
           notes,
         },
-        job: lens ? { promisedDate, notes } : null,
+        job: lens ? { notes } : null,
         downPayment: payNow.amount.trim() ? { ...payNow, amount: Number(payNow.amount) } : null,
       },
       {
@@ -184,7 +164,7 @@ export function NewOrderModal({ onClose }: { onClose: () => void }) {
         {step === 1 && (
           <>
             <Group title="Frame">
-              <Check
+              <FormCheck
                 label="Patient brought their own frame"
                 checked={ownFrame}
                 onChange={setOwnFrame}
@@ -212,7 +192,7 @@ export function NewOrderModal({ onClose }: { onClose: () => void }) {
                   <fieldset className="flex flex-wrap gap-x-5 gap-y-2">
                     <legend className="mb-2 text-sm text-subtle">Lens options</legend>
                     {LENS_OPTIONS.map((option) => (
-                      <Check
+                      <FormCheck
                         key={option}
                         label={option}
                         checked={lensOptions.includes(option)}
@@ -224,30 +204,20 @@ export function NewOrderModal({ onClose }: { onClose: () => void }) {
                       />
                     ))}
                   </fieldset>
-                  <div className="grid gap-4 sm:grid-cols-2">
-                    <FormSelect
-                      label="Prescription"
-                      name="order-prescription"
-                      value={rxId}
-                      onChange={(e) => setPrescriptionId(e.target.value)}
-                    >
-                      <option value="">None</option>
-                      {prescriptions.map((p) => (
-                        <option key={p.id} value={p.id}>
-                          {formatShortDate(p.day)} · {p.doctor ?? 'Outside prescription'}
-                          {p.isExpired ? ' (expired)' : ''}
-                        </option>
-                      ))}
-                    </FormSelect>
-                    <FormField
-                      label="Promised pickup (optional)"
-                      name="order-promised"
-                      type="date"
-                      value={promisedDate}
-                      error={fields.promisedDate}
-                      onChange={(e) => setPromisedDate(e.target.value)}
-                    />
-                  </div>
+                  <FormSelect
+                    label="Prescription"
+                    name="order-prescription"
+                    value={rxId}
+                    onChange={(e) => setPrescriptionId(e.target.value)}
+                  >
+                    <option value="">None</option>
+                    {prescriptions.map((p) => (
+                      <option key={p.id} value={p.id}>
+                        {formatShortDate(p.day)} · {p.doctor ?? 'Outside prescription'}
+                        {p.isExpired ? ' (expired)' : ''}
+                      </option>
+                    ))}
+                  </FormSelect>
                 </>
               )}
             </Group>
@@ -284,7 +254,10 @@ export function NewOrderModal({ onClose }: { onClose: () => void }) {
                   label="Type"
                   name="order-discount-type"
                   value={discountType}
-                  onChange={(e) => pickDiscount(e.target.value as DiscountType | '')}
+                  onChange={(e) => {
+                    setDiscountType(e.target.value as DiscountType | '');
+                    setTypedDiscount(null);
+                  }}
                 >
                   <option value="">No discount</option>
                   {DISCOUNT_TYPES.map((t) => (
@@ -298,7 +271,7 @@ export function NewOrderModal({ onClose }: { onClose: () => void }) {
                     inputMode="decimal"
                     value={discount}
                     error={fields.discount}
-                    onChange={(e) => setDiscount(e.target.value)}
+                    onChange={(e) => setTypedDiscount(e.target.value)}
                   />
                 )}
               </div>

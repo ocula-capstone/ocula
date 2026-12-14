@@ -15,6 +15,7 @@ import { listProducts } from '@/api/products';
 import { useBranch } from '@/features/branches/branchContext';
 import { manilaToday } from '@/lib/dates';
 import { formatPeso } from '@/lib/money';
+import { matchesSearch } from '@/lib/search';
 import { showUndo } from '@/lib/undoToast';
 import { useDebounced } from '@/lib/useDebounced';
 import type { Bill, PaymentMethod } from '@/types/clinic';
@@ -23,22 +24,58 @@ import type { Bill, PaymentMethod } from '@/types/clinic';
 // a new order, a payment and a cancel. Each refreshes the orders, the patient's record (its balance)
 // and the job orders (pickup waits on the balance).
 
-export type BillTab = 'Unpaid' | 'Today';
+export type BillTab = 'Unpaid' | 'Paid' | 'Today';
 
-export function useBills(tab: BillTab) {
+// An order number as typed: OR-000123, OR123 or 123.
+const ORDER_NO = /^(or-?)?\d+$/i;
+
+// Fully paid: completed orders, and confirmed ones with nothing owed (glasses not picked up yet).
+// The server has no "paid" filter, so both lists are fetched and the owing ones dropped here.
+const listPaid = (branchId: string | undefined) =>
+  Promise.all([
+    listBills(branchId, { status: 'confirmed' }),
+    listBills(branchId, { status: 'completed' }),
+  ]).then((lists) =>
+    lists
+      .flat()
+      .filter((b) => b.balance === 0)
+      .sort((a, b) => b.day.localeCompare(a.day)),
+  );
+
+// The tab's orders matching the search. An order number is looked up on the server, so older orders
+// (paid, or from another day) are found too.
+export function useBills(tab: BillTab, query: string) {
   const { current } = useBranch();
   const today = manilaToday();
+  const orderNo = useDebounced(ORDER_NO.test(query.trim()) ? query.trim() : '', 300);
   const result = useQuery({
-    queryKey: ['orders', current?.id ?? 'all', tab === 'Today' ? today : 'unpaid'],
-    queryFn: () => listBills(current?.id, tab === 'Today' ? { day: today } : { withBalance: true }),
+    queryKey: ['orders', current?.id ?? 'all', orderNo || (tab === 'Today' ? today : tab)],
+    queryFn: () =>
+      orderNo
+        ? listBills(current?.id, { search: orderNo })
+        : tab === 'Paid'
+          ? listPaid(current?.id)
+          : listBills(current?.id, tab === 'Today' ? { day: today } : { withBalance: true }),
     placeholderData: keepPreviousData,
   });
+  const bills = result.data ?? [];
   return {
-    bills: result.data ?? [],
+    bills: orderNo ? bills : bills.filter((b) => matchesSearch(query, b.patient, b.code)),
     isLoading: result.isPending,
     error: result.error,
     retry: () => void result.refetch(),
   };
+}
+
+// One patient's orders at every branch, for the patient's record; fetched only while one is open.
+export function usePatientBills(patientId: string, enabled: boolean) {
+  return (
+    useQuery({
+      queryKey: ['orders', 'patient', patientId],
+      queryFn: () => listBills(undefined, { patientId }),
+      enabled,
+    }).data ?? []
+  );
 }
 
 function useRefresh() {
@@ -121,6 +158,18 @@ export function useRecordPayment() {
     mutationFn: ({ bill, ...payment }: { bill: Bill } & Payment) => recordPayment(bill.id, payment),
     onSuccess: (_, { bill, amount }) =>
       showUndo(`${formatPeso(amount)} received from ${bill.patient}`),
+    onSettled: refresh,
+  });
+}
+
+// Confirms an order left as a draft (its stock was short when it was made), with a job order for
+// the lab when it has glasses to make. 409 insufficient_stock while the stock is still short.
+export function useConfirmOrder() {
+  const refresh = useRefresh();
+  return useMutation({
+    mutationFn: ({ bill, job }: { bill: Bill; job: boolean }) =>
+      confirmOrder(bill.id, job ? { notes: bill.notes } : null),
+    onSuccess: (_, { bill }) => showUndo(`${bill.code} confirmed`),
     onSettled: refresh,
   });
 }

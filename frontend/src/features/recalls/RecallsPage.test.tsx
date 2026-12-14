@@ -68,7 +68,17 @@ vi.mock('@/mocks/samples', () => {
       ].map(([id, name]) => ({ id: `P-${id}`, name, branch: 'MRB Optical Clinic Pasay' })),
       { id: 'P-v2', branch: 'MRB Optical Clinic Pasay', phone: '+639170000002' },
     ],
-    // One pair of glasses ready (JO-1036 owes 500 on the fake server), one still at the lab.
+    // One pair of glasses ready (its order OR-1036 is half paid: 500 owed), one still at the lab.
+    receipts: [
+      {
+        id: 'OR-1036',
+        patient: 'Miguel Santos',
+        items: 'Frames',
+        amount: 1000,
+        status: 'Partial',
+        ageDays: 3,
+      },
+    ],
     jobOrders: [
       { id: 'JO-1036', patient: 'Miguel Santos', item: 'Frames', stage: 'Ready', due: 'today' },
       { id: 'JO-1037', patient: 'Liza Mendoza', item: 'Frames', stage: 'In lab', due: 'today' },
