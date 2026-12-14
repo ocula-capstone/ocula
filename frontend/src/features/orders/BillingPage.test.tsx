@@ -376,8 +376,8 @@ describe('Billing', () => {
     expect(within(bill).getByText('Frame repair')).toBeInTheDocument();
     await userEvent.click(within(bill).getByRole('button', { name: 'Close' }));
 
-    // On this branch's board (where the order was made, not the patient's home branch), with its
-    // first step to the repair shop.
+    // On this branch's board (where the order was made, not the patient's home branch), as a
+    // repair at an outside shop.
     cleanup();
     renderWithProviders(<JobOrdersPage />, {
       user: fakeUser({
@@ -385,9 +385,9 @@ describe('Billing', () => {
         branches: [{ id: 'b-pasay', code: 'PASAY', name: 'MRB Optical Clinic Pasay' }],
       }),
     });
-    expect(await screen.findByText(/^Frame repair · JO-/)).toBeInTheDocument();
+    expect(await screen.findByText('Frame repair · Outside shop')).toBeInTheDocument();
     expect(
-      screen.getByRole('button', { name: 'Send to repair shop, Taguig Patient' }),
+      screen.getByRole('button', { name: 'Send for processing, Taguig Patient' }),
     ).toBeInTheDocument();
   });
 });

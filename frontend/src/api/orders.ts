@@ -257,6 +257,10 @@ interface ApiJobOrder {
   status: ApiJobStatus;
   // Where the work went: 'Repair shop' for a repair; null for the lab.
   lab: string | null;
+  createdAt: string;
+  // shortcut: the last change of any kind (a call too), standing in for when it moved; ask for a
+  // statusChangedAt if the times read wrong.
+  updatedAt: string;
   releasedAt: string | null;
   lastContactedAt: string | null;
   contactedBy: { id: string; fullName: string } | null;
@@ -269,7 +273,9 @@ const toJobOrder = (j: ApiJobOrder): JobOrder => ({
   patient: j.patient.fullName,
   patientId: j.patient.id,
   // The job order lists no products: its number stands in for what is being made.
-  item: j.lab === REPAIR_SHOP ? `Frame repair · ${j.code}` : j.code,
+  item: j.code,
+  orderedAt: j.createdAt,
+  movedAt: j.updatedAt,
   ...(j.lab === REPAIR_SHOP && { repair: true }),
   stage: JOB[j.status],
   orderId: j.order.id,

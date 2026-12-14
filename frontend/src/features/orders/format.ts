@@ -1,6 +1,13 @@
-import { formatShortDate } from '@/lib/dates';
+import { daysAgo, formatShortDate, manilaDayKey } from '@/lib/dates';
 import { METHOD } from '@/lib/format';
-import type { Bill, DiscountType, JobOrder, LensOption, ProductChoice } from '@/types/clinic';
+import type {
+  Bill,
+  DiscountType,
+  JobOrder,
+  JobStage,
+  LensOption,
+  ProductChoice,
+} from '@/types/clinic';
 
 // How Billing and the job-order board say things.
 
@@ -64,14 +71,29 @@ export const ORDER_STEPS = [
 ];
 
 // A job-order card's one button, and the toast once done. Picked up is the end.
-const JOB_NEXT: Partial<Record<JobOrder['stage'] | 'Repair', { label: string; done: string }>> = {
-  Ordered: { label: 'Send to lab', done: 'sent to the lab' },
-  // A frame repair's first step instead.
-  Repair: { label: 'Send to repair shop', done: 'sent to the repair shop' },
+export const JOB_NEXT: Partial<Record<JobOrder['stage'], { label: string; done: string }>> = {
+  Ordered: { label: 'Send for processing', done: 'sent for processing' },
   'In lab': { label: 'Mark ready', done: 'ready for pickup' },
-  Ready: { label: 'Picked up', done: 'picked up' },
+  Ready: { label: 'Hand over', done: 'handed over' },
 };
 
-// A job order card's next step: a repair's first step goes to the repair shop.
-export const nextStep = (j: Pick<JobOrder, 'stage' | 'repair'>) =>
-  JOB_NEXT[j.repair && j.stage === 'Ordered' ? 'Repair' : j.stage];
+// The board's column titles.
+export const STAGE_TITLE: Record<JobStage, string> = {
+  Ordered: 'Ordered',
+  'In lab': 'In lab',
+  Ready: 'Ready for pickup',
+  'Picked up': 'Picked up',
+};
+
+// A card's time line: when it was ordered, sent, made ready or picked up.
+export function jobTimeWords(j: JobOrder): string {
+  const day = j.stage === 'Ordered' ? j.orderedAt : j.movedAt;
+  if (j.stage === 'Picked up')
+    return j.pickedUpOn ? `Picked up ${formatShortDate(j.pickedUpOn)} · Paid` : 'Picked up · Paid';
+  if (!day) return '';
+  const ago = daysAgo(day);
+  if (j.stage === 'Ready')
+    return `Ready ${ago === 0 ? 'today' : ago === 1 ? 'since yesterday' : `since ${formatShortDate(manilaDayKey(day))}`}`;
+  const when = ago === 0 ? 'today' : ago === 1 ? 'yesterday' : `${ago} days ago`;
+  return `${j.stage === 'Ordered' ? 'Ordered' : 'Started'} ${when}`;
+}

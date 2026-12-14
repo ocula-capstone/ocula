@@ -1211,8 +1211,9 @@ const notificationHandlers = [
 
 // Job orders as the server lists them: the demo board's, copied on first use (tests that never ask
 // need not supply them), plus one for each order confirmed with a job order (JO- for its OR-
-// number). Each belongs to its order's branch (a sample with no order: its patient's home branch). A demo one owes 500 pesos when its number is
-// even, so both "to pay" and "Paid" show; one from an order owes that order's balance.
+// number). Each belongs to its order's branch (a sample with no order: its patient's home
+// branch). A demo one owes 500 pesos when its number is even, so both "to pay" and "Paid" show; one
+// from an order owes that order's balance.
 const API_JOB: Record<JobOrder['stage'], string> = {
   Ordered: 'pending',
   'In lab': 'at_lab',
@@ -1254,6 +1255,12 @@ const toApiJob = (j: JobOrder) => {
     code: j.id,
     status: API_JOB[j.stage],
     lab: j.repair ? 'Repair shop' : null,
+    // Samples: ordered 2 to 5 days ago and moved a day later, by their number.
+    createdAt:
+      j.orderedAt ??
+      `${addDays(manilaToday(), -(2 + (Number(j.id.slice(-1)) % 4)))}T10:00:00+08:00`,
+    updatedAt:
+      j.movedAt ?? `${addDays(manilaToday(), -(1 + (Number(j.id.slice(-1)) % 3)))}T10:00:00+08:00`,
     // Every picked-up job (sample or released here) counts as handed over today.
     releasedAt: j.stage === 'Picked up' ? `${manilaToday()}T10:00:00+08:00` : null,
     lastContactedAt: j.lastContactedOn ? `${j.lastContactedOn}T10:00:00+08:00` : null,
@@ -1306,6 +1313,7 @@ const jobOrderHandlers = [
     if (!from[String(status)]?.includes(job.stage))
       return error(409, 'invalid_status', `A job order that is ${API_JOB[job.stage]} can't move.`);
     job.stage = status === 'at_lab' ? 'In lab' : 'Ready';
+    job.movedAt = new Date().toISOString();
     return HttpResponse.json(toApiJob(job));
   }),
   http.post('*/api/job-orders/:id/release', async ({ request, params }) => {
@@ -2043,6 +2051,8 @@ const orderHandlers = [
         patient: order.patient.fullName,
         item: order.items.map((i) => i.name).join(', '),
         stage: 'Ordered',
+        orderedAt: new Date().toISOString(),
+        movedAt: new Date().toISOString(),
         ...(sent.lab === 'Repair shop' && { repair: true }),
       });
     }

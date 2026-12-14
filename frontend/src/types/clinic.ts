@@ -280,6 +280,9 @@ export interface JobOrder {
   pickedUpOn?: string;
   // A frame repair, at the repair shop rather than the lab.
   repair?: boolean;
+  // When it was ordered, and when it last moved (sent, made ready): ISO times from the server.
+  orderedAt?: string;
+  movedAt?: string;
   // From the server too: its order (paid from the board at pickup) and the patient's phone for the
   // call button.
   orderId?: string;

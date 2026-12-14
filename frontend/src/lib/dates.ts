@@ -123,6 +123,12 @@ export const dateToDay = (date?: Date): string =>
     : '';
 
 // A "YYYY-MM-DD" day moved by `n` days (negative goes back).
+// Whole Manila days from a moment until today (0 today, 1 yesterday).
+export const daysAgo = (iso: string, now: Date = new Date()): number =>
+  Math.round(
+    (dayToDate(manilaToday(now)).getTime() - dayToDate(manilaDayKey(iso)).getTime()) / 864e5,
+  );
+
 export const addDays = (day: string, n: number): string => {
   const d = dayToDate(day);
   d.setDate(d.getDate() + n);
