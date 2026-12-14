@@ -146,7 +146,7 @@ export function VisitTable({
                             <button
                               type="button"
                               onClick={() => onBook(e.s)}
-                              className="inline-flex h-11 w-full min-w-28 items-center justify-center rounded-[10px] border border-brand bg-surface px-4 text-sm font-semibold text-brand-text outline-none hover:bg-brand/5 focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2"
+                              className="inline-flex h-11 w-full min-w-28 items-center justify-center rounded-[10px] border border-action bg-surface px-4 text-sm font-semibold text-action-text outline-none hover:bg-action/5 focus-visible:ring-2 focus-visible:ring-action focus-visible:ring-offset-2"
                             >
                               Book <span className="sr-only">{e.s.time}</span>
                             </button>

@@ -93,7 +93,7 @@ function LoginDesktop({ form }: { form: LoginForm }) {
             <Button
               type="submit"
               disabled={isSubmitting}
-              className="mt-3 h-12 w-full rounded-xl bg-brand text-base font-semibold text-white shadow-[0_2px_8px_-2px_rgba(16,43,70,0.35)] hover:bg-brand-hover"
+              className="mt-3 h-12 w-full rounded-xl bg-action text-base font-semibold text-white shadow-[0_2px_8px_-2px_rgba(47,79,216,0.35)] hover:bg-action-hover"
             >
               {isSubmitting && <LoaderCircle className="size-4 animate-spin" aria-hidden />}
               {isSubmitting ? 'Signing in…' : 'Sign In'}

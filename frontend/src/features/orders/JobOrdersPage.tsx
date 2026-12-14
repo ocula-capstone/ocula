@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { JOB_STAGES } from '@/api/orders';
-import { actionButton, cardButton } from '@/components/buttons';
+import { cardButton, primaryButton } from '@/components/buttons';
 import { CallLink } from '@/components/CallLink';
 import { ErrorState } from '@/components/EmptyState';
 import { PageHeader } from '@/components/PageHeader';
@@ -119,7 +119,7 @@ export function JobOrdersPage() {
                               setPaying(j);
                               openBill(j.orderId);
                             }}
-                            className={stage === 'Ready' ? actionButton : cardButton}
+                            className={stage === 'Ready' ? primaryButton : cardButton}
                           >
                             {openingId && openingId === j.orderId ? 'Opening…' : next.label}
                           </button>

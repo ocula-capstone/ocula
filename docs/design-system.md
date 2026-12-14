@@ -20,7 +20,8 @@ Live values are the `@theme` tokens in `src/index.css`; `.dark` overrides them f
 | `navy-800` | `#17385A` | Panel decoration circle |
 | `navy-700` | `#1F4A6E` | Panel decoration, icon boxes |
 | `navy-muted` | `#A5B0C9` | Secondary text on navy (8.1:1) |
-| `brand` | `#102B46` | Solid buttons and the main "create" button of a screen (Book a visit, New patient), hover `#1C4166`. The sidebar's navy; a lighter navy in dark mode, where it would vanish |
+| `brand` | `#102B46` | The sidebar's navy and navy accents (avatars, steps); a lighter navy in dark mode, where it would vanish. Hover `#1C4166` |
+| `action` | `#2F4FD8` | Every button: solid buttons and the main "create" button (Book a visit, New patient), the selected tab, page and day; hover `#2541B2`. `action-text` for blue text on outlined and tinted buttons. Dark mode: `#4C66E0`, text `#B9C6F7` |
 | `brand-link`, `brand-text` | `#087E8B` link, `#077A86` text | Teal links, accent text and focus ring. The text shade is a hair darker so it stays above 4.5:1 on Soft Ice. Lighter `#B4C3E3` in dark mode |
 | `brand-on-dark` | `#39BFC5` | Vision Cyan: accent text and icons on navy |
 | `ink` | `#102B46` | Headings, labels, input text |

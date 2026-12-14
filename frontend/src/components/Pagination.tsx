@@ -84,7 +84,7 @@ export function Pagination({
               className={cn(
                 soft,
                 'size-12 max-sm:hidden',
-                item === page + 1 && 'bg-brand text-white hover:bg-brand',
+                item === page + 1 && 'bg-action text-white hover:bg-action',
               )}
             >
               {item}

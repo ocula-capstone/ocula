@@ -16,9 +16,10 @@
   --color-navy-dim: #8c99b8;
   --color-brand: #102b46;
   --color-brand-hover: #1c4166;
-  /* The job board's hand-over button (the step that ends a job). */
+  /* Every button: solid blue, and blue text on outlined or tinted ones. */
   --color-action: #2f4fd8;
   --color-action-hover: #2541b2;
+  --color-action-text: #2f4fd8;
   --color-brand-link: #087e8b;
   --color-brand-on-dark: #39bfc5;
   --color-ink: #102b46;
@@ -154,6 +155,7 @@
   --color-brand-hover: #2c3f6b;
   --color-action: #4c66e0;
   --color-action-hover: #3f57c9;
+  --color-action-text: #b9c6f7;
   --color-brand-link: #b4c3e3;
   --color-brand-text: #b4c3e3;
   --color-success: #3fb67f;
