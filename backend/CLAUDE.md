@@ -10,7 +10,7 @@ Deadline: backend done by **Dec 17, 2026**.
 - Prisma 7.10 with `@prisma/adapter-pg`, generator `prisma-client` (`moduleFormat esm`). Output goes to `src/generated/prisma`, which is gitignored and rebuilt by postinstall. Stay on 7.x; don't move to the 8.0 rc.
 - Supabase Postgres (Tokyo, RLS on, no policies). `DATABASE_URL` is the transaction pooler (6543); `DIRECT_URL` is the session pooler (5432). **Local dev and staging share one database.**
 - Validation uses class-validator and class-transformer through the global `ValidationPipe`. Swagger is at `/api/docs`.
-- Auth: JWT HS256 access token (15 min, payload `{ sub, role, sid }`), rotated refresh tokens, Argon2id (`@node-rs/argon2`).
+- Auth: JWT HS256 access token (15 min, payload `{ sub, role, sid }`), rotated refresh tokens, Argon2id (`@node-rs/argon2`). Refresh reuse within 30 s of rotation (`REFRESH_REUSE_GRACE_MS`) gets a new pair in the same session; later reuse revokes the family. Rotation sets `replacedBy` atomically; kill revocations (logout, password change, reuse) never do, which is how the grace tells them apart.
 - Mail: nodemailer with Gmail. It logs the email instead when `MAIL_*` is unset.
 - Storage: Supabase Storage through `StorageService` (`src/storage`, plain `fetch`, no SDK), private bucket `STORAGE_BUCKET`. Files never pass through the API: issue a signed upload URL, then confirm the path and check it with `stat`. Views use short-lived signed URLs. Without `SUPABASE_URL`/`SUPABASE_SECRET_KEY` it answers 503 `storage_unavailable`.
 - OCR: Gemini via `fetch` (`src/exams/ocr.service.ts`, `GEMINI_API_KEY`, `GEMINI_MODEL`). Default `gemini-3.5-flash-lite`, fallback `gemini-3.1-flash-lite`; JSON requested in the prompt with `responseMimeType: application/json` and **no responseSchema** (a schema made calls take 30–55 s). 25 s timeout, one retry on 503/429 (a timeout skips it), then fallback, then 503 `ocr_busy`. All calls end within a 50 s budget (`OCR_BUDGET_MS`) so the request stays under Vercel's 60 s.
@@ -85,7 +85,7 @@ Deadline: backend done by **Dec 17, 2026**.
 - `test/test-app.ts` provides two helpers: `createTestApp(db, sentMail, storage?)` and `bearer(app, identifier, password)`. `test/fake-storage.ts` is the in-memory Storage; its `upload(path)` stands in for the app's PUT to a signed URL.
 - Test sign-ups must send `privacyConsent: true`.
 - Each feature gets its own `test/<feature>.e2e-spec.ts` that covers the happy path, role checks (403), branch guard (404 / 403), validation (422) and each error code.
-- Before saying a task is done: `npx prisma generate`, `npm test`, `npm run test:e2e`, `npm run lint`, `npm run build` must all pass. Report the test counts (last: **67 unit, 221 e2e**).
+- Before saying a task is done: `npx prisma generate`, `npm test`, `npm run test:e2e`, `npm run lint`, `npm run build` must all pass. Report the test counts (last: **67 unit, 224 e2e**).
 
 ## Security rules (always)
 
