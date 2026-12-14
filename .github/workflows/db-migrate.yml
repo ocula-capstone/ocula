@@ -1,0 +1,58 @@
+name: Apply database migrations (staging)
+
+# After a merge into develop that adds or changes a migration, apply it to the
+# staging Supabase database with `prisma migrate deploy`. Only new migrations
+# run; never resets or deletes data. Can also be started by hand (Run workflow).
+on:
+  push:
+    branches: [develop]
+    paths:
+      - 'backend/prisma/migrations/**'
+      - 'backend/prisma/schema.prisma'
+      - '.github/workflows/db-migrate.yml'
+  workflow_dispatch:
+
+# One at a time, and never cancel a migration halfway.
+concurrency:
+  group: db-migrate-staging
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  migrate:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: backend/.nvmrc
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+
+      - run: npm ci
+
+      - name: Check the secret is set
+        env:
+          DIRECT_URL: ${{ secrets.STAGING_DIRECT_URL }}
+        run: |
+          if [ -z "$DIRECT_URL" ]; then
+            echo "::error::Add the STAGING_DIRECT_URL secret (Settings → Secrets and variables → Actions)."
+            exit 1
+          fi
+
+      - name: Pending migrations
+        env:
+          DIRECT_URL: ${{ secrets.STAGING_DIRECT_URL }}
+        # Exits non-zero when migrations are pending; that's expected here.
+        run: npx prisma migrate status || true
+
+      - name: Apply migrations
+        env:
+          DIRECT_URL: ${{ secrets.STAGING_DIRECT_URL }}
+        run: npx prisma migrate deploy
