@@ -121,9 +121,7 @@ Then pick the next task from [[frontend-tasks]].
 5. Seed a **Frame repair** service, or staff add it with Add item. Repairs use the job order's
    existing `lab` field ("Repair shop") on `POST /orders/:id/confirm`, so no change is needed
    there.
-6. **A count that matches the shelf:** `POST /inventory/adjust` refuses `quantityChange: 0`, so
-   Update stock cannot record "counted, nothing changed". Ask Renz if the clinic wants that.
-7. Older asks still open: see `docs/plans/backend-updates-2026-12-08.md`.
+6. Older asks still open: see `docs/plans/backend-updates-2026-12-08.md`.
 
 ## Fixed along the way
 

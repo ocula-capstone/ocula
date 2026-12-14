@@ -92,6 +92,9 @@ export function StockModal({ row, onClose }: { row: StockRow; onClose: () => voi
             onChange={(e) => setCount(e.target.value)}
           />
         )}
+        {tab === 'Count' && n === row.quantity && (
+          <p className="text-[13px] text-subtle">Matches the system's count: nothing to save.</p>
+        )}
         {tab === 'Reorder level' && (
           <FormField
             label="Low at or below"

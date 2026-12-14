@@ -82,8 +82,11 @@ describe('InventoryPage', () => {
     dialog = await open('Metal frame, rectangle, black');
     await userEvent.click(within(dialog).getByRole('button', { name: 'Count' }));
     const count = within(dialog).getByLabelText('Count on the shelf');
+    // A count equal to the stock says why Save stays off.
+    expect(within(dialog).getByText(/Matches the system's count/)).toBeInTheDocument();
     await userEvent.clear(count);
     await userEvent.type(count, '1');
+    expect(within(dialog).queryByText(/Matches the system's count/)).not.toBeInTheDocument();
     expect(within(dialog).getByRole('button', { name: 'Save' })).toBeDisabled();
     await userEvent.type(within(dialog).getByLabelText('Reason'), 'Two broken in fitting');
     await userEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
