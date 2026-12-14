@@ -68,6 +68,7 @@ model User {
   eodReportsGenerated   EodReport[]           @relation("EodGeneratedBy")
   eodReportsChecked     EodReport[]           @relation("EodCheckedBy")
   recallsCalled         Recall[]              @relation("RecallContactedBy")
+  consentsRecorded      Patient[]             @relation("ConsentRecordedBy")
   auditLogs             AuditLog[]
   settingsUpdated       ClinicSetting[]
   coveringChanges       ScheduleChange[]      @relation("ScheduleChangeCovering")
@@ -176,11 +177,15 @@ model Patient {
   companyName  String?   @map("company_name") // TBD (decision 4): corporate clients may become a table
   homeBranchId String?   @map("home_branch_id") @db.Uuid // where they registered; records are still shared
   notes        String?
+  consentAt           DateTime? @map("consent_at") // agreed to the Data Privacy Notice (RA 10173)
+  consentVersion      String?   @map("consent_version")
+  consentRecordedById String?   @map("consent_recorded_by_id") @db.Uuid // staff who recorded it; empty when the patient agreed online
   createdAt    DateTime  @default(now()) @map("created_at")
   updatedAt    DateTime  @updatedAt @map("updated_at")
 
   user          User?          @relation(fields: [userId], references: [id], onDelete: SetNull)
   homeBranch    Branch?        @relation("PatientHomeBranch", fields: [homeBranchId], references: [id], onDelete: SetNull)
+  consentRecordedBy User?      @relation("ConsentRecordedBy", fields: [consentRecordedById], references: [id], onDelete: SetNull)
   appointments  Appointment[]
   exams         EyeExam[]
   prescriptions Prescription[]
@@ -409,6 +414,7 @@ model Prescription {
 
 enum ProductCategory {
   frame
+  shades // sunglasses; same details as a frame
   lens // TBD (decision 5): lens stock may need power/index columns
   contact_lens
   accessory

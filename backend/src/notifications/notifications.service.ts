@@ -13,6 +13,10 @@ export const NOTIFICATION_TYPES = [
   'appointment_reminder',
   'job_order_ready',
   'recall_due',
+  // For staff (in-app only, no email):
+  'online_booking',
+  'low_stock',
+  'recalls_due',
 ] as const;
 export type NotificationType = (typeof NOTIFICATION_TYPES)[number];
 
@@ -22,6 +26,12 @@ export interface NewNotification {
   body: string;
   /** Ids the frontend needs to open the right page. */
   data?: Record<string, string | null>;
+}
+
+/** A stock row that just dropped to its reorder level or below. */
+export interface LowStockHit {
+  productId: string;
+  branchId: string;
 }
 
 export interface NotificationView {
@@ -102,6 +112,73 @@ export class NotificationsService {
       this.logger.error(
         `Could not notify ${userId} (${n.type}): ${String(error)}`,
       );
+    }
+  }
+
+  /**
+   * In-app notice for the staff of a branch and every admin. No email, so the
+   * desk isn't flooded. Never breaks the action that caused it.
+   */
+  async notifyStaff(branchId: string, n: NewNotification): Promise<number> {
+    try {
+      const people = (await this.prisma.user.findMany({
+        where: { isActive: true, role: { in: ['admin', 'staff'] } },
+        select: {
+          id: true,
+          role: true,
+          branches: { select: { branchId: true } },
+        },
+      })) as { id: string; role: string; branches: { branchId: string }[] }[];
+      const to = people.filter(
+        (p) =>
+          p.role === 'admin' || p.branches.some((b) => b.branchId === branchId),
+      );
+      if (!to.length) return 0;
+      await this.prisma.notification.createMany({
+        data: to.map((p) => ({
+          userId: p.id,
+          type: n.type,
+          title: n.title,
+          body: n.body,
+          data: (n.data ?? null) as Prisma.InputJsonValue,
+        })),
+      });
+      return to.length;
+    } catch (error) {
+      this.logger.error(
+        `Could not notify staff of ${branchId} (${n.type}): ${String(error)}`,
+      );
+      return 0;
+    }
+  }
+
+  /** Tells the branch when a sale or adjustment just took stock to its reorder level or below. */
+  async lowStock(hits: LowStockHit[]): Promise<void> {
+    for (const hit of hits) {
+      const row = (await this.prisma.inventoryItem.findUnique({
+        where: {
+          productId_branchId: {
+            productId: hit.productId,
+            branchId: hit.branchId,
+          },
+        },
+        select: {
+          quantity: true,
+          product: { select: { name: true, sku: true } },
+          branch: { select: { name: true } },
+        },
+      })) as {
+        quantity: number;
+        product: { name: string; sku: string };
+        branch: { name: string };
+      } | null;
+      if (!row) continue;
+      await this.notifyStaff(hit.branchId, {
+        type: 'low_stock',
+        title: 'Low stock',
+        body: `${row.product.name} (${row.product.sku}) is down to ${row.quantity} at ${row.branch.name}.`,
+        data: { productId: hit.productId, branchId: hit.branchId },
+      });
     }
   }
 

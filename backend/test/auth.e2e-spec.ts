@@ -129,6 +129,7 @@ describe('Auth (e2e)', () => {
     const res = await request(app.getHttpServer())
       .post('/api/auth/register')
       .send({
+        privacyConsent: true,
         phone: '09170000001',
         birthDate: '1990-01-01',
         email: 'Juan@Example.com',
@@ -147,6 +148,7 @@ describe('Auth (e2e)', () => {
     const again = await request(app.getHttpServer())
       .post('/api/auth/register')
       .send({
+        privacyConsent: true,
         phone: '09170000002',
         birthDate: '1990-01-01',
         email: 'juan@example.com',
@@ -162,6 +164,7 @@ describe('Auth (e2e)', () => {
       const req = request(app.getHttpServer())
         .post('/api/auth/register')
         .send({
+          privacyConsent: true,
           fullName: `Patient ${n}`,
           phone: `0917555${String(n).padStart(4, '0')}`,
           password: 'patient-pass-1',
@@ -181,6 +184,7 @@ describe('Auth (e2e)', () => {
     const res = await request(app.getHttpServer())
       .post('/api/auth/register')
       .send({
+        privacyConsent: true,
         phone: '09170000003',
         birthDate: '1990-01-01',
         email: 'sneaky@example.com',
@@ -346,6 +350,7 @@ describe('Auth (e2e)', () => {
       const res = await request(app.getHttpServer())
         .post('/api/auth/register')
         .send({
+          privacyConsent: true,
           fullName: 'Lola Rosa',
           phone: '0918 765 4321',
           password: 'patient-pass',
@@ -377,6 +382,7 @@ describe('Auth (e2e)', () => {
       const res = await request(app.getHttpServer())
         .post('/api/auth/register')
         .send({
+          privacyConsent: true,
           fullName: 'Copy',
           phone: '09171234567',
           password: 'patient-pass',
@@ -393,6 +399,7 @@ describe('Auth (e2e)', () => {
       const res = await request(app.getHttpServer())
         .post('/api/auth/register')
         .send({
+          privacyConsent: true,
           fullName: 'X',
           phone: '12345',
           password: 'patient-pass',
@@ -409,6 +416,7 @@ describe('Auth (e2e)', () => {
       const future = await request(app.getHttpServer())
         .post('/api/auth/register')
         .send({
+          privacyConsent: true,
           fullName: 'X',
           phone: '09170000099',
           password: 'patient-pass',

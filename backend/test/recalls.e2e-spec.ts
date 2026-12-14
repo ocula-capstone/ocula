@@ -109,6 +109,7 @@ describe('Recalls and reminders (e2e)', () => {
     await http()
       .post('/api/auth/register')
       .send({
+        privacyConsent: true,
         fullName: 'Pat Santos',
         phone: '09171230000',
         email: 'pat@example.com',
@@ -186,8 +187,16 @@ describe('Recalls and reminders (e2e)', () => {
       status: 'pending',
     });
 
+    const staffNotes = () =>
+      db.notifications.filter((n) => n.type === 'recalls_due').length;
+    const summaries = staffNotes();
+    expect(summaries).toBeGreaterThan(0);
     await run();
-    expect(db.notifications).toHaveLength(1);
+    // Patients aren't told twice; staff get one summary a day.
+    expect(
+      db.notifications.filter((n) => n.type === 'recall_due'),
+    ).toHaveLength(1);
+    expect(staffNotes()).toBe(summaries);
   });
 
   it('far-off recalls wait; an upcoming appointment marks the recall booked', async () => {
