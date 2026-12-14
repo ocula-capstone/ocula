@@ -4,6 +4,7 @@ import {
   ChevronDown,
   PackageCheck,
   PhoneCall,
+  Plus,
   Wallet,
 } from 'lucide-react';
 import { Link } from 'react-router';
@@ -247,6 +248,7 @@ function NewMenu() {
       <DropdownMenuTrigger
         render={<button type="button" className={cn(primaryButton, headerButton, 'gap-1.5')} />}
       >
+        <Plus aria-hidden className="size-4" />
         New
         <ChevronDown aria-hidden className="size-4" />
       </DropdownMenuTrigger>
