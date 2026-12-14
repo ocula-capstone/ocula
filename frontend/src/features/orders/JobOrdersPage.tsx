@@ -65,9 +65,9 @@ export function JobOrdersPage() {
               <section
                 key={stage}
                 aria-labelledby={headingId}
-                className="rounded-2xl bg-surface/60 p-3 ring-1 ring-line"
+                className="rounded-2xl bg-neutral-line/40 p-3"
               >
-                <div className="mb-3 flex items-center justify-between gap-2 rounded-xl bg-neutral-soft px-3 py-2">
+                <div className="mb-3 flex items-center justify-between gap-2 rounded-xl bg-neutral-line/70 px-3 py-2">
                   <h2
                     id={headingId}
                     className="flex items-center gap-2 text-sm font-semibold text-ink"
