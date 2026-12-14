@@ -146,7 +146,7 @@ export const saveFinalPrescription = (examId: string, readings: Readings, prescr
 // range or an expiry already past.
 export const addOutsidePrescription = (input: {
   patientId: string;
-  contactLens: boolean;
+  type: ApiPrescription['type'];
   expiresOn: string;
   readings: Readings;
 }) =>
@@ -154,7 +154,7 @@ export const addOutsidePrescription = (input: {
     method: 'POST',
     body: {
       patientId: input.patientId,
-      type: input.contactLens ? 'contact_lens' : 'spectacles',
+      type: input.type,
       ...(input.expiresOn && { expiresAt: input.expiresOn }),
       ...toNumbers(input.readings),
     },

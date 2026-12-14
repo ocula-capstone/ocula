@@ -240,8 +240,8 @@ scope). A patient with no login gets no message, so staff phone them (#75).
 - [x] **33. Job orders on the real API** (Phase 5): Ordered = pending, In lab = at_lab, Ready = ready
       (sends "Your glasses are ready", #31), Picked up = released; edit lab and promised date; "Mark
       picked up" is the real release, blocked while a balance is due (`409 balance_due`). Done 14 Dec:
-      one button per card (Send to lab, Mark ready, Picked up), Call on Ready cards, the lab and notes
-      window; Picked up on a card that owes opens its order's payment and hands the glasses over once
+      one button per card (Send to lab, Mark ready, Picked up), Call on Ready cards; no lab or notes
+      window (the lab is another company: the board only tracks where the glasses are); Picked up on a card that owes opens its order's payment and hands the glasses over once
       paid in full. No promised date and no in-house (Ordered to Ready) button: not used by the
       clinic. The Glasses ready tab (#75) has its call link too. Left: the staff dashboard and EOD
       page still count the demo job orders (#39, #41).

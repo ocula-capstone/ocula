@@ -12,7 +12,7 @@ import type { Appointment, OpenSlot, Slot, VisitStatus } from '@/types/clinic';
 export const MAX_UPCOMING = 2;
 
 // shortcut: every visit lasts this long until services carry their own length.
-export const VISIT_MINUTES = 30;
+const VISIT_MINUTES = 30;
 
 // A visit that still holds a patient's place: not finished, cancelled or missed.
 const OPEN_STATUSES: VisitStatus[] = ['Pending', 'Booked', 'Waiting', 'In exam', 'Exam done'];

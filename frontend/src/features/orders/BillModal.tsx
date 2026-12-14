@@ -13,17 +13,18 @@ import type { Bill } from '@/types/clinic';
 // One order: what was bought, the totals, every payment, and what is still owed. A confirmed order
 // with a balance takes a payment (cash, or GCash and card with their reference); an order with no
 // payment yet can be cancelled with a reason; a confirmed one shows its receipt in place of this
-// window (two windows would both print); a draft left over (stock was short) is confirmed once the
-// stock is in. Mount it only while open.
+// window (two windows would both print), and so does a payment that clears the balance; a draft
+// left over (stock was short) is confirmed once the stock is in. Mount it only while open, with the
+// order kept fresh (useOpenBill) so it stays open once paid.
 export function BillModal({
   bill,
   onPaidInFull,
   onClose,
 }: {
   bill: Bill;
-  // Given (the job-order board hands the glasses over): a payment that clears the balance calls it
-  // and shows the receipt. Otherwise the window closes after a payment.
-  onPaidInFull?: () => void;
+  // The step after a payment that clears the balance (the job-order board hands the glasses over);
+  // the receipt shows once it succeeds, and the window closes if it fails (its toast says why).
+  onPaidInFull?: () => Promise<unknown>;
   onClose: () => void;
 }) {
   const [receipt, setReceipt] = useState(false);
@@ -134,9 +135,8 @@ export function BillModal({
                 { bill, payment },
                 {
                   onSuccess: (paid) => {
-                    if (paid.balance > 0 || !onPaidInFull) return onClose();
-                    onPaidInFull();
-                    setReceipt(true);
+                    if (paid.balance > 0) return onClose();
+                    (onPaidInFull?.() ?? Promise.resolve()).then(() => setReceipt(true), onClose);
                   },
                   onError: setProblem,
                 },

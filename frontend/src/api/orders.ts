@@ -34,8 +34,9 @@ const JOB: Record<ApiJobStatus, NonNullable<PatientOrder['job']>> = {
   cancelled: 'Cancelled',
 };
 
-// The job-order board's columns, left to right: every stage but Cancelled.
-export const JOB_STAGES = Object.values(JOB).filter((s): s is JobStage => s !== 'Cancelled');
+// The job-order board's columns, left to right: every status but cancelled, and its stage.
+export const BOARD_STATUSES = (Object.keys(JOB) as ApiJobStatus[]).filter((s) => s !== 'cancelled');
+export const JOB_STAGES = BOARD_STATUSES.map((s) => JOB[s] as JobStage);
 
 export const toOrder = (o: ApiOrder): PatientOrder => ({
   id: o.id,
@@ -119,6 +120,20 @@ export const listBills = (
   return api<{ items: ApiBill[] }>(`/orders?${params}`).then((res) => res.items.map(toBill));
 };
 
+// Fully paid: completed orders, and confirmed ones with nothing owed (glasses not picked up yet),
+// newest first. The server has no "paid" filter (question 29), so both lists are fetched and the
+// owing ones dropped here.
+export const listPaidBills = (branchId: string | undefined) =>
+  Promise.all([
+    listBills(branchId, { status: 'confirmed' }),
+    listBills(branchId, { status: 'completed' }),
+  ]).then((lists) =>
+    lists
+      .flat()
+      .filter((b) => b.balance === 0)
+      .sort((a, b) => b.day.localeCompare(a.day)),
+  );
+
 // One order, by id.
 export const getOrder = (id: string) => api<ApiBill>(`/orders/${id}`).then(toBill);
 
@@ -144,16 +159,12 @@ export const updateOrder = (id: string, { prescriptionId, items, discount, notes
   }).then(toBill);
 
 // Confirms a draft: the stock is taken, and with a job order (glasses to make) the glasses go on
-// the job-order board with the notes for the lab. 409 insufficient_stock (the draft stays, to
-// change and confirm again).
-export interface JobOrderStart {
-  notes: string | null;
-}
-export const confirmOrder = (id: string, job: JobOrderStart | null) =>
-  api<ApiBill>(`/orders/${id}/confirm`, {
-    method: 'POST',
-    body: job ? { createJobOrder: true, notes: job.notes } : { createJobOrder: false },
-  }).then(toBill);
+// the job-order board, which only tracks where they are (the lab is another company). 409
+// insufficient_stock (the draft stays, to change and confirm again).
+export const confirmOrder = (id: string, createJobOrder: boolean) =>
+  api<ApiBill>(`/orders/${id}/confirm`, { method: 'POST', body: { createJobOrder } }).then(
+    toBill,
+  );
 
 // The signed-in patient's orders (not drafts), newest first, with their payments and glasses stage.
 export const listMyOrders = () => api<ApiBill[]>('/me/orders').then((rows) => rows.map(toBill));
@@ -176,8 +187,6 @@ interface ApiJobOrder {
   id: string;
   code: string;
   status: ApiJobStatus;
-  lab: string | null;
-  notes: string | null;
   releasedAt: string | null;
   lastContactedAt: string | null;
   contactedBy: { id: string; fullName: string } | null;
@@ -193,8 +202,6 @@ const toJobOrder = (j: ApiJobOrder): JobOrder => ({
   item: `${j.code} · ${j.order.code}`,
   stage: JOB[j.status],
   orderId: j.order.id,
-  lab: j.lab,
-  notes: j.notes,
   phone: j.patient.phone,
   balance: j.order.balance,
   hasAccount: j.patient.hasAccount,
@@ -222,14 +229,6 @@ export const moveJobOrder = (id: string, status: 'at_lab' | 'ready') =>
 // Hands the glasses over. 409 balance_due while money is owed, invalid_status unless ready.
 export const releaseJobOrder = (id: string) =>
   api<ApiJobOrder>(`/job-orders/${id}/release`, { method: 'POST' }).then(toJobOrder);
-
-// The lab and the notes for it; empty clears them. 409 once picked up or cancelled.
-export interface JobOrderFields {
-  lab: string;
-  notes: string;
-}
-export const updateJobOrder = (id: string, fields: JobOrderFields) =>
-  api<ApiJobOrder>(`/job-orders/${id}`, { method: 'PATCH', body: fields }).then(toJobOrder);
 
 // Staff phoned the patient (e.g. glasses ready): saved for every computer. 409 invalid_status once
 // the glasses are picked up or the job is cancelled.

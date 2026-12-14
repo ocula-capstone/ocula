@@ -7,7 +7,7 @@ import { daysSince } from '@/features/patients/format';
 import { patients } from '@/mocks/samples';
 import { formatDocNo } from '@/lib/format';
 import { formatPhone, normalizePhone } from '@/lib/phone';
-import { readSavedList, writeSavedList } from '@/mocks/storage';
+import { readSavedList, readSavedListOr, writeSavedList } from '@/mocks/storage';
 import { branches } from '@/mocks/branches';
 import { from24, to24 } from '@/features/appointments/days';
 import {
@@ -70,21 +70,23 @@ export const body = async (request: Request) =>
 
 const str = (v: unknown) => (typeof v === 'string' ? v.trim() : '');
 
-// refresh token -> user id; one-time use, rotated on every refresh.
-// Kept in localStorage so a page reload does not forget issued tokens (the real API stores them).
+// refresh token -> user id, rotated on every refresh. Kept in localStorage (the real API keeps them
+// in its database) and read afresh on every call: each tab runs its own copy of this fake server,
+// and a copy that remembered the list from when its tab loaded would refuse a token another tab
+// was just given, signing every tab out.
 const TOKENS_KEY = 'ocula.mock.refreshTokens';
 const isTokenEntry = (entry: unknown): entry is [string, string] =>
   Array.isArray(entry) &&
   entry.length === 2 &&
   typeof entry[0] === 'string' &&
   typeof entry[1] === 'string';
-const refreshTokens = new Map<string, string>(readSavedList(TOKENS_KEY).filter(isTokenEntry));
-const saveTokens = () => writeSavedList(TOKENS_KEY, [...refreshTokens]);
+const loadTokens = () => new Map<string, string>(readSavedList(TOKENS_KEY).filter(isTokenEntry));
+const saveTokens = (tokens: Map<string, string>) => writeSavedList(TOKENS_KEY, [...tokens]);
 
-function issueTokens(user: MockUser) {
+function issueTokens(user: MockUser, tokens = loadTokens()) {
   const refreshToken = `refresh-${user.id}-${crypto.randomUUID()}`;
-  refreshTokens.set(refreshToken, user.id);
-  saveTokens();
+  tokens.set(refreshToken, user.id);
+  saveTokens(tokens);
   return { accessToken: `access-${user.id}`, refreshToken, expiresIn: 900 };
 }
 
@@ -118,22 +120,24 @@ export const authHandlers = [
     await wait();
     const b = await body(request);
     const token = str(b.refreshToken);
-    const userId = refreshTokens.get(token);
+    const tokens = loadTokens();
+    const userId = tokens.get(token);
     const user = users.find((u) => u.id === userId);
     if (!user) return error(401, 'invalid_refresh_token', 'Invalid refresh token');
     // Unlike the server, the token just used stays valid until the new one is used: in dev every
     // code change reloads the page, often mid-refresh, which would lose the new token and sign the
     // user out. So this user's other tokens go, this one stays.
-    for (const [t, id] of refreshTokens) if (id === user.id && t !== token) refreshTokens.delete(t);
+    for (const [t, id] of tokens) if (id === user.id && t !== token) tokens.delete(t);
     // issueTokens saves the token list, so no saveTokens() here.
-    return HttpResponse.json(issueTokens(user));
+    return HttpResponse.json(issueTokens(user, tokens));
   }),
 
   http.post('*/api/auth/logout', async ({ request }) => {
     await wait();
     const b = await body(request);
-    refreshTokens.delete(str(b.refreshToken));
-    saveTokens();
+    const tokens = loadTokens();
+    tokens.delete(str(b.refreshToken));
+    saveTokens(tokens);
     return new HttpResponse(null, { status: 204 });
   }),
 
@@ -1180,8 +1184,18 @@ const API_JOB: Record<JobOrder['stage'], string> = {
   'Picked up': 'released',
   Cancelled: 'cancelled',
 };
+// Orders, job orders and stock change together (an order takes stock and makes a job order), so
+// in the browser they are saved after every answer (saveMockData, called from browser.ts) and
+// survive a reload: the page reloads after every code change. Bump the version to drop saved data
+// when the seeds change.
+const SAVED = {
+  orders: 'ocula.mock.orders.v1',
+  jobs: 'ocula.mock.jobOrders.v1',
+  products: 'ocula.mock.products.v1',
+};
 let jobList: JobOrder[] | undefined;
-const allJobs = () => (jobList ??= seededJobs.map((j) => ({ ...j })));
+const allJobs = () =>
+  (jobList ??= readSavedListOr(SAVED.jobs, () => seededJobs.map((j) => ({ ...j }))));
 const jobPatient = (j: JobOrder) => patients.find((p) => p.name === j.patient);
 // A job's order: the one made with it (OR↔JO), else (sample jobs) the patient's own order, so
 // Picked up on the board can open a real bill. No order: paid.
@@ -1199,8 +1213,6 @@ const toApiJob = (j: JobOrder) => {
     id: j.id,
     code: j.id,
     status: API_JOB[j.stage],
-    lab: j.lab ?? null,
-    notes: j.notes ?? null,
     // Every picked-up job (sample or released here) counts as handed over today.
     releasedAt: j.stage === 'Picked up' ? `${manilaToday()}T10:00:00+08:00` : null,
     lastContactedAt: j.lastContactedOn ? `${j.lastContactedOn}T10:00:00+08:00` : null,
@@ -1237,20 +1249,6 @@ const jobOrderHandlers = [
     if (job.stage === 'Picked up' || job.stage === 'Cancelled')
       return error(409, 'invalid_status', `This job order is already ${API_JOB[job.stage]}.`);
     Object.assign(job, { lastContactedOn: manilaToday(), contactedBy: user.fullName });
-    return HttpResponse.json(toApiJob(job));
-  }),
-  http.patch('*/api/job-orders/:id', async ({ request, params }) => {
-    await wait();
-    if (!authedUser(request)) return unauthorized();
-    const job = allJobs().find((j) => j.id === params.id);
-    if (!job) return error(404, 'not_found', 'Job order not found.');
-    if (job.stage === 'Picked up' || job.stage === 'Cancelled')
-      return error(409, 'invalid_status', `This job order is already ${API_JOB[job.stage]}.`);
-    const sent = await body(request);
-    Object.assign(job, {
-      lab: String(sent.lab ?? '') || null,
-      notes: String(sent.notes ?? '') || null,
-    });
     return HttpResponse.json(toApiJob(job));
   }),
   // pending → at_lab → ready (pending → ready for in-house work), as on the server.
@@ -1311,13 +1309,13 @@ interface MockProduct {
 }
 let productList: MockProduct[] | undefined;
 const allProducts = () =>
-  (productList ??= [
+  (productList ??= readSavedListOr(SAVED.products, () => [
     ...stock.map((s) => {
       const [category, price] = KIND[s.category];
       return { id: s.sku, name: s.item, category, price, qty: s.qty };
     }),
     { id: 'SVC-EXAM', name: 'Eye exam', category: 'service', price: 500, qty: null },
-  ]);
+  ]));
 
 interface MockItem {
   productId: string;
@@ -1359,27 +1357,41 @@ const payment = (id: string, amount: number, paidAt: string, by: string): MockPa
 
 let orderList: MockOrder[] | undefined;
 const allOrders = () =>
-  (orderList ??= receipts.map((r): MockOrder => {
-    const patient = patients.find((p) => p.name === r.patient);
-    const day = addDays(manilaToday(), -r.ageDays);
-    const paid = r.status === 'Paid' ? r.amount : r.status === 'Partial' ? r.amount / 2 : 0;
-    return {
-      id: r.id,
-      patient: { id: patient?.id ?? r.patient, fullName: r.patient },
-      branch: patient?.branch ?? '',
-      items: [
-        { productId: r.id, name: r.items, category: 'other', quantity: 1, unitPrice: r.amount },
-      ],
-      discount: 0,
-      prescriptionId: null,
-      notes: null,
-      // Paid in full with no glasses to make: completed, as the server leaves it.
-      status: paid === r.amount ? 'completed' : 'confirmed',
-      createdAt: `${day}T10:00:00+08:00`,
-      payments: paid ? [payment(`${r.id}-p1`, paid, `${day}T10:05:00+08:00`, 'Rica Santos')] : [],
-      job: false,
-    };
-  }));
+  (orderList ??= readSavedListOr(SAVED.orders, () =>
+    receipts.map((r): MockOrder => {
+      const patient = patients.find((p) => p.name === r.patient);
+      const day = addDays(manilaToday(), -r.ageDays);
+      const paid = r.status === 'Paid' ? r.amount : r.status === 'Partial' ? r.amount / 2 : 0;
+      return {
+        id: r.id,
+        patient: { id: patient?.id ?? r.patient, fullName: r.patient },
+        branch: patient?.branch ?? '',
+        items: [
+          { productId: r.id, name: r.items, category: 'other', quantity: 1, unitPrice: r.amount },
+        ],
+        discount: 0,
+        prescriptionId: null,
+        notes: null,
+        // Paid in full with no glasses to make: completed, as the server leaves it.
+        status: paid === r.amount ? 'completed' : 'confirmed',
+        createdAt: `${day}T10:00:00+08:00`,
+        payments: paid ? [payment(`${r.id}-p1`, paid, `${day}T10:05:00+08:00`, 'Rica Santos')] : [],
+        job: false,
+      };
+    }),
+  ));
+
+// Saves the orders, job orders and stock this page has loaded (browser only, after each answer).
+export function saveMockData() {
+  if (orderList) writeSavedList(SAVED.orders, orderList);
+  if (jobList) writeSavedList(SAVED.jobs, jobList);
+  if (productList) writeSavedList(SAVED.products, productList);
+}
+
+// Another tab saved newer data: load it on the next request instead of overwriting it.
+export function forgetMockData() {
+  orderList = jobList = productList = undefined;
+}
 
 const subtotalOf = (o: MockOrder) => o.items.reduce((s, i) => s + i.unitPrice * i.quantity, 0);
 const totalOf = (o: MockOrder) => Math.max(0, subtotalOf(o) - o.discount);
@@ -1587,7 +1599,6 @@ export const orderHandlers = [
         patient: order.patient.fullName,
         item: order.items.map((i) => i.name).join(', '),
         stage: 'Ordered',
-        notes: typeof sent.notes === 'string' ? sent.notes : null,
       });
     }
     return HttpResponse.json(toApiOrder(order));

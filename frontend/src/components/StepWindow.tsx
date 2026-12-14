@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 import { outlineButton, primaryButton } from '@/components/buttons';
 import { cn } from '@/lib/utils';
 
-export interface WindowStep {
+interface WindowStep {
   title: string;
   hint: string;
 }
@@ -155,14 +155,7 @@ export function StepWindow({
             </button>
             <div className="flex min-w-0 items-center gap-3">
               {hint && <p className="min-w-0 text-right text-[13px] text-subtle">{hint}</p>}
-              <button
-                type="submit"
-                disabled={!canGo}
-                className={cn(
-                  primaryButton,
-                  'shrink-0 disabled:pointer-events-none disabled:opacity-50',
-                )}
-              >
+              <button type="submit" disabled={!canGo} className={cn(primaryButton, 'shrink-0')}>
                 Next
               </button>
             </div>

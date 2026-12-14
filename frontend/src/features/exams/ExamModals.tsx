@@ -15,7 +15,6 @@ import {
 import { ReadingFields } from '@/features/exams/ReadingFields';
 import { photoProblem, toSaved } from '@/features/exams/rules';
 import { useBranch } from '@/features/branches/branchContext';
-import { cn } from '@/lib/utils';
 import type { Appointment, Scan } from '@/types/clinic';
 
 // The reading forms: starting an exam with the machine readings, its final prescription, and a
@@ -92,12 +91,7 @@ function FormFooter({
         <button type="button" onClick={onCancel} className={outlineButton}>
           Cancel
         </button>
-        <button
-          type="button"
-          disabled={disabled}
-          onClick={onSave}
-          className={cn(primaryButton, 'disabled:pointer-events-none disabled:opacity-50')}
-        >
+        <button type="button" disabled={disabled} onClick={onSave} className={primaryButton}>
           {label}
         </button>
       </ModalFooter>
@@ -274,7 +268,7 @@ export function OutsidePrescriptionModal({
   onClose: () => void;
 }) {
   const [readings, setReadings] = useState<Readings>(EMPTY);
-  const [kind, setKind] = useState('spectacles');
+  const [type, setType] = useState<'spectacles' | 'contact_lens'>('spectacles');
   const [expiresOn, setExpiresOn] = useState('');
   const { error, boxes, refused } = useRefusal();
   const add = useAddOutsidePrescription();
@@ -286,8 +280,8 @@ export function OutsidePrescriptionModal({
           <FormSelect
             label="For"
             name="outside-kind"
-            value={kind}
-            onChange={(e) => setKind(e.target.value)}
+            value={type}
+            onChange={(e) => setType(e.target.value as typeof type)}
           >
             <option value="spectacles">Glasses</option>
             <option value="contact_lens">Contact lenses</option>
@@ -311,7 +305,7 @@ export function OutsidePrescriptionModal({
           add.mutate(
             {
               patientId,
-              contactLens: kind === 'contact_lens',
+              type,
               expiresOn,
               readings: toSaved(readings),
             },

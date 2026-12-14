@@ -7,12 +7,14 @@ import {
   createOrder,
   getOrder,
   listBills,
+  listMyOrders,
+  listPaidBills,
   recordPayment,
   updateOrder,
-  type JobOrderStart,
   type NewOrder,
 } from '@/api/orders';
 import type { PaymentDraft } from '@/features/orders/PaymentFields';
+import { isOrderNo } from '@/features/orders/rules';
 import { useBranch } from '@/features/branches/branchContext';
 import { manilaToday } from '@/lib/dates';
 import { formatPeso } from '@/lib/money';
@@ -28,35 +30,19 @@ import type { Bill } from '@/types/clinic';
 
 export type BillTab = 'Unpaid' | 'Paid' | 'Today';
 
-// An order number as typed: OR-000123, OR123 or 123.
-const ORDER_NO = /^(or-?)?\d+$/i;
-
-// Fully paid: completed orders, and confirmed ones with nothing owed (glasses not picked up yet).
-// The server has no "paid" filter, so both lists are fetched and the owing ones dropped here.
-const listPaid = (branchId: string | undefined) =>
-  Promise.all([
-    listBills(branchId, { status: 'confirmed' }),
-    listBills(branchId, { status: 'completed' }),
-  ]).then((lists) =>
-    lists
-      .flat()
-      .filter((b) => b.balance === 0)
-      .sort((a, b) => b.day.localeCompare(a.day)),
-  );
-
 // The tab's orders matching the search. An order number is looked up on the server, so older orders
 // (paid, or from another day) are found too.
 export function useBills(tab: BillTab, query: string) {
   const { current } = useBranch();
   const today = manilaToday();
-  const orderNo = useDebounced(ORDER_NO.test(query.trim()) ? query.trim() : '', 300);
+  const orderNo = useDebounced(isOrderNo(query.trim()) ? query.trim() : '', 300);
   const result = useQuery({
     queryKey: ['orders', current?.id ?? 'all', orderNo || (tab === 'Today' ? today : tab)],
     queryFn: () =>
       orderNo
         ? listBills(current?.id, { search: orderNo })
         : tab === 'Paid'
-          ? listPaid(current?.id)
+          ? listPaidBills(current?.id)
           : listBills(current?.id, tab === 'Today' ? { day: today } : { withBalance: true }),
     placeholderData: keepPreviousData,
   });
@@ -69,27 +55,43 @@ export function useBills(tab: BillTab, query: string) {
   };
 }
 
-// One order by id, for a window opened from the patient's record or the job-order board.
+// The signed-in patient's own orders (GET /me/orders).
+export const useMyOrders = () => useQuery({ queryKey: ['orders', 'mine'], queryFn: listMyOrders });
+
+// One order by id, kept under 'orders' so every change refreshes it.
 const billQuery = (id: string) => ({
   queryKey: ['orders', 'one', id],
   queryFn: () => getOrder(id),
 });
 
-// Opening an order: it is loaded first (openingId says which, for an "Opening…" button), then
-// onOpen runs; a failed load shows in the toast. `bill` is the open order, kept fresh after a
-// payment.
-export function useOpenBill(openId: string) {
+// The order open in a window, kept fresh after a payment (so a paid order stays open, receipt and
+// all). openBill loads it first: openingId says which, for an "Opening…" button, and a failed load
+// shows in the toast. An order already in hand (a Billing row) opens at once.
+export function useOpenBill() {
   const queryClient = useQueryClient();
+  const [openId, setOpenId] = useState('');
   const [openingId, setOpeningId] = useState<string | null>(null);
   const bill = useQuery({ ...billQuery(openId), enabled: openId !== '' }).data;
-  const openBill = (id: string, onOpen: () => void) => {
+  const openBill = (id: string, known?: Bill) => {
+    if (known) {
+      queryClient.setQueryData(billQuery(id).queryKey, known);
+      return setOpenId(id);
+    }
     setOpeningId(id);
     queryClient
       .fetchQuery(billQuery(id))
-      .then(onOpen, (e: unknown) => showUndo(errorMessage(e)))
+      .then(
+        () => setOpenId(id),
+        (e: unknown) => showUndo(errorMessage(e)),
+      )
       .finally(() => setOpeningId(null));
   };
-  return { bill, openingId, openBill };
+  return {
+    bill: openId ? bill : undefined,
+    openingId,
+    openBill,
+    closeBill: () => setOpenId(''),
+  };
 }
 
 // After an order changes: the order lists, the patient's record (its balance) and the job orders
@@ -101,8 +103,8 @@ const toPayment = (d: PaymentDraft) => ({ ...d, amount: Number(d.amount) });
 
 // Saves a new order, confirms it, then takes the down payment when there is one. When the confirm
 // is refused (not enough stock), the draft is kept and the next save changes it instead of making
-// another (unless the patient changed). A refused down payment leaves the order saved: the toast
-// says so, and the payment is taken from the order later.
+// another; if the patient changed, the old draft is cancelled first. A refused down payment leaves
+// the order saved: the toast says so, and the payment is taken from the order later.
 export function useSaveOrder() {
   const refresh = useOrdersRefresh();
   const draft = useRef<{ id: string; patientId: string } | null>(null);
@@ -113,11 +115,17 @@ export function useSaveOrder() {
       downPayment,
     }: {
       order: NewOrder;
-      job: JobOrderStart | null;
+      // Glasses to make: a job order tracks them to pickup.
+      job: boolean;
       downPayment: PaymentDraft | null;
     }) => {
       if (draft.current?.patientId === order.patientId) await updateOrder(draft.current.id, order);
-      else draft.current = { id: (await createOrder(order)).id, patientId: order.patientId };
+      else {
+        // A draft has no payment, so it can always be cancelled; a failure only leaves it in Today.
+        if (draft.current)
+          await cancelOrder(draft.current.id, 'Replaced by a new order').catch(() => undefined);
+        draft.current = { id: (await createOrder(order)).id, patientId: order.patientId };
+      }
       const bill = await confirmOrder(draft.current.id, job);
       draft.current = null;
       if (!downPayment) return { bill, paymentError: null };
@@ -155,7 +163,7 @@ export function useConfirmOrder() {
   const refresh = useOrdersRefresh();
   return useMutation({
     mutationFn: ({ bill, job }: { bill: Bill; job: boolean }) =>
-      confirmOrder(bill.id, job ? { notes: bill.notes } : null),
+      confirmOrder(bill.id, job),
     onSuccess: (_, { bill }) => showUndo(`${bill.code} confirmed`),
     onSettled: refresh,
   });

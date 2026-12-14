@@ -78,7 +78,9 @@ describe('Billing', () => {
 
     await userEvent.type(within(dialog).getByLabelText('Reference no.'), '1234567');
     await userEvent.click(within(dialog).getByRole('button', { name: 'Record payment' }));
-    // Fully paid, it leaves the Unpaid list.
+    // Fully paid: the window turns into the receipt, and the order leaves the Unpaid list.
+    const receipt = await screen.findByRole('dialog', { name: /^Receipt OR-3/ });
+    await userEvent.click(within(receipt).getByRole('button', { name: 'Close' }));
     await vi.waitFor(() =>
       expect(screen.queryByRole('button', { name: 'Half Patient' })).toBeNull(),
     );

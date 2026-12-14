@@ -37,6 +37,14 @@ vi.mock('@/mocks/samples', () => {
         status: 'Partial',
         ageDays: 3,
       },
+      {
+        id: 'OR-14',
+        patient: 'Moved Patient',
+        items: 'Frame and lenses',
+        amount: 800,
+        status: 'Partial',
+        ageDays: 3,
+      },
     ],
     scans: [],
     stock: [],
@@ -44,11 +52,13 @@ vi.mock('@/mocks/samples', () => {
       p('P-1', 'Ordered Patient'),
       p('P-2', 'Owing Patient', '+639170000002'),
       p('P-3', 'Paid Patient'),
+      p('P-4', 'Moved Patient'),
     ],
     jobOrders: [
       j('JO-11', 'Ordered Patient', 'Ordered'),
       j('JO-12', 'Owing Patient', 'Ready'),
       j('JO-13', 'Paid Patient', 'Ready'),
+      j('JO-14', 'Moved Patient', 'Ready'),
     ],
   };
 });
@@ -74,9 +84,7 @@ describe('Job orders', () => {
       name: 'Mark ready, Ordered Patient',
     });
     await userEvent.click(mark);
-    expect(
-      await within(column('Ready')).findByRole('button', { name: 'Ordered Patient' }),
-    ).toBeInTheDocument();
+    expect(await within(column('Ready')).findByText('Ordered Patient')).toBeInTheDocument();
   });
 
   it('says so when the order cannot be loaded, and leaves the buttons working', async () => {
@@ -112,29 +120,27 @@ describe('Job orders', () => {
     await userEvent.click(within(dialog).getByRole('button', { name: 'Record payment' }));
     const receipt = await screen.findByRole('dialog', { name: 'Receipt OR-12' });
     await userEvent.click(within(receipt).getByRole('button', { name: 'Close' }));
-    expect(
-      await within(column('Picked up')).findByRole('button', { name: 'Owing Patient' }),
-    ).toBeInTheDocument();
+    expect(await within(column('Picked up')).findByText('Owing Patient')).toBeInTheDocument();
 
     await userEvent.click(screen.getByRole('button', { name: 'Picked up, Paid Patient' }));
-    expect(
-      await within(column('Picked up')).findByRole('button', { name: 'Paid Patient' }),
-    ).toBeInTheDocument();
+    expect(await within(column('Picked up')).findByText('Paid Patient')).toBeInTheDocument();
   });
 
-  it('saves the lab and the notes for it, until the glasses are picked up', async () => {
-    renderPage();
-    await userEvent.click(await screen.findByRole('button', { name: 'Paid Patient' }));
-    // Picked up: nothing left to change.
-    expect(within(screen.getByRole('dialog')).getByLabelText('Lab (optional)')).toBeDisabled();
-    await userEvent.click(
-      within(screen.getByRole('dialog')).getByRole('button', { name: 'Close' }),
+  it('keeps the receipt shut when the hand-over is refused after paying', async () => {
+    server.use(
+      http.post('*/api/job-orders/:id/release', () =>
+        HttpResponse.json(
+          { error: { code: 'invalid_status', message: 'This job order changed.' } },
+          { status: 409 },
+        ),
+      ),
     );
-
-    await userEvent.click(screen.getByRole('button', { name: 'Ordered Patient' }));
-    const dialog = screen.getByRole('dialog');
-    await userEvent.type(within(dialog).getByLabelText('Lab (optional)'), 'Essilor Makati');
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
-    expect(await within(column('Ready')).findByText('Essilor Makati')).toBeVisible();
+    renderPage();
+    await userEvent.click(await screen.findByRole('button', { name: 'Picked up, Moved Patient' }));
+    const dialog = await screen.findByRole('dialog', { name: /^OR-14/ });
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Record payment' }));
+    await vi.waitFor(() => expect(currentToast()?.message).toBe('This job order changed.'));
+    await vi.waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(within(column('Ready')).getByText('Moved Patient')).toBeVisible();
   });
 });

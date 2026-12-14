@@ -25,15 +25,16 @@
   --color-field-border: #7b8499;
   --color-icon: #7b8499;
   --color-page: #f3f7fa;
-  /* Cards, the top bar and menus: pure white in light mode, a deep navy in dark mode (see .dark). */
+  /* Cards, the top bar and menus: pure white in light mode, a deep navy in dark mode
+     (see .dark). */
   --color-surface: #ffffff;
   /* Teal used as text: the guide's #087E8B, a hair darker so it stays above 4.5:1 on Soft Ice;
      lighter in dark mode so it stays readable. */
   --color-brand-text: #077a86;
 
-  /* Status colours: one soft fill, one ink for text on it, one line for its border and one solid for
-     dots and filled buttons, per meaning. Success is green, warning is the brand gold, danger is
-     red, info is a teal that sits in the brand family. Neutral is the quiet grey for anything
+  /* Status colours: one soft fill, one ink for text on it, one line for its border and one solid
+     for dots and filled buttons, per meaning. Success is green, warning is the brand gold, danger
+     is red, info is a teal that sits in the brand family. Neutral is the quiet grey for anything
      closed or inactive. Components use these, never raw Tailwind colours. */
   --color-success: #1f7a4d;
   --color-success-soft: #e7f4ec;
@@ -230,7 +231,8 @@
   table {
     font-variant-numeric: tabular-nums;
   }
-  /* One placeholder colour for every input (the placeholder token passes AA on the page and cards). */
+  /* One placeholder colour for every input (the placeholder token passes AA on the page and
+     cards). */
   input::placeholder {
     color: var(--color-placeholder);
     opacity: 1;
@@ -252,9 +254,10 @@
   }
 }
 
-/* Printed pages (a receipt, a report): A4 with a margin on every page, so a page that continues never
-   starts at the paper's edge. A table row never splits across two pages, and a section title never
-   sits alone at the bottom of one. */
+/* Printed pages (a receipt, a report): A4 with a margin on every page, so a page that continues
+   never starts at the paper's edge. A table row never splits across two pages, and a section title
+   never sits alone at the bottom of one. While a print preview is open (a .print-sheet inside a
+   Modal), only the sheet prints, not the app. */
 @page {
   size: A4;
   margin: 14mm 12mm;
@@ -266,10 +269,6 @@
   h2 {
     break-after: avoid;
   }
-}
-
-/* While a print preview is open (a .print-sheet inside a Modal), only the sheet prints, not the app. */
-@media print {
   body:has(.print-sheet) > #root {
     display: none;
   }

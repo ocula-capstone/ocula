@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { listProducts } from '@/api/products';
 import { useBranch } from '@/features/branches/branchContext';
+import { isShades } from '@/features/orders/format';
 import { useDebounced } from '@/lib/useDebounced';
 
 // The products New order picks from (GET /products), with the stock at the branch being worked in.
@@ -21,12 +22,21 @@ export function useProductSearch(q: string) {
   };
 }
 
-// Every product of one category ('frame', 'lens'), for a dropdown.
-export function useCategoryProducts(category: string) {
+export type ProductKind = 'frame' | 'shades' | 'lens';
+
+// Every product of one kind, for a dropdown. Shades are 'frame' products on the server, so frames
+// and shades share one list, split by name (isShades).
+export function useKindProducts(kind: ProductKind) {
   const { current } = useBranch();
+  const category = kind === 'lens' ? 'lens' : 'frame';
   const result = useQuery({
     queryKey: ['products', current?.id ?? 'all', category],
     queryFn: () => listProducts({ category }, current?.id),
   });
-  return { products: result.data ?? [], isLoading: result.isPending, error: result.error };
+  const all = result.data ?? [];
+  return {
+    products: kind === 'lens' ? all : all.filter((p) => isShades(p) === (kind === 'shades')),
+    isLoading: result.isPending,
+    error: result.error,
+  };
 }

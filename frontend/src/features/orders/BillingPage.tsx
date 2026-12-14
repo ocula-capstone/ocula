@@ -9,7 +9,7 @@ import { statusTone } from '@/components/statusTone';
 import { useBranch } from '@/features/branches/branchContext';
 import { BillModal } from '@/features/orders/BillModal';
 import { NewOrderModal } from '@/features/orders/NewOrderModal';
-import { useBills, type BillTab } from '@/features/orders/useBilling';
+import { useBills, useOpenBill, type BillTab } from '@/features/orders/useBilling';
 import { formatShortDate } from '@/lib/dates';
 import { formatPeso } from '@/lib/money';
 import type { Bill } from '@/types/clinic';
@@ -52,11 +52,9 @@ export function BillingPage() {
   const { current } = useBranch();
   const [tab, setTab] = useState<BillTab>('Unpaid');
   const [query, setQuery] = useState('');
-  const [openId, setOpenId] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
   const { bills, isLoading, error, retry } = useBills(tab, query);
-  // Looked up by id, so the window shows the refreshed order after a payment.
-  const open = bills.find((b) => b.id === openId);
+  const { bill, openBill, closeBill } = useOpenBill();
 
   return (
     <>
@@ -75,13 +73,13 @@ export function BillingPage() {
         />
       </div>
       <DataTable
-        columns={columnsFor((b) => setOpenId(b.id))}
+        columns={columnsFor((b) => openBill(b.id, b))}
         rows={bills}
         getRowId={(b) => b.id}
         isLoading={isLoading}
         error={error}
         onRetry={retry}
-        onRowClick={(b) => setOpenId(b.id)}
+        onRowClick={(b) => openBill(b.id, b)}
         emptyTitle={
           query.trim()
             ? 'No orders match'
@@ -89,7 +87,7 @@ export function BillingPage() {
         }
         label="Orders"
       />
-      {open && <BillModal bill={open} onClose={() => setOpenId(null)} />}
+      {bill && <BillModal bill={bill} onClose={closeBill} />}
       {adding && <NewOrderModal onClose={() => setAdding(false)} />}
     </>
   );

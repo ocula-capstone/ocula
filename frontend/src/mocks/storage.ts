@@ -11,6 +11,11 @@ export function readSavedList(key: string): unknown[] {
   }
 }
 
+// The saved list, or `seed()` when none was saved yet (an empty saved list stays empty).
+export function readSavedListOr<T>(key: string, seed: () => T[]): T[] {
+  return readSaved(key) === null ? seed() : (readSavedList(key) as T[]);
+}
+
 // Saves a list in localStorage. Best effort: if the browser refuses, the mock keeps working for
 // this session instead of failing the request.
 export const writeSavedList = (key: string, list: unknown[]): void => {

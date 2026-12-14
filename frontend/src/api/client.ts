@@ -32,8 +32,9 @@ export class ApiError extends Error {
 }
 
 // The one rule for what to tell the person when something failed: the account may not do this (403
-// forbidden); the server's own message for any other answer (slot_taken, booking_disabled…); offline
-// when there was no answer at all (null: the session could not be restored); anything else is a bug.
+// forbidden); the server's own message for any other answer (slot_taken, booking_disabled…);
+// offline when there was no answer at all (null: the session could not be restored); anything else
+// is a bug.
 export const errorMessage = (e: unknown): string =>
   e instanceof ApiError
     ? e.code === 'forbidden'
@@ -62,16 +63,18 @@ interface RequestOptions {
   auth?: boolean;
 }
 
+// The fake server (src/mocks) answers instead of the real API: dev only, VITE_USE_MOCKS=true.
+export const mocksOn = () => import.meta.env.DEV && import.meta.env.VITE_USE_MOCKS === 'true';
+
 // Full address of an API path, e.g. apiUrl('/branches').
 // VITE_API_URL is the backend address without /api; empty means same origin.
 // A trailing slash or /api is stripped, so a mistyped value cannot produce /api/api/...
 // It is read on every call (not once at load) so tests can change it.
-// With the fake server on (dev), requests stay on this origin: one the fake server misses (a page
+// With the fake server on, requests stay on this origin: one the fake server misses (a page
 // reloading after a code change) must not reach the real API with a fake token, which answers 401
 // and signs the user out.
 export function apiUrl(path: string): string {
-  const mocked = import.meta.env.DEV && import.meta.env.VITE_USE_MOCKS === 'true';
-  const base = mocked
+  const base = mocksOn()
     ? ''
     : (import.meta.env.VITE_API_URL ?? '').replace(/\/+$/, '').replace(/\/api$/, '');
   return `${base}/api${path}`;

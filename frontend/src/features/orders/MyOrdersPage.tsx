@@ -1,13 +1,13 @@
-import { useQuery } from '@tanstack/react-query';
 import { Check } from 'lucide-react';
 import { useState } from 'react';
-import { JOB_STAGES, listMyOrders } from '@/api/orders';
+import { JOB_STAGES } from '@/api/orders';
 import { outlineButton } from '@/components/buttons';
 import { EmptyState, ErrorState } from '@/components/EmptyState';
 import { PageHeader } from '@/components/PageHeader';
 import { StatusBadge } from '@/components/Status';
 import { statusTone } from '@/components/statusTone';
 import { ReceiptPreview } from '@/features/orders/ReceiptPreview';
+import { useMyOrders } from '@/features/orders/useBilling';
 import { formatLongDay } from '@/lib/dates';
 import { formatPeso } from '@/lib/money';
 import { cn } from '@/lib/utils';
@@ -50,10 +50,7 @@ function GlassesTracker({ stage }: { stage: JobStage }) {
 // The signed-in patient's orders (GET /me/orders), newest first: what was bought, the total, what
 // is paid and still owed, where the glasses are, and the receipt to view or save.
 export function MyOrdersPage() {
-  const { data, error, isPending, refetch } = useQuery({
-    queryKey: ['orders', 'mine'],
-    queryFn: listMyOrders,
-  });
+  const { data, error, isPending, refetch } = useMyOrders();
   const [receipt, setReceipt] = useState<Bill | null>(null);
   const orders = data ?? [];
 

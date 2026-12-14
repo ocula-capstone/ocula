@@ -1,36 +1,31 @@
 import { useState } from 'react';
 import { JOB_STAGES } from '@/api/orders';
-import { rowAction, textLink } from '@/components/buttons';
+import { rowAction } from '@/components/buttons';
 import { CallLink } from '@/components/CallLink';
 import { ErrorState } from '@/components/EmptyState';
 import { PageHeader } from '@/components/PageHeader';
 import { SearchBox } from '@/components/SearchBox';
 import { BillModal } from '@/features/orders/BillModal';
-import { JOB_NEXT, owedWords } from '@/features/orders/format';
-import { JobOrderModal } from '@/features/orders/JobOrderModal';
+import { JOB_NEXT } from '@/features/orders/format';
 import { useOpenBill } from '@/features/orders/useBilling';
 import { useAdvanceJob, useJobBoard } from '@/features/orders/useJobOrders';
-import { plural } from '@/lib/format';
+import { owedWords, plural } from '@/lib/format';
 import { matchesSearch } from '@/lib/search';
-import { cn } from '@/lib/utils';
 import type { JobOrder } from '@/types/clinic';
 
-// A board, because glasses move left to right: ordered, in the lab, ready, picked up. Each card has
-// its one next step; Ready ones show what is still owed and a call button, and Picked up on one
-// that owes opens its order's payment first (paid in full, the glasses are handed over and the
-// receipt opens). The patient's name opens the lab and notes. Four columns on wide screens, two on
+// A tracker of where each order's glasses are (the lab is another company): ordered, in the lab,
+// ready, picked up, left to right. Each card has its one next step; Ready ones show what is still
+// owed and a call button, and Picked up on one that owes opens its order's payment first (paid in
+// full, the glasses are handed over and the receipt opens). Four columns on wide screens, two on
 // tablets, stacked on phones.
 export function JobOrdersPage() {
   const { jobOrders, isLoading, error, retry } = useJobBoard();
   const advance = useAdvanceJob();
   const [query, setQuery] = useState('');
-  const [openId, setOpenId] = useState<string | null>(null);
   // The card being paid at pickup; its order opens once loaded.
   const [paying, setPaying] = useState<JobOrder | null>(null);
-  const { bill, openingId, openBill } = useOpenBill(paying?.orderId ?? '');
+  const { bill, openingId, openBill, closeBill } = useOpenBill();
   const shown = jobOrders.filter((j) => matchesSearch(query, j.patient, j.item));
-  // Looked up by id, so the window shows the refreshed job order after a save.
-  const open = jobOrders.find((j) => j.id === openId);
   const ready = jobOrders.filter((j) => j.stage === 'Ready').length;
 
   return (
@@ -70,15 +65,8 @@ export function JobOrdersPage() {
                       key={j.id}
                       className="flex flex-col gap-1 rounded-xl border border-line bg-surface p-4"
                     >
-                      <button
-                        type="button"
-                        onClick={() => setOpenId(j.id)}
-                        className={cn(textLink, 'self-start text-left')}
-                      >
-                        {j.patient}
-                      </button>
+                      <p className="font-semibold text-ink">{j.patient}</p>
                       <p className="text-[13px] text-subtle">{j.item}</p>
-                      {j.lab && <p className="text-[13px] text-subtle">{j.lab}</p>}
                       {stage === 'Ready' && (
                         <p className="text-[13px] font-medium text-ink">{owedWords(j.balance)}</p>
                       )}
@@ -88,11 +76,12 @@ export function JobOrdersPage() {
                             type="button"
                             aria-label={`${next.label}, ${j.patient}`}
                             disabled={advance.isPending || openingId !== null}
-                            onClick={() =>
-                              stage === 'Ready' && j.balance && j.orderId
-                                ? openBill(j.orderId, () => setPaying(j))
-                                : advance.mutate(j)
-                            }
+                            onClick={() => {
+                              if (!(stage === 'Ready' && j.balance && j.orderId))
+                                return advance.mutate(j);
+                              setPaying(j);
+                              openBill(j.orderId);
+                            }}
                             className={rowAction}
                           >
                             {openingId && openingId === j.orderId ? 'Opening…' : next.label}
@@ -113,12 +102,14 @@ export function JobOrdersPage() {
           })}
         </div>
       )}
-      {open && <JobOrderModal job={open} onClose={() => setOpenId(null)} />}
       {paying && bill && (
         <BillModal
           bill={bill}
-          onPaidInFull={() => advance.mutate(paying)}
-          onClose={() => setPaying(null)}
+          onPaidInFull={() => advance.mutateAsync(paying)}
+          onClose={() => {
+            closeBill();
+            setPaying(null);
+          }}
         />
       )}
     </>

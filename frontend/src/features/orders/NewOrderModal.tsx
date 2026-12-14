@@ -8,7 +8,7 @@ import { StepWindow } from '@/components/StepWindow';
 import { SummaryCard } from '@/components/SummaryCard';
 import { PatientPicker, type PatientChoice } from '@/features/patients/PatientPicker';
 import { useBranch } from '@/features/branches/branchContext';
-import { isShades, ORDER_STEPS } from '@/features/orders/format';
+import { ORDER_STEPS } from '@/features/orders/format';
 import { PaymentFields, type PaymentDraft } from '@/features/orders/PaymentFields';
 import { PickedProduct, ProductSearch, ProductSelect } from '@/features/orders/ProductPicker';
 import {
@@ -78,7 +78,7 @@ export function NewOrderModal({
   // Seniors and PWDs get the 20% the law gives, until the desk types another amount.
   const lawful = discountType === 'Senior' || discountType === 'PWD';
   const discount = typedDiscount ?? (lawful ? lawDiscount(subtotal) : '');
-  const { total } = orderTotals(prices, discount);
+  const { discount: off, total } = orderTotals(prices, discount);
   const canGo = [Boolean(patient), true, items.length > 0, !save.isPending][step];
   const hint =
     step === 0 && !patient
@@ -95,7 +95,7 @@ export function NewOrderModal({
       ['Lenses', lens ? [lens.name, ...lensOptions].join(', ') : 'None'],
       ['Prescription', lens && rx && `${formatShortDate(rx.day)} · ${rx.doctor ?? 'Outside'}`],
       ['Other items', extras.map((p) => p.name).join(', ')],
-      [`Discount (${discountType})`, discountType && `−${formatPeso(Number(discount) || 0)}`],
+      [`Discount (${discountType})`, discountType && `−${formatPeso(off)}`],
     ] as [string, string | null | undefined][]
   ).filter((row): row is [string, string] => Boolean(row[1]));
 
@@ -110,12 +110,12 @@ export function NewOrderModal({
           branchId: current.id,
           prescriptionId: lens && rxId ? rxId : null,
           items: items.map((p) => ({ productId: p.id, quantity: 1 })),
-          discount: Number(discount || 0),
+          discount: off,
           notes,
         },
         // A frame (the lab cuts the lenses to fit it) or lenses, which also makes graded shades;
         // plain shades and other items are handed over at once.
-        job: bought || lens ? { notes } : null,
+        job: Boolean(bought || lens),
         downPayment: payNow.amount.trim() ? payNow : null,
       },
       {
@@ -179,8 +179,7 @@ export function NewOrderModal({
                 <ProductSelect
                   label="Frame model"
                   none="Choose a frame"
-                  category="frame"
-                  only={(p) => !isShades(p)}
+                  kind="frame"
                   value={frame}
                   onChange={setFrame}
                 />
@@ -190,8 +189,7 @@ export function NewOrderModal({
               <ProductSelect
                 label="Shades model"
                 none="No shades"
-                category="frame"
-                only={isShades}
+                kind="shades"
                 value={shades}
                 onChange={setShades}
               />
@@ -203,7 +201,7 @@ export function NewOrderModal({
               <ProductSelect
                 label="Lens type"
                 none="No lenses"
-                category="lens"
+                kind="lens"
                 value={lens}
                 onChange={setLens}
               />
@@ -256,7 +254,7 @@ export function NewOrderModal({
                       type="button"
                       aria-label={`Remove ${p.name}`}
                       onClick={() => setExtras((xs) => xs.filter((_, j) => j !== i))}
-                      className="grid size-9 place-items-center rounded-lg text-subtle hover:bg-page"
+                      className="grid size-9 place-items-center rounded-lg text-subtle outline-none hover:bg-page focus-visible:ring-2 focus-visible:ring-brand-link"
                     >
                       <X aria-hidden className="size-4" />
                     </button>
@@ -324,10 +322,7 @@ export function NewOrderModal({
               <button
                 type="submit"
                 disabled={save.isPending}
-                className={cn(
-                  primaryButton,
-                  'w-full disabled:pointer-events-none disabled:opacity-50',
-                )}
+                className={cn(primaryButton, 'w-full')}
               >
                 {save.isPending ? 'Saving…' : 'Save order'}
               </button>

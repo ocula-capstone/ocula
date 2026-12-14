@@ -1,13 +1,9 @@
 import { formatShortDate } from '@/lib/dates';
-import { formatPeso } from '@/lib/money';
 import type { Bill, JobOrder, PaymentMethod, ProductChoice } from '@/types/clinic';
 
 // How Billing and the job-order board say things.
 
 export const METHOD: Record<PaymentMethod, string> = { cash: 'Cash', gcash: 'GCash', card: 'Card' };
-
-// What is still owed at pickup: "₱500.00 to pay", or "Paid".
-export const owedWords = (balance = 0) => (balance ? `${formatPeso(balance)} to pay` : 'Paid');
 
 // An order line: "2 × Lens solution".
 export const itemWords = (item: Bill['items'][number]) =>
@@ -44,9 +40,12 @@ export const ORDER_STEPS = [
   { title: 'Review and pay', hint: 'Check the order, take a down payment if any, then save.' },
 ];
 
-// A job-order card's one button, and the toast once done. Picked up is the end.
-export const JOB_NEXT: Partial<Record<JobOrder['stage'], { label: string; done: string }>> = {
-  Ordered: { label: 'Send to lab', done: 'sent to the lab' },
-  'In lab': { label: 'Mark ready', done: 'ready for pickup' },
-  Ready: { label: 'Picked up', done: 'picked up' },
+// A job-order card's one button: the server status it moves to, its label and the toast once
+// done. Picked up is the end.
+export const JOB_NEXT: Partial<
+  Record<JobOrder['stage'], { to: 'at_lab' | 'ready' | 'released'; label: string; done: string }>
+> = {
+  Ordered: { to: 'at_lab', label: 'Send to lab', done: 'sent to the lab' },
+  'In lab': { to: 'ready', label: 'Mark ready', done: 'ready for pickup' },
+  Ready: { to: 'released', label: 'Picked up', done: 'picked up' },
 };

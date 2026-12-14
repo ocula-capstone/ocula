@@ -11,7 +11,6 @@ import { SearchBox } from '@/components/SearchBox';
 import type { BookingStart } from '@/features/appointments/booking';
 import { StaffBookingModal } from '@/features/appointments/StaffBookingModal';
 import { useTomorrowVisits, useVisitActions } from '@/features/appointments/useVisits';
-import { owedWords } from '@/features/orders/format';
 import { useMarkJobCalled, useReadyJobOrders } from '@/features/orders/useJobOrders';
 import {
   callWords,
@@ -22,6 +21,7 @@ import {
 } from '@/features/recalls/format';
 import { RecallActions } from '@/features/recalls/RecallActions';
 import { useRecalls } from '@/features/recalls/useRecalls';
+import { owedWords } from '@/lib/format';
 
 // The staff's one call list, a tab per reason to phone: checkups due (GET /recalls), tomorrow's
 // visits and glasses ready for pickup. Patients with a login are told by the app; "Mark called" is

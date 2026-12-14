@@ -103,14 +103,19 @@ describe('sending numbers to the server', () => {
       add: ['+2.00', ''],
       pd: '62.5',
     };
-    await addOutsidePrescription({ patientId: 'p1', contactLens: true, expiresOn: '', readings });
+    await addOutsidePrescription({
+      patientId: 'p1',
+      type: 'contact_lens',
+      expiresOn: '',
+      readings,
+    });
     expect(sent.calls.at(-1)).toEqual({
       path: '/prescriptions',
       body: { patientId: 'p1', type: 'contact_lens', ...numbers },
     });
     await addOutsidePrescription({
       patientId: 'p1',
-      contactLens: false,
+      type: 'spectacles',
       expiresOn: '2027-12-01',
       readings,
     });

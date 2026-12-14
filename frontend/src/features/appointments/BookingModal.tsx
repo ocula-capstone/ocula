@@ -225,10 +225,7 @@ export function BookingModal({
                 <button
                   type="submit"
                   disabled={source.saving}
-                  className={cn(
-                    primaryButton,
-                    'w-full disabled:pointer-events-none disabled:opacity-50',
-                  )}
+                  className={cn(primaryButton, 'w-full')}
                 >
                   {moving ? 'Save new time' : 'Book appointment'}
                 </button>

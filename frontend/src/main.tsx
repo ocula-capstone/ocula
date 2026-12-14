@@ -5,6 +5,7 @@ import { RouterProvider } from 'react-router';
 import { queryClient } from '@/app/queryClient';
 import { router } from '@/app/router';
 import { AuthProvider } from '@/features/auth/AuthProvider';
+import { mocksOn } from '@/api/client';
 import { withLoginLock } from '@/features/auth/savedLogin';
 import { BranchProvider } from '@/features/branches/BranchProvider';
 import { registerSW } from 'virtual:pwa-register';
@@ -22,12 +23,13 @@ registerSW({
 });
 
 async function enableMocking() {
-  if (!import.meta.env.DEV || import.meta.env.VITE_USE_MOCKS !== 'true') return;
+  if (!mocksOn()) return;
   const { worker } = await import('@/mocks/browser');
   await worker.start({ onUnhandledFrame: 'bypass' });
 }
 
-// The app starts even if the fake server fails to load (it then talks to the real API).
+// The app starts even if the fake server fails to load; its requests then get "not found" from the
+// dev server (they stay on this origin, see apiUrl), never the real API.
 enableMocking()
   .catch((error: unknown) => console.error('Mock server did not start:', error))
   .then(() => {

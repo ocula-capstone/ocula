@@ -25,11 +25,20 @@ const centavosOf = (typed: string) => {
   }
 };
 
-// The subtotal and the total after the peso discount (never below zero), in pesos.
+// The subtotal, the discount as typed (text that is not an amount is 0) and the total after it
+// (never below zero), in pesos.
 export function orderTotals(prices: number[], discount: string) {
   const subtotal = prices.reduce((sum, p) => sum + toCentavos(p), 0);
-  return { subtotal: subtotal / 100, total: Math.max(0, subtotal - centavosOf(discount)) / 100 };
+  const off = centavosOf(discount);
+  return {
+    subtotal: subtotal / 100,
+    discount: off / 100,
+    total: Math.max(0, subtotal - off) / 100,
+  };
 }
+
+// An order number as typed in a search: OR-000123, OR123 or 123.
+export const isOrderNo = (q: string) => /^(or-?)?\d+$/i.test(q);
 
 // Senior citizens and PWDs get 20% off by law; the desk can still change the amount.
 export const lawDiscount = (subtotal: number) =>

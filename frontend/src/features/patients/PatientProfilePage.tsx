@@ -33,7 +33,6 @@ import type { Scan } from '@/types/clinic';
 // The window open over the record, one at a time.
 type Open =
   | { kind: 'edit' | 'login' | 'reset' | 'outside' | 'order' }
-  | { kind: 'bill'; orderId: string }
   | { kind: 'book'; start: BookingStart }
   | { kind: 'finish'; exam: Scan };
 
@@ -48,7 +47,7 @@ export function PatientProfilePage() {
   const { data, error, refetch } = usePatientProfile(id);
   const [open, setOpen] = useState<Open | null>(null);
   const close = () => setOpen(null);
-  const { bill, openBill } = useOpenBill(open?.kind === 'bill' ? open.orderId : '');
+  const { bill, openBill, closeBill } = useOpenBill();
 
   const back = (
     <Link to=".." relative="path" className={cn(textLink, 'self-start')}>
@@ -110,11 +109,7 @@ export function PatientProfilePage() {
               profile={data}
               today={today}
               onAdd={isStaff ? () => setOpen({ kind: 'order' }) : undefined}
-              onOpen={
-                isStaff
-                  ? (orderId) => openBill(orderId, () => setOpen({ kind: 'bill', orderId }))
-                  : undefined
-              }
+              onOpen={isStaff ? (orderId) => openBill(orderId) : undefined}
             />
           )}
         </div>
@@ -149,7 +144,7 @@ export function PatientProfilePage() {
           onClose={close}
         />
       )}
-      {open?.kind === 'bill' && bill && <BillModal bill={bill} onClose={close} />}
+      {bill && <BillModal bill={bill} onClose={closeBill} />}
       {open?.kind === 'finish' && user && (
         <FinalPrescriptionModal
           scan={open.exam}

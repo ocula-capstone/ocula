@@ -239,11 +239,9 @@ export interface JobOrder {
   contactedBy?: string;
   // The Manila day the glasses were handed over.
   pickedUpOn?: string;
-  // From the server too: its order (paid from the board at pickup), the lab, the notes for the lab
-  // and the patient's phone for the call button.
+  // From the server too: its order (paid from the board at pickup) and the patient's phone for the
+  // call button.
   orderId?: string;
-  lab?: string | null;
-  notes?: string | null;
   phone?: string | null;
 }
 

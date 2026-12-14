@@ -3,7 +3,7 @@ import { errorMessage } from '@/api/client';
 import { FormSelect } from '@/components/FormField';
 import { SearchBox } from '@/components/SearchBox';
 import { stockWords } from '@/features/orders/format';
-import { useCategoryProducts, useProductSearch } from '@/features/orders/useProducts';
+import { useKindProducts, useProductSearch, type ProductKind } from '@/features/orders/useProducts';
 import { formatPeso } from '@/lib/money';
 import type { ProductChoice } from '@/types/clinic';
 
@@ -32,7 +32,7 @@ export function ProductSearch({
                   setQuery('');
                   onPick(p);
                 }}
-                className="flex w-full justify-between gap-3 px-3.5 py-2.5 text-left hover:bg-page"
+                className="flex w-full justify-between gap-3 rounded-xl px-3.5 py-2.5 text-left outline-none hover:bg-page focus-visible:ring-2 focus-visible:ring-brand-link"
               >
                 <span className="font-medium text-ink">{p.name}</span>
                 <span className="shrink-0 text-subtle">
@@ -65,31 +65,27 @@ export function PickedProduct({ product, action }: { product: ProductChoice; act
   );
 }
 
-// One product of a kind (the frame, the shades, the lenses) from a dropdown of the category (only
-// those `only` keeps, when given), each with its price and stock here. What is out of stock shows
-// but cannot be picked.
+// One product of a kind (the frame, the shades, the lenses) from a dropdown, each with its price
+// and stock here. What is out of stock shows but cannot be picked.
 export function ProductSelect({
   label,
   none,
-  category,
-  only,
+  kind,
   value,
   onChange,
 }: {
   label: string;
   // The empty choice, e.g. "No lenses".
   none: string;
-  category: string;
-  only?: (product: ProductChoice) => boolean;
+  kind: ProductKind;
   value: ProductChoice | null;
   onChange: (product: ProductChoice | null) => void;
 }) {
-  const { products: all, isLoading, error } = useCategoryProducts(category);
-  const products = only ? all.filter(only) : all;
+  const { products, isLoading, error } = useKindProducts(kind);
   return (
     <FormSelect
       label={label}
-      name={`order-${label.toLowerCase().replace(/\W+/g, '-')}`}
+      name={`order-${kind}`}
       value={value?.id ?? ''}
       error={error ? errorMessage(error) : undefined}
       onChange={(e) => onChange(products.find((p) => p.id === e.target.value) ?? null)}
