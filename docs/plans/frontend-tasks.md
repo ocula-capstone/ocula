@@ -38,6 +38,9 @@ all on `develop`, checked against `backend/src`). One task per branch and PR int
 - [ ] **25. Register: email optional**, matching the backend and our decision.
 - [ ] **26. Consent checkbox** on Register and on the staff new-patient form (#20), and a **Privacy
       Policy page** linked from both. Text from the team and adviser (placeholder until supplied).
+      Register done 14 Dec: required box, sends `privacyConsent: true` (Renz's next merge requires
+      it), links to `/privacy` (placeholder page). Left: the staff new-patient form and the consent
+      on the patient file, once Renz merges `POST /patients/:id/consent`.
 - [ ] **29. Patients edit their own details** (address, occupation, email) in Settings
       (`PATCH /me/patient`). Settings now says to ask the clinic admin.
 - [ ] **64. 30-minute idle logout** for admin, staff and doctors (not patients).

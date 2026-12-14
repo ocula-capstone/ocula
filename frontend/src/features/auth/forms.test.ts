@@ -18,6 +18,7 @@ const validRegister = {
   birthDate: '05/21/1990',
   password: 'password123',
   confirmPassword: 'password123',
+  privacyConsent: true,
 };
 
 describe('registerSchema', () => {
@@ -52,6 +53,12 @@ describe('registerSchema', () => {
     expect(failedFields(registerSchema.safeParse(short))).toEqual(['password']);
     const mismatch = { ...validRegister, confirmPassword: 'different123' };
     expect(failedFields(registerSchema.safeParse(mismatch))).toEqual(['confirmPassword']);
+  });
+
+  it('refuses a sign-up without the Data Privacy Notice ticked', () => {
+    expect(
+      failedFields(registerSchema.safeParse({ ...validRegister, privacyConsent: false })),
+    ).toEqual(['privacyConsent']);
   });
 
   it('refuses a bad email and a too-short name', () => {
