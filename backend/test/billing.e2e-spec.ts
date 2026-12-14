@@ -109,6 +109,7 @@ describe('Billing: discount type, lens options, salary deduction, refunds, reven
     await http()
       .post('/api/auth/register')
       .send({
+        privacyConsent: true,
         fullName: 'Pat Santos',
         phone: '09171230000',
         password: 'patient-pass',

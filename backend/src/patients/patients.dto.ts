@@ -112,6 +112,15 @@ export class CreatePatientDto extends PatientFields {
   @IsNotEmpty({ message: 'Enter the full name.' })
   @MaxLength(120)
   fullName: string;
+
+  @ApiPropertyOptional({
+    type: Boolean,
+    description:
+      'True when the patient agreed to the Data Privacy Notice (e.g. signed the form). Saves the consent with you as the recorder.',
+  })
+  @IsOptional()
+  @IsBoolean()
+  privacyConsent?: boolean;
 }
 
 export class UpdatePatientDto extends PatientFields {

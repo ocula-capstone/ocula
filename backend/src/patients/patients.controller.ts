@@ -97,6 +97,20 @@ export class PatientsController {
     return this.patients.givePortalAccess(id, dto, actor.id);
   }
 
+  @Post(':id/consent')
+  @Roles('admin', 'staff')
+  @HttpCode(200)
+  @ApiOkResponse({
+    description:
+      'Records that the patient agreed to the Data Privacy Notice (current version, now, you as recorder).',
+  })
+  recordConsent(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() actor: AuthUser,
+  ) {
+    return this.patients.recordConsent(id, actor.id);
+  }
+
   @Post(':id/reset-password')
   @Roles('admin', 'staff')
   @HttpCode(200)

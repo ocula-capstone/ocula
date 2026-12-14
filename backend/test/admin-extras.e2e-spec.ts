@@ -226,6 +226,7 @@ describe('Admin extras (e2e)', () => {
       await http()
         .post('/api/auth/register')
         .send({
+          privacyConsent: true,
           phone: '09170000012',
           birthDate: '1990-01-01',
           email: 'pat@mrb.test',

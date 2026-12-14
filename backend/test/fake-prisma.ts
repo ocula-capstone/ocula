@@ -227,6 +227,12 @@ export function createFakePrisma() {
       user: u
         ? { id: u.id, email: u.email, phone: u.phone, isActive: u.isActive }
         : null,
+      consentAt: p.consentAt ?? null,
+      consentVersion: p.consentVersion ?? null,
+      consentRecordedBy: (() => {
+        const r = users.find((x) => x.id === p.consentRecordedById);
+        return r ? { id: r.id, fullName: r.fullName } : null;
+      })(),
     };
   };
 
@@ -831,6 +837,9 @@ export function createFakePrisma() {
           companyName: null,
           homeBranchId: null,
           notes: null,
+          consentAt: null,
+          consentVersion: null,
+          consentRecordedById: null,
           createdAt: new Date(),
           updatedAt: new Date(),
           ...data,
@@ -1527,6 +1536,17 @@ export function createFakePrisma() {
         } as unknown as (typeof notifications)[number];
         notifications.push(row);
         return { ...row };
+      },
+      createMany: async ({ data }: { data: Record<string, unknown>[] }) => {
+        for (const d of data)
+          notifications.push({
+            id: randomUUID(),
+            data: null,
+            readAt: null,
+            createdAt: new Date(Date.now() + notifications.length),
+            ...d,
+          } as unknown as (typeof notifications)[number]);
+        return { count: data.length };
       },
       findMany: async ({
         where,

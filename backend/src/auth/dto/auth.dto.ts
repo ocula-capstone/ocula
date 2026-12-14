@@ -1,6 +1,7 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
 import {
+  Equals,
   IsEmail,
   IsIn,
   IsISO8601,
@@ -96,6 +97,14 @@ export class RegisterDto {
   @Transform(emptyToUndefined)
   @IsIn(['male', 'female'], { message: 'Choose male or female.' })
   sex?: 'male' | 'female';
+
+  @ApiProperty({
+    type: Boolean,
+    example: true,
+    description: 'Must be true: the patient agrees to the Data Privacy Notice.',
+  })
+  @Equals(true, { message: 'Please agree to the Data Privacy Notice.' })
+  privacyConsent: boolean;
 }
 
 export class RefreshDto {
