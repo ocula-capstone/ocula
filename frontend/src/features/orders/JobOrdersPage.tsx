@@ -16,12 +16,12 @@ import { matchesSearch } from '@/lib/search';
 import { cn } from '@/lib/utils';
 import type { JobOrder, JobStage } from '@/types/clinic';
 
-// Each column's dot: grey ordered, blue in the lab, green ready, light grey picked up.
+// Each column's dot: grey ordered, blue in the lab, green ready, teal picked up.
 const STAGE_DOT: Record<JobStage, string> = {
   Ordered: 'bg-icon',
   'In lab': 'bg-action',
   Ready: 'bg-success',
-  'Picked up': 'bg-navy-muted',
+  'Picked up': 'bg-brand-link',
 };
 
 // A tracker of where each order's glasses are (the lab is another company), and frame repairs (an
