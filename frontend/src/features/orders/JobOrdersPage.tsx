@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { JOB_STAGES } from '@/api/orders';
-import { primaryButton } from '@/components/buttons';
+import { outlineButton, primaryButton } from '@/components/buttons';
 import { CallLink } from '@/components/CallLink';
 import { ErrorState } from '@/components/EmptyState';
 import { PageHeader } from '@/components/PageHeader';
@@ -22,6 +22,17 @@ const STAGE_DOT: Record<JobStage, string> = {
   'In lab': 'bg-action',
   Ready: 'bg-success',
   'Picked up': 'bg-brand-link',
+};
+
+// Each step's button, in its column's colour: white outlined to send, blue to mark ready, green
+// to hand over (dark text on the lighter green of dark mode).
+const STEP_BUTTON: Partial<Record<JobStage, string>> = {
+  Ordered: cn(outlineButton, 'border-neutral-line bg-surface'),
+  'In lab': primaryButton,
+  Ready: cn(
+    primaryButton,
+    'bg-success hover:bg-success/90 focus-visible:ring-success dark:text-navy-900',
+  ),
 };
 
 // A tracker of where each order's glasses are (the lab is another company), and frame repairs (an
@@ -119,7 +130,7 @@ export function JobOrdersPage() {
                               setPaying(j);
                               openBill(j.orderId);
                             }}
-                            className={primaryButton}
+                            className={STEP_BUTTON[stage]}
                           >
                             {openingId && openingId === j.orderId ? 'Opening…' : next.label}
                           </button>
