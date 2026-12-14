@@ -1027,8 +1027,6 @@ const patientFileHandlers = [
     await wait();
     if (!authedUser(request)) return unauthorized();
     const sent = await body(request);
-    // Signed the privacy form: kept on the server only, nothing here shows it.
-    delete sent.privacyConsent;
     const invalid = validate({ fullName: !str(sent.fullName) && 'Enter the full name.' });
     if (invalid) return invalid;
     const n = 1001 + patients.length;

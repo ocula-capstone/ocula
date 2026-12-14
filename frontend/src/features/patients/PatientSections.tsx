@@ -278,11 +278,7 @@ export function Details({
 }: {
   profile: PatientProfile;
   today: string;
-  actions?: {
-    onEdit: () => void;
-    onGiveLogin: () => void;
-    onResetPassword: () => void;
-  };
+  actions?: { onEdit: () => void; onGiveLogin: () => void; onResetPassword: () => void };
 }) {
   const p = profile.patient;
   const login = p.account
