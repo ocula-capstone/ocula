@@ -1192,7 +1192,7 @@ const API_JOB: Record<JobOrder['stage'], string> = {
 // three share one version: bump it to drop saved data when the seeds change. Handlers read the
 // request body before finding what they change, which narrows (not closes) the gap in which
 // another tab's save drops this tab's copy (forgetMockData): fine for one person testing.
-const SAVED_VERSION = 'v1';
+const SAVED_VERSION = 'v2';
 const SAVED = {
   orders: `ocula.mock.orders.${SAVED_VERSION}`,
   jobs: `ocula.mock.jobOrders.${SAVED_VERSION}`,
@@ -1329,6 +1329,7 @@ interface MockItem {
   category: string;
   quantity: number;
   unitPrice: number;
+  lensOptions: string[];
 }
 interface MockPayment {
   id: string;
@@ -1344,12 +1345,61 @@ interface MockOrder {
   branch: string;
   items: MockItem[];
   discount: number;
+  discountType: string | null;
+  discountReference: string | null;
   prescriptionId: string | null;
   notes: string | null;
   status: 'draft' | 'confirmed' | 'completed' | 'cancelled';
   createdAt: string;
   payments: MockPayment[];
+  refunds: MockRefund[];
   job: boolean;
+}
+interface MockRefund {
+  id: string;
+  amount: number;
+  method: string;
+  reference: string | null;
+  reason: string;
+  refundedAt: string;
+  refundedBy: { fullName: string };
+}
+
+// The reference each way of paying needs, as the server words it (cash needs none).
+const REFERENCE_FOR: Record<string, string | null> = {
+  cash: null,
+  gcash: 'Enter the GCash reference number.',
+  card: 'Enter the card reference number.',
+  salary_deduction: 'Enter the company or employee number.',
+};
+const DISCOUNT_TYPES = ['senior', 'pwd', 'promo', 'other'];
+const LENS_OPTIONS = [
+  'single_vision',
+  'double_vista',
+  'progressive',
+  'reading',
+  'photochromic',
+  'transition',
+  'anti_radiation',
+  'anti_uv',
+  'blue_cut',
+];
+
+// The discount fields as the server saves them: a discount sent without a type is "other", no
+// discount no type; a 422 response for a type it does not know.
+function discountFrom(sent: Record<string, unknown>) {
+  const discount = Number(sent.discount ?? 0);
+  const type =
+    typeof sent.discountType === 'string' && sent.discountType ? sent.discountType : null;
+  if (type && !DISCOUNT_TYPES.includes(type))
+    return error(422, 'validation_failed', 'Please check the highlighted fields.', {
+      discountType: 'Choose senior, PWD, promo or other.',
+    });
+  return {
+    discount,
+    discountType: discount > 0 ? (type ?? 'other') : type,
+    discountReference: str(sent.discountReference) || null,
+  };
 }
 
 const payment = (id: string, amount: number, paidAt: string, by: string): MockPayment => ({
@@ -1373,15 +1423,25 @@ const allOrders = () =>
         patient: { id: patient?.id ?? r.patient, fullName: r.patient },
         branch: patient?.branch ?? '',
         items: [
-          { productId: r.id, name: r.items, category: 'other', quantity: 1, unitPrice: r.amount },
+          {
+            productId: r.id,
+            name: r.items,
+            category: 'other',
+            quantity: 1,
+            unitPrice: r.amount,
+            lensOptions: [],
+          },
         ],
         discount: 0,
+        discountType: null,
+        discountReference: null,
         prescriptionId: null,
         notes: null,
         // Paid in full with no glasses to make: completed, as the server leaves it.
         status: paid === r.amount ? 'completed' : 'confirmed',
         createdAt: `${day}T10:00:00+08:00`,
         payments: paid ? [payment(`${r.id}-p1`, paid, `${day}T10:05:00+08:00`, 'Rica Santos')] : [],
+        refunds: [],
         job: false,
       };
     }),
@@ -1401,7 +1461,9 @@ export function forgetMockData() {
 
 const subtotalOf = (o: MockOrder) => o.items.reduce((s, i) => s + i.unitPrice * i.quantity, 0);
 const totalOf = (o: MockOrder) => Math.max(0, subtotalOf(o) - o.discount);
-const paidOf = (o: MockOrder) => o.payments.reduce((sum, p) => sum + p.amount, 0);
+const refundedOf = (o: MockOrder) => o.refunds.reduce((sum, r) => sum + r.amount, 0);
+// What was kept: paid less refunded (the server's amountPaid).
+const paidOf = (o: MockOrder) => o.payments.reduce((sum, p) => sum + p.amount, 0) - refundedOf(o);
 const balanceOf = (o: MockOrder) => (o.status === 'confirmed' ? totalOf(o) - paidOf(o) : 0);
 
 // The order's job order as the order carries it: where the glasses are.
@@ -1423,13 +1485,18 @@ const toApiOrder = (o: MockOrder) => ({
     quantity: i.quantity,
     unitPrice: i.unitPrice,
     lineTotal: i.unitPrice * i.quantity,
+    lensOptions: i.lensOptions,
   })),
   subtotal: subtotalOf(o),
   discount: o.discount,
+  discountType: o.discountType,
+  discountReference: o.discountReference,
   total: totalOf(o),
   amountPaid: paidOf(o),
+  refunded: refundedOf(o),
   balance: balanceOf(o),
   payments: o.payments,
+  refunds: o.refunds,
   jobOrder: o.job ? toOrderJob(o) : null,
 });
 
@@ -1449,7 +1516,9 @@ const completeIfDone = (o: MockOrder) => {
 // The items sent, priced from the products; a 422 response when the list is empty or names an
 // unknown product.
 function itemsFrom(sent: unknown): MockItem[] | Response {
-  const list = Array.isArray(sent) ? (sent as { productId?: unknown; quantity?: unknown }[]) : [];
+  const list = Array.isArray(sent)
+    ? (sent as { productId?: unknown; quantity?: unknown; lensOptions?: unknown }[])
+    : [];
   if (list.length === 0)
     return error(422, 'validation_failed', 'Add at least one item.', {
       items: 'Add at least one item.',
@@ -1463,12 +1532,22 @@ function itemsFrom(sent: unknown): MockItem[] | Response {
         category: p.category,
         quantity: Number(i.quantity),
         unitPrice: p.price,
+        lensOptions: Array.isArray(i.lensOptions) ? i.lensOptions.map(String) : [],
       }
     );
   });
-  return items.every(Boolean)
-    ? (items as MockItem[])
-    : error(422, 'validation_failed', 'A product was not found.');
+  if (!items.every(Boolean)) return error(422, 'validation_failed', 'A product was not found.');
+  // Lens options go on lens items only, from the server's list.
+  const badOptions = (items as MockItem[]).some(
+    (i) =>
+      i.lensOptions.length > 0 &&
+      (i.category !== 'lens' || i.lensOptions.some((o) => !LENS_OPTIONS.includes(o))),
+  );
+  return badOptions
+    ? error(422, 'validation_failed', 'Please check the highlighted fields.', {
+        items: 'Lens options go on lens items only.',
+      })
+    : (items as MockItem[]);
 }
 
 const productHandlers = [
@@ -1510,7 +1589,11 @@ export const orderHandlers = [
       .filter((o) => o.patient.id === user.patientId && o.status !== 'draft')
       .map((o) => {
         const view = toApiOrder({ ...o, notes: null });
-        return { ...view, payments: view.payments.map((p) => ({ ...p, receivedBy: undefined })) };
+        return {
+          ...view,
+          payments: view.payments.map((p) => ({ ...p, receivedBy: undefined })),
+          refunds: view.refunds.map((r) => ({ ...r, refundedBy: undefined })),
+        };
       });
     return HttpResponse.json(mine);
   }),
@@ -1540,6 +1623,13 @@ export const orderHandlers = [
       .filter(
         (o) => q.get('withBalance') !== 'true' || (o.status === 'confirmed' && balanceOf(o) > 0),
       )
+      // paid=true: confirmed or completed with nothing owed; paid=false: still owing.
+      .filter((o) => {
+        const paid = q.get('paid');
+        if (paid === null) return true;
+        const done = (o.status === 'confirmed' || o.status === 'completed') && balanceOf(o) === 0;
+        return paid === 'true' ? done : o.status === 'confirmed' && balanceOf(o) > 0;
+      })
       .filter((o) => !from || manilaDayKey(o.createdAt) >= from)
       .filter((o) => !to || manilaDayKey(o.createdAt) <= to)
       .map(toApiOrder);
@@ -1551,6 +1641,8 @@ export const orderHandlers = [
     const sent = await body(request);
     const items = itemsFrom(sent.items);
     if (items instanceof Response) return items;
+    const discount = discountFrom(sent);
+    if (discount instanceof Response) return discount;
     const patient = patients.find((p) => p.id === sent.patientId);
     const branch = branches.find((b) => b.id === sent.branchId);
     if (!patient || !branch) return error(422, 'validation_failed', 'Choose the patient.');
@@ -1559,12 +1651,13 @@ export const orderHandlers = [
       patient: { id: patient.id, fullName: patient.name },
       branch: branch.name,
       items,
-      discount: Number(sent.discount ?? 0),
+      ...discount,
       prescriptionId: typeof sent.prescriptionId === 'string' ? sent.prescriptionId : null,
       notes: typeof sent.notes === 'string' ? sent.notes : null,
       status: 'draft',
       createdAt: new Date().toISOString(),
       payments: [],
+      refunds: [],
       job: false,
     };
     allOrders().push(order);
@@ -1579,9 +1672,11 @@ export const orderHandlers = [
     if (order.status !== 'draft') return error(409, 'order_not_draft', 'Only a draft can change.');
     const items = itemsFrom(sent.items);
     if (items instanceof Response) return items;
+    const discount = discountFrom(sent);
+    if (discount instanceof Response) return discount;
     Object.assign(order, {
       items,
-      discount: Number(sent.discount ?? 0),
+      ...discount,
       notes: typeof sent.notes === 'string' ? sent.notes : null,
     });
     return HttpResponse.json(toApiOrder(order));
@@ -1624,7 +1719,9 @@ export const orderHandlers = [
     const ref = typeof reference === 'string' ? reference.trim() : '';
     const fields: Record<string, string> = {};
     if (typeof amount !== 'number' || !(amount > 0)) fields.amount = 'Enter an amount above 0.';
-    if (method !== 'cash' && !ref) fields.reference = 'Enter the reference number.';
+    const needs = REFERENCE_FOR[String(method)];
+    if (needs === undefined) fields.method = 'Choose cash, GCash, card or salary deduction.';
+    else if (needs && !ref) fields.reference = needs;
     if (Object.keys(fields).length)
       return error(422, 'validation_failed', 'Please check the highlighted fields.', fields);
     if (order.status === 'draft')
@@ -1649,16 +1746,94 @@ export const orderHandlers = [
   http.post('*/api/orders/:id/cancel', async ({ request, params }) => {
     await wait();
     if (!authedUser(request)) return unauthorized();
+    const sent = await body(request);
+    const user = authedUser(request)!;
     const order = find(params.id);
     if (!order) return error(404, 'not_found', 'Order not found.');
     if (order.status !== 'draft' && order.status !== 'confirmed')
       return error(409, 'invalid_status', `A ${order.status} order can't be cancelled.`);
-    if (order.payments.length)
-      return error(409, 'has_payments', 'This order has payments, so it cannot be cancelled.');
+    const kept = paidOf(order);
+    const refundMethod = typeof sent.refundMethod === 'string' ? sent.refundMethod : null;
+    const refundReference = str(sent.refundReference) || null;
+    if (kept > 0 && !refundMethod)
+      return error(
+        409,
+        'has_payments',
+        `₱${kept.toFixed(2)} was paid. Refund it first, or send refundMethod to refund and cancel in one step.`,
+      );
+    if (kept > 0 && refundMethod && REFERENCE_FOR[refundMethod] && !refundReference)
+      return error(422, 'validation_failed', 'Please check the highlighted fields.', {
+        refundReference: REFERENCE_FOR[refundMethod]!,
+      });
+    const job = allJobs().find((j) => j.id === order.id.replace('OR', 'JO'));
+    if (job?.stage === 'Picked up')
+      return error(409, 'job_released', 'The glasses were already released.');
+    if (kept > 0 && refundMethod)
+      order.refunds.push(
+        refundOf(order, kept, refundMethod, refundReference, str(sent.reason), user),
+      );
+    // A confirmed order's stock goes back, and its glasses leave the board.
+    if (order.status === 'confirmed')
+      for (const i of order.items) {
+        const p = allProducts().find((x) => x.id === i.productId);
+        if (p?.qty != null) p.qty += i.quantity;
+      }
+    if (job) job.stage = 'Cancelled';
     order.status = 'cancelled';
     return HttpResponse.json(toApiOrder(order));
   }),
+  // Money given back on a confirmed order, up to what was kept.
+  http.post('*/api/orders/:id/refunds', async ({ request, params }) => {
+    await wait();
+    const user = authedUser(request);
+    if (!user) return unauthorized();
+    const { amount, method, reference, reason } = await body(request);
+    const order = find(params.id);
+    if (!order) return error(404, 'not_found', 'Order not found.');
+    const ref = str(reference);
+    const fields: Record<string, string> = {};
+    if (typeof amount !== 'number' || !(amount > 0)) fields.amount = 'Enter an amount above 0.';
+    const needs = REFERENCE_FOR[String(method)];
+    if (needs === undefined) fields.method = 'Choose how the money goes back.';
+    else if (needs && !ref) fields.reference = needs;
+    if (str(reason).length < 3) fields.reason = 'Say why the money is given back.';
+    if (Object.keys(fields).length)
+      return error(422, 'validation_failed', 'Please check the highlighted fields.', fields);
+    if (order.status !== 'confirmed')
+      return error(
+        409,
+        'invalid_status',
+        order.status === 'draft'
+          ? 'A draft has no payments to refund.'
+          : `A ${order.status} order can't be refunded.`,
+      );
+    if (toCentavos(amount as number) > toCentavos(paidOf(order)))
+      return error(409, 'refund_too_large', `Only ₱${paidOf(order).toFixed(2)} was paid.`);
+    order.refunds.push(
+      refundOf(order, amount as number, String(method), ref || null, str(reason), user),
+    );
+    return HttpResponse.json(toApiOrder(order), { status: 201 });
+  }),
 ];
+
+function refundOf(
+  order: MockOrder,
+  amount: number,
+  method: string,
+  reference: string | null,
+  reason: string,
+  user: { fullName: string },
+): MockRefund {
+  return {
+    id: `${order.id}-r${order.refunds.length + 1}`,
+    amount,
+    method,
+    reference,
+    reason,
+    refundedAt: new Date().toISOString(),
+    refundedBy: { fullName: user.fullName },
+  };
+}
 
 export const handlers = [
   ...authHandlers,

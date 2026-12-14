@@ -239,7 +239,10 @@ scope). A patient with no login gets no message, so staff phone them (#75).
       number (server search), orders opened and New order started from the patient record, Confirm
       on a draft left over when stock was short, the senior/PWD 20% follows the items, and a Paid tab
       (confirmed with nothing owed, and completed). The promised pickup day was dropped (not used).
-      Left: salary deduction (question 22), refunds (question 26).
+      Billing pack on the real API (14 Dec, backend #89): salary deduction (company or employee
+      no.), discount type and ID or promo code, lens type and options on the lens item, the Paid
+      tab on `paid=true`, refunds (part, with a reason) and cancel refunding all that was kept;
+      shown on the order window and the receipt. Order notes keep only "Own frame".
 - [x] **33. Job orders on the real API** (Phase 5): Ordered = pending, In lab = at_lab, Ready =
       ready (sends "Your glasses are ready", #31), Picked up = released; "Mark picked up" is the
       real release, blocked while a balance is due (`409 balance_due`). Done 14 Dec: one button per
@@ -404,8 +407,8 @@ Answered 8 Dec (on `develop`):
 
 Still open:
 
-2. Undo a cancel: remove it, or add an un-cancel while the time is still free?
-3. Services: send the chosen service as `reason`, or add a services list with a length for each?
+2. ~~Undo a cancel~~ (Renz, 14 Dec): no un-cancel; the delayed cancel (Undo toast) stays.
+3. ~~Services~~ (Renz, 14 Dec): the chosen service stays in `reason`.
 4. A public optometrists list for the public Doctors page.
 6. Companies and field visits: sent 3 Dec (see "Company field work" in `frontend-roadmap.md`).
 9. Booking a visit (`POST /appointments`) leaves the patient's open recall pending until the nightly job.
@@ -427,24 +430,24 @@ Still open:
     **low stock**, **appointments** (e.g. a new online booking to confirm) and **recalls** (due), to
     every staff member of that branch, with ids in `data` (`productId`, `appointmentId`,
     `recallId`). (to send 8 Dec)
-15. Lens type (#77): the patient picks a lens kind (photochromic, transition, double vista, reading,
+15. ~~Lens type~~ (done 14 Dec, `lensOptions`) (#77): the patient picks a lens kind (photochromic, transition, double vista, reading,
     anti-radiation, anti-UV, ...). Not stock. Where should it be saved (order item, order or job
     order), as a fixed list or free text, and does it change the price? (to send 8 Dec)
 21. **Consent on the patient file (#26):** the Data Privacy consent needs to be saved with the patient
     (who agreed, when, which version of the text). `POST /patients` and register have no consent
     field. Could you add `consentAt` (and the text version) on Patient, set at register and when staff
     open a file? (to send 9 Dec)
-22. **Salary deduction (#32):** some patients pay through their company's payroll. Could
+22. ~~**Salary deduction (#32):**~~ (done 14 Dec) some patients pay through their company's payroll. Could
     `PAYMENT_METHODS` add `salary_deduction` (reference = company or employee number)? (to send 10 Dec)
-23. **Discount type (#32):** orders take a peso `discount` only. Could orders store its type
+23. ~~**Discount type (#32):**~~ (done 14 Dec) orders take a peso `discount` only. Could orders store its type
     (`senior`, `pwd`, `promo`, `other`)? The revenue report groups discounts by it. Until then the
     frontend writes "Discount: Senior" in the order notes. (to send 10 Dec)
-24. **Lens options (question 15):** until there is a field, New order writes "Lens: Photochromic,
+24. ~~**Lens options (question 15):**~~ (done 14 Dec) until there is a field, New order writes "Lens: Photochromic,
     Anti-UV" in the order notes and the job order notes, so the lab sees it. (to send 10 Dec)
 25. **Frame picks (#51):** somewhere to save the frames a patient picks in the frame finder (e.g.
     `POST/GET/DELETE /me/frame-picks` with `productId`, and staff read them per patient), plus the
     frame recommendation itself. (to send 10 Dec)
-26. **Refunds (#32):** an order with a payment cannot be cancelled (`409 has_payments`) and there is
+26. ~~**Refunds (#32):**~~ (done 14 Dec) an order with a payment cannot be cancelled (`409 has_payments`) and there is
     no refund endpoint. Could there be `POST /orders/:id/refund` (amount, method, reason), taking
     the money off what is paid and putting the stock back? (to send 14 Dec)
 27. **Refresh token grace:** a page reload mid-refresh (an app update arriving as it opens) loses
@@ -452,7 +455,7 @@ Still open:
     token just rotated stay usable for ~30 s (answering with the same new pair)? (to send 14 Dec)
 28. **Shades category:** shades are `frame` products, so New order tells them apart by name
     ("shades"/"sunglasses"). Could `ProductCategory` add `shades`? (to send 14 Dec)
-29. **Orders and job orders filters:** `GET /orders?paid=true` (fully paid, confirmed or completed)
+29. **Orders and job orders filters:** (`paid` done 14 Dec; the job-order one still open) `GET /orders?paid=true` (fully paid, confirmed or completed)
     for Billing's Paid tab, and `GET /job-orders?releasedFrom=` (or sort by `releasedAt`) for the
     board's Picked up column (last 7 days). (to send 14 Dec)
 

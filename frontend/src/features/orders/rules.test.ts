@@ -4,7 +4,6 @@ import {
   isOtherItem,
   isShades,
   lawDiscount,
-  orderNotes,
   orderTotals,
   paysFirst,
 } from '@/features/orders/rules';
@@ -29,15 +28,6 @@ describe('order money', () => {
   it('gives seniors and PWDs 20%, to the centavo', () => {
     expect(lawDiscount(4000)).toBe('800');
     expect(lawDiscount(1234.56)).toBe('246.91');
-  });
-});
-
-describe('orderNotes', () => {
-  it('writes one line per choice, and nothing when there is none', () => {
-    expect(
-      orderNotes({ ownFrame: true, lensOptions: ['Photochromic', 'Anti-UV'], discountType: 'PWD' }),
-    ).toBe('Own frame (patient brought it)\nLens: Photochromic, Anti-UV\nDiscount: PWD');
-    expect(orderNotes({ ownFrame: false, lensOptions: [], discountType: '' })).toBeNull();
   });
 });
 

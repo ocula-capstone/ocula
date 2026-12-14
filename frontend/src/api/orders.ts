@@ -1,6 +1,14 @@
 import { api } from '@/api/client';
 import { manilaDayKey } from '@/lib/dates';
-import type { Bill, JobOrder, JobStage, PatientOrder, PaymentMethod } from '@/types/clinic';
+import type {
+  Bill,
+  DiscountType,
+  JobOrder,
+  JobStage,
+  LensOption,
+  PatientOrder,
+  PaymentMethod,
+} from '@/types/clinic';
 
 // The orders endpoints, and the one place a server order becomes the PatientOrder the screens draw
 // (and a job status the stage word they say).
@@ -49,8 +57,9 @@ export const toOrder = (o: ApiOrder): PatientOrder => ({
   job: o.jobOrder && JOB[o.jobOrder.status],
 });
 
-// An order with everything Billing shows (GET /orders sends the whole order).
-// The patient's own list (GET /me/orders) leaves out the notes and who took each payment.
+// An order with everything Billing shows (GET /orders sends the whole order). `amountPaid` is
+// paid less refunded. The patient's own list (GET /me/orders) leaves out the notes and who took
+// each payment or refund.
 interface ApiBill extends ApiOrder {
   patient: { id: string; fullName: string };
   branch: { id: string };
@@ -60,9 +69,13 @@ interface ApiBill extends ApiOrder {
     quantity: number;
     unitPrice: number;
     lineTotal: number;
+    lensOptions?: LensOption[];
   }[];
   subtotal: number;
   discount: number;
+  discountType?: DiscountType | null;
+  discountReference?: string | null;
+  refunded?: number;
   payments: {
     id: string;
     amount: number;
@@ -71,6 +84,15 @@ interface ApiBill extends ApiOrder {
     paidAt: string;
     receivedBy?: { fullName: string } | null;
   }[];
+  refunds?: {
+    id: string;
+    amount: number;
+    method: PaymentMethod;
+    reference: string | null;
+    reason: string;
+    refundedAt: string;
+    refundedBy?: { fullName: string } | null;
+  }[];
 }
 
 const toBill = (o: ApiBill): Bill => ({
@@ -78,13 +100,16 @@ const toBill = (o: ApiBill): Bill => ({
   patient: o.patient.fullName,
   patientId: o.patient.id,
   branchId: o.branch.id,
-  items: o.items.map(({ product, ...line }) => ({
+  items: o.items.map(({ product, lensOptions, ...line }) => ({
     name: product.name,
     category: product.category,
+    lensOptions: lensOptions ?? [],
     ...line,
   })),
   subtotal: o.subtotal,
   discount: o.discount,
+  discountType: o.discountType ?? null,
+  discountReference: o.discountReference ?? null,
   notes: o.notes ?? null,
   payments: o.payments.map((p) => ({
     id: p.id,
@@ -94,57 +119,58 @@ const toBill = (o: ApiBill): Bill => ({
     day: manilaDayKey(p.paidAt),
     by: p.receivedBy?.fullName ?? null,
   })),
+  refunds: (o.refunds ?? []).map((r) => ({
+    id: r.id,
+    amount: r.amount,
+    method: r.method,
+    reference: r.reference,
+    reason: r.reason,
+    day: manilaDayKey(r.refundedAt),
+    by: r.refundedBy?.fullName ?? null,
+  })),
+  refunded: o.refunded ?? 0,
 });
 
-// Billing's lists at a branch: money still owed, or the orders made on one Manila day, or one order
-// by its number (OR-000123 or 123), or one patient's orders, or the orders at one status.
-// shortcut: the newest 100; page through them if a branch ever has more than that in one list.
+// Billing's lists at a branch, newest first: money still owed, fully paid (confirmed or completed
+// with nothing owed), the orders made on one Manila day, one order by its number (OR-000123 or
+// 123), or one patient's orders. shortcut: the newest 100; page through them if a branch ever has
+// more than that in one list.
 export const listBills = (
   branchId: string | undefined,
   filter:
     | { withBalance: true }
+    | { paid: true }
     | { day: string }
     | { search: string }
-    | { patientId: string }
-    | { status: 'confirmed' | 'completed' },
+    | { patientId: string },
 ) => {
   const params = new URLSearchParams({
     pageSize: '100',
     ...(branchId && { branchId }),
     ...('withBalance' in filter
       ? { withBalance: 'true' }
-      : 'day' in filter
-        ? { from: filter.day, to: filter.day }
-        : filter),
+      : 'paid' in filter
+        ? { paid: 'true' }
+        : 'day' in filter
+          ? { from: filter.day, to: filter.day }
+          : filter),
   });
   return api<{ items: ApiBill[] }>(`/orders?${params}`).then((res) => res.items.map(toBill));
 };
-
-// Fully paid: completed orders, and confirmed ones with nothing owed (glasses not picked up yet),
-// newest first. The server has no "paid" filter (question 29), so both lists are fetched and the
-// owing ones dropped here. shortcut: of the newest 100 confirmed orders, most still owe, so an
-// older paid one not yet picked up can be missing; ask for the filter, or page, if that bites.
-export const listPaidBills = (branchId: string | undefined) =>
-  Promise.all([
-    listBills(branchId, { status: 'confirmed' }),
-    listBills(branchId, { status: 'completed' }),
-  ]).then((lists) =>
-    lists
-      .flat()
-      .filter((b) => b.balance === 0)
-      .sort((a, b) => b.day.localeCompare(a.day)),
-  );
 
 // One order, by id.
 export const getOrder = (id: string) => api<ApiBill>(`/orders/${id}`).then(toBill);
 
 // What a new order holds; the server prices each item and takes the discount off the whole order.
+// Lens options go on the lens item only (422 on any other).
 export interface NewOrder {
   patientId: string;
   branchId: string;
   prescriptionId: string | null;
-  items: { productId: string; quantity: number }[];
+  items: { productId: string; quantity: number; lensOptions?: LensOption[] }[];
   discount: number;
+  discountType: DiscountType | null;
+  discountReference: string | null;
   notes: string | null;
 }
 
@@ -153,10 +179,17 @@ export const createOrder = (order: NewOrder) =>
   api<ApiBill>('/orders', { method: 'POST', body: order }).then(toBill);
 
 // Changes a draft: the items sent replace the whole list. The patient and branch stay.
-export const updateOrder = (id: string, { prescriptionId, items, discount, notes }: NewOrder) =>
+export const updateOrder = (id: string, o: NewOrder) =>
   api<ApiBill>(`/orders/${id}`, {
     method: 'PATCH',
-    body: { prescriptionId, items, discount, notes },
+    body: {
+      prescriptionId: o.prescriptionId,
+      items: o.items,
+      discount: o.discount,
+      discountType: o.discountType,
+      discountReference: o.discountReference,
+      notes: o.notes,
+    },
   }).then(toBill);
 
 // Confirms a draft: the stock is taken, and with a job order (glasses to make) the glasses go on
@@ -168,8 +201,9 @@ export const confirmOrder = (id: string, createJobOrder: boolean) =>
 // The signed-in patient's orders (not drafts), newest first, with their payments and glasses stage.
 export const listMyOrders = () => api<ApiBill[]>('/me/orders').then((rows) => rows.map(toBill));
 
-// A payment on a confirmed order; GCash and card need the reference. 409 overpayment when it is
-// more than the balance, order_not_confirmed for a draft.
+// A payment on a confirmed order; GCash and card need the reference, salary deduction the company
+// or employee number. 409 overpayment when it is more than the balance, order_not_confirmed for a
+// draft.
 export type Payment = { amount: number; method: PaymentMethod; reference: string };
 export const recordPayment = (id: string, payment: Payment) =>
   api<ApiBill>(`/orders/${id}/payments`, {
@@ -177,9 +211,28 @@ export const recordPayment = (id: string, payment: Payment) =>
     body: { ...payment, reference: payment.reference || null },
   }).then(toBill);
 
-// Cancels an order with the reason; its stock goes back. 409 has_payments once money was taken.
-export const cancelOrder = (id: string, reason: string) =>
-  api<ApiBill>(`/orders/${id}/cancel`, { method: 'POST', body: { reason } }).then(toBill);
+// Money given back on a confirmed order (with the reason). 409 refund_too_large when it is more
+// than was kept.
+export const refundOrder = (id: string, refund: Payment & { reason: string }) =>
+  api<ApiBill>(`/orders/${id}/refunds`, {
+    method: 'POST',
+    body: { ...refund, reference: refund.reference || null },
+  }).then(toBill);
+
+// Cancels an order with the reason; its stock goes back. Money kept is refunded in the same step
+// the way `refund` says (without it: 409 has_payments). 409 job_released once the glasses are out.
+export const cancelOrder = (
+  id: string,
+  reason: string,
+  refund?: { method: PaymentMethod; reference: string },
+) =>
+  api<ApiBill>(`/orders/${id}/cancel`, {
+    method: 'POST',
+    body: {
+      reason,
+      ...(refund && { refundMethod: refund.method, refundReference: refund.reference || null }),
+    },
+  }).then(toBill);
 
 // A job order as GET /job-orders sends it (the fields the screens use).
 interface ApiJobOrder {

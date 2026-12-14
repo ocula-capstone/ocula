@@ -8,8 +8,8 @@ import {
   getOrder,
   listBills,
   listMyOrders,
-  listPaidBills,
   recordPayment,
+  refundOrder,
   updateOrder,
   type NewOrder,
 } from '@/api/orders';
@@ -25,9 +25,9 @@ import { useRefresh } from '@/lib/useRefresh';
 import type { Bill } from '@/types/clinic';
 
 // Orders, kept under 'orders': Billing's lists at the branch being worked in (GET /orders), one
-// open order, the patient's own orders (My orders), and the changes: a new order, a payment and a
-// cancel. Each change refreshes the orders, the patient's record (its balance) and the job orders
-// (pickup waits on the balance).
+// open order, the patient's own orders (My orders), and the changes: a new order, a payment, a
+// refund and a cancel. Each change refreshes the orders, the patient's record (its balance) and the
+// job orders (pickup waits on the balance).
 
 export type BillTab = 'Unpaid' | 'Paid' | 'Today';
 
@@ -42,9 +42,14 @@ export function useBills(tab: BillTab, query: string) {
     queryFn: () =>
       orderNo
         ? listBills(current?.id, { search: orderNo })
-        : tab === 'Paid'
-          ? listPaidBills(current?.id)
-          : listBills(current?.id, tab === 'Today' ? { day: today } : { withBalance: true }),
+        : listBills(
+            current?.id,
+            tab === 'Today'
+              ? { day: today }
+              : tab === 'Paid'
+                ? { paid: true }
+                : { withBalance: true },
+          ),
     placeholderData: keepPreviousData,
   });
   const bills = result.data ?? [];
@@ -165,10 +170,31 @@ export function useConfirmOrder() {
   });
 }
 
+// Money given back on a confirmed order, the amount as typed.
+export function useRefundOrder() {
+  const refresh = useOrdersRefresh();
+  return useMutation({
+    mutationFn: ({ bill, refund, reason }: { bill: Bill; refund: PaymentDraft; reason: string }) =>
+      refundOrder(bill.id, { ...toPayment(refund), reason }),
+    onSuccess: (_, { bill, refund }) =>
+      showUndo(`${formatPeso(Number(refund.amount))} refunded to ${bill.patient}`),
+    onSettled: refresh,
+  });
+}
+
+// Cancels an order; what was paid is refunded in the same step the way `refund` says.
 export function useCancelOrder() {
   const refresh = useOrdersRefresh();
   return useMutation({
-    mutationFn: ({ bill, reason }: { bill: Bill; reason: string }) => cancelOrder(bill.id, reason),
+    mutationFn: ({
+      bill,
+      reason,
+      refund,
+    }: {
+      bill: Bill;
+      reason: string;
+      refund?: Pick<PaymentDraft, 'method' | 'reference'>;
+    }) => cancelOrder(bill.id, reason, refund),
     onSuccess: (_, { bill }) => showUndo(`${bill.code} cancelled`),
     onSettled: refresh,
   });

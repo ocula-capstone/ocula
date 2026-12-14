@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import { primaryButton } from '@/components/buttons';
 import { Modal } from '@/components/Modal';
 import { useBranches } from '@/features/branches/branchContext';
-import { itemWords, paymentWords } from '@/features/orders/format';
+import { discountWords, itemWords, paymentWords } from '@/features/orders/format';
 import { formatLongDay } from '@/lib/dates';
 import { formatPeso } from '@/lib/money';
 import { cn } from '@/lib/utils';
@@ -27,9 +27,9 @@ export function AmountRow({
 }
 
 // The order's receipt (for staff and for the patient's own orders), previewed before "Print or save
-// PDF": the branch, the order number and day, what was bought, the totals, every payment, the
-// balance and the lens notes. Not a BIR official receipt, and it says so. Only the sheet prints.
-// Mount it only while open.
+// PDF": the branch, the order number and day, what was bought (with each lens item's options), the
+// totals with the discount type, every payment and refund, the balance and the notes. Not a BIR
+// official receipt, and it says so. Only the sheet prints. Mount it only while open.
 export function ReceiptPreview({ bill, onClose }: { bill: Bill; onClose: () => void }) {
   const branch = useBranches().data?.find((b) => b.id === bill.branchId);
 
@@ -84,7 +84,7 @@ export function ReceiptPreview({ bill, onClose }: { bill: Bill; onClose: () => v
             {bill.discount > 0 && (
               <>
                 <AmountRow label="Subtotal">{formatPeso(bill.subtotal)}</AmountRow>
-                <AmountRow label="Discount">−{formatPeso(bill.discount)}</AmountRow>
+                <AmountRow label={discountWords(bill)}>−{formatPeso(bill.discount)}</AmountRow>
               </>
             )}
             <AmountRow label="Total" strong>
@@ -97,6 +97,11 @@ export function ReceiptPreview({ bill, onClose }: { bill: Bill; onClose: () => v
             {bill.payments.map((p) => (
               <AmountRow key={p.id} label={paymentWords(p)}>
                 {formatPeso(p.amount)}
+              </AmountRow>
+            ))}
+            {bill.refunds.map((r) => (
+              <AmountRow key={r.id} label={`Refund · ${paymentWords(r)}`}>
+                −{formatPeso(r.amount)}
               </AmountRow>
             ))}
             <AmountRow label="Balance" strong>

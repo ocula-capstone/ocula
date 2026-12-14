@@ -8,23 +8,16 @@ import { StepWindow } from '@/components/StepWindow';
 import { SummaryCard } from '@/components/SummaryCard';
 import { PatientPicker, type PatientChoice } from '@/features/patients/PatientPicker';
 import { useBranch } from '@/features/branches/branchContext';
-import { ORDER_STEPS } from '@/features/orders/format';
+import { DISCOUNT, LENS_OPTION, ORDER_STEPS } from '@/features/orders/format';
 import { PaymentFields, type PaymentDraft } from '@/features/orders/PaymentFields';
 import { PickedProduct, ProductSearch, ProductSelect } from '@/features/orders/ProductPicker';
-import {
-  DISCOUNT_TYPES,
-  LENS_OPTIONS,
-  lawDiscount,
-  orderNotes,
-  orderTotals,
-  type DiscountType,
-} from '@/features/orders/rules';
+import { lawDiscount, orderTotals } from '@/features/orders/rules';
 import { useSaveOrder } from '@/features/orders/useBilling';
 import { usePatientProfile } from '@/features/patients/usePatientProfile';
 import { formatShortDate } from '@/lib/dates';
 import { formatPeso } from '@/lib/money';
 import { cn } from '@/lib/utils';
-import type { ProductChoice } from '@/types/clinic';
+import type { DiscountType, LensOption, ProductChoice } from '@/types/clinic';
 
 // A titled group inside a step.
 function Group({ title, children }: { title: string; children: ReactNode }) {
@@ -56,10 +49,11 @@ export function NewOrderModal({
   const [ownFrame, setOwnFrame] = useState(false);
   const [shades, setShades] = useState<ProductChoice | null>(null);
   const [lens, setLens] = useState<ProductChoice | null>(null);
-  const [lensOptions, setLensOptions] = useState<string[]>([]);
+  const [lensOptions, setLensOptions] = useState<LensOption[]>([]);
   const [prescriptionId, setPrescriptionId] = useState<string | null>(null);
   const [extras, setExtras] = useState<ProductChoice[]>([]);
   const [discountType, setDiscountType] = useState<DiscountType | ''>('');
+  const [discountReference, setDiscountReference] = useState('');
   // What the desk typed; null keeps the senior/PWD 20% following the items.
   const [typedDiscount, setTypedDiscount] = useState<string | null>(null);
   const [payNow, setPayNow] = useState<PaymentDraft>({ amount: '', method: 'cash', reference: '' });
@@ -76,7 +70,7 @@ export function NewOrderModal({
   const prices = items.map((p) => p.price);
   const { subtotal } = orderTotals(prices, '');
   // Seniors and PWDs get the 20% the law gives, until the desk types another amount.
-  const lawful = discountType === 'Senior' || discountType === 'PWD';
+  const lawful = discountType === 'senior' || discountType === 'pwd';
   const discount = typedDiscount ?? (lawful ? lawDiscount(subtotal) : '');
   const { discount: off, total } = orderTotals(prices, discount);
   const canGo = [Boolean(patient), true, items.length > 0, !save.isPending][step];
@@ -92,26 +86,36 @@ export function NewOrderModal({
       ['Patient', patient?.name],
       ['Frame', ownFrame ? 'Own frame' : (frame?.name ?? 'None')],
       ['Shades', shades?.name],
-      ['Lenses', lens ? [lens.name, ...lensOptions].join(', ') : 'None'],
+      ['Lenses', lens ? [lens.name, ...lensOptions.map((o) => LENS_OPTION[o])].join(', ') : 'None'],
       ['Prescription', lens && rx && `${formatShortDate(rx.day)} · ${rx.doctor ?? 'Outside'}`],
       ['Other items', extras.map((p) => p.name).join(', ')],
-      [`Discount (${discountType})`, discountType && `−${formatPeso(off)}`],
+      [
+        discountType &&
+          `Discount (${[DISCOUNT[discountType], discountReference.trim()].filter(Boolean).join(' · ')})`,
+        discountType && `−${formatPeso(off)}`,
+      ],
     ] as [string, string | null | undefined][]
   ).filter((row): row is [string, string] => Boolean(row[1]));
 
   const finish = () => {
     if (!patient?.id || !current) return;
     setProblem(null);
-    const notes = orderNotes({ ownFrame, lensOptions: lens ? lensOptions : [], discountType });
     save.mutate(
       {
         order: {
           patientId: patient.id,
           branchId: current.id,
           prescriptionId: lens && rxId ? rxId : null,
-          items: items.map((p) => ({ productId: p.id, quantity: 1 })),
-          discount: off,
-          notes,
+          items: items.map((p) => ({
+            productId: p.id,
+            quantity: 1,
+            ...(p === lens && lensOptions.length > 0 && { lensOptions }),
+          })),
+          discount: discountType ? off : 0,
+          discountType: discountType || null,
+          discountReference: (discountType && discountReference.trim()) || null,
+          // The one thing the server has no field for.
+          notes: ownFrame ? 'Own frame (patient brought it)' : null,
         },
         // A frame (the lab cuts the lenses to fit it) or lenses, which also makes graded shades;
         // plain shades and other items are handed over at once.
@@ -208,11 +212,11 @@ export function NewOrderModal({
               {lens && (
                 <>
                   <fieldset className="flex flex-wrap gap-x-5 gap-y-2">
-                    <legend className="mb-2 text-sm text-subtle">Lens options</legend>
-                    {LENS_OPTIONS.map((option) => (
+                    <legend className="mb-2 text-sm text-subtle">Lens type and options</legend>
+                    {(Object.keys(LENS_OPTION) as LensOption[]).map((option) => (
                       <FormCheck
                         key={option}
-                        label={option}
+                        label={LENS_OPTION[option]}
                         checked={lensOptions.includes(option)}
                         onChange={(on) =>
                           setLensOptions((os) =>
@@ -278,8 +282,10 @@ export function NewOrderModal({
                   }}
                 >
                   <option value="">No discount</option>
-                  {DISCOUNT_TYPES.map((t) => (
-                    <option key={t}>{t}</option>
+                  {(Object.keys(DISCOUNT) as DiscountType[]).map((t) => (
+                    <option key={t} value={t}>
+                      {DISCOUNT[t]}
+                    </option>
                   ))}
                 </FormSelect>
                 {discountType && (
@@ -290,6 +296,17 @@ export function NewOrderModal({
                     value={discount}
                     error={fields.discount}
                     onChange={(e) => setTypedDiscount(e.target.value)}
+                  />
+                )}
+                {discountType && (
+                  <FormField
+                    label={
+                      discountType === 'promo' ? 'Promo code (optional)' : 'ID number (optional)'
+                    }
+                    name="order-discount-reference"
+                    value={discountReference}
+                    error={fields.discountReference}
+                    onChange={(e) => setDiscountReference(e.target.value)}
                   />
                 )}
               </div>

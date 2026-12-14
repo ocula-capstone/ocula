@@ -3,21 +3,30 @@ import { ApiError, errorMessage } from '@/api/client';
 import { outlineButton, primaryButton } from '@/components/buttons';
 import { FormCheck, FormError, FormField } from '@/components/FormField';
 import { ConfirmDialog, Modal, ModalFooter } from '@/components/Modal';
-import { itemWords, paymentWords } from '@/features/orders/format';
+import { discountWords, itemWords, paymentWords } from '@/features/orders/format';
 import { needsLab } from '@/features/orders/rules';
 import { PaymentFields, type PaymentDraft } from '@/features/orders/PaymentFields';
 import { AmountRow, ReceiptPreview } from '@/features/orders/ReceiptPreview';
-import { useCancelOrder, useConfirmOrder, useRecordPayment } from '@/features/orders/useBilling';
+import {
+  useCancelOrder,
+  useConfirmOrder,
+  useRecordPayment,
+  useRefundOrder,
+} from '@/features/orders/useBilling';
 import { formatPeso } from '@/lib/money';
 import type { Bill } from '@/types/clinic';
 
-// One order: what was bought, the totals, every payment, and what is still owed. A confirmed order
-// with a balance takes a payment (cash, or GCash and card with their reference); an order with no
-// payment yet can be cancelled with a reason (not at pickup); a confirmed one has a Print receipt
-// button, and a payment that clears the balance turns the window into the receipt (in place of
-// it: two windows would both print). A draft left over (stock was short) is confirmed once the
-// stock is in. Mount it only while open, with the order kept fresh (useOpenBill) so it stays open
-// once paid.
+// The field errors of a refused request, for the boxes that show them.
+const fieldsOf = (e: unknown) => (e instanceof ApiError ? (e.fields ?? {}) : {});
+
+// One order: what was bought, the totals, every payment and refund, and what is still owed. A
+// confirmed order with a balance takes a payment (cash, GCash, card or salary deduction, with its
+// reference); one with money kept can give some back (a refund, with the reason); a draft or
+// confirmed order can be cancelled with a reason, refunding all that was kept in the same step (not
+// at pickup). A confirmed one has a Print receipt button, and a payment that clears the balance
+// turns the window into the receipt (in place of it: two windows would both print). A draft left
+// over (stock was short) is confirmed once the stock is in. Mount it only while open, with the
+// order kept fresh (useOpenBill) so it stays open once paid.
 export function BillModal({
   bill,
   handOver,
@@ -36,17 +45,33 @@ export function BillModal({
     method: 'cash',
     reference: '',
   });
-  const [cancelling, setCancelling] = useState(false);
+  // The cancel or refund dialog open, its reason and money, and why it was refused.
+  const [asking, setAsking] = useState<'cancel' | 'refund' | null>(null);
   const [reason, setReason] = useState('');
+  const [giveBack, setGiveBack] = useState<PaymentDraft>({
+    amount: String(bill.paid),
+    method: 'cash',
+    reference: '',
+  });
+  const [refused, setRefused] = useState<unknown>(null);
   const [problem, setProblem] = useState<unknown>(null);
   const [jobOrder, setJobOrder] = useState(needsLab(bill));
   const pay = useRecordPayment();
   const confirm = useConfirmOrder();
   const cancel = useCancelOrder();
-  const fields = problem instanceof ApiError ? (problem.fields ?? {}) : {};
+  const refund = useRefundOrder();
+  const fields = fieldsOf(problem);
   const canPay = bill.status === 'Confirmed' && bill.balance > 0;
-  const canCancel =
-    !handOver && ['Draft', 'Confirmed'].includes(bill.status) && bill.payments.length === 0;
+  // Money kept (paid less refunded) can go back while the order is confirmed; not at pickup.
+  const canRefund = !handOver && bill.status === 'Confirmed' && bill.paid > 0;
+  const canCancel = !handOver && ['Draft', 'Confirmed'].includes(bill.status);
+  const ask = (what: 'cancel' | 'refund') => {
+    setRefused(null);
+    setReason('');
+    setAsking(what);
+  };
+  // A refused cancel or refund keeps its dialog open with the reason, so nothing typed is lost.
+  // A cancel closes the order; after a refund it stays open with the new totals.
 
   if (receipt) return <ReceiptPreview bill={bill} onClose={onClose} />;
   return (
@@ -65,12 +90,15 @@ export function BillModal({
           {bill.discount > 0 && (
             <>
               <AmountRow label="Subtotal">{formatPeso(bill.subtotal)}</AmountRow>
-              <AmountRow label="Discount">−{formatPeso(bill.discount)}</AmountRow>
+              <AmountRow label={discountWords(bill)}>−{formatPeso(bill.discount)}</AmountRow>
             </>
           )}
           <AmountRow label="Total" strong>
             {formatPeso(bill.total)}
           </AmountRow>
+          {bill.refunded > 0 && (
+            <AmountRow label="Refunded">−{formatPeso(bill.refunded)}</AmountRow>
+          )}
           <AmountRow label="Paid">{formatPeso(bill.paid)}</AmountRow>
           <AmountRow label="Balance" strong>
             {formatPeso(bill.balance)}
@@ -87,6 +115,22 @@ export function BillModal({
                     {p.by && ` · ${p.by}`}
                   </span>
                   <span className="tabular-nums">{formatPeso(p.amount)}</span>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+        {bill.refunds.length > 0 && (
+          <section aria-label="Refunds">
+            <h3 className="text-sm font-semibold text-ink">Refunds</h3>
+            <ul className="mt-1 text-sm text-subtle">
+              {bill.refunds.map((r) => (
+                <li key={r.id} className="flex justify-between gap-4 py-1">
+                  <span>
+                    {paymentWords(r)} · {r.reason}
+                    {r.by && ` · ${r.by}`}
+                  </span>
+                  <span className="tabular-nums">−{formatPeso(r.amount)}</span>
                 </li>
               ))}
             </ul>
@@ -111,8 +155,13 @@ export function BillModal({
             Print receipt
           </button>
         )}
+        {canRefund && (
+          <button type="button" onClick={() => ask('refund')} className={outlineButton}>
+            Refund
+          </button>
+        )}
         {canCancel && (
-          <button type="button" onClick={() => setCancelling(true)} className={outlineButton}>
+          <button type="button" onClick={() => ask('cancel')} className={outlineButton}>
             Cancel order
           </button>
         )}
@@ -152,32 +201,75 @@ export function BillModal({
           </button>
         )}
       </ModalFooter>
-      {cancelling && (
+      {asking === 'cancel' && (
         <ConfirmDialog
           title={`Cancel ${bill.code}?`}
-          description="Its items go back to stock. This cannot be undone."
+          description={
+            bill.paid > 0
+              ? `Its items go back to stock, and the ${formatPeso(bill.paid)} paid is refunded. This cannot be undone.`
+              : 'Its items go back to stock. This cannot be undone.'
+          }
           confirmLabel="Cancel order"
           disabled={reason.trim().length < 3 || cancel.isPending}
           onConfirm={() =>
             cancel.mutate(
-              { bill, reason },
-              {
-                onSuccess: onClose,
-                onError: (e) => {
-                  setProblem(e);
-                  setCancelling(false);
-                },
-              },
+              { bill, reason, ...(bill.paid > 0 && { refund: giveBack }) },
+              { onSuccess: onClose, onError: setRefused },
             )
           }
-          onClose={() => setCancelling(false)}
+          onClose={() => setAsking(null)}
         >
-          <FormField
-            label="Reason"
-            name="cancel-reason"
-            value={reason}
-            onChange={(e) => setReason(e.target.value)}
-          />
+          <div className="flex flex-col gap-4">
+            <FormError message={refused ? errorMessage(refused) : ''} />
+            <FormField
+              label="Reason"
+              name="cancel-reason"
+              value={reason}
+              error={fieldsOf(refused).reason}
+              onChange={(e) => setReason(e.target.value)}
+            />
+            {bill.paid > 0 && (
+              <PaymentFields
+                name="cancel-refund"
+                withAmount={false}
+                value={giveBack}
+                onChange={setGiveBack}
+                errors={{ reference: fieldsOf(refused).refundReference }}
+              />
+            )}
+          </div>
+        </ConfirmDialog>
+      )}
+      {asking === 'refund' && (
+        <ConfirmDialog
+          title={`Refund on ${bill.code}`}
+          description={`Money given back to ${bill.patient}: up to ${formatPeso(bill.paid)}.`}
+          confirmLabel="Refund"
+          disabled={reason.trim().length < 3 || refund.isPending}
+          onConfirm={() =>
+            refund.mutate(
+              { bill, refund: giveBack, reason },
+              { onSuccess: () => setAsking(null), onError: setRefused },
+            )
+          }
+          onClose={() => setAsking(null)}
+        >
+          <div className="flex flex-col gap-4">
+            <FormError message={refused ? errorMessage(refused) : ''} />
+            <PaymentFields
+              name="refund"
+              value={giveBack}
+              onChange={setGiveBack}
+              errors={fieldsOf(refused)}
+            />
+            <FormField
+              label="Reason"
+              name="refund-reason"
+              value={reason}
+              error={fieldsOf(refused).reason}
+              onChange={(e) => setReason(e.target.value)}
+            />
+          </div>
         </ConfirmDialog>
       )}
     </Modal>

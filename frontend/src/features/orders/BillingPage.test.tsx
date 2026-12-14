@@ -43,12 +43,14 @@ vi.mock('@/mocks/samples', () => {
       p('P-2', 'Paid Patient'),
       p('P-3', 'Half Patient'),
       p('P-4', 'Taguig Patient', 'MRB Optical Clinic Taguig'),
+      p('P-5', 'Refund Patient'),
     ],
     receipts: [
       r('OR-1', 'Owes Patient', 4800, 'Unpaid'),
       r('OR-2', 'Paid Patient', 600, 'Paid'),
       r('OR-3', 'Half Patient', 3000, 'Partial'),
       r('OR-4', 'Taguig Patient', 900, 'Unpaid'),
+      r('OR-5', 'Refund Patient', 1000, 'Partial'),
     ],
   };
 });
@@ -75,7 +77,9 @@ describe('Billing', () => {
     expect(within(dialog).getByLabelText('Amount (₱)')).toHaveValue('1500');
     await userEvent.selectOptions(within(dialog).getByLabelText('Mode of payment'), 'GCash');
     await userEvent.click(within(dialog).getByRole('button', { name: 'Record payment' }));
-    expect(await within(dialog).findByText('Enter the reference number.')).toBeInTheDocument();
+    expect(
+      await within(dialog).findByText('Enter the GCash reference number.'),
+    ).toBeInTheDocument();
 
     await userEvent.type(within(dialog).getByLabelText('Reference no.'), '1234567');
     await userEvent.click(within(dialog).getByRole('button', { name: 'Record payment' }));
@@ -141,6 +145,7 @@ describe('Billing', () => {
     // A senior gets 20% of 4,000 filled in.
     await userEvent.selectOptions(within(dialog).getByLabelText('Type'), 'Senior');
     expect(within(dialog).getByLabelText('Discount (₱)')).toHaveValue('800');
+    await userEvent.type(within(dialog).getByLabelText('ID number (optional)'), 'SC-12345');
     await next();
     expect(within(dialog).getByText('Total ₱3,200.00')).toBeInTheDocument();
     expect(within(dialog).getByText('Single vision lens, Photochromic')).toBeInTheDocument();
@@ -149,10 +154,16 @@ describe('Billing', () => {
     await userEvent.click(within(dialog).getByRole('button', { name: 'Save order' }));
     await vi.waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
 
-    // Saved, with the down payment taken off the balance.
+    // Saved, with the down payment taken off the balance, and the discount type, its ID and the
+    // lens options kept as fields of the order.
     await userEvent.click(screen.getByRole('button', { name: 'Today' }));
     expect(await screen.findAllByRole('button', { name: 'Paid Patient' })).toHaveLength(1);
     expect(screen.getByText('₱2,200.00')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Paid Patient' }));
+    const saved = await screen.findByRole('dialog');
+    expect(within(saved).getByText('Discount (Senior · SC-12345)')).toBeInTheDocument();
+    expect(within(saved).getByText('Single vision lens (Photochromic)')).toBeInTheDocument();
+    await userEvent.click(within(saved).getByRole('button', { name: 'Close' }));
   });
 
   it('keeps the form when stock runs short, and the fixed order is saved once, not twice', async () => {
@@ -285,5 +296,43 @@ describe('Billing', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Today' }));
     const halfs = await screen.findAllByRole('row', { name: /Half Patient/ });
     expect(halfs.at(-1)).toHaveTextContent('Cancelled');
+  });
+  it('takes salary deduction with the employee number, refunds part, then cancels refunding the rest', async () => {
+    renderPage();
+    await userEvent.click(await screen.findByRole('button', { name: 'Refund Patient' }));
+    const order = await screen.findByRole('dialog', { name: /^OR-5/ });
+    // Salary deduction asks for the company or employee number.
+    await userEvent.selectOptions(
+      within(order).getByLabelText('Mode of payment'),
+      'Salary deduction',
+    );
+    expect(within(order).getByLabelText('Company or employee no.')).toBeInTheDocument();
+
+    // Half of 1,000 was paid: give 200 back.
+    await userEvent.click(within(order).getByRole('button', { name: 'Refund' }));
+    const refund = screen.getAllByRole('dialog').at(-1)!;
+    expect(within(refund).getByLabelText('Amount (₱)')).toHaveValue('500');
+    await userEvent.clear(within(refund).getByLabelText('Amount (₱)'));
+    await userEvent.type(within(refund).getByLabelText('Amount (₱)'), '200');
+    await userEvent.type(within(refund).getByLabelText('Reason'), 'Lens coating not available');
+    await userEvent.click(within(refund).getByRole('button', { name: 'Refund' }));
+    expect(await within(order).findByText(/Lens coating not available/)).toBeInTheDocument();
+    // In the Refunded total and the Refunds list; what was kept drops to 300.
+    expect(within(order).getAllByText('−₱200.00')).toHaveLength(2);
+    expect(within(order).getByText('₱300.00')).toBeInTheDocument();
+
+    // Cancelling refunds the ₱300.00 still kept; GCash needs its reference first.
+    await userEvent.click(within(order).getByRole('button', { name: 'Cancel order' }));
+    const cancel = screen.getAllByRole('dialog').at(-1)!;
+    expect(within(cancel).getByText(/the ₱300.00 paid is refunded/)).toBeInTheDocument();
+    await userEvent.type(within(cancel).getByLabelText('Reason'), 'Patient moved away');
+    await userEvent.selectOptions(within(cancel).getByLabelText('Mode of payment'), 'GCash');
+    await userEvent.click(within(cancel).getByRole('button', { name: 'Cancel order' }));
+    expect(
+      await within(cancel).findByText('Enter the GCash reference number.'),
+    ).toBeInTheDocument();
+    await userEvent.type(within(cancel).getByLabelText('Reference no.'), '7654321');
+    await userEvent.click(within(cancel).getByRole('button', { name: 'Cancel order' }));
+    await vi.waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   });
 });

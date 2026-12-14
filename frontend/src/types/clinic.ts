@@ -180,9 +180,33 @@ export interface ProductChoice {
   inStock: number | null;
 }
 
-export type PaymentMethod = 'cash' | 'gcash' | 'card';
+export type PaymentMethod = 'cash' | 'gcash' | 'card' | 'salary_deduction';
+// Senior and PWD stay apart (BIR); a peso discount with no type is saved as other.
+export type DiscountType = 'senior' | 'pwd' | 'promo' | 'other';
+// The lens type and options a patient picks for a lens item: a choice, with no price of its own.
+export type LensOption =
+  | 'single_vision'
+  | 'double_vista'
+  | 'progressive'
+  | 'reading'
+  | 'photochromic'
+  | 'transition'
+  | 'anti_radiation'
+  | 'anti_uv'
+  | 'blue_cut';
 
-// An order as Billing shows it: who, what was bought, and every payment.
+// Money moved on an order: a payment taken, or a refund given back.
+interface MoneyLine {
+  id: string;
+  amount: number;
+  method: PaymentMethod;
+  reference: string | null;
+  day: string;
+  by: string | null;
+}
+
+// An order as Billing shows it: who, what was bought, every payment and refund. `paid` (from
+// PatientOrder) is what was paid less what was refunded.
 export interface Bill extends PatientOrder {
   patient: string;
   patientId: string;
@@ -194,19 +218,18 @@ export interface Bill extends PatientOrder {
     quantity: number;
     unitPrice: number;
     lineTotal: number;
+    lensOptions: LensOption[];
   }[];
   subtotal: number;
   discount: number;
-  // What the server has no field for yet: lens options, own frame, discount type.
+  discountType: DiscountType | null;
+  // The senior or PWD ID number, or the promo code.
+  discountReference: string | null;
+  // What the server has no field for: the patient brought their own frame.
   notes: string | null;
-  payments: {
-    id: string;
-    amount: number;
-    method: PaymentMethod;
-    reference: string | null;
-    day: string;
-    by: string | null;
-  }[];
+  payments: MoneyLine[];
+  refunds: (MoneyLine & { reason: string })[];
+  refunded: number;
 }
 
 type ReceiptStatus = 'Paid' | 'Unpaid' | 'Partial';

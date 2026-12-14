@@ -1,13 +1,51 @@
 import { formatShortDate } from '@/lib/dates';
-import type { Bill, JobOrder, PaymentMethod, ProductChoice } from '@/types/clinic';
+import type {
+  Bill,
+  DiscountType,
+  JobOrder,
+  LensOption,
+  PaymentMethod,
+  ProductChoice,
+} from '@/types/clinic';
 
 // How Billing and the job-order board say things.
 
-export const METHOD: Record<PaymentMethod, string> = { cash: 'Cash', gcash: 'GCash', card: 'Card' };
+export const METHOD: Record<PaymentMethod, string> = {
+  cash: 'Cash',
+  gcash: 'GCash',
+  card: 'Card',
+  salary_deduction: 'Salary deduction',
+};
 
-// An order line: "2 × Lens solution".
+export const DISCOUNT: Record<DiscountType, string> = {
+  senior: 'Senior',
+  pwd: 'PWD',
+  promo: 'Promo',
+  other: 'Other',
+};
+
+// The lens type and options, in the order New order lists them.
+export const LENS_OPTION: Record<LensOption, string> = {
+  single_vision: 'Single vision',
+  double_vista: 'Double vista',
+  progressive: 'Progressive',
+  reading: 'Reading',
+  photochromic: 'Photochromic',
+  transition: 'Transition',
+  anti_radiation: 'Anti-radiation',
+  anti_uv: 'Anti-UV',
+  blue_cut: 'Blue cut',
+};
+
+// "Discount (Senior · ID 1234)": the type and, when given, the ID or promo code.
+export const discountWords = (b: Pick<Bill, 'discountType' | 'discountReference'>) =>
+  `Discount${b.discountType ? ` (${[DISCOUNT[b.discountType], b.discountReference].filter(Boolean).join(' · ')})` : ''}`;
+
+// An order line: "2 × Lens solution", or "Single vision lens (Photochromic, Anti-UV)".
 export const itemWords = (item: Bill['items'][number]) =>
-  `${item.quantity > 1 ? `${item.quantity} × ` : ''}${item.name}`;
+  `${item.quantity > 1 ? `${item.quantity} × ` : ''}${item.name}${
+    item.lensOptions.length ? ` (${item.lensOptions.map((o) => LENS_OPTION[o]).join(', ')})` : ''
+  }`;
 
 // A payment: "Dec 14 · GCash 1234567".
 export const paymentWords = (p: Bill['payments'][number]) =>
