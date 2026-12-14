@@ -9,8 +9,6 @@ const base =
 // like every button.
 export const primaryButton = `${base} bg-action px-5 text-white hover:bg-action-hover focus-visible:ring-action focus-visible:ring-offset-2`;
 export const outlineButton = `${base} border border-field-border px-4 text-ink hover:bg-page focus-visible:ring-brand-link`;
-// The job board's other steps: white, outlined in light grey.
-export const cardButton = `${base} border border-neutral-line bg-surface px-4 text-ink hover:bg-page focus-visible:ring-brand-link`;
 // The confirm button of a destructive question (cancel, mark as no-show).
 export const dangerButton = `${base} bg-danger px-5 text-white hover:bg-danger-hover focus-visible:ring-danger focus-visible:ring-offset-2`;
 // The buttons on a row of a list (Check in, Complete, Open records): small, to sit beside the small
