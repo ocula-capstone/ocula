@@ -1,23 +1,54 @@
 import { useState } from 'react';
 import { ApiError, errorMessage } from '@/api/client';
+import { ErrorState } from '@/components/EmptyState';
 import { primaryButton } from '@/components/buttons';
 import { FilterTabs } from '@/components/FilterTabs';
 import { FormError, FormField, FormSelect } from '@/components/FormField';
 import { Modal, ModalFooter } from '@/components/Modal';
 import { useBranches } from '@/features/branches/branchContext';
-import { useStockChange, type StockChange } from '@/features/inventory/useInventory';
+import { changeWords, MOVEMENT } from '@/features/inventory/format';
+import { useMovements, useStockChange, type StockChange } from '@/features/inventory/useInventory';
+import { formatManilaTime, formatShortDate, manilaDayKey } from '@/lib/dates';
 import type { StockRow } from '@/types/clinic';
 
-const TABS = ['Receive', 'Count', 'Transfer', 'Reorder level'] as const;
+const TABS = ['Receive', 'Count', 'Transfer', 'Reorder level', 'History'] as const;
 type Tab = (typeof TABS)[number];
 
 // A whole number typed in a box, or null while it is not one yet.
 const wholeOf = (typed: string) => (/^\d+$/.test(typed.trim()) ? Number(typed) : null);
 
+// The product's stock history at this branch, newest first: what changed, by how much, who did it
+// and when, and the note.
+function History({ row }: { row: StockRow }) {
+  const { movements, isLoading, error, retry } = useMovements(row);
+  if (error) return <ErrorState error={error} onRetry={retry} />;
+  if (isLoading) return <p className="text-sm text-subtle">Loading the history…</p>;
+  if (movements.length === 0) return <p className="text-sm text-subtle">No changes yet.</p>;
+  return (
+    <ul aria-label="Stock history" className="divide-y divide-line text-sm">
+      {movements.map((m) => (
+        <li key={m.id} className="flex justify-between gap-4 py-2">
+          <span className="min-w-0">
+            <span className="text-ink">{MOVEMENT[m.type]}</span>
+            <span className="block text-[13px] text-subtle">
+              {formatShortDate(manilaDayKey(m.at))}, {formatManilaTime(m.at)}
+              {m.by && ` · ${m.by}`}
+              {m.reason && ` · ${m.reason}`}
+            </span>
+          </span>
+          <span className="shrink-0 font-semibold tabular-nums text-ink">
+            {changeWords(m.change)}
+          </span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 // Changing one product's stock at this branch: a delivery received, the shelf counted (the change
 // is worked out from what is there), stock sent to the other branch, or the level at which it is
-// low. One form per tab; the server's refusal (not enough stock, a retired product) shows on top.
-// Mount it only while open.
+// low; and its history. One form per tab; the server's refusal (not enough stock, a retired
+// product) shows on top. Mount it only while open.
 export function StockModal({ row, onClose }: { row: StockRow; onClose: () => void }) {
   const [tab, setTab] = useState<Tab>('Receive');
   const [quantity, setQuantity] = useState('');
@@ -53,7 +84,9 @@ export function StockModal({ row, onClose }: { row: StockRow; onClose: () => voi
                   reason: reason.trim(),
                 }
               : null
-            : { kind: 'reorder', reorderLevel: n };
+            : tab === 'Reorder level'
+              ? { kind: 'reorder', reorderLevel: n }
+              : null;
 
   return (
     <Modal title={row.name} description={`${row.sku} · ${row.quantity} on hand`} onClose={onClose}>
@@ -74,6 +107,7 @@ export function StockModal({ row, onClose }: { row: StockRow; onClose: () => voi
           }}
         />
         <FormError message={change.error ? errorMessage(change.error) : ''} />
+        {tab === 'History' && <History row={row} />}
         {tab === 'Count' && (
           <FormField
             label="Count on the shelf"
@@ -120,7 +154,7 @@ export function StockModal({ row, onClose }: { row: StockRow; onClose: () => voi
             onChange={(e) => setQuantity(e.target.value)}
           />
         )}
-        {tab !== 'Reorder level' && (
+        {(tab === 'Receive' || tab === 'Count' || tab === 'Transfer') && (
           <FormField
             label={tab === 'Count' ? 'Reason' : 'Note (optional)'}
             name="stock-reason"
@@ -129,11 +163,13 @@ export function StockModal({ row, onClose }: { row: StockRow; onClose: () => voi
             onChange={(e) => setReason(e.target.value)}
           />
         )}
-        <ModalFooter>
-          <button type="submit" disabled={!ready || change.isPending} className={primaryButton}>
-            {change.isPending ? 'Saving…' : 'Save'}
-          </button>
-        </ModalFooter>
+        {tab !== 'History' && (
+          <ModalFooter>
+            <button type="submit" disabled={!ready || change.isPending} className={primaryButton}>
+              {change.isPending ? 'Saving…' : 'Save'}
+            </button>
+          </ModalFooter>
+        )}
       </form>
     </Modal>
   );

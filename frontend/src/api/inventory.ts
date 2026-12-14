@@ -71,3 +71,39 @@ export const transferStock = (c: {
 // Low stock from here down (0 to 1,000).
 export const setReorderLevel = (c: At & { reorderLevel: number }) =>
   api<ApiStock>('/inventory/reorder-level', { method: 'PUT', body: c }).then(toStockRow);
+
+// One change in a product's stock history.
+export type MovementType =
+  'receive' | 'sale' | 'adjustment' | 'return' | 'transfer_in' | 'transfer_out';
+interface ApiMovement {
+  id: string;
+  type: MovementType;
+  quantityChange: number;
+  reason: string | null;
+  createdBy: { fullName: string } | null;
+  createdAt: string;
+}
+export interface Movement {
+  id: string;
+  type: MovementType;
+  change: number;
+  reason: string | null;
+  by: string | null;
+  at: string;
+}
+
+// A product's stock history at a branch, newest first. shortcut: the newest 50; add "Show older"
+// if staff need to look further back.
+export const listMovements = (branchId: string, productId: string) =>
+  api<{ items: ApiMovement[] }>(
+    `/inventory/movements?${new URLSearchParams({ branchId, productId, pageSize: '50' })}`,
+  ).then((res) =>
+    res.items.map((m): Movement => ({
+      id: m.id,
+      type: m.type,
+      change: m.quantityChange,
+      reason: m.reason,
+      by: m.createdBy?.fullName ?? null,
+      at: m.createdAt,
+    })),
+  );

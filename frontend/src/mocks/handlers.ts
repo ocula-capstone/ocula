@@ -1605,6 +1605,38 @@ const stockRowOf = (p: MockProduct, b: (typeof branches)[number]) => ({
   isLow: (p.qty ?? 0) <= p.reorderLevel,
 });
 
+// Every stock change, newest last, as GET /inventory/movements lists them (this visit only).
+interface MockMovement {
+  id: string;
+  type: string;
+  quantityChange: number;
+  reason: string | null;
+  productId: string;
+  branchId: string;
+  createdBy: { fullName: string } | null;
+  createdAt: string;
+}
+const movements: MockMovement[] = [];
+const moved = (
+  type: string,
+  productId: string,
+  branchId: string,
+  quantityChange: number,
+  reason: string | null,
+  by: { fullName: string } | null,
+) =>
+  movements.push({
+    id: `mv-${movements.length + 1}`,
+    type,
+    quantityChange,
+    reason,
+    productId,
+    branchId,
+    createdBy: by && { fullName: by.fullName },
+    createdAt: new Date().toISOString(),
+  });
+const branchIdOf = (name: string) => branches.find((b) => b.name === name)?.id ?? '';
+
 // The product and branch of a stock change, or the server's refusal. shortcut: one shelf count per
 // product shared by every branch (a transfer only checks there is enough); keep a count per branch
 // if a demo needs transfers to show.
@@ -1616,7 +1648,7 @@ async function stockChange(request: Request) {
   const b = branches.find((x) => x.id === (sent.branchId ?? sent.fromBranchId));
   if (!p || !b) return error(404, 'not_found', 'Product or branch not found.');
   if (p.qty === null) return error(409, 'not_stocked', 'Services have no stock.');
-  return { sent, p, b };
+  return { sent, p, b, user };
 }
 const notEnough = (p: MockProduct) =>
   error(409, 'insufficient_stock', `Not enough stock. Only ${p.qty} left at this branch.`);
@@ -1633,6 +1665,7 @@ const inventoryChangeHandlers = [
     const bad = wholeOr(c.sent.quantity, 1, 'quantity', 'Enter a whole number.');
     if (bad) return bad;
     c.p.qty = (c.p.qty ?? 0) + (c.sent.quantity as number);
+    moved('receive', c.p.id, c.b.id, c.sent.quantity as number, str(c.sent.reason) || null, c.user);
     return HttpResponse.json(stockRowOf(c.p, c.b));
   }),
   http.post('*/api/inventory/adjust', async ({ request }) => {
@@ -1650,6 +1683,7 @@ const inventoryChangeHandlers = [
       });
     if ((c.p.qty ?? 0) + (change as number) < 0) return notEnough(c.p);
     c.p.qty = (c.p.qty ?? 0) + (change as number);
+    moved('adjustment', c.p.id, c.b.id, change as number, str(c.sent.reason), c.user);
     return HttpResponse.json(stockRowOf(c.p, c.b));
   }),
   http.post('*/api/inventory/transfer', async ({ request }) => {
@@ -1664,6 +1698,9 @@ const inventoryChangeHandlers = [
     const bad = wholeOr(c.sent.quantity, 1, 'quantity', 'Enter a whole number.');
     if (bad) return bad;
     if ((c.sent.quantity as number) > (c.p.qty ?? 0)) return notEnough(c.p);
+    const n = c.sent.quantity as number;
+    moved('transfer_out', c.p.id, c.b.id, -n, str(c.sent.reason) || null, c.user);
+    moved('transfer_in', c.p.id, to.id, n, str(c.sent.reason) || null, c.user);
     return HttpResponse.json({ from: stockRowOf(c.p, c.b), to: stockRowOf(c.p, to) });
   }),
   http.put('*/api/inventory/reorder-level', async ({ request }) => {
@@ -1682,6 +1719,27 @@ const inventoryChangeHandlers = [
 
 const productHandlers = [
   ...inventoryChangeHandlers,
+  // A product's (or a branch's) stock history, newest first.
+  http.get('*/api/inventory/movements', async ({ request }) => {
+    await wait();
+    if (!authedUser(request)) return unauthorized();
+    const q = new URL(request.url).searchParams;
+    const items = movements
+      .filter((m) => !q.get('branchId') || m.branchId === q.get('branchId'))
+      .filter((m) => !q.get('productId') || m.productId === q.get('productId'))
+      .reverse()
+      .map(({ productId, branchId, ...m }) => {
+        const p = allProducts().find((x) => x.id === productId);
+        const b = branches.find((x) => x.id === branchId);
+        return {
+          ...m,
+          orderId: null,
+          product: { id: productId, sku: productId, name: p?.name ?? '' },
+          branch: b && { id: b.id, code: b.code, name: b.name },
+        };
+      });
+    return HttpResponse.json({ items, total: items.length, page: 1, pageSize: 50 });
+  }),
   // Each stocked product at each branch you work at (or the one asked), by name; services have none.
   http.get('*/api/inventory', async ({ request }) => {
     await wait();
@@ -1835,7 +1893,8 @@ const orderHandlers = [
   // Takes the stock: a product with fewer on the shelf than ordered refuses the whole order.
   http.post('*/api/orders/:id/confirm', async ({ request, params }) => {
     await wait();
-    if (!authedUser(request)) return unauthorized();
+    const user = authedUser(request);
+    if (!user) return unauthorized();
     const sent = await body(request);
     const order = find(params.id);
     if (!order) return error(404, 'not_found', 'Order not found.');
@@ -1847,7 +1906,9 @@ const orderHandlers = [
     if (short) return error(409, 'insufficient_stock', `Not enough ${short.name} in stock.`);
     for (const i of order.items) {
       const p = allProducts().find((x) => x.id === i.productId);
-      if (p?.qty != null) p.qty -= i.quantity;
+      if (p?.qty == null) continue;
+      p.qty -= i.quantity;
+      moved('sale', p.id, branchIdOf(order.branch), -i.quantity, order.id, user);
     }
     Object.assign(order, { status: 'confirmed', job: sent.createJobOrder === true });
     if (order.job) {
@@ -1927,7 +1988,9 @@ const orderHandlers = [
     if (order.status === 'confirmed')
       for (const i of order.items) {
         const p = allProducts().find((x) => x.id === i.productId);
-        if (p?.qty != null) p.qty += i.quantity;
+        if (p?.qty == null) continue;
+        p.qty += i.quantity;
+        moved('return', p.id, branchIdOf(order.branch), i.quantity, order.id, user);
       }
     if (job) job.stage = 'Cancelled';
     order.status = 'cancelled';

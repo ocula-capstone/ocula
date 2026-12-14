@@ -109,4 +109,21 @@ describe('InventoryPage', () => {
     await userEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(row('Acetate frame, round, tortoise')).toHaveTextContent('Low'));
   });
+
+  it("shows a product's stock history, newest first, with who changed it", async () => {
+    renderPage();
+    const table = await screen.findByRole('table', { name: 'Inventory' });
+    await within(table).findByText('Metal frame, rectangle, black');
+    await userEvent.click(
+      within(table).getByRole('button', { name: 'Change stock, Metal frame, rectangle, black' }),
+    );
+    const dialog = await screen.findByRole('dialog', { name: 'Metal frame, rectangle, black' });
+    await userEvent.click(within(dialog).getByRole('button', { name: 'History' }));
+    const history = await within(dialog).findByRole('list', { name: 'Stock history' });
+    // Counted from 3 down to 1 in the test before, by the signed-in staff, with the reason.
+    expect(history).toHaveTextContent('Counted');
+    expect(history).toHaveTextContent('−2');
+    expect(history).toHaveTextContent('Two broken in fitting');
+    expect(within(dialog).queryByRole('button', { name: 'Save' })).toBeNull();
+  });
 });

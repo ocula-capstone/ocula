@@ -1,6 +1,7 @@
 import { useMutation, useQuery } from '@tanstack/react-query';
 import {
   adjustStock,
+  listMovements,
   listStock,
   receiveStock,
   setReorderLevel,
@@ -21,6 +22,20 @@ export function useStock() {
   });
   return {
     rows: result.data ?? [],
+    isLoading: result.isPending,
+    error: result.error,
+    retry: () => void result.refetch(),
+  };
+}
+
+// A row's stock history, under 'inventory' so every change refreshes it.
+export function useMovements(row: StockRow) {
+  const result = useQuery({
+    queryKey: ['inventory', 'movements', row.branchId, row.productId],
+    queryFn: () => listMovements(row.branchId, row.productId),
+  });
+  return {
+    movements: result.data ?? [],
     isLoading: result.isPending,
     error: result.error,
     retry: () => void result.refetch(),
