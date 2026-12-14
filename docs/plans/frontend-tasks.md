@@ -260,10 +260,16 @@ scope). A patient with no login gets no message, so staff phone them (#75).
       and no in-house (Ordered to Ready) button: not used by the clinic. The Glasses ready tab (#75)
       has its call link too. Left: the staff dashboard and EOD page still count the demo job orders
       (#39, #41).
-- [ ] **34. Inventory on the real API** (Phase 8): stock per branch, low stock, receive, adjust with a
+- [x] **34. Inventory on the real API** (Phase 8): stock per branch, low stock, receive, adjust with a
       reason, transfer, reorder level, stock history; the accessory and service categories; product
       create and edit for admin and doctors. Hide the cost price from staff (the API only sends it to
-      admin and doctors).
+      admin and doctors). Done 15 Dec: stock list (status in words, restock panel, category tabs
+      with Shades, search); Change stock window (receive, count with a reason, transfer, reorder
+      level, history); Add item and edit or retire (staff too, by the user's decision; cost for
+      admins and doctors only). Lenses are not kept in stock (made for each order): no Lenses tab,
+      price-list entries only, "made to order" in New order. ⏳ Renz: `lens` unstocked, staff on
+      `POST/PATCH /products`, and moving the shades filed as frames (PATCH cannot change a
+      category).
 - [x] **77. Lens type picker** (new, 8 Dec): the patient chooses the kind of lens, e.g.
       photochromic, transition, double vista (bifocal), reading, anti-radiation, anti-UV and the
       other UV kinds. **Not stock:** it is only the patient's choice, saved on the lens item of the
