@@ -85,7 +85,7 @@ Deadline: backend done by **Dec 17, 2026**.
 - `test/test-app.ts` provides two helpers: `createTestApp(db, sentMail, storage?)` and `bearer(app, identifier, password)`. `test/fake-storage.ts` is the in-memory Storage; its `upload(path)` stands in for the app's PUT to a signed URL.
 - Test sign-ups must send `privacyConsent: true`.
 - Each feature gets its own `test/<feature>.e2e-spec.ts` that covers the happy path, role checks (403), branch guard (404 / 403), validation (422) and each error code.
-- Before saying a task is done: `npx prisma generate`, `npm test`, `npm run test:e2e`, `npm run lint`, `npm run build` must all pass. Report the test counts (last: **60 unit, 197 e2e**).
+- Before saying a task is done: `npx prisma generate`, `npm test`, `npm run test:e2e`, `npm run lint`, `npm run build` must all pass. Report the test counts (last: **64 unit, 215 e2e**).
 
 ## Security rules (always)
 
@@ -116,11 +116,10 @@ Also draft a short, plain update for Jp (what's new for the frontend, fields and
 
 ## Status (update when a module merges)
 
-- **Done (through Dec 14, 2026):** CI, staging, schema, errors and logging, auth (+ sign-up rate limit, privacy consent), admin users/branches/settings/audit, phone login, patients (+ list stats, multi-status filter, history `GET /patients/:id/history`, consent `POST /patients/:id/consent`), schedules, slots, appointments (visit flow, 2-visit online cap, cancelledBy, To call marks), two-branch doctors (`/schedule-changes`, travel time), branch guard, eye exams and prescriptions, exam photos, OCR `POST /exams/:id/ocr`, products (+ `shades` category) and inventory, orders/payments/job orders, billing pack (refunds, salary_deduction, discountType, lensOptions, `?paid=`), CRM (recalls, reminders, notifications), staff notifications (`online_booking`, `low_stock`, `recalls_due`), EOD report (+ check), revenue report `GET /reports/revenue`, public `/catalog/optometrists`, nightly `/api/cron/daily`, security headers, staging demo data.
+- **Done (through Dec 14, 2026):** CI, staging, schema, errors and logging, auth (+ sign-up rate limit, privacy consent), admin users/branches/settings/audit, phone login, patients (+ list stats, multi-status filter, history `GET /patients/:id/history`, consent `POST /patients/:id/consent`), schedules, slots, appointments (visit flow, 2-visit online cap, cancelledBy, To call marks), two-branch doctors (`/schedule-changes`, travel time), branch guard, eye exams and prescriptions, exam photos, OCR `POST /exams/:id/ocr`, products (+ `shades` category) and inventory, orders/payments/job orders, billing pack (refunds, salary_deduction, discountType, lensOptions, `?paid=`), CRM (recalls, reminders, notifications), staff notifications (`online_booking`, `low_stock`, `recalls_due`), EOD report (+ check), revenue report `GET /reports/revenue`, public `/catalog/optometrists`, company field work (companies list + merge, `/catalog/companies`, `/field-work/queue`, `/field-work/check-in`, `/register/company` sign-up), nightly `/api/cron/daily`, security headers, staging demo data.
 - **API overview for the frontend:** `docs/api/backend-api.md`.
 - **Next (in order):**
-  1. **Company field work** (due Dec 15, needed for the defense). Spec: `docs/sessions/2026-12-03-company-field-work-decisions.md`.
-  2. **Frame recommendation + saving the frames a patient picks** (due Dec 16, needed for the defense). Waiting on Jp's idea; default: rules-based from our products (frame details: model, color, size, material, shape).
-  3. **Production setup:** second Supabase project + separate Vercel backend + env vars, migrations, seed the admin, backups.
+  1. **Frame recommendation + saving the frames a patient picks** (due Dec 16, needed for the defense). Waiting on Jp's idea; default: rules-based from our products (frame details: model, color, size, material, shape).
+  2. **Production setup:** second Supabase project + separate Vercel backend + env vars, migrations, seed the admin, backups.
 - **Waiting on others:** OCR wording for the auto-refractor slip (Potec PRK-5000, need a photo); lens option prices (clinic).
 - **Later (after Dec 17):** Google sign-in, recovery-code password reset, product photos, SMS.
