@@ -165,7 +165,7 @@ describe('InventoryPage', () => {
     ).toBeInTheDocument();
   });
 
-  it('edits an item (its kind stays) and retires one, with Undo', async () => {
+  it('edits an item (its kind stays) and removes one, with Undo', async () => {
     renderPage();
     const table = await screen.findByRole('table', { name: 'Inventory' });
     await userEvent.click(
@@ -189,9 +189,9 @@ describe('InventoryPage', () => {
     );
     dialog = await screen.findByRole('dialog', { name: 'Edit item' });
     expect(await within(dialog).findByLabelText('Colour')).toHaveValue('Tortoise');
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Retire item' }));
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Remove item' }));
     await waitFor(() => expect(table).not.toHaveTextContent('Acetate frame, round, tortoise'));
-    expect(currentToast()?.message).toBe('Acetate frame, round, tortoise retired');
+    expect(currentToast()?.message).toBe('Acetate frame, round, tortoise removed');
     expect(currentToast()?.undo).toBeTypeOf('function');
   });
 });

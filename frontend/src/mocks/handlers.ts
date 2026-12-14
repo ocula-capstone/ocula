@@ -1349,7 +1349,7 @@ interface MockProduct {
   // On the shelf (the same at every branch here); null for what has no stock (a service).
   qty: number | null;
   reorderLevel: number;
-  // false once retired; the brand, cost and frame details staff typed.
+  // false once removed; the brand, cost and frame details staff typed.
   active?: boolean;
   details?: Record<string, string | number | null>;
 }
@@ -1789,7 +1789,7 @@ const productHandlers = [
         : null,
     });
   }),
-  // Changes to a product (its category stays); isActive false retires it.
+  // Changes to a product (its category stays); isActive false removes it.
   http.patch('*/api/products/:id', async ({ request, params }) => {
     await wait();
     const user = authedUser(request);

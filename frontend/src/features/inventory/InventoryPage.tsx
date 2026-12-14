@@ -86,7 +86,7 @@ const categoryOf = (tab: string) =>
 // The stock at the branch being worked in (GET /inventory). What is running out comes first: a
 // panel naming it, and those rows at the top of the table. Change stock on a row receives a
 // delivery, puts the count right, sends stock to the other branch or sets its reorder level; Add
-// item puts a new item on the price list; an item's name opens it to edit or retire.
+// item puts a new item on the price list; an item's name opens it to edit or remove.
 export function InventoryPage() {
   const { current } = useBranch();
   const { rows: all, isLoading, error, retry } = useStock();

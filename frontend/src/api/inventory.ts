@@ -45,7 +45,7 @@ export const listStock = (branchId: string | undefined) =>
   ).then((res) => res.items.map(toStockRow));
 
 // A change to one product's stock at one branch. The server answers 409 insufficient_stock (more
-// out than there is), not_stocked (a service) or product_inactive (adding to a retired product),
+// out than there is), not_stocked (a service) or product_inactive (adding to a removed product),
 // and 422 with the field for a bad number or a missing reason.
 type At = { branchId: string; productId: string };
 

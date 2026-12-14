@@ -152,12 +152,12 @@ export function useSaveItem() {
 }
 
 // Takes an item off sale (out of Inventory and New order), with Undo in the toast.
-export function useRetireItem() {
+export function useRemoveItem() {
   const refresh = useRefresh('inventory', 'products');
   const setActive = (id: string, isActive: boolean) =>
     updateProduct(id, { isActive }).finally(refresh);
   return useMutation({
     mutationFn: (p: ProductDetails) => setActive(p.id, false),
-    onSuccess: (_, p) => showUndo(`${p.name} retired`, () => void setActive(p.id, true)),
+    onSuccess: (_, p) => showUndo(`${p.name} removed`, () => void setActive(p.id, true)),
   });
 }

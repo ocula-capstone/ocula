@@ -92,7 +92,7 @@ export const getProduct = (id: string) =>
     frameShape: p.frame?.frameShape ?? null,
   }));
 
-// Changes to a product (its category stays); `isActive: false` retires it. 409 sku_taken.
+// Changes to a product (its category stays); `isActive: false` removes it. 409 sku_taken.
 export const updateProduct = (
   id: string,
   changes: Partial<Omit<NewProduct, 'category'>> & { isActive?: boolean },

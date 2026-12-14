@@ -47,7 +47,7 @@ function History({ row }: { row: StockRow }) {
 
 // Changing one product's stock at this branch: a delivery received, the shelf counted (the change
 // is worked out from what is there), stock sent to the other branch, or the level at which it is
-// low; and its history. One form per tab; the server's refusal (not enough stock, a retired
+// low; and its history. One form per tab; the server's refusal (not enough stock, a removed
 // product) shows on top. Mount it only while open.
 export function StockModal({ row, onClose }: { row: StockRow; onClose: () => void }) {
   const [tab, setTab] = useState<Tab>('Receive');

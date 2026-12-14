@@ -10,7 +10,7 @@ import { useBranch } from '@/features/branches/branchContext';
 import {
   keepsStock,
   useProductDetails,
-  useRetireItem,
+  useRemoveItem,
   useSaveItem,
 } from '@/features/inventory/useInventory';
 import { CATEGORY_LABEL } from '@/lib/format';
@@ -57,7 +57,7 @@ export function EditItemModal({ productId, onClose }: { productId: string; onClo
 // A new item for the price list, or one being edited: what it is, its SKU and selling price, the
 // buying cost (admins and doctors only), the frame details for frames and shades, and for a new one
 // how many are on the shelf here now. Lenses and services have no shelf stock (lenses are made for
-// each order). An item's kind cannot change; Retire takes it off sale. Mount it only while open.
+// each order). An item's kind cannot change; Remove takes it off sale. Mount it only while open.
 export function ItemModal({ editing, onClose }: { editing?: ProductDetails; onClose: () => void }) {
   const { user } = useAuth();
   const { current } = useBranch();
@@ -77,7 +77,7 @@ export function ItemModal({ editing, onClose }: { editing?: ProductDetails; onCl
     frameShape: editing?.frameShape ?? '',
   });
   const add = useSaveItem();
-  const retire = useRetireItem();
+  const remove = useRemoveItem();
   const fields = add.error instanceof ApiError ? (add.error.fields ?? {}) : {};
   const skuTaken = add.error instanceof ApiError && add.error.code === 'sku_taken';
   const framed = category === 'frame' || category === 'shades';
@@ -194,11 +194,11 @@ export function ItemModal({ editing, onClose }: { editing?: ProductDetails; onCl
           {editing && (
             <button
               type="button"
-              disabled={retire.isPending}
-              onClick={() => retire.mutate(editing, { onSuccess: onClose })}
+              disabled={remove.isPending}
+              onClick={() => remove.mutate(editing, { onSuccess: onClose })}
               className={outlineButton}
             >
-              Retire item
+              Remove item
             </button>
           )}
           <button type="submit" disabled={!ready || add.isPending} className={primaryButton}>
