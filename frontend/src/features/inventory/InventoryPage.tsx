@@ -59,8 +59,9 @@ const columnsFor = (onChange: (s: StockRow) => void): Column<StockRow>[] => [
   },
 ];
 
-// The tabs: every stocked category (services have no stock).
-const TABS = ['All', 'Frames', 'Shades', 'Lenses', 'Contact lenses', 'Solutions', 'Accessories'];
+// The tabs: what the clinic keeps on its shelves. No services (no stock) and no lenses: those are
+// bought or made for each patient's order.
+const TABS = ['All', 'Frames', 'Shades', 'Contact lenses', 'Solutions', 'Accessories'];
 const categoryOf = (tab: string) =>
   (Object.keys(CATEGORY_LABEL) as ProductCategory[]).find((c) => CATEGORY_LABEL[c] === tab);
 
@@ -69,7 +70,8 @@ const categoryOf = (tab: string) =>
 // delivery, puts the count right, sends stock to the other branch or sets its reorder level.
 export function InventoryPage() {
   const { current } = useBranch();
-  const { rows, isLoading, error, retry } = useStock();
+  const { rows: all, isLoading, error, retry } = useStock();
+  const rows = all.filter((s) => s.category !== 'lens');
   const [query, setQuery] = useState('');
   const [tab, setTab] = useState('All');
   // Looked up by id, so the window shows the refreshed row after a change.

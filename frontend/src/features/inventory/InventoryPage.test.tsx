@@ -5,8 +5,8 @@ import { InventoryPage } from '@/features/inventory/InventoryPage';
 import { startFakeServer } from '@/test/fakeServer';
 import { fakeUser, renderWithProviders } from '@/test/render';
 
-// Test-only stock on the fake server: one healthy frame, one low, one out of stock, one low lens,
-// and plain shades.
+// Test-only stock on the fake server: one healthy frame, one low, one out of stock, and one lens
+// (lenses are made for each order, so Inventory leaves them out).
 vi.mock('@/mocks/samples', () => ({
   agenda: [],
   doctors: [],
@@ -37,8 +37,10 @@ describe('InventoryPage', () => {
   it('names what needs restocking, and lists it first with its status in words', async () => {
     renderPage();
     expect(
-      await screen.findByRole('heading', { name: '3 items need restocking' }),
+      await screen.findByRole('heading', { name: '2 items need restocking' }),
     ).toBeInTheDocument();
+    expect(screen.getByRole('table', { name: 'Inventory' })).not.toHaveTextContent('lens');
+    expect(screen.queryByRole('button', { name: 'Lenses' })).toBeNull();
     const rows = within(screen.getByRole('table', { name: 'Inventory' })).getAllByRole('row');
     expect(rows[1]).toHaveTextContent('Kids flexible frame, blue');
     expect(rows[1]).toHaveTextContent('Out of stock');
@@ -47,16 +49,16 @@ describe('InventoryPage', () => {
 
   it('filters by category and by what is typed', async () => {
     renderPage();
-    await screen.findByRole('heading', { name: '3 items need restocking' });
-    await userEvent.click(screen.getByRole('button', { name: 'Lenses' }));
-    const table = screen.getByRole('table', { name: 'Inventory' });
-    expect(table).toHaveTextContent('Progressive lens 1.60');
-    expect(table).not.toHaveTextContent('Acetate frame');
+    await screen.findByRole('heading', { name: '2 items need restocking' });
+    // No solutions in this stock: the tab says so.
+    await userEvent.click(screen.getByRole('button', { name: 'Solutions' }));
+    expect(screen.getByText('No items match')).toBeInTheDocument();
 
     await userEvent.click(screen.getByRole('button', { name: 'All' }));
+    const table = screen.getByRole('table', { name: 'Inventory' });
     await userEvent.type(screen.getByLabelText('Search item or SKU'), 'FR-118');
     expect(table).toHaveTextContent('Metal frame, rectangle, black');
-    expect(table).not.toHaveTextContent('Progressive lens');
+    expect(table).not.toHaveTextContent('Acetate frame');
   });
 
   it('receives a delivery, puts a count right, refuses a transfer of more than there is, and sets the reorder level', async () => {
