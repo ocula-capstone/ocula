@@ -6,12 +6,7 @@ import { StatusBadge } from '@/components/Status';
 import { statusTone } from '@/components/statusTone';
 import type { BookingStart } from '@/features/appointments/booking';
 import { upcomingOf } from '@/features/appointments/rules';
-import {
-  BALANCE_CLASS,
-  consentWords,
-  formatBirthDate,
-  formatVisitDate,
-} from '@/features/patients/format';
+import { BALANCE_CLASS, formatBirthDate, formatVisitDate } from '@/features/patients/format';
 import { dueWords, reachedWords } from '@/features/recalls/format';
 import { RecallActions } from '@/features/recalls/RecallActions';
 import { branchPlace, codePlace } from '@/lib/branchName';
@@ -306,7 +301,6 @@ export function Details({
     ['Company', p.company],
     ['Home branch', p.branch && branchPlace(p.branch)],
     ['App login', login],
-    ['Data privacy', consentWords(p.consent)],
     ['Notes', p.notes],
   ];
   return (
