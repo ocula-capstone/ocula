@@ -107,7 +107,7 @@ export function JobOrdersPage() {
                         <div
                           className={cn(
                             'mt-3 flex items-center gap-3 border-t border-line pt-3',
-                            stage === 'Ready' ? 'justify-between' : 'justify-end',
+                            stage === 'Ready' && 'justify-between',
                           )}
                         >
                           <button
