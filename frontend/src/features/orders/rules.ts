@@ -30,11 +30,6 @@ export function orderTotals(prices: number[], discount: string) {
 export const isShades = (p: Pick<ProductChoice, 'name' | 'category'>) =>
   p.category === 'shades' || (p.category === 'frame' && /shades|sunglass/i.test(p.name));
 
-// Frames, shades and lenses are picked in New order's Frame and lenses step (so lenses always make
-// a job order); the Other items search leaves them out.
-export const isOtherItem = (p: ProductChoice) =>
-  p.category !== 'frame' && p.category !== 'shades' && p.category !== 'lens';
-
 // Does a saved order look like glasses to make (a job order for the lab)? Only lenses tell: shades
 // and eyeglass frames are both 'frame' on the server, and plain shades are handed over at once. A
 // frame alone (the patient's lenses fitted to it) is ticked by hand.

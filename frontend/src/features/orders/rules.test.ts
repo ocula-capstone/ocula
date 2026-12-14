@@ -1,12 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import {
-  isOrderNo,
-  isOtherItem,
-  isShades,
-  lawDiscount,
-  orderTotals,
-  paysFirst,
-} from '@/features/orders/rules';
+import { isOrderNo, isShades, lawDiscount, orderTotals, paysFirst } from '@/features/orders/rules';
 import type { ProductCategory } from '@/types/clinic';
 
 describe('order money', () => {
@@ -50,10 +43,6 @@ describe('order and product rules', () => {
     expect(isShades(p('Round frame', 'frame'))).toBe(false);
     // The shades category, whatever the name; a frame named shades counts until it is moved.
     expect(isShades(p('Ray Classic', 'shades'))).toBe(true);
-    expect(isOtherItem(p('Ray Classic', 'shades'))).toBe(false);
-    expect(isOtherItem(p('Round frame', 'frame'))).toBe(false);
-    expect(isOtherItem(p('Single vision lens', 'lens'))).toBe(false);
-    expect(isOtherItem(p('Lens solution', 'solution'))).toBe(true);
   });
 
   it('takes the payment first only for glasses ready with money owed', () => {

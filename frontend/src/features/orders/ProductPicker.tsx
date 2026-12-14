@@ -1,55 +1,13 @@
-import { useState, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { errorMessage } from '@/api/client';
 import { FormSelect } from '@/components/FormField';
-import { SearchBox } from '@/components/SearchBox';
 import { stockWords } from '@/features/orders/format';
-import { useKindProducts, useProductSearch, type ProductKind } from '@/features/orders/useProducts';
+import { useKindProducts } from '@/features/orders/useProducts';
 import { formatPeso } from '@/lib/money';
-import type { ProductChoice } from '@/types/clinic';
+import type { ProductCategory, ProductChoice } from '@/types/clinic';
 
-// Picking products for an order: a search over every product with the card of a picked one (other
-// items), and a dropdown for one product of a kind (the frame, the lenses).
-
-export function ProductSearch({
-  label,
-  onPick,
-}: {
-  label: string;
-  onPick: (product: ProductChoice) => void;
-}) {
-  const [query, setQuery] = useState('');
-  const { matches, searching, error } = useProductSearch(query);
-  return (
-    <div className="flex flex-col gap-2">
-      <SearchBox label={label} value={query} onChange={setQuery} className="sm:w-full" />
-      {query.trim() && (
-        <ul aria-live="polite" className="rounded-xl border border-line text-sm">
-          {matches.map((p) => (
-            <li key={p.id}>
-              <button
-                type="button"
-                onClick={() => {
-                  setQuery('');
-                  onPick(p);
-                }}
-                className="flex w-full justify-between gap-3 rounded-xl px-3.5 py-2.5 text-left outline-none hover:bg-page focus-visible:ring-2 focus-visible:ring-brand-link"
-              >
-                <span className="font-medium text-ink">{p.name}</span>
-                <span className="shrink-0 text-subtle">
-                  {formatPeso(p.price)} · {stockWords(p)}
-                </span>
-              </button>
-            </li>
-          ))}
-          {error && <li className="px-3.5 py-2.5 text-danger-ink">{errorMessage(error)}</li>}
-          {!searching && !error && matches.length === 0 && (
-            <li className="px-3.5 py-2.5 text-subtle">No product found</li>
-          )}
-        </ul>
-      )}
-    </div>
-  );
-}
+// Picking products for an order: a dropdown for one product of a kind, and the card of a picked
+// other item.
 
 // A picked product: its name, stock and price, with its action (Change, or Remove).
 export function PickedProduct({ product, action }: { product: ProductChoice; action: ReactNode }) {
@@ -65,8 +23,8 @@ export function PickedProduct({ product, action }: { product: ProductChoice; act
   );
 }
 
-// One product of a kind (the frame, the shades, the lenses) from a dropdown, each with its price
-// and stock here. What is out of stock shows but cannot be picked.
+// One product of a kind (the frame, the shades, the lenses, or an other item to add) from a
+// dropdown, each with its price and stock here. What is out of stock shows but cannot be picked.
 export function ProductSelect({
   label,
   none,
@@ -77,7 +35,7 @@ export function ProductSelect({
   label: string;
   // The empty choice, e.g. "No lenses".
   none: string;
-  kind: ProductKind;
+  kind: ProductCategory;
   value: ProductChoice | null;
   onChange: (product: ProductChoice | null) => void;
 }) {

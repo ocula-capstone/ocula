@@ -1990,9 +1990,12 @@ const orderHandlers = [
     const order = find(params.id);
     if (!order) return error(404, 'not_found', 'Order not found.');
     if (order.status !== 'draft') return error(409, 'order_not_draft', 'Only a draft can change.');
+    // Lines of one product add up: the server takes them off the shelf one by one.
+    const wanted = new Map<string, number>();
     const short = order.items.find((i) => {
       const p = allProducts().find((x) => x.id === i.productId);
-      return p?.qty != null && p.qty < i.quantity;
+      wanted.set(i.productId, (wanted.get(i.productId) ?? 0) + i.quantity);
+      return p?.qty != null && p.qty < (wanted.get(i.productId) ?? 0);
     });
     if (short) return error(409, 'insufficient_stock', `Not enough ${short.name} in stock.`);
     for (const i of order.items) {

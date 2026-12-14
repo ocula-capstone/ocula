@@ -36,7 +36,7 @@ vi.mock('@/mocks/samples', () => {
       { sku: 'FR-2', item: 'Square frame', category: 'Frames', qty: 3, min: 1 },
       { sku: 'FR-3', item: 'Polarized shades', category: 'Frames', qty: 2, min: 1 },
       { sku: 'LN-1', item: 'Single vision lens', category: 'Lenses', qty: 5, min: 1 },
-      { sku: 'SO-1', item: 'Lens solution', category: 'Solutions', qty: 0, min: 1 },
+      { sku: 'SO-1', item: 'Lens solution', category: 'Solutions', qty: 1, min: 1 },
     ],
     patients: [
       p('P-1', 'Owes Patient'),
@@ -56,6 +56,12 @@ vi.mock('@/mocks/samples', () => {
 });
 
 startFakeServer();
+
+// Other items: picks the product from its kind's dropdown (one more each time).
+const addItem = async (dialog: HTMLElement, kind: string, name: RegExp) => {
+  const select = within(dialog).getByLabelText(kind);
+  await userEvent.selectOptions(select, await within(select).findByRole('option', { name }));
+};
 
 const renderPage = () =>
   renderWithProviders(<BillingPage />, {
@@ -175,19 +181,10 @@ describe('Billing', () => {
     await userEvent.click(await within(dialog).findByRole('button', { name: /Taguig Patient/ }));
     await next();
     await next();
-    // Other items: the out-of-stock solution, and the eye exam. Frames and lenses are not offered
-    // here (they have their own dropdowns).
-    await userEvent.type(within(dialog).getByLabelText(/Add contact lenses/), 'frame');
-    expect(await within(dialog).findByText('No product found')).toBeInTheDocument();
-    await userEvent.clear(within(dialog).getByLabelText(/Add contact lenses/));
-    for (const [typed, name] of [
-      // "lens" also matches the single vision lens, which is left out: the solution still shows.
-      ['lens', /Lens solution/],
-      ['exam', /Eye exam/],
-    ] as const) {
-      await userEvent.type(within(dialog).getByLabelText(/Add contact lenses/), typed);
-      await userEvent.click(await within(dialog).findByRole('button', { name }));
-    }
+    // Other items: two solutions (one on the shelf), and the eye exam.
+    await addItem(dialog, 'Solutions', /Lens solution/);
+    await addItem(dialog, 'Solutions', /Lens solution/);
+    await addItem(dialog, 'Services', /Eye exam/);
     await next();
     await userEvent.click(within(dialog).getByRole('button', { name: 'Save order' }));
     expect(
@@ -195,7 +192,10 @@ describe('Billing', () => {
     ).toBeInTheDocument();
 
     await next();
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Remove Lens solution' }));
+    for (let i = 0; i < 2; i++)
+      await userEvent.click(
+        within(dialog).getAllByRole('button', { name: 'Remove Lens solution' })[0],
+      );
     await next();
     await userEvent.click(within(dialog).getByRole('button', { name: 'Save order' }));
     await vi.waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
@@ -231,20 +231,17 @@ describe('Billing', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'New order' }));
     const dialog = await screen.findByRole('dialog');
     const next = () => userEvent.click(within(dialog).getByRole('button', { name: 'Next' }));
-    const add = async (typed: string, name: RegExp) => {
-      await userEvent.type(within(dialog).getByLabelText(/Add contact lenses/), typed);
-      await userEvent.click(await within(dialog).findByRole('button', { name }));
-    };
     await userEvent.type(within(dialog).getByLabelText('Search patients'), 'Owes');
     await userEvent.click(await within(dialog).findByRole('button', { name: /Owes Patient/ }));
     await next();
     await next();
-    await add('exam', /Eye exam/);
+    await addItem(dialog, 'Services', /Eye exam/);
     await userEvent.selectOptions(within(dialog).getByLabelText('Type'), 'Senior');
     expect(within(dialog).getByLabelText('Discount (₱)')).toHaveValue('100');
-    // With the out-of-stock solution: 20% of 850.
-    await add('solution', /Lens solution/);
-    expect(within(dialog).getByLabelText('Discount (₱)')).toHaveValue('170');
+    // With two solutions, one more than the shelf has: 20% of 1,200.
+    await addItem(dialog, 'Solutions', /Lens solution/);
+    await addItem(dialog, 'Solutions', /Lens solution/);
+    expect(within(dialog).getByLabelText('Discount (₱)')).toHaveValue('240');
 
     await next();
     await userEvent.click(within(dialog).getByRole('button', { name: 'Save order' }));
@@ -267,15 +264,12 @@ describe('Billing', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'New order' }));
     const dialog = await screen.findByRole('dialog');
     const next = () => userEvent.click(within(dialog).getByRole('button', { name: 'Next' }));
-    const add = async (typed: string, name: RegExp) => {
-      await userEvent.type(within(dialog).getByLabelText(/Add contact lenses/), typed);
-      await userEvent.click(await within(dialog).findByRole('button', { name }));
-    };
     await userEvent.type(within(dialog).getByLabelText('Search patients'), 'Half');
     await userEvent.click(await within(dialog).findByRole('button', { name: /Half Patient/ }));
     await next();
     await next();
-    await add('solution', /Lens solution/);
+    await addItem(dialog, 'Solutions', /Lens solution/);
+    await addItem(dialog, 'Solutions', /Lens solution/);
     await next();
     await userEvent.click(within(dialog).getByRole('button', { name: 'Save order' }));
     await within(dialog).findByText('Not enough Lens solution in stock.');
@@ -287,8 +281,11 @@ describe('Billing', () => {
     await userEvent.click(await within(dialog).findByRole('button', { name: /Paid Patient/ }));
     await next();
     await next();
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Remove Lens solution' }));
-    await add('exam', /Eye exam/);
+    for (let i = 0; i < 2; i++)
+      await userEvent.click(
+        within(dialog).getAllByRole('button', { name: 'Remove Lens solution' })[0],
+      );
+    await addItem(dialog, 'Services', /Eye exam/);
     await next();
     await userEvent.click(within(dialog).getByRole('button', { name: 'Save order' }));
     await vi.waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());

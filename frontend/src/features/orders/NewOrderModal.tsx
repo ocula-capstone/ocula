@@ -10,7 +10,7 @@ import { PatientPicker, type PatientChoice } from '@/features/patients/PatientPi
 import { useBranch } from '@/features/branches/branchContext';
 import { DISCOUNT, LENS_OPTION, ORDER_STEPS } from '@/features/orders/format';
 import { PaymentFields, type PaymentDraft } from '@/features/orders/PaymentFields';
-import { PickedProduct, ProductSearch, ProductSelect } from '@/features/orders/ProductPicker';
+import { PickedProduct, ProductSelect } from '@/features/orders/ProductPicker';
 import { lawDiscount, orderTotals } from '@/features/orders/rules';
 import { useSaveOrder } from '@/features/orders/useBilling';
 import { usePatientProfile } from '@/features/patients/usePatientProfile';
@@ -28,6 +28,14 @@ function Group({ title, children }: { title: string; children: ReactNode }) {
     </section>
   );
 }
+
+// Other items, one dropdown per kind; each pick adds one (pick again for a second).
+const OTHER_KINDS = [
+  ['contact_lens', 'Contact lenses'],
+  ['solution', 'Solutions'],
+  ['accessory', 'Accessories'],
+  ['service', 'Services'],
+] as const;
 
 // A new order at this branch, in the booking window's steps: the patient; the frame (or their own)
 // shades, and the lenses with their options and prescription; other items (contact lenses,
@@ -265,10 +273,18 @@ export function NewOrderModal({
                   }
                 />
               ))}
-              <ProductSearch
-                label="Add contact lenses, solution or another item"
-                onPick={(p) => setExtras((xs) => [...xs, p])}
-              />
+              <div className="grid gap-4 sm:grid-cols-2">
+                {OTHER_KINDS.map(([kind, label]) => (
+                  <ProductSelect
+                    key={kind}
+                    label={label}
+                    none={`Add ${label.toLowerCase()}`}
+                    kind={kind}
+                    value={null}
+                    onChange={(p) => p && setExtras((xs) => [...xs, p])}
+                  />
+                ))}
+              </div>
             </Group>
             <Group title="Discount">
               <div className="grid gap-4 sm:grid-cols-2">
