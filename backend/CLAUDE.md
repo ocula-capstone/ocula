@@ -13,8 +13,8 @@ Deadline: backend done by **Dec 17, 2026**.
 - Auth: JWT HS256 access token (15 min, payload `{ sub, role, sid }`), rotated refresh tokens, Argon2id (`@node-rs/argon2`).
 - Mail: nodemailer with Gmail. It logs the email instead when `MAIL_*` is unset.
 - Storage: Supabase Storage through `StorageService` (`src/storage`, plain `fetch`, no SDK), private bucket `STORAGE_BUCKET`. Files never pass through the API: issue a signed upload URL, then confirm the path and check it with `stat`. Views use short-lived signed URLs. Without `SUPABASE_URL`/`SUPABASE_SECRET_KEY` it answers 503 `storage_unavailable`.
-- OCR: Gemini via `fetch` (`src/exams/ocr.service.ts`, `GEMINI_API_KEY`, `GEMINI_MODEL`). Default `gemini-3.5-flash-lite`, fallback `gemini-3.1-flash-lite`; JSON requested in the prompt with `responseMimeType: application/json` and **no responseSchema** (a schema made calls take 30–55 s). 25 s timeout, one retry on 503/429/timeout, then fallback, then 503 `ocr_busy`.
-- Hosting: Vercel project `ocula`, Root Directory `backend`, region hnd1. Production branch = `develop`, so **every merge into develop deploys**. Staging is `https://ocula-mu.vercel.app/api`.
+- OCR: Gemini via `fetch` (`src/exams/ocr.service.ts`, `GEMINI_API_KEY`, `GEMINI_MODEL`). Default `gemini-3.5-flash-lite`, fallback `gemini-3.1-flash-lite`; JSON requested in the prompt with `responseMimeType: application/json` and **no responseSchema** (a schema made calls take 30–55 s). 25 s timeout, one retry on 503/429 (a timeout skips it), then fallback, then 503 `ocr_busy`. All calls end within a 50 s budget (`OCR_BUDGET_MS`) so the request stays under Vercel's 60 s.
+- Hosting: Vercel project `ocula`, Root Directory `backend`, region hnd1. Production branch = `develop`, so **every merge into develop deploys**. Staging is `https://ocula-mu.vercel.app/api`. Vercel runs the app as one NestJS function (`@vercel/nestjs`, entry `src/main.ts`). **Don't add a `functions` key to `vercel.json`**: for NestJS, Vercel's build check rejects it (`unused_function`) and every deploy fails. Set Max Duration in the Vercel dashboard instead.
 - Daily cron: `GET /api/cron/daily` at 21:00 Manila (no-shows, recalls, appointment reminders, staff recall summary, EOD saves for all branches).
 - Don't add libraries, SaaS services or telemetry (for example the NestJS Observe setup in `AGENTS.md`) without asking Renz first.
 
@@ -85,7 +85,7 @@ Deadline: backend done by **Dec 17, 2026**.
 - `test/test-app.ts` provides two helpers: `createTestApp(db, sentMail, storage?)` and `bearer(app, identifier, password)`. `test/fake-storage.ts` is the in-memory Storage; its `upload(path)` stands in for the app's PUT to a signed URL.
 - Test sign-ups must send `privacyConsent: true`.
 - Each feature gets its own `test/<feature>.e2e-spec.ts` that covers the happy path, role checks (403), branch guard (404 / 403), validation (422) and each error code.
-- Before saying a task is done: `npx prisma generate`, `npm test`, `npm run test:e2e`, `npm run lint`, `npm run build` must all pass. Report the test counts (last: **64 unit, 215 e2e**).
+- Before saying a task is done: `npx prisma generate`, `npm test`, `npm run test:e2e`, `npm run lint`, `npm run build` must all pass. Report the test counts (last: **67 unit, 221 e2e**).
 
 ## Security rules (always)
 

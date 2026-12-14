@@ -22,6 +22,7 @@ import {
   ProductRow,
   ProductsService,
   searchWhere,
+  UNSTOCKED,
 } from '../products/products.service.js';
 import { SettingsService } from '../settings/settings.service.js';
 import {
@@ -247,7 +248,12 @@ export class InventoryService {
         ...(branchId === undefined ? {} : { branchId }),
         product: {
           ...product,
-          category: product.category ?? { not: 'service' },
+          // Services and lenses have no stock, so they never show here.
+          category: query.category
+            ? isStocked(query.category)
+              ? query.category
+              : { in: [] }
+            : { notIn: UNSTOCKED },
         },
       },
       select: inventorySelect,

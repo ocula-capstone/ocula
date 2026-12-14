@@ -130,12 +130,11 @@ describe('Billing: discount type, lens options, salary deduction, refunds, reven
       category: 'lens',
       price: 750,
     });
-    for (const productId of [frameId, lensId])
-      await http()
-        .post('/api/inventory/receive')
-        .set(admin)
-        .send({ branchId: PASAY, productId, quantity: 20 })
-        .expect(200);
+    await http()
+      .post('/api/inventory/receive')
+      .set(admin)
+      .send({ branchId: PASAY, productId: frameId, quantity: 20 })
+      .expect(200);
   });
 
   afterEach(async () => {
@@ -382,6 +381,42 @@ describe('Billing: discount type, lens options, salary deduction, refunds, reven
       ).expect(200);
       expect(before.body.sales.orders).toBe(0);
       expect(before.body.receivables.closing).toBe(1500);
+    });
+
+    it('lists typed lines by description, after the products', async () => {
+      await confirmed({
+        items: [
+          { productId: frameId, quantity: 1 },
+          { description: 'Frame repair', unitPrice: 300, quantity: 1 },
+        ],
+      });
+      await confirmed({
+        items: [{ description: 'Frame repair', unitPrice: 300, quantity: 2 }],
+      });
+      await confirmed({
+        items: [{ description: 'Nose pads', unitPrice: 80, quantity: 1 }],
+      });
+      const res = await revenue().expect(200);
+      expect(res.body.sales.gross).toBe(3480);
+      expect(res.body.items).toEqual([
+        expect.objectContaining({ productId: frameId, category: 'frame' }),
+        {
+          productId: null,
+          name: 'Frame repair',
+          category: null,
+          quantity: 3,
+          unitPrice: 300,
+          amount: 900,
+        },
+        {
+          productId: null,
+          name: 'Nose pads',
+          category: null,
+          quantity: 1,
+          unitPrice: 80,
+          amount: 80,
+        },
+      ]);
     });
 
     it('admin, staff and doctors of the branch; never patients', async () => {

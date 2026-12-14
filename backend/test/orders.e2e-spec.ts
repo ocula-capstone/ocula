@@ -127,7 +127,6 @@ describe('Orders, payments and job orders (e2e)', () => {
       price: 500,
     });
     await receive(frameId, 3);
-    await receive(lensId, 10);
   });
 
   afterEach(async () => {
@@ -230,7 +229,7 @@ describe('Orders, payments and job orders (e2e)', () => {
       expect(locked.body.error.code).toBe('order_not_draft');
     });
 
-    it('confirm takes stock out (not services) and can open a job order', async () => {
+    it('confirm takes stock out (not services or lenses) and can open a job order', async () => {
       const { body } = await draft().expect(201);
       const res = await http()
         .post(`/api/orders/${body.id}/confirm`)
@@ -249,13 +248,11 @@ describe('Orders, payments and job orders (e2e)', () => {
         promisedDate: '2026-12-08',
       });
       expect(stock(frameId)).toBe(2);
-      expect(stock(lensId)).toBe(8);
+      // Lenses are ordered from the lab: no stock row, no movement.
+      expect(db.inventoryItems.some((r) => r.productId === lensId)).toBe(false);
       const sales = db.stockMovements.filter((m) => m.type === 'sale');
       expect(sales.map((m) => [m.quantityChange, m.orderId, m.reason])).toEqual(
-        [
-          [-1, body.id, 'OR-000001'],
-          [-2, body.id, 'OR-000001'],
-        ],
+        [[-1, body.id, 'OR-000001']],
       );
 
       const again = await http()
@@ -312,9 +309,8 @@ describe('Orders, payments and job orders (e2e)', () => {
         .expect(200);
       expect(res.body.jobOrder.status).toBe('cancelled');
       expect(stock(frameId)).toBe(3);
-      expect(stock(lensId)).toBe(10);
       expect(db.stockMovements.filter((m) => m.type === 'return')).toHaveLength(
-        2,
+        1,
       );
 
       const twice = await http()
@@ -515,6 +511,127 @@ describe('Orders, payments and job orders (e2e)', () => {
     });
   });
 
+  describe('typed lines (no product)', () => {
+    it('sells a typed line with no stock; returns product null + description', async () => {
+      const { body } = await draft({
+        items: [
+          { productId: frameId, quantity: 1 },
+          { description: '  Frame repair  ', unitPrice: 150.5, quantity: 2 },
+        ],
+      }).expect(201);
+      expect(body.subtotal).toBe(2801);
+      expect(body.items).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({
+            product: expect.objectContaining({ id: frameId }),
+            description: null,
+          }),
+          expect.objectContaining({
+            product: null,
+            description: 'Frame repair',
+            quantity: 2,
+            unitPrice: 150.5,
+            lineTotal: 301,
+            lensOptions: [],
+          }),
+        ]),
+      );
+
+      // Editing other fields keeps the typed line.
+      const edited = await http()
+        .patch(`/api/orders/${body.id}`)
+        .set(staff)
+        .send({ discount: 1 })
+        .expect(200);
+      expect(edited.body.total).toBe(2800);
+      expect(
+        edited.body.items.find((i: { product: unknown }) => i.product === null),
+      ).toMatchObject({ description: 'Frame repair', lineTotal: 301 });
+
+      // Replacing the list with typed lines only (productId null is fine too).
+      const replaced = await http()
+        .patch(`/api/orders/${body.id}`)
+        .set(staff)
+        .send({
+          discount: 0,
+          items: [
+            {
+              productId: null,
+              description: 'Nose pads',
+              unitPrice: 80,
+              quantity: 1,
+            },
+          ],
+        })
+        .expect(200);
+      expect(replaced.body).toMatchObject({ subtotal: 80, total: 80 });
+      expect(replaced.body.items).toEqual([
+        expect.objectContaining({ product: null, description: 'Nose pads' }),
+      ]);
+
+      await http()
+        .post(`/api/orders/${body.id}/confirm`)
+        .set(staff)
+        .send({})
+        .expect(200);
+      expect(stock(frameId)).toBe(3);
+      expect(db.stockMovements.filter((m) => m.type === 'sale')).toHaveLength(
+        0,
+      );
+      const cancelled = await http()
+        .post(`/api/orders/${body.id}/cancel`)
+        .set(staff)
+        .send({ reason: 'Not needed' })
+        .expect(200);
+      expect(cancelled.body.status).toBe('cancelled');
+      expect(db.stockMovements).toHaveLength(1); // only the opening receive
+    });
+
+    it('validates typed lines', async () => {
+      const cases: [Record<string, unknown>, string][] = [
+        [
+          { description: 'ab', unitPrice: 100, quantity: 1 },
+          'items.0.description',
+        ],
+        [
+          { description: 'x'.repeat(121), unitPrice: 100, quantity: 1 },
+          'items.0.description',
+        ],
+        [
+          { description: 'Repair', unitPrice: 0, quantity: 1 },
+          'items.0.unitPrice',
+        ],
+        [
+          { description: 'Repair', unitPrice: 10.555, quantity: 1 },
+          'items.0.unitPrice',
+        ],
+        [{ description: 'Repair', quantity: 1 }, 'items.0.unitPrice'],
+        [{ unitPrice: 100, quantity: 1 }, 'items.0.description'],
+        [{ description: 'Repair', unitPrice: 100 }, 'items.0.quantity'],
+        [{ quantity: 1 }, 'items.0.productId'],
+        [
+          { productId: frameId, unitPrice: 1, quantity: 1 },
+          'items.0.unitPrice',
+        ],
+        [
+          {
+            description: 'Lens fitting',
+            unitPrice: 100,
+            quantity: 1,
+            lensOptions: ['anti_uv'],
+          },
+          'items.0.lensOptions',
+        ],
+      ];
+      for (const [item, field] of cases) {
+        const res = await draft({ items: [item] }).expect(422);
+        expect(res.body.error.code).toBe('validation_failed');
+        expect(res.body.error.fields).toHaveProperty([field]);
+      }
+      expect(db.orders).toHaveLength(0);
+    });
+  });
+
   describe('job orders', () => {
     let orderId: string;
     let jobId: string;
@@ -704,6 +821,76 @@ describe('Orders, payments and job orders (e2e)', () => {
         .set(taguigStaff)
         .send({ status: 'ready' })
         .expect(404);
+    });
+
+    it('filters by releasedFrom and sorts by releasedAt', async () => {
+      const release = async (job: string, order: string) => {
+        await http()
+          .post(`/api/job-orders/${job}/status`)
+          .set(staff)
+          .send({ status: 'ready' })
+          .expect(200);
+        await http()
+          .post(`/api/orders/${order}/payments`)
+          .set(staff)
+          .send({ amount: 4500.5, method: 'cash' })
+          .expect(201);
+        await http()
+          .post(`/api/job-orders/${job}/release`)
+          .set(staff)
+          .expect(200);
+      };
+      const more = async () => {
+        const id = (await draft().expect(201)).body.id as string;
+        await receive(frameId, 1);
+        const res = await http()
+          .post(`/api/orders/${id}/confirm`)
+          .set(staff)
+          .send({ createJobOrder: true })
+          .expect(200);
+        return { order: id, job: res.body.jobOrder.id as string };
+      };
+      const second = await more();
+      const third = await more(); // never released
+      await release(jobId, orderId);
+      await release(second.job, second.order);
+      // Released on two different Manila days: Dec 1 and Dec 10.
+      const at = (id: string, iso: string) =>
+        (db.jobOrders.find((j) => j.id === id)!.releasedAt = new Date(iso));
+      at(jobId, '2026-12-10T02:00:00Z');
+      at(second.job, '2026-11-30T17:00:00Z'); // Dec 1, 01:00 Manila
+
+      const ids = (res: request.Response) =>
+        res.body.items.map((j: { id: string }) => j.id);
+      const sorted = await http()
+        .get('/api/job-orders?sort=releasedAt')
+        .set(staff)
+        .expect(200);
+      expect(ids(sorted)).toEqual([jobId, second.job, third.job]);
+
+      const fromDec1 = await http()
+        .get('/api/job-orders?releasedFrom=2026-12-01&sort=releasedAt')
+        .set(staff)
+        .expect(200);
+      expect(ids(fromDec1)).toEqual([jobId, second.job]);
+      const fromDec2 = await http()
+        .get('/api/job-orders?releasedFrom=2026-12-02')
+        .set(staff)
+        .expect(200);
+      expect(fromDec2.body).toMatchObject({ total: 1 });
+      expect(ids(fromDec2)).toEqual([jobId]);
+
+      for (const bad of [
+        'releasedFrom=2026-02-30',
+        'releasedFrom=12/01/2026',
+        'sort=jobNo',
+      ]) {
+        const res = await http()
+          .get(`/api/job-orders?${bad}`)
+          .set(staff)
+          .expect(422);
+        expect(Object.keys(res.body.error.fields)).toEqual([bad.split('=')[0]]);
+      }
     });
 
     it('a confirmed order without one can get a job order later, once', async () => {

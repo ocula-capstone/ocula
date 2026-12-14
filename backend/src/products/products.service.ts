@@ -9,6 +9,7 @@ import { BranchAccessService } from '../branches/branch-access.service.js';
 import { decimalToNumber } from '../common/decimal.js';
 import { Page, pageArgs } from '../common/pagination.js';
 import type { Prisma } from '../generated/prisma/client.js';
+import { fieldError } from '../prescriptions/prescriptions.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import {
   CatalogQueryDto,
@@ -21,11 +22,11 @@ import {
   UpdateProductDto,
 } from './products.dto.js';
 
-/** Who manages products, so who sees the buying cost. */
+/** Who sees and sets the buying cost. Staff add and edit products but never see it. */
 const SEES_COST: string[] = ['admin', 'optometrist'];
 
-/** Categories that never have stock (e.g. the eye exam fee). */
-export const UNSTOCKED: ProductCategoryName[] = ['service'];
+/** Categories that never have stock: services (e.g. the eye exam fee) and lenses (ordered per job). */
+export const UNSTOCKED: ProductCategoryName[] = ['service', 'lens'];
 export const isStocked = (category: string) =>
   !UNSTOCKED.includes(category as ProductCategoryName);
 
@@ -222,6 +223,7 @@ export class ProductsService {
   }
 
   async create(dto: CreateProductDto, user: AuthUser): Promise<ProductView> {
+    assertMaySetCost(dto, user);
     await this.assertSkuFree(dto.sku);
     let row: ProductRow;
     try {
@@ -261,7 +263,16 @@ export class ProductsService {
     dto: UpdateProductDto,
     user: AuthUser,
   ): Promise<ProductView> {
+    assertMaySetCost(dto, user);
     const current = await this.find(id);
+    const category = dto.category ?? current.category;
+    if (
+      category !== current.category &&
+      !(hasFrame(category) && hasFrame(current.category))
+    )
+      throw fieldError({
+        category: 'The category can only change between frame and shades.',
+      });
     if (dto.sku && dto.sku !== current.sku) await this.assertSkuFree(dto.sku);
     let row: ProductRow;
     try {
@@ -270,6 +281,7 @@ export class ProductsService {
         data: {
           sku: dto.sku,
           name: dto.name,
+          category: category === current.category ? undefined : category,
           brand: dto.brand,
           price: dto.price,
           cost: dto.cost,
@@ -295,6 +307,9 @@ export class ProductsService {
         ...(dto.price !== undefined
           ? { priceFrom: decimalToNumber(current.price), priceTo: dto.price }
           : {}),
+        ...(category !== current.category
+          ? { categoryFrom: current.category, categoryTo: category }
+          : {}),
       },
     });
     const stock = await this.stockFor([id], user);
@@ -315,7 +330,16 @@ export class ProductsService {
       isActive: true,
       ...searchWhere(query.search),
       ...(query.category ? { category: query.category } : {}),
-      ...(onlyIds ? { id: { in: onlyIds } } : {}),
+      // Unstocked products (services, lenses) are always available.
+      ...(onlyIds
+        ? {
+            AND: [
+              {
+                OR: [{ id: { in: onlyIds } }, { category: { in: UNSTOCKED } }],
+              },
+            ],
+          }
+        : {}),
     };
     const [rows, total, branches] = await Promise.all([
       this.prisma.product.findMany({
@@ -446,6 +470,14 @@ export class ProductsService {
       updatedAt: row.updatedAt,
     };
   }
+}
+
+/** Staff may add and edit products, but the buying cost is for the admin and optometrists. */
+function assertMaySetCost(dto: { cost?: number | null }, user: AuthUser) {
+  if (dto.cost !== undefined && !SEES_COST.includes(user.role))
+    throw fieldError({
+      cost: 'Only the admin or an optometrist can set the cost.',
+    });
 }
 
 export const isUniqueError = (error: unknown) =>

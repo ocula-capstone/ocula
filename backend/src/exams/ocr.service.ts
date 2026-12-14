@@ -145,9 +145,18 @@ export function cleanEye(raw: unknown): EyeReading {
  * server. Swap this class to change the OCR provider; the exams service only uses readSlip().
  */
 /** What one call to Gemini gave back. */
-type CallResult = { ok: true; body: unknown } | { ok: false; busy: boolean };
+type CallResult =
+  | { ok: true; body: unknown }
+  | { ok: false; busy: boolean; timedOut?: boolean };
 
 const RETRY_DELAY_MS = 1500;
+/**
+ * All Gemini calls for one photo must end within this, so the request (photo download, calls,
+ * saving) stays under Vercel's 60 s function limit: 25 s main + 25 s fallback at most.
+ */
+const OCR_BUDGET_MS = 50_000;
+/** A call is only started with at least this much of the budget left. */
+const MIN_CALL_MS = 8_000;
 
 /**
  * Reads an exam slip photo with Google Gemini (plain fetch, no SDK). The key stays on the
@@ -155,7 +164,8 @@ const RETRY_DELAY_MS = 1500;
  *
  * When Gemini is busy (503 high demand, 429 limit reached, or no answer within 25 s) it retries
  * the main model once, then tries the fallback model (its own free quota), before answering
- * ocr_busy.
+ * ocr_busy. A timeout skips the retry and goes straight to the fallback. Everything ends within
+ * OCR_BUDGET_MS (50 s): no call starts with less than MIN_CALL_MS left, and the last one is cut short.
  */
 @Injectable()
 export class OcrService {
@@ -165,6 +175,10 @@ export class OcrService {
   readonly fallbackModel?: string;
   /** Pause before the retry; tests set it to 0. */
   retryDelayMs = RETRY_DELAY_MS;
+  /** Time for all calls on one photo; tests make these small. */
+  budgetMs = OCR_BUDGET_MS;
+  minCallMs = MIN_CALL_MS;
+  callTimeoutMs = TIMEOUT_MS;
 
   constructor(config: ConfigService<EnvironmentVariables, true>) {
     this.key = config.get('GEMINI_API_KEY', { infer: true }) || undefined;
@@ -183,13 +197,30 @@ export class OcrService {
     const attempts = [this.model, this.model, this.fallbackModel].filter(
       (m): m is string => Boolean(m),
     );
+    const deadline = Date.now() + this.budgetMs;
     let busySeen = false;
+    let timedOut = false;
     for (const [i, model] of attempts.entries()) {
-      if (i === 1) await new Promise((r) => setTimeout(r, this.retryDelayMs));
-      const result = await this.call(model, image, mimetype);
+      if (i === 1) {
+        // After a timeout there is no time for a retry and the fallback: go to the fallback.
+        if (timedOut && this.fallbackModel) continue;
+        await new Promise((r) => setTimeout(r, this.retryDelayMs));
+      }
+      const left = deadline - Date.now();
+      if (left < this.minCallMs) {
+        this.logger.warn(`OCR time budget used up before trying ${model}`);
+        break;
+      }
+      const result = await this.call(
+        model,
+        image,
+        mimetype,
+        Math.min(this.callTimeoutMs, left),
+      );
       if (result.ok) return this.parse(result.body, model);
       if (!result.busy) throw failed();
       busySeen = true;
+      timedOut = Boolean(result.timedOut);
     }
     throw busySeen ? busy() : failed();
   }
@@ -198,6 +229,7 @@ export class OcrService {
     model: string,
     image: Buffer,
     mimetype: string,
+    timeoutMs: number,
   ): Promise<CallResult> {
     let res: Response;
     try {
@@ -228,7 +260,7 @@ export class OcrService {
               responseMimeType: 'application/json',
             },
           }),
-          signal: AbortSignal.timeout(TIMEOUT_MS),
+          signal: AbortSignal.timeout(timeoutMs),
         },
       );
     } catch (error) {
@@ -236,7 +268,11 @@ export class OcrService {
       this.logger.warn(
         `Gemini (${model}) call failed: ${(error as Error).message}`,
       );
-      return { ok: false, busy: true };
+      return {
+        ok: false,
+        busy: true,
+        timedOut: (error as Error).name === 'TimeoutError',
+      };
     }
     if (res.status === 429 || res.status === 503) {
       this.logger.warn(

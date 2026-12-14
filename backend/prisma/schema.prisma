@@ -440,7 +440,7 @@ model Prescription {
 enum ProductCategory {
   frame
   shades // sunglasses; same details as a frame
-  lens // TBD (decision 5): lens stock may need power/index columns
+  lens // never stocked: lenses are ordered from the lab per job
   contact_lens
   accessory
   solution
@@ -570,14 +570,15 @@ model Order {
 model OrderItem {
   id        String  @id @default(uuid()) @db.Uuid
   orderId   String  @map("order_id") @db.Uuid
-  productId String  @map("product_id") @db.Uuid
+  productId String? @map("product_id") @db.Uuid // null = a typed line (e.g. a repair), no stock
+  description String? // typed lines: what was sold
   quantity  Int
   unitPrice Decimal @map("unit_price") @db.Decimal(10, 2) // price at the time of sale
   lineTotal Decimal @map("line_total") @db.Decimal(10, 2)
   lensOptions String[] @default([]) @map("lens_options") // lens items: photochromic, anti_uv, ... (the patient's choice; no price of its own)
 
   order   Order   @relation(fields: [orderId], references: [id], onDelete: Cascade)
-  product Product @relation(fields: [productId], references: [id], onDelete: Restrict)
+  product Product? @relation(fields: [productId], references: [id], onDelete: Restrict)
 
   @@index([orderId])
   @@map("order_items")

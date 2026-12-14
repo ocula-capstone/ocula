@@ -73,3 +73,82 @@ describe('OcrService', () => {
     });
   });
 });
+
+describe('OcrService time budget', () => {
+  const realFetch = globalThis.fetch;
+  let calls: string[];
+  afterEach(() => {
+    globalThis.fetch = realFetch;
+  });
+
+  /** Gemini that never answers (until the timeout aborts), except for `answers`. */
+  const gemini = (answers: string[] = []) => {
+    calls = [];
+    globalThis.fetch = ((url: string, init: RequestInit) => {
+      const model = String(url).split('/models/')[1].split(':')[0];
+      calls.push(model);
+      if (answers.includes(model))
+        return Promise.resolve(
+          new Response(
+            JSON.stringify({
+              candidates: [
+                {
+                  content: {
+                    parts: [{ text: '{"od":{},"os":{},"text":"ok"}' }],
+                  },
+                },
+              ],
+            }),
+            { status: 200 },
+          ),
+        );
+      return new Promise((_, reject) =>
+        init.signal!.addEventListener('abort', () =>
+          reject(init.signal!.reason as Error),
+        ),
+      );
+    }) as typeof fetch;
+  };
+  const service = () => {
+    const ocr = new OcrService(
+      config({
+        GEMINI_API_KEY: 'k',
+        GEMINI_MODEL: 'main',
+        GEMINI_FALLBACK_MODEL: 'backup',
+      }),
+    );
+    ocr.retryDelayMs = 0;
+    ocr.budgetMs = 400;
+    ocr.minCallMs = 100;
+    ocr.callTimeoutMs = 200;
+    return ocr;
+  };
+
+  it('after a timeout it skips the retry and asks the fallback model', async () => {
+    gemini(['backup']);
+    const reading = await service().readSlip(Buffer.from('x'), 'image/jpeg');
+    expect(calls).toEqual(['main', 'backup']);
+    expect(reading).toMatchObject({ model: 'backup', text: 'ok' });
+  });
+
+  it('stops within the budget and answers ocr_busy', async () => {
+    gemini();
+    const started = Date.now();
+    await expect(
+      service().readSlip(Buffer.from('x'), 'image/jpeg'),
+    ).rejects.toMatchObject({ response: { error: { code: 'ocr_busy' } } });
+    // 200 ms on the main model, then the ~200 ms left for the fallback.
+    expect(calls).toEqual(['main', 'backup']);
+    expect(Date.now() - started).toBeLessThan(550);
+  });
+
+  it('does not start a call with too little time left', async () => {
+    gemini();
+    const ocr = service();
+    ocr.budgetMs = 250; // 200 ms on main leaves 50 ms, under minCallMs
+    await expect(
+      ocr.readSlip(Buffer.from('x'), 'image/jpeg'),
+    ).rejects.toMatchObject({ response: { error: { code: 'ocr_busy' } } });
+    expect(calls).toEqual(['main']);
+  });
+});

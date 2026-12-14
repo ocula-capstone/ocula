@@ -97,7 +97,8 @@ export class CreateProductDto {
   @ApiPropertyOptional({
     type: Number,
     nullable: true,
-    description: 'Buying cost in PHP. Only the admin sees it.',
+    description:
+      'Buying cost in PHP. Only the admin and optometrists see or set it (staff: 422).',
   })
   @IsOptional()
   @Type(() => Number)
@@ -160,8 +161,17 @@ export class CreateProductDto {
   frameShape?: string | null;
 }
 
-/** Everything except the category can change. Send "" or null to clear an optional field. */
+/** Send "" or null to clear an optional field. The category only switches between frame and shades. */
 export class UpdateProductDto {
+  @ApiPropertyOptional({
+    type: String,
+    enum: HAS_FRAME,
+    description: 'Only frame ↔ shades; any other change is 422.',
+  })
+  @IsOptional()
+  @IsIn(PRODUCT_CATEGORIES, { message: 'Choose a valid category.' })
+  category?: ProductCategoryName;
+
   @ApiPropertyOptional({ type: String })
   @IsOptional()
   @Transform(upperTrim)
@@ -194,7 +204,11 @@ export class UpdateProductDto {
   @Max(MAX_MONEY)
   price?: number;
 
-  @ApiPropertyOptional({ type: Number, nullable: true })
+  @ApiPropertyOptional({
+    type: Number,
+    nullable: true,
+    description: 'Admin and optometrists only (staff: 422).',
+  })
   @IsOptional()
   @Type(() => Number)
   @IsNumber(MONEY, { message: 'Enter an amount with at most 2 decimals.' })

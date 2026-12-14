@@ -110,6 +110,7 @@ export const orderSelect = {
       unitPrice: true,
       lineTotal: true,
       lensOptions: true,
+      description: true,
       product: { select: { id: true, sku: true, name: true, category: true } },
     },
   },
@@ -183,7 +184,9 @@ export interface OrderRow {
     unitPrice: unknown;
     lineTotal: unknown;
     lensOptions: string[];
-    product: { id: string; sku: string; name: string; category: string };
+    description: string | null;
+    /** null for a typed line. */
+    product: { id: string; sku: string; name: string; category: string } | null;
   }[];
   payments: {
     id: string;
@@ -239,7 +242,10 @@ export interface OrderView {
   prescriptionId: string | null;
   items: {
     id: string;
-    product: { id: string; sku: string; name: string; category: string };
+    /** null for a typed line (e.g. a repair). */
+    product: { id: string; sku: string; name: string; category: string } | null;
+    /** Typed lines: what was sold. null for product lines. */
+    description: string | null;
     quantity: number;
     unitPrice: number;
     lineTotal: number;
@@ -334,6 +340,7 @@ export const toOrderView = (row: OrderRow): OrderView => {
     items: row.items.map((i) => ({
       id: i.id,
       product: i.product,
+      description: i.product ? null : (i.description ?? null),
       quantity: i.quantity,
       unitPrice: pesos(cents(i.unitPrice)),
       lineTotal: pesos(cents(i.lineTotal)),
@@ -577,7 +584,8 @@ export class OrdersService {
     const lines = dto.items
       ? await this.priceItems(dto.items)
       : current.items.map((i) => ({
-          productId: i.product.id,
+          productId: i.product?.id ?? null,
+          description: i.product ? null : (i.description ?? null),
           quantity: i.quantity,
           unitPrice: pesos(cents(i.unitPrice)),
           lineTotal: pesos(cents(i.lineTotal)),
@@ -649,7 +657,7 @@ export class OrdersService {
       });
       if (count === 0) throw this.notDraft();
       for (const item of order.items) {
-        if (!isStocked(item.product.category)) continue;
+        if (!item.product || !isStocked(item.product.category)) continue;
         const hit = await applyMovement(tx, {
           ...this.movement(
             order,
@@ -752,7 +760,7 @@ export class OrdersService {
       }
       if (wasConfirmed) {
         for (const item of order.items) {
-          if (!isStocked(item.product.category)) continue;
+          if (!item.product || !isStocked(item.product.category)) continue;
           await applyMovement(tx, {
             ...this.movement(
               order,
@@ -901,6 +909,8 @@ export class OrdersService {
     query: ListJobOrdersQueryDto,
     user: AuthUser,
   ): Promise<Page<JobOrderView>> {
+    if (query.releasedFrom && !isValidDate(query.releasedFrom))
+      throw fieldError({ releasedFrom: 'Enter a real date.' });
     const branchId = await this.branches.branchFilter(user, query.branchId);
     let jobNo: number | undefined;
     if (query.search) {
@@ -918,12 +928,21 @@ export class OrdersService {
       ...(branchId === undefined ? {} : { branchId }),
       ...(query.status ? { status: query.status } : {}),
       ...(jobNo === undefined ? {} : { jobNo }),
+      ...(query.releasedFrom
+        ? { releasedAt: { gte: clinicDayRange(query.releasedFrom).start } }
+        : {}),
     };
     const [rows, total] = await Promise.all([
       this.prisma.jobOrder.findMany({
         where,
         select: { orderId: true },
-        orderBy: { createdAt: 'desc' },
+        orderBy:
+          query.sort === 'releasedAt'
+            ? [
+                { releasedAt: { sort: 'desc', nulls: 'last' } },
+                { createdAt: 'desc' },
+              ]
+            : { createdAt: 'desc' },
         ...pageArgs(query),
       }),
       this.prisma.jobOrder.count({ where }),
@@ -1228,24 +1247,47 @@ export class OrdersService {
     }
   }
 
-  /** Current prices from the product list. Each product once; retired products can't be sold. */
+  /**
+   * Product lines take the current list price (each product once; retired products can't be sold).
+   * Typed lines (no productId) keep the description and price that was typed, and have no stock.
+   */
   private async priceItems(items: OrderItemDto[]) {
-    const ids = items.map((i) => i.productId);
+    items.forEach((item, n) => {
+      if (item.productId == null) {
+        if (item.lensOptions?.length)
+          throw fieldError({
+            [`items.${n}.lensOptions`]:
+              'Lens options are only for lenses from the product list.',
+          });
+      } else if (item.description != null || item.unitPrice != null) {
+        throw fieldError({
+          [`items.${n}.${item.unitPrice != null ? 'unitPrice' : 'description'}`]:
+            'Products use the list price. Leave out description and unitPrice, or leave out productId for a typed line.',
+        });
+      }
+    });
+    const ids = items
+      .map((i) => i.productId)
+      .filter((id): id is string => id != null);
     if (new Set(ids).size !== ids.length) {
       throw fieldError({
         items: 'List each product once and set its quantity.',
       });
     }
-    const products = (await this.prisma.product.findMany({
-      where: { id: { in: ids } },
-      select: {
-        id: true,
-        name: true,
-        price: true,
-        isActive: true,
-        category: true,
-      },
-    })) as {
+    const products = (
+      ids.length
+        ? await this.prisma.product.findMany({
+            where: { id: { in: ids } },
+            select: {
+              id: true,
+              name: true,
+              price: true,
+              isActive: true,
+              category: true,
+            },
+          })
+        : []
+    ) as {
       id: string;
       name: string;
       price: unknown;
@@ -1254,6 +1296,17 @@ export class OrdersService {
     }[];
     const byId = new Map(products.map((p) => [p.id, p]));
     return items.map((item) => {
+      if (item.productId == null) {
+        const unit = Math.round(item.unitPrice! * 100);
+        return {
+          productId: null,
+          description: item.description!,
+          quantity: item.quantity,
+          unitPrice: pesos(unit),
+          lineTotal: pesos(unit * item.quantity),
+          lensOptions: [] as string[],
+        };
+      }
       const product = byId.get(item.productId);
       if (!product) throw notFound('Product');
       if (!product.isActive) {
@@ -1270,10 +1323,11 @@ export class OrdersService {
       const unit = cents(product.price);
       return {
         productId: item.productId,
+        description: null,
         quantity: item.quantity,
         unitPrice: pesos(unit),
         lineTotal: pesos(unit * item.quantity),
-        lensOptions,
+        lensOptions: lensOptions as string[],
       };
     });
   }
