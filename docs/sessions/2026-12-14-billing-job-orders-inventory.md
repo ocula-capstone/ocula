@@ -20,7 +20,7 @@ Then pick the next task from [[frontend-tasks]].
   window. Stages: made, sent to lab, back from the lab, ready, picked up.
 - **No promised pickup date.** The word "promised" is wrong for this clinic. There are no due or
   delayed labels and no date on job orders.
-- **Billing and Job orders are connected.** "Picked up" on a ready job order opens the order, so the
+- **Billing and Job orders are connected.** "Hand over" on a ready job order opens the order, so the
   balance is paid there, and the job moves to Picked up.
 - **What goes to the lab:**
   - Lenses always go, even when the order is only a frame: the lab shapes the lenses for the new
@@ -77,8 +77,9 @@ Then pick the next task from [[frontend-tasks]].
 - **Frame repairs** (`4226120`):
   - an order whose only job is a repair makes a job order, with confirm sending
     `lab: "Repair shop"`;
-  - its card on Job orders reads "Frame repair · JO-… · OR-…" and, while out, "At the repair
-    shop";
+  - its card on Job orders shows the JO number and "Frame repair · Outside shop", and while out
+    "Frame repair · At the repair shop";
+  - a repair with plain shades still goes to the repair shop (the shades are handed over at once);
   - the tick on a draft order says "Send to the repair shop";
   - glasses together with a repair make one job order, which goes to the lab (one job order per
     order).
@@ -92,7 +93,8 @@ Then pick the next task from [[frontend-tasks]].
     line, a divider and the step button on the left;
   - Ready cards add the balance due, Hand over and a Call patient link;
   - Hand over still takes the payment first when money is owed.
-  - The column titles are Ordered, In lab, Ready for pickup and Picked up.
+  - The column titles are Ordered, Processing (renamed from In lab, 15 Dec), Ready for pickup and
+    Picked up. The patient's My orders tracker still says "In lab".
   - The time lines use the job order's `createdAt` and `updatedAt`. `updatedAt` also changes when
     the patient is marked as called (marked shortcut).
 - **Fake-server fix:** a job order shows on the board of the branch where its order was made, not
@@ -119,7 +121,9 @@ Then pick the next task from [[frontend-tasks]].
 5. Seed a **Frame repair** service, or staff add it with Add item. Repairs use the job order's
    existing `lab` field ("Repair shop") on `POST /orders/:id/confirm`, so no change is needed
    there.
-6. Older asks still open: see `docs/plans/backend-updates-2026-12-08.md`.
+6. **A count that matches the shelf:** `POST /inventory/adjust` refuses `quantityChange: 0`, so
+   Update stock cannot record "counted, nothing changed". Ask Renz if the clinic wants that.
+7. Older asks still open: see `docs/plans/backend-updates-2026-12-08.md`.
 
 ## Fixed along the way
 
