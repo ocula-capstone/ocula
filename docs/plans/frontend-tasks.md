@@ -287,8 +287,10 @@ scope). A patient with no login gets no message, so staff phone them (#75).
 
 - [ ] **39. Staff dashboard on real data:** today's queue, overdue recalls (#30), ready for pickup
       (#33), unpaid balances; Check in and Complete call the real actions.
-- [ ] **40. Doctor dashboard on real data:** only the doctor's own visits, exams this week, recent
-      patients; stat cards in the staff style.
+- [x] **40. Doctor dashboard on real data:** only the doctor's own visits, exams this week, recent
+      patients; stat cards in the staff style. Done 15 Dec: Examinations = the doctor's final exams
+      Sunday to today (`GET /exams?optometristId&status=final&from&to`, its total); Total records =
+      every patient file; Recent patients = `GET /patients?sort=recent`, five.
 - [ ] **23. Patient dashboard on real data:** next visit, total visits, last exam, patient ID
       (`/me/patient`, `/me/appointments`, `/me/exams`), latest prescription (`/me/prescriptions`).
 - [ ] **22. The staff dashboard's New menu opens the create forms** (new patient, new appointment, new
