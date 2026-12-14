@@ -282,8 +282,6 @@ export function Details({
     onEdit: () => void;
     onGiveLogin: () => void;
     onResetPassword: () => void;
-    // The patient signed the Data Privacy form at the desk.
-    onRecordConsent: () => void;
   };
 }) {
   const p = profile.patient;
@@ -329,15 +327,6 @@ export function Details({
           className={cn(outlineButton, 'mt-4 w-full')}
         >
           {p.account ? 'Reset password' : 'Give app login'}
-        </button>
-      )}
-      {actions && !p.consent && (
-        <button
-          type="button"
-          onClick={actions.onRecordConsent}
-          className={cn(outlineButton, 'mt-2 w-full')}
-        >
-          Record privacy consent
         </button>
       )}
     </Panel>

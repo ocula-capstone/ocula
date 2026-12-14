@@ -46,9 +46,9 @@ doctors may list saved days; #41) and the public `GET /catalog/optometrists` (th
       Policy page** linked from both. Text from the team and adviser (placeholder until supplied).
       Register done 14 Dec: required box, sends `privacyConsent: true` (Renz's next merge requires
       it), links to `/privacy` (placeholder page). 15 Dec (backend #91): New patient has "Patient
-      signed the Data Privacy form" (`privacyConsent: true`); the record has Record privacy consent
-      for staff while it is missing (the consent itself is not shown). Left: the notice's text
-      from the team.
+      signed the Data Privacy form" (`privacyConsent: true`). The record shows nothing about it:
+      everyone who registers has agreed (the box is required). Left: the notice's text from the
+      team.
 - [ ] **29. Patients edit their own details** (address, occupation, email) in Settings
       (`PATCH /me/patient`). Settings now says to ask the clinic admin.
 - [ ] **64. 30-minute idle logout** for admin, staff and doctors (not patients).

@@ -957,16 +957,6 @@ const recallHandlers = [
 // id.
 const patientEdits = new Map<string, Record<string, unknown>>();
 const patientLogins = new Map<string, { email: string | null; phone: string; isActive: boolean }>();
-// The Data Privacy consent recorded on a file, as the server keeps it (the notice's version).
-const patientConsents = new Map<
-  string,
-  { at: string; version: string; recordedBy: { id: string; fullName: string } | null }
->();
-const consentBy = (user: { id: string; fullName: string } | null) => ({
-  at: new Date().toISOString(),
-  version: '2026-12',
-  recordedBy: user && { id: user.id, fullName: user.fullName },
-});
 const temporaryPassword = () => `Temp-${Math.random().toString(36).slice(2, 8)}`;
 
 // One patient's file: its whole history from the stores above (each final exam stands in for its
@@ -1010,7 +1000,6 @@ const patientFileHandlers = [
         homeBranch: p.branch ? { name: p.branch } : null,
         ...patientEdits.get(p.id),
         account: patientLogins.get(p.id) ?? null,
-        consent: patientConsents.get(p.id) ?? null,
       },
       summary: {
         visitCount: p.visits,
@@ -1036,9 +1025,10 @@ const patientFileHandlers = [
   // A new file (staff): added to the list with the next patient number, at its home branch.
   http.post('*/api/patients', async ({ request }) => {
     await wait();
-    const user = authedUser(request);
-    if (!user) return unauthorized();
-    const { privacyConsent, ...sent } = await body(request);
+    if (!authedUser(request)) return unauthorized();
+    const sent = await body(request);
+    // Signed the privacy form: kept on the server only, nothing here shows it.
+    delete sent.privacyConsent;
     const invalid = validate({ fullName: !str(sent.fullName) && 'Enter the full name.' });
     if (invalid) return invalid;
     const n = 1001 + patients.length;
@@ -1056,21 +1046,7 @@ const patientFileHandlers = [
     };
     patients.push(file);
     patientEdits.set(file.id, sent);
-    // Signed the privacy form at the desk.
-    if (privacyConsent === true) patientConsents.set(file.id, consentBy(user));
     return HttpResponse.json({ ...file, fullName: file.name }, { status: 201 });
-  }),
-  // Staff record that the patient agreed to the Data Privacy Notice (now, by them).
-  http.post('*/api/patients/:id/consent', async ({ request, params }) => {
-    await wait();
-    const user = authedUser(request);
-    if (!user) return unauthorized();
-    if (user.role !== 'staff' && user.role !== 'admin')
-      return error(403, 'forbidden', 'Clinic staff only.');
-    const id = String(params.id);
-    if (!patients.some((x) => x.id === id)) return error(404, 'not_found', 'Patient not found.');
-    patientConsents.set(id, consentBy(user));
-    return HttpResponse.json({ id, consent: patientConsents.get(id) });
   }),
   http.patch('*/api/patients/:id', async ({ request, params }) => {
     await wait();

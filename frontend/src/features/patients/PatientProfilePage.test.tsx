@@ -225,17 +225,6 @@ describe('Patient record', () => {
     expect(within(reset).getByText(/^Temp-/)).toBeInTheDocument();
   });
 
-  it('records the privacy consent the patient signed at the desk', async () => {
-    open('uuid-1');
-    await heading();
-    const details = section('Details');
-    // The button shows only while it is missing.
-    await userEvent.click(within(details).getByRole('button', { name: 'Record privacy consent' }));
-    await vi.waitFor(() =>
-      expect(within(details).queryByRole('button', { name: 'Record privacy consent' })).toBeNull(),
-    );
-  });
-
   it('works the open recall from the record, as on the Recalls page', async () => {
     open('uuid-1');
     await heading();
