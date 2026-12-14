@@ -4,8 +4,7 @@ import {
   BOARD_STATUSES,
   listJobOrders,
   markJobOrderContacted,
-  moveJobOrder,
-  releaseJobOrder,
+  advanceJobOrder,
 } from '@/api/orders';
 import { useBranch } from '@/features/branches/branchContext';
 import { JOB_NEXT } from '@/features/orders/format';
@@ -55,16 +54,12 @@ export function useReadyJobOrders() {
   };
 }
 
-// A card's next step (JOB_NEXT): to the lab, ready, or picked up. A refusal (money still owed, or
+// A card's next step (advanceJobOrder; JOB_NEXT says it): to the lab, ready, or picked up. A refusal (money still owed, or
 // moved meanwhile) shows in the toast, and the board refreshes either way.
 export function useAdvanceJob() {
   const refresh = useOrdersRefresh();
   return useMutation({
-    mutationFn: (j: JobOrder) => {
-      const to = JOB_NEXT[j.stage]?.to;
-      if (!to) throw new Error(`No next step from ${j.stage}`);
-      return to === 'released' ? releaseJobOrder(j.id) : moveJobOrder(j.id, to);
-    },
+    mutationFn: advanceJobOrder,
     onSuccess: (_, j) => showUndo(`${j.patient}: ${JOB_NEXT[j.stage]?.done}`),
     onError: (e) => showUndo(errorMessage(e)),
     onSettled: refresh,

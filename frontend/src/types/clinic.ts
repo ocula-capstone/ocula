@@ -173,6 +173,8 @@ export interface PatientOrder {
 export interface ProductChoice {
   id: string;
   name: string;
+  // As the server names it: 'frame' (shades too), 'lens', 'contact_lens', 'solution', …
+  category: string;
   price: number;
   // Pieces on the shelf at the branch; null for what has no stock (a service such as the exam).
   inStock: number | null;
@@ -227,9 +229,6 @@ export interface JobOrder {
   patient: string;
   item: string;
   stage: JobStage | 'Cancelled';
-  // Demo data only (the staff dashboard until #39): "Nov 28", and running late at the lab.
-  due?: string;
-  delayed?: boolean;
   // From the server: the patient's record, what is still owed at pickup, and the call fields as on
   // Appointment (a login means the app told them the glasses are ready).
   patientId?: string;

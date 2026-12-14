@@ -1,4 +1,5 @@
 import { toCentavos } from '@/lib/money';
+import type { Bill, JobOrder, ProductChoice } from '@/types/clinic';
 
 // An order's money, worked out in centavos so the pesos add up exactly, and the notes that carry
 // what the server has no field for yet.
@@ -36,6 +37,23 @@ export function orderTotals(prices: number[], discount: string) {
     total: Math.max(0, subtotal - off) / 100,
   };
 }
+
+// Shades are frames on the server (no category of their own), told apart by name. shortcut: a
+// product must be named "… shades" or "… sunglasses"; use a real category once the server has one.
+export const isShades = (p: ProductChoice) => /shades|sunglass/i.test(p.name);
+
+// Frames, shades and lenses are picked in New order's Frame and lenses step (so lenses always make
+// a job order); the Other items search leaves them out.
+export const isOtherItem = (p: ProductChoice) => p.category !== 'frame' && p.category !== 'lens';
+
+// Does a saved order look like glasses to make (a job order for the lab)? Only lenses tell: shades
+// and eyeglass frames are both 'frame' on the server, and plain shades are handed over at once. A
+// frame alone (the patient's lenses fitted to it) is ticked by hand.
+export const needsLab = (bill: Bill) => bill.items.some((i) => i.category === 'lens');
+
+// Glasses ready with money still owed: Picked up takes the payment first.
+export const paysFirst = (j: JobOrder): j is JobOrder & { orderId: string } =>
+  j.stage === 'Ready' && Boolean(j.balance) && Boolean(j.orderId);
 
 // An order number as typed in a search: OR-000123, OR123 or 123.
 export const isOrderNo = (q: string) => /^(or-?)?\d+$/i.test(q);

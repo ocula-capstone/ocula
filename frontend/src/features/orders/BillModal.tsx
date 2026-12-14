@@ -3,7 +3,8 @@ import { ApiError, errorMessage } from '@/api/client';
 import { outlineButton, primaryButton } from '@/components/buttons';
 import { FormCheck, FormError, FormField } from '@/components/FormField';
 import { ConfirmDialog, Modal, ModalFooter } from '@/components/Modal';
-import { itemWords, needsLab, paymentWords } from '@/features/orders/format';
+import { itemWords, paymentWords } from '@/features/orders/format';
+import { needsLab } from '@/features/orders/rules';
 import { PaymentFields, type PaymentDraft } from '@/features/orders/PaymentFields';
 import { AmountRow, ReceiptPreview } from '@/features/orders/ReceiptPreview';
 import { useCancelOrder, useConfirmOrder, useRecordPayment } from '@/features/orders/useBilling';
@@ -12,19 +13,21 @@ import type { Bill } from '@/types/clinic';
 
 // One order: what was bought, the totals, every payment, and what is still owed. A confirmed order
 // with a balance takes a payment (cash, or GCash and card with their reference); an order with no
-// payment yet can be cancelled with a reason; a confirmed one shows its receipt in place of this
-// window (two windows would both print), and so does a payment that clears the balance; a draft
-// left over (stock was short) is confirmed once the stock is in. Mount it only while open, with the
-// order kept fresh (useOpenBill) so it stays open once paid.
+// payment yet can be cancelled with a reason (not at pickup); a confirmed one has a Print receipt
+// button, and a payment that clears the balance turns the window into the receipt (in place of
+// it: two windows would both print). A draft left over (stock was short) is confirmed once the
+// stock is in. Mount it only while open, with the order kept fresh (useOpenBill) so it stays open
+// once paid.
 export function BillModal({
   bill,
-  onPaidInFull,
+  handOver,
   onClose,
 }: {
   bill: Bill;
-  // The step after a payment that clears the balance (the job-order board hands the glasses over);
-  // the receipt shows once it succeeds, and the window closes if it fails (its toast says why).
-  onPaidInFull?: () => Promise<unknown>;
+  // Given at pickup (the job-order board), where the order cannot be cancelled: the glasses are
+  // handed over after a payment that clears the balance; the receipt shows once that succeeds, and
+  // the window closes if it fails (its toast says why).
+  handOver?: () => Promise<unknown>;
   onClose: () => void;
 }) {
   const [receipt, setReceipt] = useState(false);
@@ -42,7 +45,8 @@ export function BillModal({
   const cancel = useCancelOrder();
   const fields = problem instanceof ApiError ? (problem.fields ?? {}) : {};
   const canPay = bill.status === 'Confirmed' && bill.balance > 0;
-  const canCancel = ['Draft', 'Confirmed'].includes(bill.status) && bill.payments.length === 0;
+  const canCancel =
+    !handOver && ['Draft', 'Confirmed'].includes(bill.status) && bill.payments.length === 0;
 
   if (receipt) return <ReceiptPreview bill={bill} onClose={onClose} />;
   return (
@@ -136,7 +140,7 @@ export function BillModal({
                 {
                   onSuccess: (paid) => {
                     if (paid.balance > 0) return onClose();
-                    (onPaidInFull?.() ?? Promise.resolve()).then(() => setReceipt(true), onClose);
+                    (handOver?.() ?? Promise.resolve()).then(() => setReceipt(true), onClose);
                   },
                   onError: setProblem,
                 },

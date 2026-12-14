@@ -122,7 +122,8 @@ export const listBills = (
 
 // Fully paid: completed orders, and confirmed ones with nothing owed (glasses not picked up yet),
 // newest first. The server has no "paid" filter (question 29), so both lists are fetched and the
-// owing ones dropped here.
+// owing ones dropped here. shortcut: of the newest 100 confirmed orders, most still owe, so an
+// older paid one not yet picked up can be missing; ask for the filter, or page, if that bites.
 export const listPaidBills = (branchId: string | undefined) =>
   Promise.all([
     listBills(branchId, { status: 'confirmed' }),
@@ -162,9 +163,7 @@ export const updateOrder = (id: string, { prescriptionId, items, discount, notes
 // the job-order board, which only tracks where they are (the lab is another company). 409
 // insufficient_stock (the draft stays, to change and confirm again).
 export const confirmOrder = (id: string, createJobOrder: boolean) =>
-  api<ApiBill>(`/orders/${id}/confirm`, { method: 'POST', body: { createJobOrder } }).then(
-    toBill,
-  );
+  api<ApiBill>(`/orders/${id}/confirm`, { method: 'POST', body: { createJobOrder } }).then(toBill);
 
 // The signed-in patient's orders (not drafts), newest first, with their payments and glasses stage.
 export const listMyOrders = () => api<ApiBill[]>('/me/orders').then((rows) => rows.map(toBill));
@@ -219,16 +218,21 @@ export const listJobOrders = (status: ApiJobStatus, branchId?: string) => {
   );
 };
 
-// The glasses move on: to the lab, or ready (the server tells the patient; ready straight from
-// Ordered is in-house work). 409 invalid_status when the job is already further along.
-export const moveJobOrder = (id: string, status: 'at_lab' | 'ready') =>
-  api<ApiJobOrder>(`/job-orders/${id}/status`, { method: 'POST', body: { status } }).then(
-    toJobOrder,
-  );
+// Where a card's one step takes the glasses; Picked up is the release.
+const NEXT_STATUS: Partial<
+  Record<JobOrder['stage'], Exclude<ApiJobStatus, 'pending' | 'cancelled'>>
+> = { Ordered: 'at_lab', 'In lab': 'ready', Ready: 'released' };
 
-// Hands the glasses over. 409 balance_due while money is owed, invalid_status unless ready.
-export const releaseJobOrder = (id: string) =>
-  api<ApiJobOrder>(`/job-orders/${id}/release`, { method: 'POST' }).then(toJobOrder);
+// The glasses move one step: to the lab, ready (the server tells the patient), or picked up (409
+// balance_due while money is owed). 409 invalid_status when the job is already further along.
+export const advanceJobOrder = (j: JobOrder) => {
+  const to = NEXT_STATUS[j.stage];
+  if (!to) throw new Error(`A job order that is ${j.stage} has no next step.`);
+  return api<ApiJobOrder>(
+    to === 'released' ? `/job-orders/${j.id}/release` : `/job-orders/${j.id}/status`,
+    { method: 'POST', body: to === 'released' ? undefined : { status: to } },
+  ).then(toJobOrder);
+};
 
 // Staff phoned the patient (e.g. glasses ready): saved for every computer. 409 invalid_status once
 // the glasses are picked up or the job is cancelled.

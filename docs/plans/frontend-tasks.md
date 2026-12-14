@@ -237,14 +237,15 @@ scope). A patient with no login gets no message, so staff phone them (#75).
       on a draft left over when stock was short, the senior/PWD 20% follows the items, and a Paid tab
       (confirmed with nothing owed, and completed). The promised pickup day was dropped (not used).
       Left: salary deduction (question 22), refunds (question 26).
-- [x] **33. Job orders on the real API** (Phase 5): Ordered = pending, In lab = at_lab, Ready = ready
-      (sends "Your glasses are ready", #31), Picked up = released; edit lab and promised date; "Mark
-      picked up" is the real release, blocked while a balance is due (`409 balance_due`). Done 14 Dec:
-      one button per card (Send to lab, Mark ready, Picked up), Call on Ready cards; no lab or notes
-      window (the lab is another company: the board only tracks where the glasses are); Picked up on a card that owes opens its order's payment and hands the glasses over once
-      paid in full. No promised date and no in-house (Ordered to Ready) button: not used by the
-      clinic. The Glasses ready tab (#75) has its call link too. Left: the staff dashboard and EOD
-      page still count the demo job orders (#39, #41).
+- [x] **33. Job orders on the real API** (Phase 5): Ordered = pending, In lab = at_lab, Ready =
+      ready (sends "Your glasses are ready", #31), Picked up = released; "Mark picked up" is the
+      real release, blocked while a balance is due (`409 balance_due`). Done 14 Dec: one button per
+      card (Send to lab, Mark ready, Picked up), Call on Ready cards; no lab or notes window (the
+      lab is another company: the board only tracks where the glasses are); Picked up on a card that
+      owes opens its order's payment and hands the glasses over once paid in full. No promised date
+      and no in-house (Ordered to Ready) button: not used by the clinic. The Glasses ready tab (#75)
+      has its call link too. Left: the staff dashboard and EOD page still count the demo job orders
+      (#39, #41).
 - [ ] **34. Inventory on the real API** (Phase 8): stock per branch, low stock, receive, adjust with a
       reason, transfer, reorder level, stock history; the accessory and service categories; product
       create and edit for admin and doctors. Hide the cost price from staff (the API only sends it to
@@ -255,7 +256,7 @@ scope). A patient with no login gets no message, so staff phone them (#75).
       patient's choice, saved with the order (#32) and shown on the job order (#33) for the lab.
       ⏳ Question 15 for Renz (where it is saved, and whether the price changes with it).
 - [x] **28. Orders and glasses status for patients** (`/me/orders`, "My orders"): each order's
-      items, total, paid and balance, a glasses tracker with the promised pickup day, and the receipt.
+      items, total, paid and balance, a glasses tracker (where the glasses are), and the receipt.
 - [ ] **51. Frame finder** for patients and staff. ⏳ Frame recommendation not built on the backend.
       Agreed 10 Dec: the patient taps "Save to my picks" on frames they like (nothing is bought:
       frames need fitting, lenses a prescription); staff see "Patient's picks" at the top of the

@@ -1,7 +1,7 @@
 import { manilaHour } from '@/lib/dates';
 import { plural } from '@/lib/format';
 import { formatPesoShort } from '@/lib/money';
-import type { JobOrder, Receipt, StockItem } from '@/types/clinic';
+import type { Receipt, StockItem } from '@/types/clinic';
 import { stockLevel } from '@/features/inventory/rules';
 
 export function greeting(now: Date = new Date()): string {
@@ -30,23 +30,12 @@ interface AttentionItem {
   detail: string;
 }
 
-const jobNumber = (id: string) => id.replace(/^JO-0*/, '#');
-
-// What the front desk should look at today, most urgent first: late lab work, then stock that is
-// low or gone, then the oldest balances still owed. Capped so the card stays short.
+// What the front desk should look at today, most urgent first: stock that is low or gone, then the
+// oldest balances still owed. Capped so the card stays short.
 export function needsAttention(
-  data: { jobOrders: JobOrder[]; stock: StockItem[]; receipts: Receipt[] },
+  data: { stock: StockItem[]; receipts: Receipt[] },
   limit = 5,
 ): AttentionItem[] {
-  const late = data.jobOrders
-    .filter((j) => j.delayed)
-    .map<AttentionItem>((j) => ({
-      id: `job-${j.id}`,
-      tone: 'danger',
-      title: `Job order ${jobNumber(j.id)} delayed at lab`,
-      detail: `Promised to ${j.patient} ${j.due}`,
-    }));
-
   const lowStock = data.stock
     .filter((s) => stockLevel(s) !== 'In stock')
     .map<AttentionItem>((s) => ({
@@ -66,5 +55,5 @@ export function needsAttention(
       detail: `${formatPesoShort(r.amount)} · ${plural(r.ageDays, 'day')}`,
     }));
 
-  return [...late, ...lowStock, ...unpaid].slice(0, limit);
+  return [...lowStock, ...unpaid].slice(0, limit);
 }

@@ -22,7 +22,6 @@ vi.mock('@/mocks/samples', () => {
     patient,
     item: 'Frame and lenses',
     stage,
-    due: 'no date',
   });
   return {
     agenda: [],

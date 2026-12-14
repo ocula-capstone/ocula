@@ -73,13 +73,13 @@ export function BillingPage() {
         />
       </div>
       <DataTable
-        columns={columnsFor((b) => openBill(b.id, b))}
+        columns={columnsFor(openBill)}
         rows={bills}
         getRowId={(b) => b.id}
         isLoading={isLoading}
         error={error}
         onRetry={retry}
-        onRowClick={(b) => openBill(b.id, b)}
+        onRowClick={openBill}
         emptyTitle={
           query.trim()
             ? 'No orders match'

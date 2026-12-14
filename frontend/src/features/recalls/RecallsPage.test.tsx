@@ -81,8 +81,8 @@ vi.mock('@/mocks/samples', () => {
       },
     ],
     jobOrders: [
-      { id: 'JO-1036', patient: 'Miguel Santos', item: 'Frames', stage: 'Ready', due: 'today' },
-      { id: 'JO-1037', patient: 'Liza Mendoza', item: 'Frames', stage: 'In lab', due: 'today' },
+      { id: 'JO-1036', patient: 'Miguel Santos', item: 'Frames', stage: 'Ready' },
+      { id: 'JO-1037', patient: 'Liza Mendoza', item: 'Frames', stage: 'In lab' },
     ],
     doctors: [],
     openSlots: [],

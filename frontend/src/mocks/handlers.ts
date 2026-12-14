@@ -1185,23 +1185,27 @@ const API_JOB: Record<JobOrder['stage'], string> = {
   Cancelled: 'cancelled',
 };
 // Orders, job orders and stock change together (an order takes stock and makes a job order), so
-// in the browser they are saved after every answer (saveMockData, called from browser.ts) and
-// survive a reload: the page reloads after every code change. Bump the version to drop saved data
-// when the seeds change.
+// in the browser they are saved after every change (saveMockData, called from browser.ts) and
+// survive a reload: the page reloads after every code change. Job orders point at orders, so the
+// three share one version: bump it to drop saved data when the seeds change. Handlers read the
+// request body before finding what they change, which narrows (not closes) the gap in which
+// another tab's save drops this tab's copy (forgetMockData): fine for one person testing.
+const SAVED_VERSION = 'v1';
 const SAVED = {
-  orders: 'ocula.mock.orders.v1',
-  jobs: 'ocula.mock.jobOrders.v1',
-  products: 'ocula.mock.products.v1',
+  orders: `ocula.mock.orders.${SAVED_VERSION}`,
+  jobs: `ocula.mock.jobOrders.${SAVED_VERSION}`,
+  products: `ocula.mock.products.${SAVED_VERSION}`,
 };
 let jobList: JobOrder[] | undefined;
 const allJobs = () =>
   (jobList ??= readSavedListOr(SAVED.jobs, () => seededJobs.map((j) => ({ ...j }))));
 const jobPatient = (j: JobOrder) => patients.find((p) => p.name === j.patient);
-// A job's order: the one made with it (OR↔JO), else (sample jobs) the patient's own order, so
-// Picked up on the board can open a real bill. No order: paid.
+// A job's order: the one made with it (OR↔JO), else (sample jobs) the patient's own order that has
+// no job order of its own, so Picked up on the board can open a real bill and two cards never
+// share one order (as on the server). No order: paid.
 const jobOrderOf = (j: JobOrder) =>
   allOrders().find((o) => o.id === j.id.replace('JO', 'OR')) ??
-  allOrders().find((o) => o.patient.fullName === j.patient);
+  allOrders().find((o) => !o.job && o.patient.fullName === j.patient);
 const jobBalance = (j: JobOrder) => {
   const order = jobOrderOf(j);
   return order ? balanceOf(order) : 0;
@@ -1255,9 +1259,9 @@ const jobOrderHandlers = [
   http.post('*/api/job-orders/:id/status', async ({ request, params }) => {
     await wait();
     if (!authedUser(request)) return unauthorized();
+    const { status } = await body(request);
     const job = allJobs().find((j) => j.id === params.id);
     if (!job) return error(404, 'not_found', 'Job order not found.');
-    const { status } = await body(request);
     const from: Record<string, JobOrder['stage'][]> = {
       at_lab: ['Ordered'],
       ready: ['Ordered', 'In lab'],
@@ -1429,6 +1433,10 @@ const toApiOrder = (o: MockOrder) => ({
 
 const find = (id: unknown) => allOrders().find((o) => o.id === id);
 
+// As the server lists them: newest first.
+const newestFirst = (orders: MockOrder[]) =>
+  [...orders].sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
+
 // Paid in full, and its glasses (if any) picked up: the order is completed, as on the server.
 const completeIfDone = (o: MockOrder) => {
   const job = allJobs().find((j) => j.id === o.id.replace('OR', 'JO'));
@@ -1467,13 +1475,14 @@ const productHandlers = [
     if (!authedUser(request)) return unauthorized();
     const q = new URL(request.url).searchParams;
     const category = q.get('category');
+    const pageSize = Number(q.get('pageSize')) || 20;
     const items = allProducts()
       .filter(
         (p) =>
           (!category || p.category === category) &&
           matchesSearch(q.get('search') ?? '', p.name, p.id),
       )
-      .slice(0, 8)
+      .slice(0, pageSize)
       .map((p) => ({
         id: p.id,
         name: p.name,
@@ -1484,7 +1493,7 @@ const productHandlers = [
         stock:
           p.qty === null ? [] : branches.map((b) => ({ branch: { id: b.id }, quantity: p.qty })),
       }));
-    return HttpResponse.json({ items, total: items.length, page: 1, pageSize: 8 });
+    return HttpResponse.json({ items, total: items.length, page: 1, pageSize });
   }),
 ];
 
@@ -1495,7 +1504,7 @@ export const orderHandlers = [
     await wait();
     const user = authedUser(request);
     if (!user) return unauthorized();
-    const mine = allOrders()
+    const mine = newestFirst(allOrders())
       .filter((o) => o.patient.id === user.patientId && o.status !== 'draft')
       .map((o) => {
         const view = toApiOrder({ ...o, notes: null });
@@ -1521,7 +1530,7 @@ export const orderHandlers = [
     // The order number, as the server reads it: OR-000123, OR123 or 123.
     const orderNo = q.get('search')?.replace(/\D/g, '');
     const patientId = q.get('patientId');
-    const items = allOrders()
+    const items = newestFirst(allOrders())
       .filter((o) => !branch || o.branch === branch.name)
       .filter((o) => !patientId || o.patient.id === patientId)
       .filter((o) => !q.get('status') || o.status === q.get('status'))
@@ -1544,7 +1553,7 @@ export const orderHandlers = [
     const branch = branches.find((b) => b.id === sent.branchId);
     if (!patient || !branch) return error(422, 'validation_failed', 'Choose the patient.');
     const order: MockOrder = {
-      id: `OR-${String(9000 + allOrders().length).padStart(6, '0')}`,
+      id: formatDocNo('OR', 9000 + allOrders().length),
       patient: { id: patient.id, fullName: patient.name },
       branch: branch.name,
       items,
@@ -1562,10 +1571,10 @@ export const orderHandlers = [
   http.patch('*/api/orders/:id', async ({ request, params }) => {
     await wait();
     if (!authedUser(request)) return unauthorized();
+    const sent = await body(request);
     const order = find(params.id);
     if (!order) return error(404, 'not_found', 'Order not found.');
     if (order.status !== 'draft') return error(409, 'order_not_draft', 'Only a draft can change.');
-    const sent = await body(request);
     const items = itemsFrom(sent.items);
     if (items instanceof Response) return items;
     Object.assign(order, {
@@ -1579,6 +1588,7 @@ export const orderHandlers = [
   http.post('*/api/orders/:id/confirm', async ({ request, params }) => {
     await wait();
     if (!authedUser(request)) return unauthorized();
+    const sent = await body(request);
     const order = find(params.id);
     if (!order) return error(404, 'not_found', 'Order not found.');
     if (order.status !== 'draft') return error(409, 'order_not_draft', 'Only a draft can change.');
@@ -1591,7 +1601,6 @@ export const orderHandlers = [
       const p = allProducts().find((x) => x.id === i.productId);
       if (p?.qty != null) p.qty -= i.quantity;
     }
-    const sent = await body(request);
     Object.assign(order, { status: 'confirmed', job: sent.createJobOrder === true });
     if (order.job) {
       allJobs().push({
@@ -1607,9 +1616,9 @@ export const orderHandlers = [
     await wait();
     const user = authedUser(request);
     if (!user) return unauthorized();
+    const { amount, method, reference } = await body(request);
     const order = find(params.id);
     if (!order) return error(404, 'not_found', 'Order not found.');
-    const { amount, method, reference } = await body(request);
     const ref = typeof reference === 'string' ? reference.trim() : '';
     const fields: Record<string, string> = {};
     if (typeof amount !== 'number' || !(amount > 0)) fields.amount = 'Enter an amount above 0.';

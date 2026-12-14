@@ -30,7 +30,7 @@ import { plural } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import type { Scan } from '@/types/clinic';
 
-// The window open over the record, one at a time.
+// The window open over the record, one at a time (an order opens in its own, from useOpenBill).
 type Open =
   | { kind: 'edit' | 'login' | 'reset' | 'outside' | 'order' }
   | { kind: 'book'; start: BookingStart }
@@ -109,7 +109,7 @@ export function PatientProfilePage() {
               profile={data}
               today={today}
               onAdd={isStaff ? () => setOpen({ kind: 'order' }) : undefined}
-              onOpen={isStaff ? (orderId) => openBill(orderId) : undefined}
+              onOpen={isStaff ? openBill : undefined}
             />
           )}
         </div>

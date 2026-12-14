@@ -23,7 +23,6 @@ type Branch = 'Pasay' | 'Taguig';
 
 const JUN = 'Dr. Jun Bueza';
 const DAISIE = 'Dr. Daisie Bueza';
-const monthDay = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric' });
 const fullDate = new Intl.DateTimeFormat('en-US', {
   month: 'short',
   day: 'numeric',
@@ -213,26 +212,24 @@ export function buildDemo(now: Date = new Date()) {
     ageDays,
   }));
 
-  // patient index, item, stage, promised in N days from today, running late
-  const jobRows: [number, string, JobOrder['stage'], number, boolean?][] = [
-    [0, 'Single-vision glasses', 'Ordered', 5],
-    [1, 'Progressive glasses', 'Ordered', 7],
-    [2, 'Blue-light glasses', 'Ordered', 4],
-    [3, 'Single-vision glasses', 'In lab', 1],
-    [4, 'Transition glasses', 'In lab', -2, true],
-    [5, 'Sunglasses (prescription)', 'In lab', -1, true],
-    [6, 'Progressive glasses', 'Ready', 0],
-    [7, 'Single-vision glasses', 'Ready', 0],
-    [8, 'Frame repair', 'Picked up', -3],
-    [9, 'Contact lens order', 'Picked up', -4],
+  // patient index, item, stage
+  const jobRows: [number, string, JobOrder['stage']][] = [
+    [0, 'Single-vision glasses', 'Ordered'],
+    [1, 'Progressive glasses', 'Ordered'],
+    [2, 'Blue-light glasses', 'Ordered'],
+    [3, 'Single-vision glasses', 'In lab'],
+    [4, 'Transition glasses', 'In lab'],
+    [5, 'Sunglasses (prescription)', 'In lab'],
+    [6, 'Progressive glasses', 'Ready'],
+    [7, 'Single-vision glasses', 'Ready'],
+    [8, 'Frame repair', 'Picked up'],
+    [9, 'Contact lens order', 'Picked up'],
   ];
-  const jobOrders: JobOrder[] = jobRows.map(([p, item, stage, due, delayed], i) => ({
+  const jobOrders: JobOrder[] = jobRows.map(([p, item, stage], i) => ({
     id: formatDocNo('JO', 1036 + i),
     patient: who(p).name,
     item,
     stage,
-    due: due === 0 ? 'today' : due === 1 ? 'tomorrow' : monthDay.format(dayToDate(fromToday(due))),
-    ...(delayed ? { delayed } : {}),
   }));
 
   const stock: StockItem[] = [

@@ -24,9 +24,10 @@ import { useDebounced } from '@/lib/useDebounced';
 import { useRefresh } from '@/lib/useRefresh';
 import type { Bill } from '@/types/clinic';
 
-// Billing's orders at the branch being worked in (GET /orders), kept under 'orders', and the
-// changes: a new order, a payment and a cancel. Each refreshes the orders, the patient's record
-// (its balance) and the job orders (pickup waits on the balance).
+// Orders, kept under 'orders': Billing's lists at the branch being worked in (GET /orders), one
+// open order, the patient's own orders (My orders), and the changes: a new order, a payment and a
+// cancel. Each change refreshes the orders, the patient's record (its balance) and the job orders
+// (pickup waits on the balance).
 
 export type BillTab = 'Unpaid' | 'Paid' | 'Today';
 
@@ -72,11 +73,12 @@ export function useOpenBill() {
   const [openId, setOpenId] = useState('');
   const [openingId, setOpeningId] = useState<string | null>(null);
   const bill = useQuery({ ...billQuery(openId), enabled: openId !== '' }).data;
-  const openBill = (id: string, known?: Bill) => {
-    if (known) {
-      queryClient.setQueryData(billQuery(id).queryKey, known);
-      return setOpenId(id);
+  const openBill = (order: string | Bill) => {
+    if (typeof order !== 'string') {
+      queryClient.setQueryData(billQuery(order.id).queryKey, order);
+      return setOpenId(order.id);
     }
+    const id = order;
     setOpeningId(id);
     queryClient
       .fetchQuery(billQuery(id))
@@ -86,12 +88,7 @@ export function useOpenBill() {
       )
       .finally(() => setOpeningId(null));
   };
-  return {
-    bill: openId ? bill : undefined,
-    openingId,
-    openBill,
-    closeBill: () => setOpenId(''),
-  };
+  return { bill, openingId, openBill, closeBill: () => setOpenId('') };
 }
 
 // After an order changes: the order lists, the patient's record (its balance) and the job orders
@@ -162,8 +159,7 @@ export function useRecordPayment() {
 export function useConfirmOrder() {
   const refresh = useOrdersRefresh();
   return useMutation({
-    mutationFn: ({ bill, job }: { bill: Bill; job: boolean }) =>
-      confirmOrder(bill.id, job),
+    mutationFn: ({ bill, job }: { bill: Bill; job: boolean }) => confirmOrder(bill.id, job),
     onSuccess: (_, { bill }) => showUndo(`${bill.code} confirmed`),
     onSettled: refresh,
   });

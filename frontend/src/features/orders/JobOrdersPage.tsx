@@ -7,6 +7,7 @@ import { PageHeader } from '@/components/PageHeader';
 import { SearchBox } from '@/components/SearchBox';
 import { BillModal } from '@/features/orders/BillModal';
 import { JOB_NEXT } from '@/features/orders/format';
+import { paysFirst } from '@/features/orders/rules';
 import { useOpenBill } from '@/features/orders/useBilling';
 import { useAdvanceJob, useJobBoard } from '@/features/orders/useJobOrders';
 import { owedWords, plural } from '@/lib/format';
@@ -22,7 +23,8 @@ export function JobOrdersPage() {
   const { jobOrders, isLoading, error, retry } = useJobBoard();
   const advance = useAdvanceJob();
   const [query, setQuery] = useState('');
-  // The card being paid at pickup; its order opens once loaded.
+  // The card being paid at pickup, kept as clicked (after the hand-over it moves columns, and the
+  // lists refresh one by one), and its order, open once loaded.
   const [paying, setPaying] = useState<JobOrder | null>(null);
   const { bill, openingId, openBill, closeBill } = useOpenBill();
   const shown = jobOrders.filter((j) => matchesSearch(query, j.patient, j.item));
@@ -77,8 +79,7 @@ export function JobOrdersPage() {
                             aria-label={`${next.label}, ${j.patient}`}
                             disabled={advance.isPending || openingId !== null}
                             onClick={() => {
-                              if (!(stage === 'Ready' && j.balance && j.orderId))
-                                return advance.mutate(j);
+                              if (!paysFirst(j)) return advance.mutate(j);
                               setPaying(j);
                               openBill(j.orderId);
                             }}
@@ -105,7 +106,7 @@ export function JobOrdersPage() {
       {paying && bill && (
         <BillModal
           bill={bill}
-          onPaidInFull={() => advance.mutateAsync(paying)}
+          handOver={() => advance.mutateAsync(paying)}
           onClose={() => {
             closeBill();
             setPaying(null);

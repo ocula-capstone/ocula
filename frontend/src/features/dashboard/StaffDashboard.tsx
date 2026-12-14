@@ -148,7 +148,7 @@ export function StaffDashboard() {
       <div className="grid items-start gap-4 xl:grid-cols-3">
         <TodayQueue visits={todayQueue} className="xl:col-span-2" />
         <div className="space-y-4">
-          <NeedsAttention data={{ jobOrders, stock, receipts }} />
+          <NeedsAttention data={{ stock, receipts }} />
           <RecallsToCall recalls={recalls} />
         </div>
       </div>
