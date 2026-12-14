@@ -129,12 +129,13 @@ This page is the overview: who can call what, the status flows and the error cod
 
 | Method | Path | Who | Notes |
 |---|---|---|---|
-| GET | `/orders` | admin, staff | `status`, `patientId`, `branchId`, `from`/`to`, `search` (OR number), **`withBalance=true`**. |
-| POST | `/orders` | admin, staff | Draft `{ patientId, branchId, items:[{ productId, quantity }], discount?, prescriptionId?, notes? }`. Prices come from the product list. |
-| PATCH | `/orders/:id` | admin, staff | Drafts only (409 `order_not_draft`). Sending `items` replaces the list. |
+| GET | `/orders` | admin, staff | `status`, `patientId`, `branchId`, `from`/`to`, `search` (OR number), **`withBalance=true`**, **`paid=true`** (confirmed/completed with nothing owed; `paid=false` = owing). |
+| POST | `/orders` | admin, staff | Draft `{ patientId, branchId, items:[{ productId, quantity, lensOptions? }], discount?, discountType?, discountReference?, prescriptionId?, notes? }`. Prices come from the product list. **`discountType`** = `senior` \| `pwd` \| `promo` \| `other` (a discount sent without a type is saved as `other`; no discount → `null`); **`discountReference`** = senior/PWD ID no. or promo code. **`lensOptions`** (lens items only, else 422) = any of `single_vision`, `double_vista`, `progressive`, `reading`, `photochromic`, `transition`, `anti_radiation`, `anti_uv`, `blue_cut`: the patient's choice, **no price of its own** (an option that costs extra = a priced product line). Orders return `discountType`, `discountReference`, `items[].lensOptions`, `refunded`, `refunds[]`, `confirmedAt`, `cancelledAt`; **`amountPaid` = paid − refunded**. |
+| PATCH | `/orders/:id` | admin, staff | Drafts only (409 `order_not_draft`). Sending `items` replaces the list. Same discount and lens fields as create. |
 | POST | `/orders/:id/confirm` | admin, staff | Takes stock out (409 `insufficient_stock`). `{ createJobOrder?, lab?, promisedDate?, notes? }`. |
-| POST | `/orders/:id/cancel` | admin, staff | `{ reason }`. Confirmed orders return stock. 409 `has_payments`, `job_released`. |
-| POST | `/orders/:id/payments` | admin, staff | `{ amount, method: cash\|gcash\|card, reference? }` (reference required for GCash/card). 409 `order_not_confirmed`, `overpayment`. |
+| POST | `/orders/:id/cancel` | admin, staff | `{ reason, refundMethod?, refundReference? }`. Confirmed orders return stock. If money was kept, send **`refundMethod`** to refund all of it and cancel in one step; without it → 409 `has_payments`. 409 `job_released`. |
+| POST | `/orders/:id/refunds` | admin, staff | **Give money back** on a confirmed order: `{ amount, method, reference?, reason }` (reference required for GCash, card, salary deduction). 409 `refund_too_large` (more than was kept), `invalid_status`. Returns the order. |
+| POST | `/orders/:id/payments` | admin, staff | `{ amount, method: cash\|gcash\|card\|salary_deduction, reference? }` (reference required for GCash/card; **company or employee no.** for salary deduction). 409 `order_not_confirmed`, `overpayment`. |
 | POST | `/orders/:id/job-order` | admin, staff | For a confirmed order without one. 409 `job_order_exists`. |
 | GET/PATCH | `/job-orders[/:id]` | admin, staff | Edit `lab`, `promisedDate`, `notes`. |
 | POST | `/job-orders/:id/status` | admin, staff | `{ status: at_lab\|ready }`. Ready notifies the patient. |
@@ -167,9 +168,9 @@ Created when staff **confirm, cancel or reschedule** an appointment, the day **b
 
 ## End-of-day report
 
-One report per branch per day (Manila). **Money is only shown to the admin**; for staff and optometrists `money` is `null`. The nightly job (9 PM) saves today's report for every branch; staff can save it earlier, and saving again replaces it.
+One report per branch per day (Manila). **Admin, staff and doctors all see the money** (clinic decision, Dec 10). The nightly job (9 PM) saves today's report for every branch; staff can save it earlier, and saving again replaces it.
 
-Report data: `{ branch, date, visits { total, seen, walkIns, online, byStatus { pending, confirmed, checked_in, in_exam, exam_done, completed, cancelled, no_show }, unfinished [{ id, startsAt, status, patient { id, code, fullName }, optometrist }] }, exams { finalized, drafts, byOptometrist [{ id, fullName, count }] }, newPatients, ordersConfirmed, jobOrders { pending, atLab, ready, releasedToday, overdue }, stock { movements, low [{ productId, sku, name, quantity, reorderLevel, out }] }, money { sales, discounts, payments, byMethod { cash, gcash, card } } | null }`.
+Report data: `{ branch, date, visits { total, seen, walkIns, online, byStatus { pending, confirmed, checked_in, in_exam, exam_done, completed, cancelled, no_show }, unfinished [{ id, startsAt, status, patient { id, code, fullName }, optometrist }] }, exams { finalized, drafts, byOptometrist [{ id, fullName, count }] }, newPatients, ordersConfirmed, jobOrders { pending, atLab, ready, releasedToday, overdue }, stock { movements, low [{ productId, sku, name, quantity, reorderLevel, out }] }, money { sales, discounts, payments, byMethod { cash, gcash, card, salary_deduction } } }`.
 - `visits.total` = booked and not cancelled/no-show; `seen` = completed; `unfinished` = still open (staff close or fix these).
 - `ordersConfirmed` / `money.sales` = orders **confirmed** that day; `money.payments` = payments **received** that day.
 - `jobOrders` and `stock.low` are as of now (not that day).
@@ -181,6 +182,22 @@ Report data: `{ branch, date, visits { total, seen, walkIns, online, byStatus { 
 | GET | `/reports/eod?branchId&from&to` | admin, staff, optometrist | Saved reports, newest first (up to 90). Each has **`checkedBy { id, fullName }`** and **`checkedAt`** (null until approved). |
 | POST | `/reports/eod/:id/check` | admin, staff, optometrist | Approve the saved day (sets `checkedBy`, `checkedAt`). **Saving the day again clears the approval**, since the numbers changed. |
 | GET | `/reports/eod/:id` | admin, staff, optometrist | One saved report. |
+
+## Revenue report
+
+`GET /reports/revenue?branchId&date?` — admin, staff, optometrist (403 for patients; other branch 403 `branch_forbidden`; future date 422). Worked out live; PHP.
+
+```
+{ reportNo: "EOD-PASAY-20261214", branch { id, code, name }, date, generatedAt, generatedBy: string | null,
+  sales { gross, discounts, net, orders, cancelled { count, amount }, refunds { count, amount } },
+  items [{ productId, name, category, quantity, unitPrice, amount }],   // one row per product and price, before discounts
+  discountsByType [{ type: senior|pwd|promo|other, count, amount }],     // always all 4
+  collections { total, count, byMethod [{ method: cash|gcash|card|salary_deduction, count, amount }] },
+  receivables { opening, newCredit, collectedOnEarlier, closing, aging { current, days31to60, days61to90, over90 } } }
+```
+- `sales` and `items` = orders **confirmed** that day; `cancelled` = orders cancelled that day; `refunds` = money given back that day.
+- `collections` = payments received that day on any order.
+- `receivables`: `opening`/`closing` = owed at the start/end of the day; `newCredit` = still owed at day's end on today's orders; `collectedOnEarlier` = paid today on older orders; `aging` = the closing balance by days since each order was confirmed (0–30, 31–60, 61–90, 90+).
 
 ## Coming next
 

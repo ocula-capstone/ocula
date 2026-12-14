@@ -24,6 +24,7 @@ import {
   CreateJobOrderDto,
   CreateOrderDto,
   CreatePaymentDto,
+  CreateRefundDto,
   JobOrderStatusDto,
   ListJobOrdersQueryDto,
   ListOrdersQueryDto,
@@ -115,6 +116,20 @@ export class OrdersController {
     @CurrentUser() user: AuthUser,
   ) {
     return this.orders.addPayment(id, dto, user);
+  }
+
+  @Post(':id/refunds')
+  @ApiOperation({
+    summary:
+      'Give money back on a confirmed order (e.g. a deposit). To refund everything and cancel, use cancel with refundMethod.',
+  })
+  @ApiConflictResponse({ description: 'invalid_status, refund_too_large' })
+  refund(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: CreateRefundDto,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.orders.refund(id, dto, user);
   }
 
   @Post(':id/job-order')

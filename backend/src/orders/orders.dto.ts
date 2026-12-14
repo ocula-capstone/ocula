@@ -28,8 +28,31 @@ export const ORDER_STATUSES = [
 ] as const;
 export type OrderStatusName = (typeof ORDER_STATUSES)[number];
 
-export const PAYMENT_METHODS = ['cash', 'gcash', 'card'] as const;
+export const PAYMENT_METHODS = [
+  'cash',
+  'gcash',
+  'card',
+  'salary_deduction',
+] as const;
 export type PaymentMethodName = (typeof PAYMENT_METHODS)[number];
+
+/** Senior and PWD are kept apart for BIR. */
+export const DISCOUNT_TYPES = ['senior', 'pwd', 'promo', 'other'] as const;
+export type DiscountTypeName = (typeof DISCOUNT_TYPES)[number];
+
+/** Lens type and options the patient picks for a lens item. A choice only: no price of its own. */
+export const LENS_OPTIONS = [
+  'single_vision',
+  'double_vista',
+  'progressive',
+  'reading',
+  'photochromic',
+  'transition',
+  'anti_radiation',
+  'anti_uv',
+  'blue_cut',
+] as const;
+export type LensOptionName = (typeof LENS_OPTIONS)[number];
 
 export const JOB_STATUSES = [
   'pending',
@@ -60,9 +83,51 @@ export class OrderItemDto {
   @Min(1)
   @Max(100)
   quantity: number;
+
+  @ApiPropertyOptional({
+    type: [String],
+    enum: LENS_OPTIONS,
+    description:
+      'Lens items only: the lens type and options the patient chose. No price of their own.',
+  })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(LENS_OPTIONS.length)
+  @IsIn(LENS_OPTIONS, {
+    each: true,
+    message: 'Choose a lens option from the list.',
+  })
+  lensOptions?: LensOptionName[];
 }
 
-export class CreateOrderDto {
+/** Shared by create and update. */
+export class DiscountFieldsDto {
+  @ApiPropertyOptional({
+    type: String,
+    enum: DISCOUNT_TYPES,
+    nullable: true,
+    description:
+      'Kind of discount (senior and PWD stay separate for BIR). A discount sent without a type is saved as other.',
+  })
+  @IsOptional()
+  @Transform(emptyToNull)
+  @IsIn(DISCOUNT_TYPES, { message: 'Choose senior, PWD, promo or other.' })
+  discountType?: DiscountTypeName | null;
+
+  @ApiPropertyOptional({
+    type: String,
+    nullable: true,
+    description: 'Senior / PWD ID number or promo code.',
+  })
+  @IsOptional()
+  @Transform(emptyToNull)
+  @Transform(trim)
+  @IsString()
+  @MaxLength(60)
+  discountReference?: string | null;
+}
+
+export class CreateOrderDto extends DiscountFieldsDto {
   @ApiProperty({ type: String })
   @IsUUID()
   patientId: string;
@@ -111,7 +176,7 @@ export class CreateOrderDto {
 }
 
 /** Drafts only. Sending items replaces the whole list. */
-export class UpdateOrderDto {
+export class UpdateOrderDto extends DiscountFieldsDto {
   @ApiPropertyOptional({ type: String, nullable: true })
   @IsOptional()
   @Transform(emptyToNull)
@@ -194,6 +259,56 @@ export class CancelOrderDto {
   @MinLength(3, { message: 'Say why the order is cancelled.' })
   @MaxLength(500)
   reason: string;
+
+  @ApiPropertyOptional({
+    type: String,
+    enum: PAYMENT_METHODS,
+    description:
+      'If money was paid: refund all of it this way and cancel in one step.',
+  })
+  @IsOptional()
+  @IsIn(PAYMENT_METHODS, { message: 'Choose how the money goes back.' })
+  refundMethod?: PaymentMethodName;
+
+  @ApiPropertyOptional({ type: String, nullable: true })
+  @IsOptional()
+  @Transform(emptyToNull)
+  @Transform(trim)
+  @IsString()
+  @MaxLength(80)
+  refundReference?: string | null;
+}
+
+export class CreateRefundDto {
+  @ApiProperty({ type: Number, example: 500 })
+  @Type(() => Number)
+  @IsNumber(MONEY, { message: 'Enter an amount with at most 2 decimals.' })
+  @Min(0.01, { message: 'Enter an amount above 0.' })
+  @Max(MAX_MONEY)
+  amount: number;
+
+  @ApiProperty({ type: String, enum: PAYMENT_METHODS })
+  @IsIn(PAYMENT_METHODS, { message: 'Choose how the money goes back.' })
+  method: PaymentMethodName;
+
+  @ApiPropertyOptional({
+    type: String,
+    nullable: true,
+    description: 'Required for GCash, card and salary deduction.',
+  })
+  @IsOptional()
+  @Transform(emptyToNull)
+  @Transform(trim)
+  @IsString()
+  @MaxLength(80)
+  reference?: string | null;
+
+  @ApiProperty({ type: String, example: 'Patient backed out' })
+  @Transform(trim)
+  @IsString()
+  @MinLength(3, { message: 'Say why the money is given back.' })
+  @MaxLength(500)
+  reason: string;
 }
 
 export class CreatePaymentDto {
@@ -205,12 +320,15 @@ export class CreatePaymentDto {
   amount: number;
 
   @ApiProperty({ type: String, enum: PAYMENT_METHODS })
-  @IsIn(PAYMENT_METHODS, { message: 'Choose cash, GCash or card.' })
+  @IsIn(PAYMENT_METHODS, {
+    message: 'Choose cash, GCash, card or salary deduction.',
+  })
   method: PaymentMethodName;
 
   @ApiPropertyOptional({
     type: String,
-    description: 'Required for GCash and card.',
+    description:
+      'Required for GCash and card (reference no.) and salary deduction (company / employee no.).',
   })
   @IsOptional()
   @Transform(emptyToNull)
@@ -246,6 +364,18 @@ export class ListOrdersQueryDto extends PageQueryDto {
   )
   @IsBoolean()
   withBalance?: boolean;
+
+  @ApiPropertyOptional({
+    type: Boolean,
+    description:
+      'true: confirmed or completed orders with nothing owed. false: same as withBalance=true.',
+  })
+  @IsOptional()
+  @Transform(({ value }: { value: unknown }) =>
+    value === 'true' ? true : value === 'false' ? false : value,
+  )
+  @IsBoolean()
+  paid?: boolean;
 
   @ApiPropertyOptional({
     type: String,

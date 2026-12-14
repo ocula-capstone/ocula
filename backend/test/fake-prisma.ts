@@ -410,6 +410,11 @@ export function createFakePrisma() {
     paidAt: Date;
     receivedById: string | null;
   })[] = [];
+  const refunds: (Row & {
+    orderId: string;
+    refundedAt: Date;
+    refundedById: string | null;
+  })[] = [];
   const paymentMatches = makeMatcher({
     order: (row, cond) => {
       const o = orders.find((x) => x.id === row.orderId);
@@ -470,6 +475,10 @@ export function createFakePrisma() {
         .filter((x) => x.orderId === o.id)
         .sort((a, b) => a.paidAt.getTime() - b.paidAt.getTime())
         .map((x) => ({ ...x, receivedBy: userRef(x.receivedById) })),
+      refunds: refunds
+        .filter((x) => x.orderId === o.id)
+        .sort((a, b) => a.refundedAt.getTime() - b.refundedAt.getTime())
+        .map((x) => ({ ...x, refundedBy: userRef(x.refundedById) })),
       jobOrder: job
         ? {
             ...job,
@@ -1291,6 +1300,9 @@ export function createFakePrisma() {
           notes: null,
           createdById: null,
           confirmedAt: null,
+          cancelledAt: null,
+          discountType: null,
+          discountReference: null,
           createdAt: now,
           updatedAt: now,
           ...data,
@@ -1338,6 +1350,7 @@ export function createFakePrisma() {
         for (const d of data)
           orderItems.push({
             id: randomUUID(),
+            lensOptions: [],
             ...d,
           } as unknown as (typeof orderItems)[number]);
         return { count: data.length };
@@ -1348,6 +1361,23 @@ export function createFakePrisma() {
         orderItems.splice(0, orderItems.length, ...keep);
         return { count: removed };
       },
+    },
+
+    refunds,
+    refund: {
+      create: async ({ data }: { data: Record<string, unknown> }) => {
+        const row = {
+          id: randomUUID(),
+          reference: null,
+          refundedById: null,
+          refundedAt: new Date(Date.now() + refunds.length),
+          ...data,
+        } as unknown as (typeof refunds)[number];
+        refunds.push(row);
+        return { ...row };
+      },
+      findMany: async ({ where }: { where?: Where } = {}) =>
+        refunds.filter((x) => paymentMatches(x, where)).map((x) => ({ ...x })),
     },
 
     payment: {

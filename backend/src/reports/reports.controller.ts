@@ -25,7 +25,7 @@ import {
 } from './reports.dto.js';
 import { ReportsService } from './reports.service.js';
 
-/** End-of-day reports. Money totals are only shown to the admin. */
+/** End-of-day reports. Admin, staff and doctors all see the money (clinic decision, Dec 10). */
 @ApiTags('reports')
 @ApiBearerAuth()
 @Controller('reports/eod')
@@ -36,7 +36,7 @@ export class ReportsController {
   @Roles('admin', 'staff', 'optometrist')
   @ApiOperation({
     summary:
-      "A branch's day as it is now (default today). Optometrists see only their own visits and exams; money is null except for the admin.",
+      "A branch's day as it is now (default today). Optometrists see only their own visits and exams.",
   })
   @ApiOkResponse()
   preview(@Query() query: EodPreviewQueryDto, @CurrentUser() user: AuthUser) {
