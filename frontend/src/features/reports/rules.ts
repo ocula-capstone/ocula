@@ -1,5 +1,5 @@
 import { sumCentavos, toCentavos } from '@/lib/money';
-import { CATEGORY_LABEL } from '@/features/reports/format';
+import { CATEGORY_LABEL } from '@/lib/format';
 import type { ProductCategory, RevenueReport } from '@/types/clinic';
 
 // The revenue report's arithmetic: category totals, shares and rates, worked out from the server's

@@ -1226,7 +1226,7 @@ const API_JOB: Record<JobOrder['stage'], string> = {
 // three share one version: bump it to drop saved data when the seeds change. Handlers read the
 // request body before finding what they change, which narrows (not closes) the gap in which
 // another tab's save drops this tab's copy (forgetMockData): fine for one person testing.
-const SAVED_VERSION = 'v2';
+const SAVED_VERSION = 'v4';
 const SAVED = {
   orders: `ocula.mock.orders.${SAVED_VERSION}`,
   jobs: `ocula.mock.jobOrders.${SAVED_VERSION}`,
@@ -1336,6 +1336,7 @@ const jobOrderHandlers = [
 // Each demo stock category's server category and demo price.
 const KIND: Record<StockItem['category'], [string, number]> = {
   Frames: ['frame', 2500],
+  Shades: ['shades', 1800],
   Lenses: ['lens', 1500],
   'Contact lenses': ['contact_lens', 1200],
   Solutions: ['solution', 350],
@@ -1345,16 +1346,25 @@ interface MockProduct {
   name: string;
   category: string;
   price: number;
+  // On the shelf (the same at every branch here); null for what has no stock (a service).
   qty: number | null;
+  reorderLevel: number;
 }
 let productList: MockProduct[] | undefined;
 const allProducts = () =>
   (productList ??= readSavedListOr(SAVED.products, () => [
     ...stock.map((s) => {
       const [category, price] = KIND[s.category];
-      return { id: s.sku, name: s.item, category, price, qty: s.qty };
+      return { id: s.sku, name: s.item, category, price, qty: s.qty, reorderLevel: s.min };
     }),
-    { id: 'SVC-EXAM', name: 'Eye exam', category: 'service', price: 500, qty: null },
+    {
+      id: 'SVC-EXAM',
+      name: 'Eye exam',
+      category: 'service',
+      price: 500,
+      qty: null,
+      reorderLevel: 0,
+    },
   ]));
 
 interface MockItem {
@@ -1578,7 +1588,120 @@ function itemsFrom(sent: unknown): MockItem[] | Response {
     : (items as MockItem[]);
 }
 
+// A stock row as the server sends it, for a product at a branch.
+const stockRowOf = (p: MockProduct, b: (typeof branches)[number]) => ({
+  product: {
+    id: p.id,
+    sku: p.id,
+    name: p.name,
+    category: p.category,
+    brand: null,
+    price: p.price,
+    isActive: true,
+  },
+  branch: { id: b.id, code: b.code, name: b.name },
+  quantity: p.qty ?? 0,
+  reorderLevel: p.reorderLevel,
+  isLow: (p.qty ?? 0) <= p.reorderLevel,
+});
+
+// The product and branch of a stock change, or the server's refusal. shortcut: one shelf count per
+// product shared by every branch (a transfer only checks there is enough); keep a count per branch
+// if a demo needs transfers to show.
+async function stockChange(request: Request) {
+  const user = authedUser(request);
+  if (!user) return unauthorized();
+  const sent = await body(request);
+  const p = allProducts().find((x) => x.id === sent.productId);
+  const b = branches.find((x) => x.id === (sent.branchId ?? sent.fromBranchId));
+  if (!p || !b) return error(404, 'not_found', 'Product or branch not found.');
+  if (p.qty === null) return error(409, 'not_stocked', 'Services have no stock.');
+  return { sent, p, b };
+}
+const notEnough = (p: MockProduct) =>
+  error(409, 'insufficient_stock', `Not enough stock. Only ${p.qty} left at this branch.`);
+const wholeOr = (v: unknown, min: number, field: string, message: string) =>
+  Number.isInteger(v) && (v as number) >= min
+    ? null
+    : error(422, 'validation_failed', 'Please check the highlighted fields.', { [field]: message });
+
+const inventoryChangeHandlers = [
+  http.post('*/api/inventory/receive', async ({ request }) => {
+    await wait();
+    const c = await stockChange(request);
+    if (c instanceof Response) return c;
+    const bad = wholeOr(c.sent.quantity, 1, 'quantity', 'Enter a whole number.');
+    if (bad) return bad;
+    c.p.qty = (c.p.qty ?? 0) + (c.sent.quantity as number);
+    return HttpResponse.json(stockRowOf(c.p, c.b));
+  }),
+  http.post('*/api/inventory/adjust', async ({ request }) => {
+    await wait();
+    const c = await stockChange(request);
+    if (c instanceof Response) return c;
+    const change = c.sent.quantityChange;
+    if (!Number.isInteger(change) || change === 0)
+      return error(422, 'validation_failed', 'Please check the highlighted fields.', {
+        quantityChange: 'Enter a change other than 0.',
+      });
+    if (str(c.sent.reason).length < 3)
+      return error(422, 'validation_failed', 'Please check the highlighted fields.', {
+        reason: 'Say why the stock changed.',
+      });
+    if ((c.p.qty ?? 0) + (change as number) < 0) return notEnough(c.p);
+    c.p.qty = (c.p.qty ?? 0) + (change as number);
+    return HttpResponse.json(stockRowOf(c.p, c.b));
+  }),
+  http.post('*/api/inventory/transfer', async ({ request }) => {
+    await wait();
+    const c = await stockChange(request);
+    if (c instanceof Response) return c;
+    const to = branches.find((x) => x.id === c.sent.toBranchId);
+    if (!to || to.id === c.b.id)
+      return error(422, 'validation_failed', 'Please check the highlighted fields.', {
+        toBranchId: 'Choose a different branch.',
+      });
+    const bad = wholeOr(c.sent.quantity, 1, 'quantity', 'Enter a whole number.');
+    if (bad) return bad;
+    if ((c.sent.quantity as number) > (c.p.qty ?? 0)) return notEnough(c.p);
+    return HttpResponse.json({ from: stockRowOf(c.p, c.b), to: stockRowOf(c.p, to) });
+  }),
+  http.put('*/api/inventory/reorder-level', async ({ request }) => {
+    await wait();
+    const c = await stockChange(request);
+    if (c instanceof Response) return c;
+    const level = c.sent.reorderLevel;
+    if (!Number.isInteger(level) || (level as number) < 0 || (level as number) > 1000)
+      return error(422, 'validation_failed', 'Please check the highlighted fields.', {
+        reorderLevel: 'Enter a whole number from 0 to 1,000.',
+      });
+    c.p.reorderLevel = level as number;
+    return HttpResponse.json(stockRowOf(c.p, c.b));
+  }),
+];
+
 const productHandlers = [
+  ...inventoryChangeHandlers,
+  // Each stocked product at each branch you work at (or the one asked), by name; services have none.
+  http.get('*/api/inventory', async ({ request }) => {
+    await wait();
+    const user = authedUser(request);
+    if (!user) return unauthorized();
+    if (user.role === 'patient') return error(403, 'forbidden', 'Clinic staff only.');
+    const q = new URL(request.url).searchParams;
+    const at = branches.filter(
+      (b) =>
+        (!q.get('branchId') || b.id === q.get('branchId')) &&
+        (user.role === 'admin' || user.branchIds.includes(b.id)),
+    );
+    const items = allProducts()
+      .filter((p) => p.qty !== null && (!q.get('category') || p.category === q.get('category')))
+      .filter((p) => matchesSearch(q.get('search') ?? '', p.name, p.id))
+      .flatMap((p) => at.map((b) => stockRowOf(p, b)))
+      .filter((row) => q.get('lowStock') !== 'true' || row.isLow)
+      .sort((a, b) => a.product.name.localeCompare(b.product.name));
+    return HttpResponse.json({ items, total: items.length, page: 1, pageSize: 100 });
+  }),
   http.get('*/api/products', async ({ request }) => {
     await wait();
     if (!authedUser(request)) return unauthorized();

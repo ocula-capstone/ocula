@@ -1,11 +1,20 @@
-import { screen } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { InventoryPage } from '@/features/inventory/InventoryPage';
+import { startFakeServer } from '@/test/fakeServer';
 import { fakeUser, renderWithProviders } from '@/test/render';
 
-// Test-only rows: one healthy item, one low, one out of stock, one low lens.
+// Test-only stock on the fake server: one healthy frame, one low, one out of stock, one low lens,
+// and plain shades.
 vi.mock('@/mocks/samples', () => ({
+  agenda: [],
+  doctors: [],
+  jobOrders: [],
+  patients: [],
+  receipts: [],
+  recalls: [],
+  scans: [],
   stock: [
     { sku: 'FR-102', item: 'Acetate frame, round, tortoise', category: 'Frames', qty: 14, min: 5 },
     { sku: 'FR-118', item: 'Metal frame, rectangle, black', category: 'Frames', qty: 3, min: 5 },
@@ -14,22 +23,90 @@ vi.mock('@/mocks/samples', () => ({
   ],
 }));
 
-describe('InventoryPage', () => {
-  it('puts the items that need restocking first', () => {
-    renderWithProviders(<InventoryPage />, { user: fakeUser({ role: 'staff' }) });
-    expect(screen.getByRole('heading', { name: '3 items need restocking' })).toBeInTheDocument();
+startFakeServer();
+
+const renderPage = () =>
+  renderWithProviders(<InventoryPage />, {
+    user: fakeUser({
+      role: 'staff',
+      branches: [{ id: 'b-pasay', code: 'PASAY', name: 'MRB Optical Clinic Pasay' }],
+    }),
   });
 
-  it('filters by category', async () => {
-    renderWithProviders(<InventoryPage />, { user: fakeUser({ role: 'staff' }) });
-    await userEvent.setup().click(screen.getByRole('button', { name: 'Lenses' }));
+describe('InventoryPage', () => {
+  it('names what needs restocking, and lists it first with its status in words', async () => {
+    renderPage();
+    expect(
+      await screen.findByRole('heading', { name: '3 items need restocking' }),
+    ).toBeInTheDocument();
+    const rows = within(screen.getByRole('table', { name: 'Inventory' })).getAllByRole('row');
+    expect(rows[1]).toHaveTextContent('Kids flexible frame, blue');
+    expect(rows[1]).toHaveTextContent('Out of stock');
+    expect(rows.at(-1)).toHaveTextContent('In stock');
+  });
+
+  it('filters by category and by what is typed', async () => {
+    renderPage();
+    await screen.findByRole('heading', { name: '3 items need restocking' });
+    await userEvent.click(screen.getByRole('button', { name: 'Lenses' }));
     const table = screen.getByRole('table', { name: 'Inventory' });
     expect(table).toHaveTextContent('Progressive lens 1.60');
     expect(table).not.toHaveTextContent('Acetate frame');
+
+    await userEvent.click(screen.getByRole('button', { name: 'All' }));
+    await userEvent.type(screen.getByLabelText('Search item or SKU'), 'FR-118');
+    expect(table).toHaveTextContent('Metal frame, rectangle, black');
+    expect(table).not.toHaveTextContent('Progressive lens');
   });
 
-  it('doctors can read stock but not add items', () => {
-    renderWithProviders(<InventoryPage />, { user: fakeUser({ role: 'optometrist' }) });
-    expect(screen.queryByRole('button', { name: 'Add item' })).toBeNull();
+  it('receives a delivery, puts a count right, refuses a transfer of more than there is, and sets the reorder level', async () => {
+    renderPage();
+    const table = await screen.findByRole('table', { name: 'Inventory' });
+    await within(table).findByText('Kids flexible frame, blue');
+    const open = async (name: string) => {
+      await userEvent.click(within(table).getByRole('button', { name: `Change stock, ${name}` }));
+      return screen.findByRole('dialog', { name: name });
+    };
+    const row = (name: string) => within(table).getByText(name).closest('tr')!;
+
+    // A delivery of 6: out of stock becomes in stock.
+    let dialog = await open('Kids flexible frame, blue');
+    await userEvent.type(within(dialog).getByLabelText('Quantity'), '6');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(row('Kids flexible frame, blue')).toHaveTextContent('In stock'));
+
+    // The shelf has 1, not 3: the count needs a reason.
+    dialog = await open('Metal frame, rectangle, black');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Count' }));
+    const count = within(dialog).getByLabelText('Count on the shelf');
+    await userEvent.clear(count);
+    await userEvent.type(count, '1');
+    expect(within(dialog).getByRole('button', { name: 'Save' })).toBeDisabled();
+    await userEvent.type(within(dialog).getByLabelText('Reason'), 'Two broken in fitting');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
+    await waitFor(() =>
+      expect(row('Metal frame, rectangle, black').cells[4]).toHaveTextContent('1'),
+    );
+
+    // Sending 50 to Taguig: the server's refusal shows in the window.
+    dialog = await open('Acetate frame, round, tortoise');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Transfer' }));
+    await userEvent.selectOptions(
+      within(dialog).getByLabelText('To branch'),
+      'MRB Optical Clinic Taguig',
+    );
+    await userEvent.type(within(dialog).getByLabelText('Quantity'), '50');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
+    expect(
+      await within(dialog).findByText('Not enough stock. Only 14 left at this branch.'),
+    ).toBeInTheDocument();
+
+    // Low at 20 or fewer: 14 on hand is now low.
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Reorder level' }));
+    const level = within(dialog).getByLabelText('Low at or below');
+    await userEvent.clear(level);
+    await userEvent.type(level, '20');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(row('Acetate frame, round, tortoise')).toHaveTextContent('Low'));
   });
 });

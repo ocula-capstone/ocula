@@ -1,43 +1,87 @@
-import { plural } from '@/lib/format';
 import { useState } from 'react';
+import { rowAction } from '@/components/buttons';
 import { DataTable, type Column } from '@/components/DataTable';
 import { FilterTabs } from '@/components/FilterTabs';
 import { PageHeader } from '@/components/PageHeader';
 import { SearchBox } from '@/components/SearchBox';
-import { matchesSearch } from '@/lib/search';
 import { StatusBadge } from '@/components/Status';
 import { statusTone } from '@/components/statusTone';
 import { useBranch } from '@/features/branches/branchContext';
-import { needsRestock, stockLevel } from '@/features/inventory/rules';
-import { stock } from '@/mocks/samples';
-import type { StockItem } from '@/types/clinic';
+import { stockLevel } from '@/features/inventory/rules';
+import { StockModal } from '@/features/inventory/StockModal';
+import { useStock } from '@/features/inventory/useInventory';
+import { CATEGORY_LABEL, plural } from '@/lib/format';
+import { formatPeso } from '@/lib/money';
+import { matchesSearch } from '@/lib/search';
+import type { ProductCategory, StockRow } from '@/types/clinic';
 
-const columns: Column<StockItem>[] = [
-  { key: 'item', header: 'Item', cell: (s) => s.item },
+const columnsFor = (onChange: (s: StockRow) => void): Column<StockRow>[] => [
+  { key: 'name', header: 'Item', cell: (s) => s.name },
   { key: 'sku', header: 'SKU', cell: (s) => s.sku },
-  { key: 'category', header: 'Category', cell: (s) => s.category },
-  { key: 'qty', header: 'On hand', cell: (s) => <span className="tabular-nums">{s.qty}</span> },
+  { key: 'category', header: 'Category', cell: (s) => CATEGORY_LABEL[s.category] },
+  {
+    key: 'price',
+    header: 'Price',
+    cell: (s) => <span className="tabular-nums">{formatPeso(s.price)}</span>,
+  },
+  {
+    key: 'quantity',
+    header: 'On hand',
+    cell: (s) => <span className="tabular-nums">{s.quantity}</span>,
+  },
+  {
+    key: 'reorder',
+    header: 'Reorder at',
+    cell: (s) => <span className="tabular-nums">{s.reorderLevel}</span>,
+  },
   {
     key: 'state',
     header: 'Status',
     cell: (s) => {
-      const level = stockLevel(s);
+      const level = stockLevel(s.quantity, s.low);
       return <StatusBadge tone={statusTone(level)}>{level}</StatusBadge>;
     },
   },
+  {
+    key: 'change',
+    header: 'Change stock',
+    hideHeader: true,
+    cell: (s) => (
+      <button
+        type="button"
+        aria-label={`Change stock, ${s.name}`}
+        onClick={() => onChange(s)}
+        className={rowAction}
+      >
+        Change stock
+      </button>
+    ),
+  },
 ];
 
-const CATEGORIES = ['All', 'Frames', 'Lenses', 'Contact lenses', 'Solutions'];
+// The tabs: every stocked category (services have no stock).
+const TABS = ['All', 'Frames', 'Shades', 'Lenses', 'Contact lenses', 'Solutions', 'Accessories'];
+const categoryOf = (tab: string) =>
+  (Object.keys(CATEGORY_LABEL) as ProductCategory[]).find((c) => CATEGORY_LABEL[c] === tab);
 
-// What is running out comes first. Doctors can read stock; staff and admin can add items.
+// The stock at the branch being worked in (GET /inventory). What is running out comes first: a
+// panel naming it, and those rows at the top of the table. Change stock on a row receives a
+// delivery, puts the count right, sends stock to the other branch or sets its reorder level.
 export function InventoryPage() {
   const { current } = useBranch();
+  const { rows, isLoading, error, retry } = useStock();
   const [query, setQuery] = useState('');
-  const [category, setCategory] = useState('All');
-  const restock = needsRestock(stock);
-  const rows = stock.filter(
-    (s) => (category === 'All' || s.category === category) && matchesSearch(query, s.item, s.sku),
-  );
+  const [tab, setTab] = useState('All');
+  // Looked up by id, so the window shows the refreshed row after a change.
+  const [changingId, setChangingId] = useState<string | null>(null);
+  const changing = rows.find((s) => s.productId === changingId);
+  const restock = rows.filter((s) => s.low);
+  const shown = rows
+    .filter(
+      (s) =>
+        (tab === 'All' || s.category === categoryOf(tab)) && matchesSearch(query, s.name, s.sku),
+    )
+    .sort((a, b) => Number(b.low) - Number(a.low) || a.quantity - b.quantity);
 
   return (
     <>
@@ -50,22 +94,24 @@ export function InventoryPage() {
           <h2 id="restock" className="text-base font-semibold text-ink">
             {plural(restock.length, 'item')} {restock.length === 1 ? 'needs' : 'need'} restocking
           </h2>
-          <p className="mt-1 text-sm text-subtle">{restock.map((s) => s.item).join(' · ')}</p>
+          <p className="mt-1 text-sm text-subtle">{restock.map((s) => s.name).join(' · ')}</p>
         </section>
       )}
       <div className="flex flex-wrap items-center gap-3">
         <SearchBox label="Search item or SKU" value={query} onChange={setQuery} />
-        <FilterTabs label="Category" options={CATEGORIES} value={category} onChange={setCategory} />
+        <FilterTabs label="Category" options={TABS} value={tab} onChange={setTab} />
       </div>
       <DataTable
-        columns={columns}
-        rows={rows}
-        getRowId={(s) => s.sku}
-        isLoading={false}
-        error={null}
-        emptyTitle={stock.length === 0 ? 'No items yet' : 'No items match'}
+        columns={columnsFor((s) => setChangingId(s.productId))}
+        rows={shown}
+        getRowId={(s) => `${s.productId}-${s.branchId}`}
+        isLoading={isLoading}
+        error={error}
+        onRetry={retry}
+        emptyTitle={rows.length === 0 ? 'No stock yet' : 'No items match'}
         label="Inventory"
       />
+      {changing && <StockModal row={changing} onClose={() => setChangingId(null)} />}
     </>
   );
 }

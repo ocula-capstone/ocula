@@ -170,6 +170,20 @@ export interface PatientOrder {
 }
 
 // A product as an order picks it: its price and the stock at the branch.
+// One product's stock at one branch (GET /inventory). `low`: at or below its reorder level.
+export interface StockRow {
+  productId: string;
+  sku: string;
+  name: string;
+  category: ProductCategory;
+  price: number;
+  active: boolean;
+  branchId: string;
+  quantity: number;
+  reorderLevel: number;
+  low: boolean;
+}
+
 export interface ProductChoice {
   id: string;
   name: string;
@@ -298,7 +312,7 @@ export interface Scan {
 export interface StockItem {
   sku: string;
   item: string;
-  category: 'Frames' | 'Lenses' | 'Contact lenses' | 'Solutions';
+  category: 'Frames' | 'Shades' | 'Lenses' | 'Contact lenses' | 'Solutions';
   qty: number;
   // At or below this count the item needs restocking.
   min: number;

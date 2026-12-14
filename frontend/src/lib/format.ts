@@ -1,5 +1,5 @@
 import { formatPeso } from '@/lib/money';
-import type { PaymentMethod } from '@/types/clinic';
+import type { PaymentMethod, ProductCategory } from '@/types/clinic';
 
 // Document numbers as the schema comments show them: P-000123, OR-000123, JO-000123.
 // Numbers past six digits are kept whole, never truncated.
@@ -35,4 +35,15 @@ export const METHOD: Record<PaymentMethod, string> = {
   gcash: 'GCash',
   card: 'Card',
   salary_deduction: 'Salary deduction',
+};
+
+// A product category as the clinic says it (inventory, the revenue report).
+export const CATEGORY_LABEL: Record<ProductCategory, string> = {
+  frame: 'Frames',
+  shades: 'Shades',
+  lens: 'Lenses',
+  contact_lens: 'Contact lenses',
+  service: 'Services',
+  solution: 'Solutions',
+  accessory: 'Accessories',
 };
