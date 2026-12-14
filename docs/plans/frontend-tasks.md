@@ -264,7 +264,7 @@ scope). A patient with no login gets no message, so staff phone them (#75).
       reason, transfer, reorder level, stock history; the accessory and service categories; product
       create and edit for admin and doctors. Hide the cost price from staff (the API only sends it to
       admin and doctors). Done 15 Dec: stock list (status in words, restock panel, category tabs
-      with Shades, search); Change stock window (receive, count with a reason, transfer, reorder
+      with Shades, search); Update stock window (receive, count with a reason, transfer, reorder
       level, history); Add item and edit or retire (staff too, by the user's decision; cost for
       admins and doctors only). Lenses are not kept in stock (made for each order): no Lenses tab,
       price-list entries only, "made to order" in New order. ⏳ Renz: `lens` unstocked, staff on

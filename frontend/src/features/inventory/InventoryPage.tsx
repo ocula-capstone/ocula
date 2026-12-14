@@ -62,16 +62,16 @@ const columnsFor = (
   },
   {
     key: 'change',
-    header: 'Change stock',
+    header: 'Update stock',
     hideHeader: true,
     cell: (s) => (
       <button
         type="button"
-        aria-label={`Change stock, ${s.name}`}
+        aria-label={`Update stock, ${s.name}`}
         onClick={() => onChange(s)}
         className={rowAction}
       >
-        Change stock
+        Update stock
       </button>
     ),
   },
@@ -84,7 +84,7 @@ const categoryOf = (tab: string) =>
   (Object.keys(CATEGORY_LABEL) as ProductCategory[]).find((c) => CATEGORY_LABEL[c] === tab);
 
 // The stock at the branch being worked in (GET /inventory). What is running out comes first: a
-// panel naming it, and those rows at the top of the table. Change stock on a row receives a
+// panel naming it, and those rows at the top of the table. Update stock on a row receives a
 // delivery, puts the count right, sends stock to the other branch or sets its reorder level; Add
 // item puts a new item on the price list; an item's name opens it to edit or remove.
 export function InventoryPage() {

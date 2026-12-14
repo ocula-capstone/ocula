@@ -67,7 +67,7 @@ describe('InventoryPage', () => {
     const table = await screen.findByRole('table', { name: 'Inventory' });
     await within(table).findByText('Kids flexible frame, blue');
     const open = async (name: string) => {
-      await userEvent.click(within(table).getByRole('button', { name: `Change stock, ${name}` }));
+      await userEvent.click(within(table).getByRole('button', { name: `Update stock, ${name}` }));
       return screen.findByRole('dialog', { name: name });
     };
     const row = (name: string) => within(table).getByText(name).closest('tr')!;
@@ -118,7 +118,7 @@ describe('InventoryPage', () => {
     const table = await screen.findByRole('table', { name: 'Inventory' });
     await within(table).findByText('Metal frame, rectangle, black');
     await userEvent.click(
-      within(table).getByRole('button', { name: 'Change stock, Metal frame, rectangle, black' }),
+      within(table).getByRole('button', { name: 'Update stock, Metal frame, rectangle, black' }),
     );
     const dialog = await screen.findByRole('dialog', { name: 'Metal frame, rectangle, black' });
     await userEvent.click(within(dialog).getByRole('button', { name: 'History' }));
