@@ -1,23 +1,17 @@
 import { useState } from 'react';
 import { ApiError, errorMessage } from '@/api/client';
 import { outlineButton, primaryButton } from '@/components/buttons';
-import { FormCheck, FormError, FormField } from '@/components/FormField';
-import { ConfirmDialog, Modal, ModalFooter } from '@/components/Modal';
+import { FormCheck, FormError } from '@/components/FormField';
+import { Modal, ModalFooter } from '@/components/Modal';
 import { discountWords, itemWords, paymentWords } from '@/features/orders/format';
+import { GiveBackDialog } from '@/features/orders/GiveBackDialog';
 import { needsLab } from '@/features/orders/rules';
 import { PaymentFields, type PaymentDraft } from '@/features/orders/PaymentFields';
 import { AmountRow, ReceiptPreview } from '@/features/orders/ReceiptPreview';
-import {
-  useCancelOrder,
-  useConfirmOrder,
-  useRecordPayment,
-  useRefundOrder,
-} from '@/features/orders/useBilling';
+import { useConfirmOrder, useRecordPayment } from '@/features/orders/useBilling';
+import { formatShortDate } from '@/lib/dates';
 import { formatPeso } from '@/lib/money';
 import type { Bill } from '@/types/clinic';
-
-// The field errors of a refused request, for the boxes that show them.
-const fieldsOf = (e: unknown) => (e instanceof ApiError ? (e.fields ?? {}) : {});
 
 // One order: what was bought, the totals, every payment and refund, and what is still owed. A
 // confirmed order with a balance takes a payment (cash, GCash, card or salary deduction, with its
@@ -40,42 +34,35 @@ export function BillModal({
   onClose: () => void;
 }) {
   const [receipt, setReceipt] = useState(false);
-  const [payment, setPayment] = useState<PaymentDraft>({
-    amount: String(bill.balance),
-    method: 'cash',
-    reference: '',
-  });
-  // The cancel or refund dialog open, its reason and money, and why it was refused.
-  const [asking, setAsking] = useState<'cancel' | 'refund' | null>(null);
-  const [reason, setReason] = useState('');
-  const [giveBack, setGiveBack] = useState<PaymentDraft>({
-    amount: String(bill.paid),
-    method: 'cash',
-    reference: '',
-  });
-  const [refused, setRefused] = useState<unknown>(null);
+  // The payment as typed; until the desk types, it is the balance as it is now (it changes after a
+  // refund).
+  const [typed, setTyped] = useState<PaymentDraft | null>(null);
+  const payment = typed ?? { amount: String(bill.balance), method: 'cash', reference: '' };
+  // The refund or cancel dialog open over the order.
+  const [giving, setGiving] = useState<'refund' | 'cancel' | null>(null);
   const [problem, setProblem] = useState<unknown>(null);
   const [jobOrder, setJobOrder] = useState(needsLab(bill));
   const pay = useRecordPayment();
   const confirm = useConfirmOrder();
-  const cancel = useCancelOrder();
-  const refund = useRefundOrder();
-  const fields = fieldsOf(problem);
+  const fields = problem instanceof ApiError ? (problem.fields ?? {}) : {};
   const canPay = bill.status === 'Confirmed' && bill.balance > 0;
   // Money kept (paid less refunded) can go back while the order is confirmed; not at pickup.
   const canRefund = !handOver && bill.status === 'Confirmed' && bill.paid > 0;
   const canCancel = !handOver && ['Draft', 'Confirmed'].includes(bill.status);
-  const ask = (what: 'cancel' | 'refund') => {
-    setRefused(null);
-    setReason('');
-    setAsking(what);
-  };
-  // A refused cancel or refund keeps its dialog open with the reason, so nothing typed is lost.
-  // A cancel closes the order; after a refund it stays open with the new totals.
 
   if (receipt) return <ReceiptPreview bill={bill} onClose={onClose} />;
   return (
-    <Modal title={bill.code} description={`${bill.patient} · ${bill.status}`} onClose={onClose}>
+    <Modal
+      title={bill.code}
+      description={[
+        bill.patient,
+        bill.status,
+        bill.cancelledOn && formatShortDate(bill.cancelledOn),
+      ]
+        .filter(Boolean)
+        .join(' · ')}
+      onClose={onClose}
+    >
       <div className="flex flex-col gap-5">
         <FormError message={problem ? errorMessage(problem) : ''} />
         <ul className="divide-y divide-line text-sm">
@@ -145,7 +132,7 @@ export function BillModal({
         )}
         {canPay && (
           <section aria-label="Record payment">
-            <PaymentFields name="pay" value={payment} onChange={setPayment} errors={fields} />
+            <PaymentFields name="pay" value={payment} onChange={setTyped} errors={fields} />
           </section>
         )}
       </div>
@@ -156,12 +143,12 @@ export function BillModal({
           </button>
         )}
         {canRefund && (
-          <button type="button" onClick={() => ask('refund')} className={outlineButton}>
+          <button type="button" onClick={() => setGiving('refund')} className={outlineButton}>
             Refund
           </button>
         )}
         {canCancel && (
-          <button type="button" onClick={() => ask('cancel')} className={outlineButton}>
+          <button type="button" onClick={() => setGiving('cancel')} className={outlineButton}>
             Cancel order
           </button>
         )}
@@ -201,76 +188,14 @@ export function BillModal({
           </button>
         )}
       </ModalFooter>
-      {asking === 'cancel' && (
-        <ConfirmDialog
-          title={`Cancel ${bill.code}?`}
-          description={
-            bill.paid > 0
-              ? `Its items go back to stock, and the ${formatPeso(bill.paid)} paid is refunded. This cannot be undone.`
-              : 'Its items go back to stock. This cannot be undone.'
-          }
-          confirmLabel="Cancel order"
-          disabled={reason.trim().length < 3 || cancel.isPending}
-          onConfirm={() =>
-            cancel.mutate(
-              { bill, reason, ...(bill.paid > 0 && { refund: giveBack }) },
-              { onSuccess: onClose, onError: setRefused },
-            )
-          }
-          onClose={() => setAsking(null)}
-        >
-          <div className="flex flex-col gap-4">
-            <FormError message={refused ? errorMessage(refused) : ''} />
-            <FormField
-              label="Reason"
-              name="cancel-reason"
-              value={reason}
-              error={fieldsOf(refused).reason}
-              onChange={(e) => setReason(e.target.value)}
-            />
-            {bill.paid > 0 && (
-              <PaymentFields
-                name="cancel-refund"
-                withAmount={false}
-                value={giveBack}
-                onChange={setGiveBack}
-                errors={{ reference: fieldsOf(refused).refundReference }}
-              />
-            )}
-          </div>
-        </ConfirmDialog>
-      )}
-      {asking === 'refund' && (
-        <ConfirmDialog
-          title={`Refund on ${bill.code}`}
-          description={`Money given back to ${bill.patient}: up to ${formatPeso(bill.paid)}.`}
-          confirmLabel="Refund"
-          disabled={reason.trim().length < 3 || refund.isPending}
-          onConfirm={() =>
-            refund.mutate(
-              { bill, refund: giveBack, reason },
-              { onSuccess: () => setAsking(null), onError: setRefused },
-            )
-          }
-          onClose={() => setAsking(null)}
-        >
-          <div className="flex flex-col gap-4">
-            <FormError message={refused ? errorMessage(refused) : ''} />
-            <PaymentFields
-              name="refund"
-              value={giveBack}
-              onChange={setGiveBack}
-              errors={fieldsOf(refused)}
-            />
-            <FormField
-              label="Reason"
-              name="refund-reason"
-              value={reason}
-              error={fieldsOf(refused).reason}
-              onChange={(e) => setReason(e.target.value)}
-            />
-          </div>
-        </ConfirmDialog>
+      {giving && (
+        <GiveBackDialog
+          bill={bill}
+          cancel={giving === 'cancel'}
+          // A cancel closes the order; after a refund it stays open with the new totals.
+          onDone={giving === 'cancel' ? onClose : () => setGiving(null)}
+          onClose={() => setGiving(null)}
+        />
       )}
     </Modal>
   );

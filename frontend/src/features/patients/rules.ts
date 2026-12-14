@@ -57,7 +57,7 @@ const VISIT_DAYS: Record<LastVisitWithin, number> = { today: 0, '7d': 7, '30d': 
 const visitedWithin = (p: PatientSummary, v: LastVisitWithin, today: string) =>
   p.lastVisit !== null && daysSince(p.lastVisit, today) <= VISIT_DAYS[v];
 
-export interface Groups {
+interface Groups {
   // The picked home branches' full names, the picked statuses and visit ranges, each in the menu's
   // order.
   branches: string[];
@@ -67,8 +67,8 @@ export interface Groups {
 }
 
 // With several picks in a filter, the rows are grouped by them in the menu's order: every Pasay
-// patient, then every Taguig one; Has balance, then Overdue recall, then Due today; then Last visit.
-// A patient who fits several picks goes with the first. Within a group the sort order stays.
+// patient, then every Taguig one; Has balance, then Overdue recall, then Due today; then Last
+// visit. A patient who fits several picks goes with the first. Within a group the sort order stays.
 // shortcut: groups the page the server sent, so on a later page a group starts again; fine at the
 // usual 50 to 100 rows a page.
 export function groupRows(rows: PatientSummary[], g: Groups): PatientSummary[] {

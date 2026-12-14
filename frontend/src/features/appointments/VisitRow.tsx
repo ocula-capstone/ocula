@@ -88,8 +88,8 @@ export function VisitRow({
 const CANCELLED = 'border border-neutral-line bg-surface text-subtle';
 
 // The status of a visit as one plain word in a pill, in the shared tone colours (TONE_FILL). Always
-// the word alone: waits and times belong under the patient's name. Every pill is the same size, so a
-// column of them lines up; the colour backs the word up and is never the only cue.
+// the word alone: waits and times belong under the patient's name. Every pill is the same size, so
+// a column of them lines up; the colour backs the word up and is never the only cue.
 function VisitStatusPill({ status }: { status: VisitStatus }) {
   return (
     <span

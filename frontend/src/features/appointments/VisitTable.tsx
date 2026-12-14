@@ -21,8 +21,9 @@ const BAR =
 
 type Entry = { kind: 'visit'; v: Appointment } | { kind: 'slot'; s: OpenSlot };
 
-// One day's visits as a table in groups (see groupVisits). `title` puts the day above it when several days are
-// listed. `slots` are the free times, shown among "later" so a gap can be booked from its place.
+// One day's visits as a table in groups (see groupVisits). `title` puts the day above it when
+// several days are listed. `slots` are the free times, shown among "later" so a gap can be booked
+// from its place.
 export function VisitTable({
   day,
   today,

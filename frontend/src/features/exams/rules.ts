@@ -19,8 +19,8 @@ export const MAX_POWER = { sphere: 30, cylinder: 10, add: 4 } as const;
 
 // A power box tidied once typing is done: "1" → "+1.00", "-1" → "-1.00", "0" → "0.00", ".5" →
 // "+0.50". Staff often leave out the dot: a whole number bigger than any real grade for the box
-// (`max`) is read in hundredths, so "-350" → "-3.50" and a cylinder's "-25" → "-0.25". Words (Plano,
-// DS) and anything unreadable stay as typed.
+// (`max`) is read in hundredths, so "-350" → "-3.50" and a cylinder's "-25" → "-0.25". Words
+// (Plano, DS) and anything unreadable stay as typed.
 export function formatPower(s: string, max: number): string {
   const t = s.trim();
   if (!POWER.test(t)) return s;
@@ -28,8 +28,9 @@ export function formatPower(s: string, max: number): string {
   return signed(!t.includes('.') && Math.abs(n) > max ? n / 100 : n);
 }
 
-// One eye in the minus-cylinder form the server stores. A plus cylinder is the same lens written the
-// other way: sphere + cylinder, the cylinder's sign flipped, the axis turned 90°. "090" becomes 90.
+// One eye in the minus-cylinder form the server stores. A plus cylinder is the same lens written
+// the other way: sphere + cylinder, the cylinder's sign flipped, the axis turned 90°. "090" becomes
+// 90.
 function minusCylinder([sph, cyl, axis]: Reading): Reading {
   const s = power(sph);
   const c = power(cyl);
@@ -42,7 +43,8 @@ function minusCylinder([sph, cyl, axis]: Reading): Reading {
   return [text(s), text(c), a === null ? axis.trim() : String(a)];
 }
 
-// Everything typed, ready to send: both eyes in minus-cylinder form, Plano and DS written as numbers.
+// Everything typed, ready to send: both eyes in minus-cylinder form, Plano and DS written as
+// numbers.
 export const toSaved = (r: Readings): Readings => ({
   ...r,
   od: minusCylinder(r.od),

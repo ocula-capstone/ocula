@@ -3,28 +3,22 @@ import type { ReactNode } from 'react';
 import { Panel } from '@/components/Panel';
 import { StatCard } from '@/components/StatCard';
 import {
-  categoryTotals,
-  discountRate,
+  changeWords,
+  DISCOUNT_LINE,
   formatPercent,
-  percent,
   quantityWords,
-} from '@/features/reports/rules';
+} from '@/features/reports/format';
+import { categoryTotals, discountRate, percent } from '@/features/reports/rules';
 import { dayToDate, formatManilaTime } from '@/lib/dates';
 import { METHOD } from '@/lib/format';
 import { formatPeso, formatPesoShort } from '@/lib/money';
 import { cn } from '@/lib/utils';
-import type { DiscountType, RevenueReport as Report } from '@/types/clinic';
+import type { RevenueReport as Report } from '@/types/clinic';
 
 // The end-of-day revenue report itself: header, summary cards, the seven sections and the sign-off.
 // Shown on the admin's Reports page and in the dashboard's EOD preview, and printed as it is.
 
 const fullDay = new Intl.DateTimeFormat('en-US', { dateStyle: 'full' });
-const DISCOUNT: Record<DiscountType, string> = {
-  senior: 'Senior citizen (20%)',
-  pwd: 'PWD (20%)',
-  promo: 'Promo',
-  other: 'Other',
-};
 // An amount added or taken off, signed on the amount itself: "+₱4,200.00", "−₱1,500.00".
 const added = (amount: number) => `+${formatPeso(amount)}`;
 const deducted = (amount: number) => `−${formatPeso(amount)}`;
@@ -72,7 +66,7 @@ export function RevenueReport({ report: r, actions }: { report: Report; actions?
           label="Unpaid balances"
           icon={HandCoins}
           value={formatPesoShort(r.receivables.closing)}
-          inlineNote={`+${formatPesoShort(r.receivables.closing - r.receivables.opening)} today`}
+          inlineNote={`${changeWords(r.receivables.closing - r.receivables.opening)} today`}
           warm
         />
       </div>
@@ -118,7 +112,7 @@ export function RevenueReport({ report: r, actions }: { report: Report; actions?
             head={['Type', 'Orders', 'Amount']}
             rows={[
               ...r.discountsByType.map((d) => ({
-                cells: [DISCOUNT[d.type], d.count, formatPeso(d.amount)],
+                cells: [DISCOUNT_LINE[d.type], d.count, formatPeso(d.amount)],
               })),
               {
                 cells: [

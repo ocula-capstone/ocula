@@ -20,7 +20,8 @@ export function dismissUndo() {
   emit();
 }
 
-// Shows `message`, with an Undo link that runs `undo` once when there is one. A newer message replaces the older one.
+// Shows `message`, with an Undo link that runs `undo` once when there is one. A newer message
+// replaces the older one.
 export function showUndo(message: string, undo?: () => void) {
   clearTimeout(timer);
   current = { id: nextId++, message, undo };

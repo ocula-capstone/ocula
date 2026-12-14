@@ -15,8 +15,8 @@ export function SelfBookingModal({ visit, onClose }: { visit?: Appointment; onCl
   const { user } = useAuth();
   const { data: branches = [], error, refetch } = useBranches();
   const today = manilaToday();
-  // The window opens on the first branch, so it waits for the list (usually already loaded), and says
-  // so when it cannot be loaded.
+  // The window opens on the first branch, so it waits for the list (usually already loaded), and
+  // says so when it cannot be loaded.
   if (error)
     return (
       <Modal onClose={onClose} title="Book an appointment">

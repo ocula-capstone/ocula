@@ -25,7 +25,8 @@ const features: { icon: LucideIcon; title: string; text: string }[] = [
 const REGISTER_TEXT =
   'Create a patient account to access your records and stay connected with MRB Optical Clinic.';
 
-// Stays fixed to the screen height while the form scrolls: logo top, content middle, copyright bottom.
+// Stays fixed to the screen height while the form scrolls: logo top, content middle, copyright
+// bottom.
 export function BrandPanel({ description = REGISTER_TEXT }: { description?: string }) {
   return (
     <aside className="relative hidden w-[48%] shrink-0 flex-col justify-between self-start overflow-hidden bg-navy-900 px-[38px] py-10 lg:sticky lg:top-0 lg:flex lg:h-screen">

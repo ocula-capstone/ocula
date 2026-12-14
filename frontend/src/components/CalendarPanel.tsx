@@ -52,7 +52,7 @@ const calendarClasses = {
 };
 
 // A short line under a day's number, e.g. "2 left" or "Full".
-export interface DayNote {
+interface DayNote {
   text: string;
   tone: 'warn' | 'muted';
 }
@@ -117,8 +117,9 @@ export function CalendarPanel({
   const end = future ? new Date(lastYear, 11) : todayDate;
 
   return (
-    // Seven day cells wide, so the month-and-year panel fills the same box as the days (no empty strip
-    // beside it, no jump when switching). The booking calendar (with notes) takes the full width on phones, where its box is one column.
+    // Seven day cells wide, so the month-and-year panel fills the same box as the days (no empty
+    // strip beside it, no jump when switching). The booking calendar (with notes) takes the full
+    // width on phones, where its box is one column.
     <div
       className={cn(
         'mx-auto flex flex-col gap-2',
@@ -237,7 +238,8 @@ export function CalendarPanel({
               // With notes the button is a rounded block: number over note.
               ...(dayNote
                 ? {
-                    // The library's own root is w-fit; here the grid fills the box so the days spread evenly.
+                    // The library's own root is w-fit; here the grid fills the box so the days
+                    // spread evenly.
                     root: 'w-full',
                     day_button: `${calendarClasses.day_button} h-12! w-full! max-w-11! flex-col gap-1 rounded-xl!`,
                   }

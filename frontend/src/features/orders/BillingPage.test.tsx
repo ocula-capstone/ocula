@@ -320,6 +320,11 @@ describe('Billing', () => {
     // In the Refunded total and the Refunds list; what was kept drops to 300.
     expect(within(order).getAllByText('−₱200.00')).toHaveLength(2);
     expect(within(order).getByText('₱300.00')).toBeInTheDocument();
+    // A second refund starts from what is kept now, not from what was paid.
+    await userEvent.click(within(order).getByRole('button', { name: 'Refund' }));
+    const again = screen.getAllByRole('dialog').at(-1)!;
+    expect(within(again).getByLabelText('Amount (₱)')).toHaveValue('300');
+    await userEvent.click(within(again).getByRole('button', { name: 'Keep' }));
 
     // Cancelling refunds the ₱300.00 still kept; GCash needs its reference first.
     await userEvent.click(within(order).getByRole('button', { name: 'Cancel order' }));
@@ -334,5 +339,12 @@ describe('Billing', () => {
     await userEvent.type(within(cancel).getByLabelText('Reference no.'), '7654321');
     await userEvent.click(within(cancel).getByRole('button', { name: 'Cancel order' }));
     await vi.waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+
+    // Found by its number, it says when it was cancelled.
+    await userEvent.type(screen.getByLabelText('Search patient or order'), 'OR-5');
+    await userEvent.click(await screen.findByRole('button', { name: 'Refund Patient' }));
+    expect(await screen.findByRole('dialog', { name: /^OR-5/ })).toHaveAccessibleDescription(
+      /^Refund Patient · Cancelled · \w{3} \d+$/,
+    );
   });
 });

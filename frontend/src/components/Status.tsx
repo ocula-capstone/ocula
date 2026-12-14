@@ -4,8 +4,8 @@ import { cn } from '@/lib/utils';
 
 export type StatusTone = 'neutral' | 'info' | 'success' | 'warning' | 'danger' | 'brand';
 
-// A status chip: a quiet tinted fill (no border, TONE_FILL), a small dot of the tone's colour and dark
-// ink.
+// A status chip: a quiet tinted fill (no border, TONE_FILL), a small dot of the tone's colour and
+// dark ink.
 
 // A coloured label for a status such as "Confirmed" or "Paid": 30px tall, 13px text.
 export function StatusBadge({ tone, children }: { tone: StatusTone; children: ReactNode }) {

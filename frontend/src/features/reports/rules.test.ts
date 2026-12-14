@@ -1,11 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import {
-  categoryTotals,
-  discountRate,
-  formatPercent,
-  percent,
-  quantityWords,
-} from '@/features/reports/rules';
+import { changeWords, formatPercent, quantityWords } from '@/features/reports/format';
+import { categoryTotals, discountRate, percent } from '@/features/reports/rules';
 
 const item = (
   name: string,
@@ -64,5 +59,10 @@ describe('revenue report rules', () => {
   it('counts lenses in pairs', () => {
     expect(quantityWords('lens', 4)).toBe('4 pairs');
     expect(quantityWords('frame', 6)).toBe('6');
+  });
+
+  it('signs a change over the day both ways', () => {
+    expect(changeWords(2700)).toBe('+₱2,700');
+    expect(changeWords(-1500)).toBe('−₱1,500');
   });
 });

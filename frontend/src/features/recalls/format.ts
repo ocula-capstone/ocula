@@ -4,7 +4,7 @@ import type { Appointment, Recall } from '@/types/clinic';
 
 // How the call list says things: a recall's group and due date, and whether a patient was reached.
 
-export type RecallGroup = 'Overdue' | 'Due today' | 'Upcoming';
+type RecallGroup = 'Overdue' | 'Due today' | 'Upcoming';
 export const RECALL_GROUPS: RecallGroup[] = ['Overdue', 'Due today', 'Upcoming'];
 
 export const recallGroup = (r: Recall): RecallGroup =>
@@ -29,8 +29,8 @@ export function reachedWords(r: Recall): string | undefined {
   return undefined;
 }
 
-// The same for a visit or a job order: called by staff, or a patient with a login whom the app tells
-// instead (`inApp`), so they need no call.
+// The same for a visit or a job order: called by staff, or a patient with a login whom the app
+// tells instead (`inApp`), so they need no call.
 export function callWords(
   x: Pick<Appointment, 'lastContactedOn' | 'contactedBy' | 'hasAccount'>,
   inApp: string,

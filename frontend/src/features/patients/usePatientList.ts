@@ -19,8 +19,8 @@ export const PAGE_SIZES = [10, 25, 50, 100];
 // Branch is a multi-select with an explicit "all" choice. It replaces the specific picks, and a
 // specific pick drops it. Picking it and picking nothing both mean no limit. Status and Last visit
 // work the same way (any of the picked statuses; the visit ranges sit inside each other, so several
-// picks cover the widest). Sort by takes several picks too: the first orders the list, the next ones
-// break its ties, in the order they were picked.
+// picks cover the widest). Sort by takes several picks too: the first orders the list, the next
+// ones break its ties, in the order they were picked.
 const ALL_BRANCHES = 'all';
 const ANY_STATUS = 'any';
 const ANY_TIME = 'any';

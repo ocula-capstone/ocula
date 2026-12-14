@@ -5,7 +5,7 @@ import type { Appointment, Slot, VisitStatus } from '@/types/clinic';
 // The appointments endpoints, and the one place a server appointment becomes the Appointment the
 // screens draw.
 
-export type ApiStatus =
+type ApiStatus =
   | 'pending'
   | 'confirmed'
   | 'checked_in'
@@ -69,7 +69,7 @@ export const toAppointment = (a: ApiAppointment): Appointment => ({
   ...(a.contactedBy && { contactedBy: a.contactedBy.fullName }),
 });
 
-export interface AppointmentQuery {
+interface AppointmentQuery {
   // "YYYY-MM-DD" days, both included (Manila).
   from: string;
   to: string;
@@ -79,8 +79,8 @@ export interface AppointmentQuery {
 }
 
 const PAGE_SIZE = 100;
-// shortcut: stops after 10 pages (1,000 visits) so a mistaken range cannot fetch forever; narrow the
-// range or add a server-side summary if a clinic ever books more than that in one view.
+// shortcut: stops after 10 pages (1,000 visits) so a mistaken range cannot fetch forever; narrow
+// the range or add a server-side summary if a clinic ever books more than that in one view.
 const MAX_PAGES = 10;
 
 // Every visit in the range: the server pages at 100, and a week at a busy branch can pass that.
@@ -108,7 +108,8 @@ interface ApiSlot {
   available: boolean;
 }
 
-// Every slot of every doctor scheduled at the branch that day ("YYYY-MM-DD", Manila), soonest first.
+// Every slot of every doctor scheduled at the branch that day ("YYYY-MM-DD", Manila), soonest
+// first.
 export const listSlots = (branchId: string, date: string) =>
   api<{ slots: ApiSlot[] }>(`/appointments/slots?${new URLSearchParams({ branchId, date })}`).then(
     (res) =>
@@ -129,9 +130,9 @@ export interface NewAppointment {
   reason: string;
 }
 
-// Staff booking is saved as confirmed (Booked); a patient's own as pending until the clinic confirms
-// it, and the server books them, whatever patientId says. 409 slot_taken, patient_busy or (patients)
-// too_many_upcoming; 403 booking_disabled when the branch takes no online bookings.
+// Staff booking is saved as confirmed (Booked); a patient's own as pending until the clinic
+// confirms it, and the server books them, whatever patientId says. 409 slot_taken, patient_busy or
+// (patients) too_many_upcoming; 403 booking_disabled when the branch takes no online bookings.
 export const bookAppointment = (input: NewAppointment) =>
   api<ApiAppointment>('/appointments', { method: 'POST', body: input }).then(toAppointment);
 
@@ -168,8 +169,8 @@ export const markAppointmentContacted = (id: string) =>
   api<ApiAppointment>(`/appointments/${id}/contacted`, { method: 'POST' }).then(toAppointment);
 
 // A walk-in (staff): the patient is here now, so there is no time to pick; the server starts the
-// visit now, as confirmed (Booked). Any doctor when `optometristId` is left out; 409 slot_taken when
-// the chosen doctor is busy right now.
+// visit now, as confirmed (Booked). Any doctor when `optometristId` is left out; 409 slot_taken
+// when the chosen doctor is busy right now.
 export const bookWalkIn = (visit: {
   patientId: string;
   branchId: string;

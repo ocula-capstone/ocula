@@ -21,12 +21,14 @@ export function useBranch() {
   return ctx;
 }
 
-// "Wednesday, November 25 · MRB Optical Clinic Pasay" for page headers; the date alone without a branch.
+// "Wednesday, November 25 · MRB Optical Clinic Pasay" for page headers; the date alone without a
+// branch.
 export function useTodayLine(): string {
   const { current } = useBranch();
   return [formatManilaToday(), current?.name].filter(Boolean).join(' · ');
 }
 
-// Every branch of the clinic (GET /branches), cached under one key for all the screens that list them.
+// Every branch of the clinic (GET /branches), cached under one key for all the screens that list
+// them.
 export const useBranches = (enabled = true) =>
   useQuery({ queryKey: ['branches'], queryFn: listBranches, enabled });

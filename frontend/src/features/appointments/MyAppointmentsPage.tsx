@@ -133,8 +133,8 @@ function VisitMenu({
   );
 }
 
-// "Cancel this visit?": one confirm, since a cancel cannot be taken back. Mount it only for the visit
-// being cancelled.
+// "Cancel this visit?": one confirm, since a cancel cannot be taken back. Mount it only for the
+// visit being cancelled.
 function CancelDialog({ visit, onClose }: { visit: Appointment; onClose: () => void }) {
   const { cancel } = useVisitActions();
   return (

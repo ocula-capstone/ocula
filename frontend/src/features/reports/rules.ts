@@ -1,21 +1,13 @@
 import { sumCentavos, toCentavos } from '@/lib/money';
+import { CATEGORY_LABEL } from '@/features/reports/format';
 import type { ProductCategory, RevenueReport } from '@/types/clinic';
 
 // The revenue report's arithmetic: category totals, shares and rates, worked out from the server's
 // items in centavos so they never pick up floating-point error.
 
-const CATEGORY_LABEL: Record<ProductCategory, string> = {
-  frame: 'Frames',
-  lens: 'Lenses',
-  contact_lens: 'Contact lenses',
-  service: 'Services',
-  solution: 'Solutions',
-  accessory: 'Accessories',
-};
-
 type Item = RevenueReport['items'][number];
 
-export interface CategoryTotal {
+interface CategoryTotal {
   category: ProductCategory;
   label: string;
   quantity: number;
@@ -30,9 +22,6 @@ export function percent(part: number, whole: number): number {
   const of = toCentavos(whole);
   return of === 0 ? 0 : Math.round((toCentavos(part) * 1000) / of) / 10;
 }
-
-// "41.5%", and a plain "100%".
-export const formatPercent = (n: number): string => (n === 100 ? '100%' : `${n.toFixed(1)}%`);
 
 // The day's items grouped by category, biggest amount first, each with its share of gross sales.
 export function categoryTotals(items: Item[], gross: number): CategoryTotal[] {
@@ -56,7 +45,3 @@ export function categoryTotals(items: Item[], gross: number): CategoryTotal[] {
 // Discounts as a percentage of gross sales.
 export const discountRate = (sales: RevenueReport['sales']): number =>
   percent(sales.discounts, sales.gross);
-
-// "4 pairs" for lenses (sold in pairs), a plain count for the rest.
-export const quantityWords = (category: ProductCategory, quantity: number): string =>
-  category === 'lens' ? `${quantity} pairs` : String(quantity);

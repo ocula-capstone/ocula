@@ -9,8 +9,8 @@ import { cn } from '@/lib/utils';
 import type { Role } from '@/types/auth';
 import type { Notice } from '@/types/clinic';
 
-// Where tapping a notice goes, by its server type; null while it has no page (glasses ready waits for
-// My orders, #28; staff notices for Renz). Checkup reminders go where patients book.
+// Where tapping a notice goes, by its server type; null while it has no page (glasses ready waits
+// for My orders, #28; staff notices for Renz). Checkup reminders go where patients book.
 function noticeLink(type: string, role: Role): string | null {
   if (role !== 'patient') return null;
   return type.startsWith('appointment_') || type === 'recall_due' ? '/me/appointments' : null;

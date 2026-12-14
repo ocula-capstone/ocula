@@ -8,12 +8,13 @@ import type {
   LensOption,
   PatientOrder,
   PaymentMethod,
+  ProductCategory,
 } from '@/types/clinic';
 
 // The orders endpoints, and the one place a server order becomes the PatientOrder the screens draw
 // (and a job status the stage word they say).
 
-export type ApiJobStatus = 'pending' | 'at_lab' | 'ready' | 'released' | 'cancelled';
+type ApiJobStatus = 'pending' | 'at_lab' | 'ready' | 'released' | 'cancelled';
 
 export interface ApiOrder {
   id: string;
@@ -65,7 +66,7 @@ interface ApiBill extends ApiOrder {
   branch: { id: string };
   notes?: string | null;
   items: {
-    product: { name: string; category: string };
+    product: { name: string; category: ProductCategory };
     quantity: number;
     unitPrice: number;
     lineTotal: number;
@@ -76,6 +77,7 @@ interface ApiBill extends ApiOrder {
   discountType?: DiscountType | null;
   discountReference?: string | null;
   refunded?: number;
+  cancelledAt?: string | null;
   payments: {
     id: string;
     amount: number;
@@ -129,6 +131,7 @@ const toBill = (o: ApiBill): Bill => ({
     by: r.refundedBy?.fullName ?? null,
   })),
   refunded: o.refunded ?? 0,
+  cancelledOn: o.cancelledAt ? manilaDayKey(o.cancelledAt) : null,
 });
 
 // Billing's lists at a branch, newest first: money still owed, fully paid (confirmed or completed

@@ -7,10 +7,10 @@ import { daysSince } from '@/features/patients/format';
 import { patients } from '@/mocks/samples';
 import { formatDocNo } from '@/lib/format';
 import { formatPhone, normalizePhone } from '@/lib/phone';
-import { reportHandlers } from '@/mocks/reports';
 import { readSavedList, readSavedListOr, writeSavedList } from '@/mocks/storage';
 import { branches } from '@/mocks/branches';
 import { from24, to24 } from '@/features/appointments/days';
+import { DISCOUNT, LENS_OPTION } from '@/features/orders/format';
 import {
   agenda,
   doctors,
@@ -25,11 +25,12 @@ import type {
   JobOrder,
   Reading,
   Recall,
+  RevenueReport,
   StockItem,
   VisitStatus,
 } from '@/types/clinic';
 
-// Helpers shared by every mock handler file.
+// Helpers every handler uses (the tests use some too).
 
 // A short fake network delay in the browser, like a fast connection, so loading states still show;
 // none in tests, so they stay fast.
@@ -94,7 +95,7 @@ function issueTokens(user: MockUser, tokens = loadTokens()) {
 // What login and register return: fresh tokens plus the user.
 const authResponse = (user: MockUser) => ({ ...issueTokens(user), user: toApiUser(user) });
 
-export const authHandlers = [
+const authHandlers = [
   http.post('*/api/auth/login', async ({ request }) => {
     await wait();
     const b = await body(request);
@@ -458,7 +459,7 @@ function slotsOn(branch: string, day: string) {
     );
 }
 
-export const appointmentHandlers = [
+const appointmentHandlers = [
   http.get('*/api/appointments/slots', async ({ request }) => {
     await wait();
     if (!authedUser(request)) return unauthorized();
@@ -1354,6 +1355,7 @@ interface MockOrder {
   createdAt: string;
   payments: MockPayment[];
   refunds: MockRefund[];
+  cancelledAt?: string;
   job: boolean;
 }
 interface MockRefund {
@@ -1373,21 +1375,11 @@ const REFERENCE_FOR: Record<string, string | null> = {
   card: 'Enter the card reference number.',
   salary_deduction: 'Enter the company or employee number.',
 };
-const DISCOUNT_TYPES = ['senior', 'pwd', 'promo', 'other'];
-const LENS_OPTIONS = [
-  'single_vision',
-  'double_vista',
-  'progressive',
-  'reading',
-  'photochromic',
-  'transition',
-  'anti_radiation',
-  'anti_uv',
-  'blue_cut',
-];
+const DISCOUNT_TYPES = Object.keys(DISCOUNT);
+const LENS_OPTIONS = Object.keys(LENS_OPTION);
 
-// The discount fields as the server saves them: a discount sent without a type is "other", no
-// discount no type; a 422 response for a type it does not know.
+// The discount fields as the server saves them: a discount sent without a type is "other", and no
+// discount keeps no type and no reference; a 422 response for a type it does not know.
 function discountFrom(sent: Record<string, unknown>) {
   const discount = Number(sent.discount ?? 0);
   const type =
@@ -1396,11 +1388,13 @@ function discountFrom(sent: Record<string, unknown>) {
     return error(422, 'validation_failed', 'Please check the highlighted fields.', {
       discountType: 'Choose senior, PWD, promo or other.',
     });
-  return {
-    discount,
-    discountType: discount > 0 ? (type ?? 'other') : type,
-    discountReference: str(sent.discountReference) || null,
-  };
+  return discount > 0
+    ? {
+        discount,
+        discountType: type ?? 'other',
+        discountReference: str(sent.discountReference) || null,
+      }
+    : { discount: 0, discountType: null, discountReference: null };
 }
 
 const payment = (id: string, amount: number, paidAt: string, by: string): MockPayment => ({
@@ -1498,6 +1492,7 @@ const toApiOrder = (o: MockOrder) => ({
   balance: balanceOf(o),
   payments: o.payments,
   refunds: o.refunds,
+  cancelledAt: o.cancelledAt ?? null,
   jobOrder: o.job ? toOrderJob(o) : null,
 });
 
@@ -1579,7 +1574,7 @@ const productHandlers = [
   }),
 ];
 
-export const orderHandlers = [
+const orderHandlers = [
   ...productHandlers,
   // The patient's own orders, without drafts, notes or who took each payment (as on the server).
   http.get('*/api/me/orders', async ({ request }) => {
@@ -1746,9 +1741,9 @@ export const orderHandlers = [
   }),
   http.post('*/api/orders/:id/cancel', async ({ request, params }) => {
     await wait();
-    if (!authedUser(request)) return unauthorized();
+    const user = authedUser(request);
+    if (!user) return unauthorized();
     const sent = await body(request);
-    const user = authedUser(request)!;
     const order = find(params.id);
     if (!order) return error(404, 'not_found', 'Order not found.');
     if (order.status !== 'draft' && order.status !== 'confirmed')
@@ -1781,6 +1776,7 @@ export const orderHandlers = [
       }
     if (job) job.stage = 'Cancelled';
     order.status = 'cancelled';
+    order.cancelledAt = new Date().toISOString();
     return HttpResponse.json(toApiOrder(order));
   }),
   // Money given back on a confirmed order, up to what was kept.
@@ -1835,6 +1831,98 @@ function refundOf(
     refundedBy: { fullName: user.fullName },
   };
 }
+
+// GET /reports/revenue as the server sends it (backend/src/reports/revenue.service.ts), with one
+// demo day for any branch and date: admin, staff and doctors (their own branches); patients get
+// 403, another branch 403 branch_forbidden, a future day 422.
+// shortcut: the same fixed day, not worked out from the fake orders; build it from them if a test
+// or a demo needs today's real numbers.
+
+const item = (
+  productId: string,
+  name: string,
+  category: RevenueReport['items'][number]['category'],
+  quantity: number,
+  unitPrice: number,
+) => ({ productId, name, category, quantity, unitPrice, amount: quantity * unitPrice });
+
+const DEMO_DAY: Omit<
+  RevenueReport,
+  'reportNo' | 'branch' | 'date' | 'generatedAt' | 'generatedBy'
+> = {
+  sales: {
+    gross: 13000,
+    discounts: 500,
+    net: 12500,
+    orders: 10,
+    cancelled: { count: 1, amount: 1800 },
+    refunds: { count: 0, amount: 0 },
+  },
+  items: [
+    item('fr-ca12', 'Classic Acetate CA-12', 'frame', 3, 800),
+    item('fr-tl05', 'Titan Lite TL-05', 'frame', 2, 1200),
+    item('fr-kf3', 'Kids Flex KF-3', 'frame', 1, 600),
+    item('ln-prog', 'Progressive, multicoat', 'lens', 1, 2200),
+    item('ln-svar', 'Single vision, anti-radiation', 'lens', 2, 900),
+    item('ln-svph', 'Single vision, photochromic', 'lens', 1, 800),
+    item('cl-mon6', 'Monthly clear, box of 6', 'contact_lens', 2, 600),
+    item('sv-exam', 'Comprehensive eye exam', 'service', 4, 200),
+    item('so-mp360', 'Multipurpose solution 360 ml', 'solution', 3, 150),
+    item('ac-case', 'Hard case', 'accessory', 3, 80),
+    item('ac-cloth', 'Microfiber lens cloth', 'accessory', 2, 55),
+  ],
+  discountsByType: [
+    { type: 'senior', count: 1, amount: 300 },
+    { type: 'pwd', count: 0, amount: 0 },
+    { type: 'promo', count: 1, amount: 200 },
+    { type: 'other', count: 0, amount: 0 },
+  ],
+  collections: {
+    total: 9800,
+    count: 8,
+    byMethod: [
+      { method: 'cash', count: 5, amount: 5800 },
+      { method: 'gcash', count: 2, amount: 3000 },
+      { method: 'card', count: 1, amount: 1000 },
+      { method: 'salary_deduction', count: 0, amount: 0 },
+    ],
+  },
+  receivables: {
+    opening: 18600,
+    newCredit: 4200,
+    collectedOnEarlier: 1500,
+    closing: 21300,
+    aging: { current: 15900, days31to60: 3400, days61to90: 1200, over90: 800 },
+  },
+};
+
+const reportHandlers = [
+  http.get('*/api/reports/revenue', async ({ request }) => {
+    await wait();
+    const user = authedUser(request);
+    if (!user) return unauthorized();
+    if (user.role === 'patient') return error(403, 'forbidden', 'Clinic staff only.');
+    const q = new URL(request.url).searchParams;
+    const branch = branches.find((b) => b.id === q.get('branchId'));
+    if (!branch) return error(404, 'not_found', 'Branch not found.');
+    if (user.role !== 'admin' && !user.branchIds.includes(branch.id))
+      return error(403, 'branch_forbidden', 'You do not work at this branch.');
+    const date = q.get('date') ?? manilaToday();
+    if (date > manilaToday())
+      return error(422, 'validation_failed', 'Please check the highlighted fields.', {
+        date: 'Choose today or an earlier day.',
+      });
+    const report: RevenueReport = {
+      reportNo: `EOD-${branch.code}-${date.replaceAll('-', '')}`,
+      branch: { id: branch.id, code: branch.code, name: branch.name },
+      date,
+      generatedAt: new Date().toISOString(),
+      generatedBy: user.fullName,
+      ...DEMO_DAY,
+    };
+    return HttpResponse.json(report);
+  }),
+];
 
 export const handlers = [
   ...authHandlers,

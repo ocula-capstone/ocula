@@ -54,8 +54,9 @@ export function useReadyJobOrders() {
   };
 }
 
-// A card's next step (advanceJobOrder; JOB_NEXT says it): to the lab, ready, or picked up. A refusal (money still owed, or
-// moved meanwhile) shows in the toast, and the board refreshes either way.
+// A card's next step (advanceJobOrder; JOB_NEXT says it): to the lab, ready, or picked up. A
+// refusal (money still owed, or moved meanwhile) shows in the toast, and the board refreshes either
+// way.
 export function useAdvanceJob() {
   const refresh = useOrdersRefresh();
   return useMutation({

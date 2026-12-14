@@ -2,7 +2,8 @@ import { initials } from '@/lib/format';
 import { cn } from '@/lib/utils';
 
 // A circle with a person's initials. Soft blue is for patients and visitors on the staff screens,
-// grey for the quieter lists, solid blue for the signed-in user. Decorative: the name is always written next to it.
+// grey for the quieter lists, solid blue for the signed-in user. Decorative: the name is always
+// written next to it.
 const TONES = {
   brand: 'bg-brand/10 text-brand-text',
   neutral: 'bg-page text-ink',

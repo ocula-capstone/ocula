@@ -61,7 +61,8 @@ const TAKEN = {
 // Form state and submit logic shared by the mobile card and the desktop two-panel layouts.
 export function useRegisterForm() {
   const navigate = useNavigate();
-  // The page that sent the visitor here (the public Book an appointment link), so signing up returns to it.
+  // The page that sent the visitor here (the public Book an appointment link), so signing up
+  // returns to it.
   const from = useFromState();
   const { register: signUp } = useAuth();
   const [formError, setFormError] = useState<string | null>(null);

@@ -7,7 +7,8 @@ import { showUndo } from '@/lib/undoToast';
 import type { Recall } from '@/types/clinic';
 
 // The recalls call list at the branch being worked in (GET /recalls) and its actions. Every list is
-// refetched after a change, and after a booking (useSaveVisit), since booking marks a recall booked.
+// refetched after a change, and after a booking (useSaveVisit), since booking marks a recall
+// booked.
 
 export function useRecalls(search: string) {
   const { current } = useBranch();

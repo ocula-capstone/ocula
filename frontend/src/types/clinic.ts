@@ -173,8 +173,8 @@ export interface PatientOrder {
 export interface ProductChoice {
   id: string;
   name: string;
-  // As the server names it: 'frame' (shades too), 'lens', 'contact_lens', 'solution', …
-  category: string;
+  // Shades are 'frame' on the server.
+  category: ProductCategory;
   price: number;
   // Pieces on the shelf at the branch; null for what has no stock (a service such as the exam).
   inStock: number | null;
@@ -211,10 +211,9 @@ export interface Bill extends PatientOrder {
   patient: string;
   patientId: string;
   branchId: string;
-  // category as the server names it: 'frame', 'lens', 'service', …
   items: {
     name: string;
-    category: string;
+    category: ProductCategory;
     quantity: number;
     unitPrice: number;
     lineTotal: number;
@@ -230,6 +229,8 @@ export interface Bill extends PatientOrder {
   payments: MoneyLine[];
   refunds: (MoneyLine & { reason: string })[];
   refunded: number;
+  // The Manila day it was cancelled, for a cancelled order.
+  cancelledOn: string | null;
 }
 
 type ReceiptStatus = 'Paid' | 'Unpaid' | 'Partial';

@@ -12,8 +12,8 @@ import {
 import { useResetPassword } from '@/features/patients/usePatientProfile';
 import type { PatientDetails } from '@/types/clinic';
 
-// The staff's patient windows: a new file, edit a file, give it a login, reset the login's password.
-// Mount one only while it is open.
+// The staff's patient windows: a new file, edit a file, give it a login, reset the login's
+// password. Mount one only while it is open.
 
 type DialogProps = { patient: PatientDetails; onClose: () => void };
 

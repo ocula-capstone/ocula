@@ -13,9 +13,9 @@ export interface DateChoice {
 }
 
 // The Date filter: a range picked on the calendar. Today, this week and this month are the Day,
-// Week and Month tabs beside it, so there are no quick choices here. A pick applies at once;
-// Escape or a click outside closes it. `summary` is the button's text, null while nothing is picked.
-// It is a soft grey field with just the value in it; the caller writes the name above (FilterField).
+// Week and Month tabs beside it, so there are no quick choices here. A pick applies at once; Escape
+// or a click outside closes it. `summary` is the button's text, null while nothing is picked. It is
+// a soft grey field with just the value in it; the caller writes the name above (FilterField).
 export function DateRangePicker({
   choice,
   summary,

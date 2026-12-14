@@ -258,11 +258,12 @@ scope). A patient with no login gets no message, so staff phone them (#75).
       reason, transfer, reorder level, stock history; the accessory and service categories; product
       create and edit for admin and doctors. Hide the cost price from staff (the API only sends it to
       admin and doctors).
-- [ ] **77. Lens type picker** (new, 8 Dec): the patient chooses the kind of lens, e.g.
+- [x] **77. Lens type picker** (new, 8 Dec): the patient chooses the kind of lens, e.g.
       photochromic, transition, double vista (bifocal), reading, anti-radiation, anti-UV and the
-      other UV kinds. **Not stock:** the clinic keeps no lenses in inventory; it is only the
-      patient's choice, saved with the order (#32) and shown on the job order (#33) for the lab.
-      ⏳ Question 15 for Renz (where it is saved, and whether the price changes with it).
+      other UV kinds. **Not stock:** it is only the patient's choice, saved on the lens item of the
+      order (#32, `lensOptions`, no price of its own) and shown on the order window and receipt.
+      Not on the job order: job orders only track where the glasses are (the lab is another
+      company). Done 14 Dec.
 - [x] **28. Orders and glasses status for patients** (`/me/orders`, "My orders"): each order's
       items, total, paid and balance, a glasses tracker (where the glasses are), and the receipt.
 - [ ] **51. Frame finder** for patients and staff. ⏳ Frame recommendation not built on the backend.

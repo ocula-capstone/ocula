@@ -7,8 +7,8 @@ import { useRecallActions } from '@/features/recalls/useRecalls';
 import { manilaToday } from '@/lib/dates';
 import type { Recall } from '@/types/clinic';
 
-// What staff do with an open recall, wherever it is listed (the call list, the patient record): Mark
-// called, and a menu to book the visit (saving it closes the recall as booked) or dismiss it.
+// What staff do with an open recall, wherever it is listed (the call list, the patient record):
+// Mark called, and a menu to book the visit (saving it closes the recall as booked) or dismiss it.
 // `onBook` gets the booking to open: today, for this patient and the recall's reason.
 export function RecallActions({
   recall,

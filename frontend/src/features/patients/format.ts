@@ -34,7 +34,7 @@ export function formatBirthDate(day: string, today: string): string {
 export const formatLastVisit = (day: string | null, today: string): string =>
   !day ? 'No visit yet' : day === today ? 'Today' : formatVisitDate(day, today);
 
-export interface RecallStatus {
+interface RecallStatus {
   text: string;
   // overdue and today are shown in bold amber; later is plain; none is a dash.
   tone: 'overdue' | 'today' | 'later' | 'none';

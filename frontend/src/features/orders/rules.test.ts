@@ -7,6 +7,7 @@ import {
   orderTotals,
   paysFirst,
 } from '@/features/orders/rules';
+import type { ProductCategory } from '@/types/clinic';
 
 describe('order money', () => {
   it('adds exactly in centavos, and takes the discount off the whole order', () => {
@@ -38,7 +39,7 @@ describe('order and product rules', () => {
   });
 
   it('tells shades by name, and keeps frames and lenses out of Other items', () => {
-    const p = (name: string, category: string) => ({
+    const p = (name: string, category: ProductCategory) => ({
       id: name,
       name,
       category,

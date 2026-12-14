@@ -16,8 +16,8 @@ import { failure } from '@/features/appointments/useVisits';
 import { addDays } from '@/lib/dates';
 import { showUndo } from '@/lib/undoToast';
 
-// Booking on the server: the doctors' free times, saving or moving a visit (the booking window), and
-// Add walk-in. Every save refreshes the visit lists and the free times.
+// Booking on the server: the doctors' free times, saving or moving a visit (the booking window),
+// and Add walk-in. Every save refreshes the visit lists and the free times.
 
 // The free times at `branchId` on `day` (GET /appointments/slots) for one doctor or
 // any doctor (null), the doctors scheduled that day, the slot `time` ("9:30 AM") would book, and
@@ -86,8 +86,8 @@ export function useSaveVisit() {
       if (rescheduleId)
         return rescheduleAppointment(rescheduleId, input.startsAt, input.optometristId);
       const visit = await bookAppointment(input);
-      // The server does not close the recall on a booking (only its nightly job does). If this fails
-      // the visit is still booked, and that job closes the recall tonight.
+      // The server does not close the recall on a booking (only its nightly job does). If this
+      // fails the visit is still booked, and that job closes the recall tonight.
       if (recallId) await markBooked(recallId).catch(() => undefined);
       return visit;
     },

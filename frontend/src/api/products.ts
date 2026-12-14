@@ -1,5 +1,5 @@
 import { api } from '@/api/client';
-import type { ProductChoice } from '@/types/clinic';
+import type { ProductCategory, ProductChoice } from '@/types/clinic';
 
 // The products endpoint, and a product as an order picks it: its price and the stock at the branch.
 
@@ -7,7 +7,7 @@ interface ApiProduct {
   id: string;
   name: string;
   brand: string | null;
-  category: string;
+  category: ProductCategory;
   price: number;
   stocked: boolean;
   stock: { branch: { id: string }; quantity: number }[];

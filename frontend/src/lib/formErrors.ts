@@ -1,8 +1,8 @@
 import type { FieldValues, Path, UseFormSetError } from 'react-hook-form';
 import { ApiError, errorMessage, UNEXPECTED_ERROR } from '@/api/client';
 
-// A refused form submit, shown where it belongs: the server's field errors under their boxes, a known
-// error code as its own message, anything else at the top of the form.
+// A refused form submit, shown where it belongs: the server's field errors under their boxes, a
+// known error code as its own message, anything else at the top of the form.
 
 function tooManyAttempts(seconds?: number) {
   if (!seconds) return 'Too many attempts. Please wait a moment and try again.';

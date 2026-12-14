@@ -44,7 +44,9 @@ export function RevenueReportPage() {
       </div>
       {error ? (
         <ErrorState error={error} onRetry={retry} />
-      ) : isLoading || !report ? null : report.items.length === 0 && report.sales.orders === 0 ? (
+      ) : isLoading || !report ? (
+        <p className="text-sm text-subtle">Preparing the report…</p>
+      ) : report.items.length === 0 && report.sales.orders === 0 ? (
         <EmptyState title="No sales on this day" description="Pick another day or branch." />
       ) : (
         <RevenueReport

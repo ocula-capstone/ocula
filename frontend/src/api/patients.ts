@@ -137,7 +137,7 @@ export async function getPatientHistory(id: string): Promise<PatientProfile> {
 
 // What staff change on a file. null clears a field; the server checks each one (422 with a message
 // per field).
-export interface PatientChanges {
+interface PatientChanges {
   fullName: string;
   phone: string | null;
   birthDate: string | null;
