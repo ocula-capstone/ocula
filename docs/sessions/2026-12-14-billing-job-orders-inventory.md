@@ -45,6 +45,13 @@ Then pick the next task from [[frontend-tasks]].
   Add item → Services.
 - **Others in New order:** staff type what was done and its amount, for anything not on the price
   list.
+- **Job orders cards show only the JO number,** not the OR number, which was redundant.
+- **Every button in the app is blue `#2F4FD8`** (the "action" token), including the main create
+  button. Navy stays for the sidebar, avatars and steps. `CLAUDE.md` and `design-system.md` say so.
+- **On the Job orders board, the buttons take their column's colour:** Send for processing is white
+  outlined, Mark ready is blue and Hand over is green. The columns keep equal heights (the user
+  reverted a hug-content try).
+- **The dashboard's New button has a plus:** "+ New".
 
 ## Built on `feature/inventory-api` (not pushed yet)
 
@@ -77,12 +84,26 @@ Then pick the next task from [[frontend-tasks]].
     order).
 - **Others:** the "What was done" and "Amount (₱)" boxes, with an Add button, add a line sent as
   `{ description, unitPrice, quantity }`. It needs Renz (below).
+- **Job orders board redesign** (from the user's mockups):
+  - the header shows the order count and how many are ready, with search on the right;
+  - each column sits on a light blue-grey panel, with a grey header bar, a coloured dot (grey,
+    blue, green, teal) and the count in a pill;
+  - each card shows the name, the JO number, "Eyeglasses" or "Frame repair · Outside shop", a time
+    line, a divider and the step button on the left;
+  - Ready cards add the balance due, Hand over and a Call patient link;
+  - Hand over still takes the payment first when money is owed.
+  - The column titles are Ordered, In lab, Ready for pickup and Picked up.
+  - The time lines use the job order's `createdAt` and `updatedAt`. `updatedAt` also changes when
+    the patient is marked as called (marked shortcut).
+- **Fake-server fix:** a job order shows on the board of the branch where its order was made, not
+  the patient's home branch. A Taguig patient's repair made at Pasay was hidden.
 - **Fake server:**
   - stock changes and movements;
   - `POST`, `GET` and `PATCH /products`;
   - lenses have no stock;
   - several lines of the same product add up against the shelf.
-- **Checks:** 530 tests, lint, Prettier and build pass. #34 is ticked in `frontend-tasks.md`.
+- **Checks (end of day):** 530 tests, lint, Prettier and build pass. No unused exports. Not checked
+  in dark mode. #34 is ticked in `frontend-tasks.md`.
 
 ## Waiting on Renz (message sent to the user to forward)
 
