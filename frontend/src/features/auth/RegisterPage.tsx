@@ -8,6 +8,7 @@ import { useWatch } from 'react-hook-form';
 import { Button } from '@/components/ui/button';
 import { BrandPanel, AuthMobileShell } from '@/features/auth/AuthLayout';
 import {
+  ConsentCheck,
   IconField,
   ShowToggle,
   MobileField,
@@ -151,6 +152,7 @@ function RegisterDesktop({ form }: { form: RegisterForm }) {
             <span role="status" className="sr-only">
               {passwordsMatch ? 'Passwords match' : ''}
             </span>
+            <ConsentCheck error={errors.privacyConsent?.message} {...register('privacyConsent')} />
             <Button
               type="submit"
               disabled={isSubmitting}
@@ -279,6 +281,7 @@ export function RegisterMobile({ form }: { form: RegisterForm }) {
           }
           {...register('confirmPassword')}
         />
+        <ConsentCheck error={errors.privacyConsent?.message} {...register('privacyConsent')} />
         <MobileSubmitButton
           pending={isSubmitting}
           label="Create Account"

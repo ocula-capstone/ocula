@@ -1,4 +1,5 @@
 import type { ComponentProps, ReactNode } from 'react';
+import { Link } from 'react-router';
 import { CircleAlert, type LucideIcon, Eye, EyeOff, LoaderCircle } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -84,6 +85,52 @@ export function IconField({
           helper
         )}
       </p>
+    </div>
+  );
+}
+
+// The Data Privacy consent a patient must give to register (required by the server). The notice
+// opens in a new tab so the form keeps what was typed. A 20px box in a 44px tap row; the error sits
+// under it and is read out with the box.
+export function ConsentCheck({
+  error,
+  name = 'privacyConsent',
+  ...props
+}: ComponentProps<'input'> & { error?: string }) {
+  return (
+    <div className="flex flex-col gap-1">
+      <div className="flex min-h-11 items-center gap-3">
+        <input
+          id={name}
+          name={name}
+          type="checkbox"
+          aria-invalid={!!error}
+          aria-describedby={error ? `${name}-error` : undefined}
+          className="size-5 shrink-0 accent-brand"
+          {...props}
+        />
+        <label htmlFor={name} className="text-sm text-ink">
+          I have read and agree to the{' '}
+          <Link
+            to="/privacy"
+            target="_blank"
+            className="rounded font-semibold text-brand-link underline-offset-4 hover:underline focus-visible:ring-2 focus-visible:ring-brand-link focus-visible:outline-none"
+          >
+            Data Privacy Notice
+          </Link>
+          .
+        </label>
+      </div>
+      {error && (
+        <p
+          id={`${name}-error`}
+          role="alert"
+          className="flex items-start gap-1 text-xs leading-4 text-danger-ink"
+        >
+          <CircleAlert aria-hidden className="mt-px size-3.5 shrink-0" />
+          {error}
+        </p>
+      )}
     </div>
   );
 }
