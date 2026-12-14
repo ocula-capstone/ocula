@@ -40,6 +40,11 @@ Then pick the next task from [[frontend-tasks]].
 - **Wording:** "Remove item" (not Retire), "Update stock" (not Change stock).
 - **New order, Other items:** dropdowns for contact lenses, solutions, accessories and services
   instead of a search bar.
+- **Frame repairs:** the clinic takes the frame to a repair shop. A repair is tracked in Job orders
+  (choice 1B), and Frame repair is a service with a set price (choice 2B). Staff add it once with
+  Add item → Services.
+- **Others in New order:** staff type what was done and its amount, for anything not on the price
+  list.
 
 ## Built on `feature/inventory-api` (not pushed yet)
 
@@ -62,12 +67,22 @@ Then pick the next task from [[frontend-tasks]].
 - **Edit item:** click the item name. The kind cannot change, because the server does not allow it.
 - **Remove item:** hides the item from Inventory and New order, with Undo.
 - **New order Other items as dropdowns.** Out-of-stock items show but cannot be picked.
+- **Frame repairs** (`4226120`):
+  - an order whose only job is a repair makes a job order, with confirm sending
+    `lab: "Repair shop"`;
+  - its card on Job orders reads "Frame repair · JO-… · OR-…" and, while out, "At the repair
+    shop";
+  - the tick on a draft order says "Send to the repair shop";
+  - glasses together with a repair make one job order, which goes to the lab (one job order per
+    order).
+- **Others:** the "What was done" and "Amount (₱)" boxes, with an Add button, add a line sent as
+  `{ description, unitPrice, quantity }`. It needs Renz (below).
 - **Fake server:**
   - stock changes and movements;
   - `POST`, `GET` and `PATCH /products`;
   - lenses have no stock;
   - several lines of the same product add up against the shelf.
-- **Checks:** 528 tests, lint, Prettier and build pass. #34 is ticked in `frontend-tasks.md`.
+- **Checks:** 530 tests, lint, Prettier and build pass. #34 is ticked in `frontend-tasks.md`.
 
 ## Waiting on Renz (message sent to the user to forward)
 
@@ -76,7 +91,14 @@ Then pick the next task from [[frontend-tasks]].
 2. Add `staff` to `@Roles` on `POST /products` and `PATCH /products/:id`. Until then, staff adding or
    editing an item gets refused on staging.
 3. Move the shades still filed as `frame` to `shades`. PATCH cannot change a category.
-4. Older asks still open: see `docs/plans/backend-updates-2026-12-08.md`.
+4. **Typed order lines (Others):** let an order item carry `description` (3–120 characters) and
+   `unitPrice` instead of `productId`. Treat it as a service: no stock, priced as typed. Return it
+   with `product: null` and `description` set. Until then, an order with an Others line gets refused
+   on staging.
+5. Seed a **Frame repair** service, or staff add it with Add item. Repairs use the job order's
+   existing `lab` field ("Repair shop") on `POST /orders/:id/confirm`, so no change is needed
+   there.
+6. Older asks still open: see `docs/plans/backend-updates-2026-12-08.md`.
 
 ## Fixed along the way
 
@@ -92,3 +114,25 @@ Then pick the next task from [[frontend-tasks]].
 - #44: admin Settings, including the clinic-wide low-stock number (default 3).
 - Other options: #39, #40, #23, #24 (dashboards and records on real data), #78 and #79 (EOD check
   and archive), #52 OCR, #75 recall "Called by", #25, #64, admin pages.
+
+## Message for Renz (14 Dec, send as is)
+
+> Hi Renz! A few backend changes for Billing and Inventory, please:
+>
+> 1. **Lenses aren't stock.** Could `lens` be unstocked like `service` (`UNSTOCKED` in
+>    `products.service.ts`)? Right now confirming an order with lenses can answer
+>    `409 insufficient_stock`. Lens products stay in the price list; they just shouldn't need stock
+>    or appear in `/inventory`.
+> 2. **Staff can add and edit products.** Please add `staff` to `@Roles` on `POST /products` and
+>    `PATCH /products/:id`. Staff still shouldn't see or set `cost`.
+> 3. **Typed order lines ("Others").** For work that isn't on the price list, could an order item
+>    take `{ description, unitPrice, quantity }` instead of `productId`? `description` 3–120 chars,
+>    `unitPrice` > 0, no stock taken. On `POST /orders` and `PATCH /orders/:id`, and returned with
+>    `product: null` plus `description` on the line (GET too).
+> 4. **Frame repair.** It's a service product (staff can add it, or you could seed it). A repair
+>    makes a job order with `lab: "Repair shop"` on `POST /orders/:id/confirm`, which your server
+>    already supports, so nothing to change there.
+> 5. Existing shades are still filed as `frame`. Since PATCH can't change a category, could you move
+>    them to `shades` in the data?
+>
+> Thanks!
