@@ -1,7 +1,7 @@
-import { manilaHour } from '@/lib/dates';
+import { daysAgo, manilaHour } from '@/lib/dates';
 import { plural } from '@/lib/format';
 import { formatPesoShort } from '@/lib/money';
-import type { Receipt, StockItem } from '@/types/clinic';
+import type { Bill, StockRow } from '@/types/clinic';
 import { stockLevel } from '@/features/inventory/rules';
 
 export function greeting(now: Date = new Date()): string {
@@ -30,29 +30,30 @@ interface AttentionItem {
   detail: string;
 }
 
-// What the front desk should look at today, most urgent first: stock that is low or gone, then the
-// oldest balances still owed. Capped so the card stays short.
+// What the front desk should look at today, most urgent first: stock at this branch that is low or
+// gone, then the oldest orders still owed. Capped so the card stays short.
 export function needsAttention(
-  data: { stock: StockItem[]; receipts: Receipt[] },
+  data: { stock: StockRow[]; bills: Bill[] },
   limit = 5,
+  now: Date = new Date(),
 ): AttentionItem[] {
   const lowStock = data.stock
-    .filter((s) => stockLevel(s.qty, s.qty <= s.min) !== 'In stock')
+    .filter((s) => stockLevel(s.quantity, s.low) !== 'In stock')
     .map<AttentionItem>((s) => ({
-      id: `stock-${s.sku}`,
+      id: `stock-${s.productId}`,
       tone: 'warning',
-      title: `${s.qty === 0 ? 'Out of stock' : 'Low stock'}: ${s.item}`,
-      detail: s.qty === 0 ? 'None left' : `${s.qty} left`,
+      title: `${s.quantity === 0 ? 'Out of stock' : 'Low stock'}: ${s.name}`,
+      detail: s.quantity === 0 ? 'None left' : `${s.quantity} left`,
     }));
 
-  const unpaid = data.receipts
-    .filter((r) => r.status !== 'Paid')
-    .sort((a, b) => b.ageDays - a.ageDays)
-    .map<AttentionItem>((r) => ({
-      id: `receipt-${r.id}`,
+  const unpaid = data.bills
+    .filter((b) => b.balance > 0)
+    .sort((a, b) => a.day.localeCompare(b.day))
+    .map<AttentionItem>((b) => ({
+      id: `bill-${b.id}`,
       tone: 'warning',
-      title: `Unpaid balance · ${r.patient}`,
-      detail: `${formatPesoShort(r.amount)} · ${plural(r.ageDays, 'day')}`,
+      title: `Unpaid balance · ${b.patient}`,
+      detail: `${formatPesoShort(b.balance)} · ${plural(daysAgo(b.day, now), 'day')}`,
     }));
 
   return [...lowStock, ...unpaid].slice(0, limit);
