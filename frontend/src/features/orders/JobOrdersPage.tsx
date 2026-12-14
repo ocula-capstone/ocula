@@ -14,11 +14,11 @@ import { owedWords, plural } from '@/lib/format';
 import { matchesSearch } from '@/lib/search';
 import type { JobOrder } from '@/types/clinic';
 
-// A tracker of where each order's glasses are (the lab is another company): ordered, in the lab,
-// ready, picked up, left to right. Each card has its one next step; Ready ones show what is still
-// owed and a call button, and Picked up on one that owes opens its order's payment first (paid in
-// full, the glasses are handed over and the receipt opens). Four columns on wide screens, two on
-// tablets, stacked on phones.
+// A tracker of where each order's glasses are (the lab is another company), and frame repairs (at
+// the repair shop while In lab): ordered, in the lab, ready, picked up, left to right. Each card
+// has its one next step; Ready ones show what is still owed and a call button, and Picked up on one
+// that owes opens its order's payment first (paid in full, the glasses are handed over and the
+// receipt opens). Four columns on wide screens, two on tablets, stacked on phones.
 export function JobOrdersPage() {
   const { jobOrders, isLoading, error, retry } = useJobBoard();
   const advance = useAdvanceJob();
@@ -69,6 +69,9 @@ export function JobOrdersPage() {
                     >
                       <p className="font-semibold text-ink">{j.patient}</p>
                       <p className="text-[13px] text-subtle">{j.item}</p>
+                      {stage === 'In lab' && j.repair && (
+                        <p className="text-[13px] font-medium text-ink">At the repair shop</p>
+                      )}
                       {stage === 'Ready' && (
                         <p className="text-[13px] font-medium text-ink">{owedWords(j.balance)}</p>
                       )}

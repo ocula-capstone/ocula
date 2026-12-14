@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { isOrderNo, isShades, lawDiscount, orderTotals, paysFirst } from '@/features/orders/rules';
+import {
+  isOrderNo,
+  isShades,
+  jobPlace,
+  lawDiscount,
+  orderTotals,
+  paysFirst,
+} from '@/features/orders/rules';
 import type { ProductCategory } from '@/types/clinic';
 
 describe('order money', () => {
@@ -26,6 +33,15 @@ describe('order money', () => {
 });
 
 describe('order and product rules', () => {
+  it('sends a repair alone to the repair shop; glasses with a repair go to the lab', () => {
+    const repair = { name: 'Frame repair', category: 'service' as const };
+    const exam = { name: 'Eye exam', category: 'service' as const };
+    const lens = { name: 'Single vision lens', category: 'lens' as const };
+    expect(jobPlace([repair, exam])).toBe('Repair shop');
+    expect(jobPlace([repair, lens])).toBeNull();
+    expect(jobPlace([exam])).toBeNull();
+  });
+
   it('reads OR-000123, OR123 and 123 as an order number, and a name as not one', () => {
     expect(['OR-000123', 'or123', '123'].map(isOrderNo)).toEqual([true, true, true]);
     expect(['Ana', 'OR-', ''].map(isOrderNo)).toEqual([false, false, false]);

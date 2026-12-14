@@ -66,7 +66,9 @@ interface ApiBill extends ApiOrder {
   branch: { id: string };
   notes?: string | null;
   items: {
-    product: { name: string; category: ProductCategory };
+    // null on a line typed in Others, which has its description instead.
+    product: { name: string; category: ProductCategory } | null;
+    description?: string | null;
     quantity: number;
     unitPrice: number;
     lineTotal: number;
@@ -102,9 +104,9 @@ const toBill = (o: ApiBill): Bill => ({
   patient: o.patient.fullName,
   patientId: o.patient.id,
   branchId: o.branch.id,
-  items: o.items.map(({ product, lensOptions, ...line }) => ({
-    name: product.name,
-    category: product.category,
+  items: o.items.map(({ product, description, lensOptions, ...line }) => ({
+    name: product?.name ?? description ?? '',
+    category: product?.category ?? 'service',
     lensOptions: lensOptions ?? [],
     ...line,
   })),
@@ -170,7 +172,11 @@ export interface NewOrder {
   patientId: string;
   branchId: string;
   prescriptionId: string | null;
-  items: { productId: string; quantity: number; lensOptions?: LensOption[] }[];
+  // A product, or a line typed in Others: what was done and its amount (priced as typed, no stock).
+  items: (
+    | { productId: string; quantity: number; lensOptions?: LensOption[] }
+    | { description: string; unitPrice: number; quantity: number }
+  )[];
   discount: number;
   discountType: DiscountType | null;
   discountReference: string | null;
@@ -198,8 +204,12 @@ export const updateOrder = (id: string, o: NewOrder) =>
 // Confirms a draft: the stock is taken, and with a job order (glasses to make) the glasses go on
 // the job-order board, which only tracks where they are (the lab is another company). 409
 // insufficient_stock (the draft stays, to change and confirm again).
-export const confirmOrder = (id: string, createJobOrder: boolean) =>
-  api<ApiBill>(`/orders/${id}/confirm`, { method: 'POST', body: { createJobOrder } }).then(toBill);
+// `lab` names where the job order's work goes (the repair shop); null is the lab.
+export const confirmOrder = (id: string, createJobOrder: boolean, lab: string | null = null) =>
+  api<ApiBill>(`/orders/${id}/confirm`, {
+    method: 'POST',
+    body: { createJobOrder, ...(createJobOrder && lab && { lab }) },
+  }).then(toBill);
 
 // The signed-in patient's orders (not drafts), newest first, with their payments and glasses stage.
 export const listMyOrders = () => api<ApiBill[]>('/me/orders').then((rows) => rows.map(toBill));
@@ -237,11 +247,16 @@ export const cancelOrder = (
     },
   }).then(toBill);
 
+// The job order `lab` of a frame repair (null is the lab).
+export const REPAIR_SHOP = 'Repair shop';
+
 // A job order as GET /job-orders sends it (the fields the screens use).
 interface ApiJobOrder {
   id: string;
   code: string;
   status: ApiJobStatus;
+  // Where the work went: 'Repair shop' for a repair; null for the lab.
+  lab: string | null;
   releasedAt: string | null;
   lastContactedAt: string | null;
   contactedBy: { id: string; fullName: string } | null;
@@ -254,7 +269,8 @@ const toJobOrder = (j: ApiJobOrder): JobOrder => ({
   patient: j.patient.fullName,
   patientId: j.patient.id,
   // The job order lists no products: its order's number stands in for what is being made.
-  item: `${j.code} · ${j.order.code}`,
+  item: [j.lab === REPAIR_SHOP && 'Frame repair', j.code, j.order.code].filter(Boolean).join(' · '),
+  ...(j.lab === REPAIR_SHOP && { repair: true }),
   stage: JOB[j.status],
   orderId: j.order.id,
   phone: j.patient.phone,

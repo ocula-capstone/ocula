@@ -14,7 +14,7 @@ import {
   type NewOrder,
 } from '@/api/orders';
 import type { PaymentDraft } from '@/features/orders/PaymentFields';
-import { isOrderNo } from '@/features/orders/rules';
+import { jobPlace, isOrderNo } from '@/features/orders/rules';
 import { useBranch } from '@/features/branches/branchContext';
 import { manilaToday } from '@/lib/dates';
 import { formatPeso } from '@/lib/money';
@@ -114,11 +114,13 @@ export function useSaveOrder() {
     mutationFn: async ({
       order,
       job,
+      lab = null,
       downPayment,
     }: {
       order: NewOrder;
-      // Glasses to make: a job order tracks them to pickup.
+      // Glasses to make or a repair: a job order tracks them to pickup, at `lab` (null: the lab).
       job: boolean;
+      lab?: string | null;
       downPayment: PaymentDraft | null;
     }) => {
       if (draft.current?.patientId === order.patientId) await updateOrder(draft.current.id, order);
@@ -128,7 +130,7 @@ export function useSaveOrder() {
           await cancelOrder(draft.current.id, 'Replaced by a new order').catch(() => undefined);
         draft.current = { id: (await createOrder(order)).id, patientId: order.patientId };
       }
-      const bill = await confirmOrder(draft.current.id, job);
+      const bill = await confirmOrder(draft.current.id, job, lab);
       draft.current = null;
       if (!downPayment) return { bill, paymentError: null };
       try {
@@ -164,7 +166,8 @@ export function useRecordPayment() {
 export function useConfirmOrder() {
   const refresh = useOrdersRefresh();
   return useMutation({
-    mutationFn: ({ bill, job }: { bill: Bill; job: boolean }) => confirmOrder(bill.id, job),
+    mutationFn: ({ bill, job }: { bill: Bill; job: boolean }) =>
+      confirmOrder(bill.id, job, jobPlace(bill.items)),
     onSuccess: (_, { bill }) => showUndo(`${bill.code} confirmed`),
     onSettled: refresh,
   });

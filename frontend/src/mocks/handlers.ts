@@ -1226,7 +1226,7 @@ const API_JOB: Record<JobOrder['stage'], string> = {
 // three share one version: bump it to drop saved data when the seeds change. Handlers read the
 // request body before finding what they change, which narrows (not closes) the gap in which
 // another tab's save drops this tab's copy (forgetMockData): fine for one person testing.
-const SAVED_VERSION = 'v5';
+const SAVED_VERSION = 'v6';
 const SAVED = {
   orders: `ocula.mock.orders.${SAVED_VERSION}`,
   jobs: `ocula.mock.jobOrders.${SAVED_VERSION}`,
@@ -1253,6 +1253,7 @@ const toApiJob = (j: JobOrder) => {
     id: j.id,
     code: j.id,
     status: API_JOB[j.stage],
+    lab: j.repair ? 'Repair shop' : null,
     // Every picked-up job (sample or released here) counts as handed over today.
     releasedAt: j.stage === 'Picked up' ? `${manilaToday()}T10:00:00+08:00` : null,
     lastContactedAt: j.lastContactedOn ? `${j.lastContactedOn}T10:00:00+08:00` : null,
@@ -1367,6 +1368,15 @@ const allProducts = () =>
       name: 'Eye exam',
       category: 'service',
       price: 500,
+      qty: null,
+      reorderLevel: 0,
+    },
+    // A sample price; the clinic sets its own with Edit item.
+    {
+      id: 'SVC-REPAIR',
+      name: 'Frame repair',
+      category: 'service',
+      price: 300,
       qty: null,
       reorderLevel: 0,
     },
@@ -1523,7 +1533,8 @@ const toApiOrder = (o: MockOrder) => ({
   prescriptionId: o.prescriptionId,
   notes: o.notes,
   items: o.items.map((i) => ({
-    product: { name: i.name, category: i.category },
+    product: i.productId ? { name: i.name, category: i.category } : null,
+    description: i.productId ? null : i.name,
     quantity: i.quantity,
     unitPrice: i.unitPrice,
     lineTotal: i.unitPrice * i.quantity,
@@ -1560,13 +1571,33 @@ const completeIfDone = (o: MockOrder) => {
 // unknown product.
 function itemsFrom(sent: unknown): MockItem[] | Response {
   const list = Array.isArray(sent)
-    ? (sent as { productId?: unknown; quantity?: unknown; lensOptions?: unknown }[])
+    ? (sent as {
+        productId?: unknown;
+        quantity?: unknown;
+        lensOptions?: unknown;
+        description?: unknown;
+        unitPrice?: unknown;
+      }[])
     : [];
   if (list.length === 0)
     return error(422, 'validation_failed', 'Add at least one item.', {
       items: 'Add at least one item.',
     });
   const items = list.map((i) => {
+    // A line typed in Others: what was done and its amount; a service, no stock.
+    if (typeof i.description === 'string')
+      return (
+        i.description.trim().length >= 3 &&
+        typeof i.unitPrice === 'number' &&
+        i.unitPrice > 0 && {
+          productId: '',
+          name: i.description.trim(),
+          category: 'service',
+          quantity: Number(i.quantity),
+          unitPrice: i.unitPrice,
+          lensOptions: [],
+        }
+      );
     const p = allProducts().find((x) => x.id === i.productId);
     return (
       p && {
@@ -1579,7 +1610,8 @@ function itemsFrom(sent: unknown): MockItem[] | Response {
       }
     );
   });
-  if (!items.every(Boolean)) return error(422, 'validation_failed', 'A product was not found.');
+  if (!items.every(Boolean))
+    return error(422, 'validation_failed', 'A product was not found, or a typed line is empty.');
   // Lens options go on lens items only, from the server's list.
   const badOptions = (items as MockItem[]).some(
     (i) =>
@@ -2011,6 +2043,7 @@ const orderHandlers = [
         patient: order.patient.fullName,
         item: order.items.map((i) => i.name).join(', '),
         stage: 'Ordered',
+        ...(sent.lab === 'Repair shop' && { repair: true }),
       });
     }
     return HttpResponse.json(toApiOrder(order));

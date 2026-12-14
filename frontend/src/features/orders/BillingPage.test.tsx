@@ -2,6 +2,7 @@ import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { BillingPage } from '@/features/orders/BillingPage';
+import { JobOrdersPage } from '@/features/orders/JobOrdersPage';
 import { startFakeServer } from '@/test/fakeServer';
 import { fakeUser, renderWithProviders } from '@/test/render';
 
@@ -343,5 +344,39 @@ describe('Billing', () => {
     expect(await screen.findByRole('dialog', { name: /^OR-5/ })).toHaveAccessibleDescription(
       /^Refund Patient · Cancelled · \w{3} \d+$/,
     );
+  });
+
+  it('takes a typed line in Others, and a repair alone goes to the repair shop as a job order', async () => {
+    renderPage();
+    await userEvent.click(await screen.findByRole('button', { name: 'New order' }));
+    const dialog = await screen.findByRole('dialog');
+    const next = () => userEvent.click(within(dialog).getByRole('button', { name: 'Next' }));
+    await userEvent.type(within(dialog).getByLabelText('Search patients'), 'Paid');
+    await userEvent.click(await within(dialog).findByRole('button', { name: /Paid Patient/ }));
+    await next();
+    await next();
+    await addItem(dialog, 'Services', /Frame repair/);
+    const add = within(dialog).getByRole('button', { name: 'Add' });
+    await userEvent.type(within(dialog).getByLabelText('What was done'), 'Nose pad replaced');
+    expect(add).toBeDisabled();
+    await userEvent.type(within(dialog).getByLabelText('Amount (₱)'), '150');
+    await userEvent.click(add);
+    expect(within(dialog).getByText('Nose pad replaced')).toBeInTheDocument();
+    expect(within(dialog).getByLabelText('What was done')).toHaveValue('');
+    await next();
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Save order' }));
+    await vi.waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+
+    await userEvent.click(screen.getByRole('button', { name: 'Today' }));
+    // The new order: Frame repair ₱300 and the typed ₱150.
+    const row = await screen.findByRole('row', { name: /Paid Patient.*₱450\.00/ });
+    await userEvent.click(within(row).getByRole('button', { name: 'Paid Patient' }));
+    const bill = await screen.findByRole('dialog');
+    expect(within(bill).getByText('Nose pad replaced')).toBeInTheDocument();
+    expect(within(bill).getByText('Frame repair')).toBeInTheDocument();
+    await userEvent.click(within(bill).getByRole('button', { name: 'Close' }));
+
+    renderWithProviders(<JobOrdersPage />);
+    expect(await screen.findByText(/^Frame repair · JO-/)).toBeInTheDocument();
   });
 });

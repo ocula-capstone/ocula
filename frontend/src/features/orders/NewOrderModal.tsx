@@ -11,7 +11,7 @@ import { useBranch } from '@/features/branches/branchContext';
 import { DISCOUNT, LENS_OPTION, ORDER_STEPS } from '@/features/orders/format';
 import { PaymentFields, type PaymentDraft } from '@/features/orders/PaymentFields';
 import { PickedProduct, ProductSelect } from '@/features/orders/ProductPicker';
-import { lawDiscount, orderTotals } from '@/features/orders/rules';
+import { isRepair, jobPlace, lawDiscount, orderTotals } from '@/features/orders/rules';
 import { useSaveOrder } from '@/features/orders/useBilling';
 import { usePatientProfile } from '@/features/patients/usePatientProfile';
 import { formatShortDate } from '@/lib/dates';
@@ -36,6 +36,53 @@ const OTHER_KINDS = [
   ['accessory', 'Accessories'],
   ['service', 'Services'],
 ] as const;
+
+// Others: something not on the price list (e.g. "Frame repair: broken temple"), what was done and
+// its amount as typed. A typed repair goes to the repair shop like the Frame repair service.
+function OthersField({ onAdd }: { onAdd: (p: ProductChoice) => void }) {
+  const [what, setWhat] = useState('');
+  const [amount, setAmount] = useState('');
+  const ok =
+    what.trim().length >= 3 && /^\d+(\.\d{1,2})?$/.test(amount.trim()) && Number(amount) > 0;
+  return (
+    <Group title="Others">
+      <div className="grid gap-4 sm:grid-cols-[1fr_10rem_auto] sm:items-end">
+        <FormField
+          label="What was done"
+          name="order-other-what"
+          value={what}
+          onChange={(e) => setWhat(e.target.value)}
+        />
+        <FormField
+          label="Amount (₱)"
+          name="order-other-amount"
+          inputMode="decimal"
+          value={amount}
+          onChange={(e) => setAmount(e.target.value)}
+        />
+        <button
+          type="button"
+          disabled={!ok}
+          onClick={() => {
+            onAdd({
+              id: `typed-${crypto.randomUUID()}`,
+              name: what.trim(),
+              category: 'service',
+              price: Number(amount),
+              inStock: null,
+              typed: true,
+            });
+            setWhat('');
+            setAmount('');
+          }}
+          className={outlineButton}
+        >
+          Add
+        </button>
+      </div>
+    </Group>
+  );
+}
 
 // A new order at this branch, in the booking window's steps: the patient; the frame (or their own)
 // shades, and the lenses with their options and prescription; other items (contact lenses,
@@ -114,11 +161,15 @@ export function NewOrderModal({
           patientId: patient.id,
           branchId: current.id,
           prescriptionId: lens && rxId ? rxId : null,
-          items: items.map((p) => ({
-            productId: p.id,
-            quantity: 1,
-            ...(p === lens && lensOptions.length > 0 && { lensOptions }),
-          })),
+          items: items.map((p) =>
+            p.typed
+              ? { description: p.name, unitPrice: p.price, quantity: 1 }
+              : {
+                  productId: p.id,
+                  quantity: 1,
+                  ...(p === lens && lensOptions.length > 0 && { lensOptions }),
+                },
+          ),
           discount: discountType ? off : 0,
           discountType: discountType || null,
           discountReference: (discountType && discountReference.trim()) || null,
@@ -126,8 +177,10 @@ export function NewOrderModal({
           notes: ownFrame ? 'Own frame (patient brought it)' : null,
         },
         // A frame (the lab cuts the lenses to fit it) or lenses, which also makes graded shades;
-        // plain shades and other items are handed over at once.
-        job: Boolean(bought || lens),
+        // or a repair, which goes to the repair shop. Plain shades and other items are handed
+        // over at once.
+        job: Boolean(bought || lens || items.some(isRepair)),
+        lab: jobPlace(items),
         downPayment: payNow.amount.trim() ? payNow : null,
       },
       {
@@ -286,6 +339,7 @@ export function NewOrderModal({
                 ))}
               </div>
             </Group>
+            <OthersField onAdd={(p) => setExtras((xs) => [...xs, p])} />
             <Group title="Discount">
               <div className="grid gap-4 sm:grid-cols-2">
                 <FormSelect
