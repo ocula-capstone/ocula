@@ -148,7 +148,7 @@ describe('Auto-refractor', () => {
       new File(['slip'], 'slip.png', { type: 'image/png' }),
     );
     expect(await within(card).findByText(/Slip photo/)).toBeInTheDocument();
-    expect(within(card).getByLabelText(/Replace slip photo/)).toBeInTheDocument();
+    expect(await within(card).findByLabelText(/Replace slip photo/)).toBeInTheDocument();
     await userEvent.click(within(card).getByRole('button', { name: /Save final prescription/ }));
 
     const final = await screen.findByRole('dialog');

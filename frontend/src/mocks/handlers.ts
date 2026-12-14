@@ -161,6 +161,8 @@ export const authHandlers = [
       birthDate: !isBirthDate(str(b.birthDate)) && 'Enter a date in the past',
       password: passwordTooShort(password),
       fullName: !fullName && 'Full name is required',
+      // As the server will require (Renz's next merge): the Data Privacy Notice ticked.
+      privacyConsent: b.privacyConsent !== true && 'Agree to the Data Privacy Notice to continue',
     });
     if (invalid) return invalid;
 

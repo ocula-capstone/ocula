@@ -36,6 +36,7 @@ export const recallSelect = {
   reason: true,
   status: true,
   lastContactedAt: true,
+  lastContactedBy: { select: { id: true, fullName: true } },
   createdAt: true,
   updatedAt: true,
   branchId: true,
@@ -59,6 +60,7 @@ export interface RecallRow {
   reason: string;
   status: RecallStatusName;
   lastContactedAt: Date | null;
+  lastContactedBy: { id: string; fullName: string } | null;
   createdAt: Date;
   updatedAt: Date;
   branchId: string | null;
@@ -91,6 +93,8 @@ export interface RecallView {
   reason: string;
   status: RecallStatusName;
   lastContactedAt: Date | null;
+  /** Staff who last called (null for automatic app reminders). */
+  contactedBy: { id: string; fullName: string } | null;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -118,6 +122,7 @@ export const toRecallView = (r: RecallRow, today: string): RecallView => {
     reason: r.reason,
     status: r.status,
     lastContactedAt: r.lastContactedAt,
+    contactedBy: r.lastContactedBy ?? null,
     createdAt: r.createdAt,
     updatedAt: r.updatedAt,
   };
@@ -324,6 +329,7 @@ export class RecallsService {
   async contacted(id: string, user: AuthUser): Promise<RecallView> {
     return this.move(id, user, 'notified', 'recall.contacted', {
       lastContactedAt: new Date(),
+      lastContactedById: user.id,
     });
   }
 
@@ -344,7 +350,7 @@ export class RecallsService {
     user: AuthUser,
     to: RecallStatusName,
     action: string,
-    extra: { lastContactedAt?: Date } = {},
+    extra: { lastContactedAt?: Date; lastContactedById?: string } = {},
     reason?: string,
   ): Promise<RecallView> {
     const row = (await this.prisma.recall.findUnique({

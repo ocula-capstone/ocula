@@ -78,9 +78,20 @@ describe('Register', () => {
     await userEvent.type(screen.getByLabelText('Date of Birth'), '01/15/1990');
     await userEvent.type(screen.getByLabelText('Password', { exact: true }), 'password123');
     await userEvent.type(screen.getByLabelText('Confirm Password'), 'password123');
+    // Not without the Data Privacy Notice ticked.
+    await userEvent.click(screen.getByRole('button', { name: 'Create Account' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Agree to the Data Privacy Notice to continue',
+    );
+    expect(register).not.toHaveBeenCalled();
+    expect(screen.getByRole('link', { name: 'Data Privacy Notice' })).toHaveAttribute(
+      'href',
+      '/privacy',
+    );
+    await userEvent.click(screen.getByRole('checkbox', { name: /Data Privacy Notice/ }));
     await userEvent.click(screen.getByRole('button', { name: 'Create Account' }));
     expect(await screen.findByText('my appointments')).toBeInTheDocument();
-    expect(register).toHaveBeenCalledOnce();
+    expect(register).toHaveBeenCalledWith(expect.objectContaining({ privacyConsent: true }));
   });
 });
 

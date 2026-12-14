@@ -536,7 +536,7 @@ describe('Orders, payments and job orders (e2e)', () => {
       expect(fresh.body).toMatchObject({
         lastContactedAt: null,
         contactedBy: null,
-        patient: { hasAccount: true },
+        patient: { hasAccount: true, phone: '+639171230000' },
       });
 
       const called = await http()

@@ -204,7 +204,7 @@ describe('End-of-day reports (e2e)', () => {
     await app.close();
   });
 
-  it("staff see the day's work, but no money", async () => {
+  it("staff see the day's work, money included", async () => {
     const res = await preview(staff).expect(200);
     expect(res.body).toMatchObject({
       branch: { code: 'PASAY' },
@@ -219,7 +219,7 @@ describe('End-of-day reports (e2e)', () => {
       newPatients: 1,
       ordersConfirmed: 1,
       jobOrders: { pending: 1, atLab: 0, ready: 0, releasedToday: 0 },
-      money: null,
+      money: { sales: 3900, payments: 1500.5 },
     });
     // Still open: the confirmed one and the walk-in, in time order.
     expect(
@@ -239,7 +239,7 @@ describe('End-of-day reports (e2e)', () => {
       sales: 3900,
       discounts: 100,
       payments: 1500.5,
-      byMethod: { cash: 1000, gcash: 500.5, card: 0 },
+      byMethod: { cash: 1000, gcash: 500.5, card: 0, salary_deduction: 0 },
     });
     // Another day is empty.
     const yesterday = await preview(
@@ -258,7 +258,7 @@ describe('End-of-day reports (e2e)', () => {
       drafts: 1,
       byOptometrist: [{ fullName: 'Dr. Cruz', count: 1 }],
     });
-    expect(res.body.money).toBeNull();
+    expect(res.body.money.sales).toBe(3900);
   });
 
   it('saves one report per branch and day; saving again replaces it', async () => {
@@ -271,7 +271,7 @@ describe('End-of-day reports (e2e)', () => {
       date: today,
       branch: { code: 'PASAY' },
       generatedBy: { fullName: 'Ana' },
-      data: { visits: { seen: 1 }, money: null },
+      data: { visits: { seen: 1 }, money: { sales: 3900 } },
     });
     await http()
       .post('/api/reports/eod')
@@ -283,7 +283,7 @@ describe('End-of-day reports (e2e)', () => {
 
     const list = await http().get('/api/reports/eod').set(staff).expect(200);
     expect(list.body).toHaveLength(1);
-    expect(list.body[0].data.money).toBeNull();
+    expect(list.body[0].data.money.sales).toBe(3900);
     const asAdmin = await http()
       .get(`/api/reports/eod/${saved.body.id}`)
       .set(admin)
@@ -313,7 +313,45 @@ describe('End-of-day reports (e2e)', () => {
       .set(doctor)
       .send({ branchId: PASAY })
       .expect(403);
-    await http().get('/api/reports/eod').set(doctor).expect(403);
+  });
+
+  it('staff or a doctor approve a saved day; saving again clears it; doctors see past days', async () => {
+    const saved = await http()
+      .post('/api/reports/eod')
+      .set(staff)
+      .send({ branchId: PASAY })
+      .expect(201);
+    expect(saved.body).toMatchObject({ checkedBy: null, checkedAt: null });
+
+    const checked = await http()
+      .post(`/api/reports/eod/${saved.body.id}/check`)
+      .set(doctor)
+      .expect(200);
+    expect(checked.body.checkedBy).toEqual({
+      id: doctorId,
+      fullName: 'Dr. Cruz',
+    });
+    expect(checked.body.checkedAt).not.toBeNull();
+
+    // Doctors see the archive too.
+    const list = await http().get('/api/reports/eod').set(doctor).expect(200);
+    expect(list.body[0]).toMatchObject({
+      id: saved.body.id,
+      checkedBy: { fullName: 'Dr. Cruz' },
+      data: { money: { sales: 3900 } },
+    });
+    await http()
+      .post(`/api/reports/eod/${saved.body.id}/check`)
+      .set(taguigStaff)
+      .expect(404);
+
+    // New numbers need a new approval.
+    const again = await http()
+      .post('/api/reports/eod')
+      .set(staff)
+      .send({ branchId: PASAY })
+      .expect(201);
+    expect(again.body).toMatchObject({ checkedBy: null, checkedAt: null });
   });
 
   it('the nightly job saves every branch', async () => {

@@ -44,6 +44,9 @@ export const router = createBrowserRouter([
       { path: '/frames', element: <Placeholder title="Frames" /> },
       { path: '/branches', element: <Placeholder title="Branches" /> },
       { path: '/doctors', element: <Placeholder title="Doctors" /> },
+      // shortcut: the notice's text comes from the team and adviser (never written here); the page
+      // is a placeholder until it arrives (#26).
+      { path: '/privacy', element: <Placeholder title="Data Privacy Notice" /> },
       { path: '/book', element: <BookRedirect /> },
       { path: '/login', element: <LoginPage /> },
       { path: '/register', element: <RegisterPage /> },

@@ -63,8 +63,11 @@ model User {
   prescriptionsSigned   Prescription[]        @relation("PrescriptionPrescribedBy")
   ordersCreated         Order[]
   paymentsReceived      Payment[]
+  refundsGiven          Refund[]
   stockMovementsCreated StockMovement[]
-  eodReportsGenerated   EodReport[]
+  eodReportsGenerated   EodReport[]           @relation("EodGeneratedBy")
+  eodReportsChecked     EodReport[]           @relation("EodCheckedBy")
+  recallsCalled         Recall[]              @relation("RecallContactedBy")
   auditLogs             AuditLog[]
   settingsUpdated       ClinicSetting[]
   coveringChanges       ScheduleChange[]      @relation("ScheduleChangeCovering")
@@ -508,10 +511,13 @@ model Order {
   status         OrderStatus @default(draft)
   subtotal       Decimal     @default(0) @db.Decimal(10, 2)
   discount       Decimal     @default(0) @db.Decimal(10, 2)
+  discountType   DiscountType? @map("discount_type") // senior and PWD kept apart for BIR
+  discountReference String?  @map("discount_reference") // senior / PWD ID number, promo code
   total          Decimal     @default(0) @db.Decimal(10, 2)
   notes          String?
   createdById    String?     @map("created_by_id") @db.Uuid
   confirmedAt    DateTime?   @map("confirmed_at") // when it became a sale (counts in that day's EOD)
+  cancelledAt    DateTime?   @map("cancelled_at")
   createdAt      DateTime    @default(now()) @map("created_at")
   updatedAt      DateTime    @updatedAt @map("updated_at")
 
@@ -521,6 +527,7 @@ model Order {
   createdBy      User?           @relation(fields: [createdById], references: [id], onDelete: SetNull)
   items          OrderItem[]
   payments       Payment[]
+  refunds        Refund[]
   jobOrder       JobOrder?
   stockMovements StockMovement[]
 
@@ -536,6 +543,7 @@ model OrderItem {
   quantity  Int
   unitPrice Decimal @map("unit_price") @db.Decimal(10, 2) // price at the time of sale
   lineTotal Decimal @map("line_total") @db.Decimal(10, 2)
+  lensOptions String[] @default([]) @map("lens_options") // lens items: photochromic, anti_uv, ... (the patient's choice; no price of its own)
 
   order   Order   @relation(fields: [orderId], references: [id], onDelete: Cascade)
   product Product @relation(fields: [productId], references: [id], onDelete: Restrict)
@@ -548,6 +556,33 @@ enum PaymentMethod {
   cash
   gcash
   card
+  salary_deduction // reference = company / employee number
+}
+
+enum DiscountType {
+  senior
+  pwd
+  promo
+  other
+}
+
+// Money given back, e.g. a deposit when the patient backs out. Counts against what was paid.
+model Refund {
+  id           String        @id @default(uuid()) @db.Uuid
+  orderId      String        @map("order_id") @db.Uuid
+  amount       Decimal       @db.Decimal(10, 2)
+  method       PaymentMethod
+  reference    String?
+  reason       String
+  refundedAt   DateTime      @default(now()) @map("refunded_at")
+  refundedById String?       @map("refunded_by_id") @db.Uuid
+
+  order      Order @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  refundedBy User? @relation(fields: [refundedById], references: [id], onDelete: SetNull)
+
+  @@index([orderId])
+  @@index([refundedAt])
+  @@map("refunds")
 }
 
 // An order can be paid in parts, e.g. a downpayment now and the balance at pickup.
@@ -639,11 +674,13 @@ model Recall {
   status          RecallStatus @default(pending)
   riskScore       Decimal?     @map("risk_score") @db.Decimal(5, 2) // TBD (decision 7)
   lastContactedAt DateTime?    @map("last_contacted_at")
+  lastContactedById String?    @map("last_contacted_by_id") @db.Uuid
   createdAt       DateTime     @default(now()) @map("created_at")
   updatedAt       DateTime     @updatedAt @map("updated_at")
 
-  patient Patient @relation(fields: [patientId], references: [id], onDelete: Cascade)
-  branch  Branch? @relation(fields: [branchId], references: [id], onDelete: SetNull)
+  patient         Patient @relation(fields: [patientId], references: [id], onDelete: Cascade)
+  branch          Branch? @relation(fields: [branchId], references: [id], onDelete: SetNull)
+  lastContactedBy User?   @relation("RecallContactedBy", fields: [lastContactedById], references: [id], onDelete: SetNull)
 
   @@index([status, dueDate])
   @@index([patientId])
@@ -662,9 +699,12 @@ model EodReport {
   summary       Json? // breakdown by payment method, top products, etc.
   generatedById String?  @map("generated_by_id") @db.Uuid
   generatedAt   DateTime @default(now()) @map("generated_at")
+  checkedById   String?  @map("checked_by_id") @db.Uuid // staff or doctor who approved the day; cleared when re-saved
+  checkedAt     DateTime? @map("checked_at")
 
   branch      Branch @relation(fields: [branchId], references: [id], onDelete: Cascade)
-  generatedBy User?  @relation(fields: [generatedById], references: [id], onDelete: SetNull)
+  generatedBy User?  @relation("EodGeneratedBy", fields: [generatedById], references: [id], onDelete: SetNull)
+  checkedBy   User?  @relation("EodCheckedBy", fields: [checkedById], references: [id], onDelete: SetNull)
 
   @@unique([branchId, reportDate])
   @@map("eod_reports")

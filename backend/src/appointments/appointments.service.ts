@@ -453,6 +453,7 @@ export class AppointmentsService {
       },
       select: appointmentSelect,
     })) as AppointmentRow;
+    await this.closeRecalls(patient.id);
     return toAppointmentView(row, true);
   }
 
@@ -495,7 +496,16 @@ export class AppointmentsService {
       },
       select: appointmentSelect,
     })) as AppointmentRow;
+    await this.closeRecalls(patient.id);
     return toAppointmentView(row);
+  }
+
+  /** A new booking answers the patient's open checkup recall right away (not only at night). */
+  private async closeRecalls(patientId: string): Promise<void> {
+    await this.prisma.recall.updateMany({
+      where: { patientId, status: { in: ['pending', 'notified'] } },
+      data: { status: 'booked' },
+    });
   }
 
   /**

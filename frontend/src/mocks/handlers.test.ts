@@ -97,6 +97,7 @@ const newPatient = (overrides: Record<string, unknown> = {}) => {
     phone: `0917${1000000 + seq}`,
     birthDate: '1990-05-21',
     password: 'password123',
+    privacyConsent: true,
     ...overrides,
   };
 };
@@ -158,11 +159,13 @@ describe('register', () => {
       },
     });
     expect(res.status).toBe(422);
+    // No privacyConsent either: the Data Privacy Notice must be ticked.
     expect(Object.keys(res.json.error.fields).sort()).toEqual([
       'email',
       'fullName',
       'password',
       'phone',
+      'privacyConsent',
     ]);
     expect(res.json.error.fields.password).toBe('Use at least 8 characters');
   });

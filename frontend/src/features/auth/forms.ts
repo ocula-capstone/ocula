@@ -44,7 +44,14 @@ export function useLoginForm() {
 
 export type LoginForm = ReturnType<typeof useLoginForm>;
 
-const REGISTER_FIELDS = ['fullName', 'email', 'phone', 'birthDate', 'password'] as const;
+const REGISTER_FIELDS = [
+  'fullName',
+  'email',
+  'phone',
+  'birthDate',
+  'password',
+  'privacyConsent',
+] as const;
 // Conflict error code -> the field it belongs under, and the message to show there.
 const TAKEN = {
   email_taken: ['email', 'This email is already registered'],
@@ -62,13 +69,15 @@ export function useRegisterForm() {
   const form = useForm<RegisterInput, unknown, RegisterValues>({
     resolver: zodResolver(registerSchema),
     mode: 'onTouched',
+    defaultValues: { privacyConsent: false },
   });
   const { setError } = form;
 
   const onSubmit = form.handleSubmit(async ({ fullName, email, phone, birthDate, password }) => {
     setFormError(null);
     try {
-      await signUp({ fullName, email, phone, birthDate, password });
+      // The schema only lets the form through with the box ticked.
+      await signUp({ fullName, email, phone, birthDate, password, privacyConsent: true });
       navigate(landingFor('patient', from), { replace: true });
     } catch (err) {
       handleSubmitError(err, { setError, setFormError, fields: REGISTER_FIELDS, byCode: TAKEN });
@@ -216,6 +225,7 @@ export const registerSchema = z
       .pipe(z.string().refine((v) => isBirthDate(v), 'Enter date of birth')),
     password: newPassword,
     confirmPassword: z.string().min(1, 'Re-enter your password'),
+    privacyConsent: z.boolean().refine(Boolean, 'Agree to the Data Privacy Notice to continue'),
   })
   .refine((v) => v.password === v.confirmPassword, {
     message: 'Passwords do not match',

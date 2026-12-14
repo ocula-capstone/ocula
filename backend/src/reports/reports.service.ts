@@ -30,13 +30,13 @@ const APPOINTMENT_STATUSES = [
 ] as const;
 type AppointmentStatus = (typeof APPOINTMENT_STATUSES)[number];
 const CLOSED: AppointmentStatus[] = ['completed', 'cancelled', 'no_show'];
-const PAYMENT_METHODS = ['cash', 'gcash', 'card'] as const;
+const PAYMENT_METHODS = ['cash', 'gcash', 'card', 'salary_deduction'] as const;
 type PaymentMethod = (typeof PAYMENT_METHODS)[number];
 
 type Ref = { id: string; fullName: string };
 type BranchRef = { id: string; code: string; name: string };
 
-/** One branch's day. `money` is only filled in for the admin (staff must not see revenue). */
+/** One branch's day. Admin, staff and doctors all see `money` (clinic decision, Dec 10). */
 export interface EodData {
   branch: BranchRef;
   date: string;
@@ -104,6 +104,9 @@ export interface SavedEodView {
   generatedAt: Date;
   /** Null when saved by the nightly job. */
   generatedBy: Ref | null;
+  /** Staff or doctor who approved the day. Saving the day again clears it. */
+  checkedBy: Ref | null;
+  checkedAt: Date | null;
   data: EodData;
 }
 
@@ -114,6 +117,8 @@ const savedSelect = {
   summary: true,
   branch: { select: { id: true, code: true, name: true } },
   generatedBy: { select: { id: true, fullName: true } },
+  checkedAt: true,
+  checkedBy: { select: { id: true, fullName: true } },
 } as const;
 
 interface SavedRow {
@@ -123,6 +128,8 @@ interface SavedRow {
   summary: unknown;
   branch: BranchRef;
   generatedBy: Ref | null;
+  checkedAt: Date | null;
+  checkedBy: Ref | null;
 }
 
 const cents = (v: unknown) => Math.round((decimalToNumber(v) ?? 0) * 100);
@@ -166,7 +173,7 @@ export class ReportsService {
       day,
       user.role === 'optometrist' ? user.id : undefined,
     );
-    return this.forUser(data, user);
+    return data;
   }
 
   /** Saves (or replaces) the report for that branch and day. */
@@ -186,6 +193,9 @@ export class ReportsService {
       summary: data as unknown as Prisma.InputJsonValue,
       generatedById: user?.id ?? null,
       generatedAt: new Date(),
+      // New numbers need a new approval.
+      checkedById: null,
+      checkedAt: null,
     };
     const row = (await this.prisma.eodReport.upsert({
       where: {
@@ -195,7 +205,7 @@ export class ReportsService {
       update: values,
       select: savedSelect,
     })) as SavedRow;
-    return this.toSaved(row, user);
+    return this.toSaved(row);
   }
 
   /** The nightly job: saves today's report for every branch. */
@@ -230,7 +240,23 @@ export class ReportsService {
       orderBy: { reportDate: 'desc' },
       take: 90,
     })) as SavedRow[];
-    return rows.map((r) => this.toSaved(r, user));
+    return rows.map((r) => this.toSaved(r));
+  }
+
+  /** A staff member or doctor approves (checks) a saved day. */
+  async check(id: string, user: AuthUser): Promise<SavedEodView> {
+    const current = (await this.prisma.eodReport.findUnique({
+      where: { id },
+      select: savedSelect,
+    })) as SavedRow | null;
+    if (!current || !(await this.access.canAccess(user, current.branch.id)))
+      throw notFound();
+    const row = (await this.prisma.eodReport.update({
+      where: { id },
+      data: { checkedById: user.id, checkedAt: new Date() },
+      select: savedSelect,
+    })) as SavedRow;
+    return this.toSaved(row);
   }
 
   async get(id: string, user: AuthUser): Promise<SavedEodView> {
@@ -240,12 +266,13 @@ export class ReportsService {
     })) as SavedRow | null;
     if (!row || !(await this.access.canAccess(user, row.branch.id)))
       throw notFound();
-    return this.toSaved(row, user);
+    return this.toSaved(row);
   }
 
   // ── helpers ────────────────────────────────────────────────
 
-  private day(date: string | undefined): string {
+  /** Today by default; 422 for a bad or future date. */
+  day(date: string | undefined): string {
     const today = clinicDateOf(new Date());
     const day = date ?? today;
     if (!isValidDate(day)) throw dateError('Enter a real date.');
@@ -253,18 +280,16 @@ export class ReportsService {
     return day;
   }
 
-  private forUser(data: EodData, user: AuthUser | null): EodData {
-    return user && user.role !== 'admin' ? { ...data, money: null } : data;
-  }
-
-  private toSaved(row: SavedRow, user: AuthUser | null): SavedEodView {
+  private toSaved(row: SavedRow): SavedEodView {
     return {
       id: row.id,
       branch: row.branch,
       date: fromDateColumn(row.reportDate),
       generatedAt: row.generatedAt,
       generatedBy: row.generatedBy,
-      data: this.forUser(row.summary as EodData, user),
+      checkedBy: row.checkedBy ?? null,
+      checkedAt: row.checkedAt ?? null,
+      data: row.summary as EodData,
     };
   }
 
@@ -459,6 +484,7 @@ export class ReportsService {
           cash: pesos(byMethod.cash),
           gcash: pesos(byMethod.gcash),
           card: pesos(byMethod.card),
+          salary_deduction: pesos(byMethod.salary_deduction),
         },
       },
     };
