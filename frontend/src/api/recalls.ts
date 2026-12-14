@@ -13,6 +13,7 @@ export interface ApiRecall {
   reason: string;
   status: RecallState;
   lastContactedAt: string | null;
+  contactedBy: { id: string; fullName: string } | null;
 }
 
 export const toRecall = (r: ApiRecall): Recall => ({
@@ -26,6 +27,7 @@ export const toRecall = (r: ApiRecall): Recall => ({
   daysOverdue: r.daysOverdue,
   state: r.status,
   lastContactedOn: r.lastContactedAt && manilaDayKey(r.lastContactedAt),
+  contactedBy: r.contactedBy?.fullName,
 });
 
 const query = (params: Record<string, string | undefined>) =>
