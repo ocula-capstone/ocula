@@ -8,6 +8,7 @@ import {
   IsNotEmpty,
   IsOptional,
   IsString,
+  IsUUID,
   MaxLength,
   MinLength,
   ValidateIf,
@@ -105,6 +106,16 @@ export class RegisterDto {
   })
   @Equals(true, { message: 'Please agree to the Data Privacy Notice.' })
   privacyConsent: boolean;
+
+  @ApiPropertyOptional({
+    type: String,
+    description:
+      '/register/company: the employer picked from GET /catalog/companies. Leave out for walk-ins.',
+  })
+  @IsOptional()
+  @Transform(emptyToUndefined)
+  @IsUUID('all', { message: 'Choose your company from the list.' })
+  companyId?: string;
 }
 
 export class RefreshDto {

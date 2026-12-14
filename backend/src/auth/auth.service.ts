@@ -21,6 +21,7 @@ import { normalizePhone } from '../common/phone.js';
 import { EnvironmentVariables } from '../config/env.validation.js';
 import { MailService } from '../mail/mail.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { CompaniesService } from '../companies/companies.service.js';
 import { LIMITS, RateLimitService } from '../rate-limit/rate-limit.service.js';
 import {
   AuthResult,
@@ -97,6 +98,7 @@ export class AuthService {
     private readonly config: ConfigService<EnvironmentVariables, true>,
     private readonly audit: AuditService,
     private readonly limits: RateLimitService,
+    private readonly companies: CompaniesService,
   ) {}
 
   async login(
@@ -193,6 +195,9 @@ export class AuthService {
     ) {
       throw emailTaken();
     }
+    const company = dto.companyId
+      ? await this.companies.ref(dto.companyId)
+      : null;
 
     const passwordHash = await hashPassword(dto.password);
     let user: UserViewRow;
@@ -210,6 +215,7 @@ export class AuthService {
               phone: dto.phone,
               birthDate,
               sex: dto.sex ?? null,
+              companyId: company?.id ?? null,
               ...consentData(null),
             },
           },

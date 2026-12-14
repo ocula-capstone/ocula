@@ -6,6 +6,11 @@ import {
   UnprocessableEntityException,
 } from '@nestjs/common';
 import { AuditService } from '../audit/audit.service.js';
+import {
+  CompaniesService,
+  companyFieldError,
+  type CompanyRef,
+} from '../companies/companies.service.js';
 import { TokenService } from '../auth/token.service.js';
 import {
   emailTaken,
@@ -47,6 +52,9 @@ export interface PatientView {
   sex: 'male' | 'female' | null;
   address: string | null;
   occupation: string | null;
+  /** Employer, for company field work. */
+  company: CompanyRef | null;
+  /** company.name, kept for screens that still show plain text. */
   companyName: string | null;
   notes: string | null;
   homeBranch: { id: string; code: string; name: string } | null;
@@ -105,7 +113,7 @@ const patientSelect = {
   sex: true,
   address: true,
   occupation: true,
-  companyName: true,
+  company: { select: { id: true, name: true } },
   notes: true,
   createdAt: true,
   updatedAt: true,
@@ -118,7 +126,7 @@ const patientSelect = {
 
 type PatientRow = Omit<
   PatientView,
-  'code' | 'birthDate' | 'account' | 'sex' | 'consent'
+  'code' | 'birthDate' | 'account' | 'sex' | 'consent' | 'companyName'
 > & {
   consentAt: Date | null;
   consentVersion: string | null;
@@ -148,7 +156,8 @@ const toView = (p: PatientRow): PatientView => ({
   sex: (p.sex as PatientView['sex']) ?? null,
   address: p.address,
   occupation: p.occupation,
-  companyName: p.companyName,
+  company: p.company ? { id: p.company.id, name: p.company.name } : null,
+  companyName: p.company?.name ?? null,
   notes: p.notes,
   homeBranch: p.homeBranch,
   consent: p.consentAt
@@ -197,18 +206,24 @@ export class PatientsService {
     private readonly prisma: PrismaService,
     private readonly tokens: TokenService,
     private readonly audit: AuditService,
+    private readonly companies: CompaniesService,
   ) {}
 
   async list(query: ListPatientsQueryDto): Promise<Page<PatientListItem>> {
+    // Older screens filter by the typed name: an unknown company matches nobody.
+    const byName = query.companyName
+      ? ((await this.companies.byName(query.companyName))?.id ?? null)
+      : undefined;
     const where: Prisma.PatientWhereInput = {
       ...(query.homeBranchId?.length
         ? { homeBranchId: { in: query.homeBranchId } }
         : {}),
       ...(query.hasAccount === true ? { userId: { not: null } } : {}),
       ...(query.hasAccount === false ? { userId: null } : {}),
-      ...(query.companyName
-        ? { companyName: { equals: query.companyName, mode: 'insensitive' } }
-        : {}),
+      ...(query.hasCompany === true ? { companyId: { not: null } } : {}),
+      ...(query.hasCompany === false ? { companyId: null } : {}),
+      ...(byName !== undefined ? { companyId: byName ?? NO_MATCH } : {}),
+      ...(query.companyId ? { companyId: query.companyId } : {}),
       ...(query.search ? { OR: searchConditions(query.search) } : {}),
     };
     const page = (items: PatientListItem[], total: number) => ({
@@ -348,11 +363,13 @@ export class PatientsService {
   /** Path B: staff open a file at the counter or on site. No login is created. */
   async create(dto: CreatePatientDto, actorId: string): Promise<PatientView> {
     if (dto.homeBranchId) await this.assertBranchExists(dto.homeBranchId);
-    const { privacyConsent, ...rest } = dto;
+    const { privacyConsent, companyId, companyName, ...rest } = dto;
     const fields = definedFields(rest);
+    const company = await this.companyLink({ companyId, companyName }, actorId);
     const row = (await this.prisma.patient.create({
       data: {
         ...fields,
+        ...company,
         fullName: dto.fullName,
         birthDate: toBirthDate(dto.birthDate) ?? null,
         ...(privacyConsent ? consentData(actorId) : {}),
@@ -377,12 +394,18 @@ export class PatientsService {
   ): Promise<PatientView> {
     const before = toView(await this.find(id));
     if (dto.homeBranchId) await this.assertBranchExists(dto.homeBranchId);
-    const fields = definedFields(dto);
+    const { companyId, companyName, ...rest } = dto;
+    const fields = definedFields(rest);
+    const company = await this.companyLink({ companyId, companyName }, actorId);
     const birthDate = toBirthDate(dto.birthDate);
 
     const row = (await this.prisma.patient.update({
       where: { id },
-      data: { ...fields, ...(birthDate !== undefined ? { birthDate } : {}) },
+      data: {
+        ...fields,
+        ...company,
+        ...(birthDate !== undefined ? { birthDate } : {}),
+      },
       select: patientSelect,
     })) as PatientRow;
     const after = toView(row);
@@ -548,9 +571,11 @@ export class PatientsService {
     dto: UpdateMyPatientDto,
   ): Promise<PatientView> {
     const before = toView(await this.findByUser(userId));
+    const { companyId, companyName, ...rest } = dto;
+    const company = await this.companyLink({ companyId, companyName }, null);
     const row = (await this.prisma.patient.update({
       where: { id: before.id },
-      data: definedFields(dto),
+      data: { ...definedFields(rest), ...company },
       select: patientSelect,
     })) as PatientRow;
     const after = { ...toView(row), notes: null };
@@ -592,6 +617,38 @@ export class PatientsService {
     return row;
   }
 
+  /**
+   * The company link from a form: companyId (from the company search) wins; a typed
+   * companyName is matched to the list. Staff (actorId set) add a missing company on the
+   * spot; a patient is asked to let the staff add it. null or "" clears the link.
+   */
+  private async companyLink(
+    input: { companyId?: string | null; companyName?: string | null },
+    actorId: string | null,
+  ): Promise<{ companyId?: string | null }> {
+    if (input.companyId !== undefined) {
+      if (input.companyId === null) return { companyId: null };
+      return { companyId: (await this.companies.ref(input.companyId)).id };
+    }
+    if (input.companyName === undefined) return {};
+    if (input.companyName === null) return { companyId: null };
+    if (actorId) {
+      return {
+        companyId: (
+          await this.companies.byNameOrCreate(input.companyName, actorId)
+        ).id,
+      };
+    }
+    const found = await this.companies.byName(input.companyName);
+    if (!found) {
+      throw companyFieldError(
+        'companyName',
+        'Your company is not on our list yet. Ask the clinic staff to add it.',
+      );
+    }
+    return { companyId: found.id };
+  }
+
   private async assertBranchExists(id: string): Promise<void> {
     const found = await this.prisma.branch.findUnique({
       where: { id },
@@ -625,6 +682,9 @@ const AUDITED = [
   'companyName',
   'notes',
 ] as const;
+
+/** A companyId no company has: "match nobody" for an unknown company name. */
+const NO_MATCH = '00000000-0000-0000-0000-000000000000';
 
 function diff(
   before: PatientView,

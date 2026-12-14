@@ -216,10 +216,25 @@ export function createFakePrisma() {
     },
   });
 
+  const companies: {
+    id: string;
+    name: string;
+    nameKey: string;
+    createdById: string | null;
+    createdAt: Date;
+    updatedAt: Date;
+  }[] = [];
+  const companyRef = (id: unknown) => {
+    const c = companies.find((x) => x.id === id);
+    return c ? { id: c.id, name: c.name } : null;
+  };
+
   const withPatientRelations = (p: (typeof patients)[number]) => {
     const u = users.find((x) => x.id === p.userId);
     return {
       ...p,
+      companyId: p.companyId ?? null,
+      company: companyRef(p.companyId),
       homeBranch: (() => {
         const b = branches.find((x) => x.id === p.homeBranchId);
         return b ? { id: b.id, code: b.code, name: b.name } : null;
@@ -274,6 +289,8 @@ export function createFakePrisma() {
       ...row,
       branch: { id: b.id, code: b.code, name: b.name },
       optometrist: u ? { id: u.id, fullName: u.fullName } : null,
+      companyId: row.companyId ?? null,
+      company: companyRef(row.companyId),
       lastContactedAt: row.lastContactedAt ?? null,
       lastContactedBy: userRef(row.lastContactedById),
       patient: {
@@ -834,7 +851,7 @@ export function createFakePrisma() {
           sex: null,
           address: null,
           occupation: null,
-          companyName: null,
+          companyId: null,
           homeBranchId: null,
           notes: null,
           consentAt: null,
@@ -858,6 +875,77 @@ export function createFakePrisma() {
         if (!row) throw new Error('not found');
         assignDefined(row, { ...data, updatedAt: new Date() });
         return withPatientRelations(row);
+      },
+      updateMany: async ({
+        where,
+        data,
+      }: {
+        where: Where;
+        data: Record<string, unknown>;
+      }) => {
+        const rows = patients.filter((p) => patientMatches(p, where));
+        for (const r of rows)
+          assignDefined(r, { ...data, updatedAt: new Date() });
+        return { count: rows.length };
+      },
+    },
+
+    companies,
+    company: {
+      findMany: async ({
+        where,
+        skip = 0,
+        take,
+      }: {
+        where?: Where;
+        skip?: number;
+        take?: number;
+      } = {}) =>
+        companies
+          .filter((c) => plain(c, where))
+          .sort((a, b) => a.name.localeCompare(b.name))
+          .slice(skip, take === undefined ? undefined : skip + take)
+          .map((c) => ({ ...c, createdBy: userRef(c.createdById) })),
+      count: async ({ where }: { where?: Where } = {}) =>
+        companies.filter((c) => plain(c, where)).length,
+      findUnique: async ({ where }: { where: Where }) => {
+        const c = companies.find((x) => plain(x, where));
+        return c ? { ...c, createdBy: userRef(c.createdById) } : null;
+      },
+      create: async ({ data }: { data: Record<string, unknown> }) => {
+        if (companies.some((c) => c.nameKey === data.nameKey))
+          throw uniqueError('name_key');
+        const row = {
+          id: randomUUID(),
+          createdById: null,
+          createdAt: new Date(),
+          updatedAt: new Date(),
+          ...data,
+        } as (typeof companies)[number];
+        companies.push(row);
+        return { ...row, createdBy: userRef(row.createdById) };
+      },
+      update: async ({
+        where,
+        data,
+      }: {
+        where: Where;
+        data: Record<string, unknown>;
+      }) => {
+        const row = companies.find((c) => plain(c, where));
+        if (!row) throw new Error('not found');
+        if (
+          data.nameKey &&
+          companies.some((c) => c.nameKey === data.nameKey && c.id !== row.id)
+        )
+          throw uniqueError('name_key');
+        assignDefined(row, { ...data, updatedAt: new Date() });
+        return { ...row, createdBy: userRef(row.createdById) };
+      },
+      delete: async ({ where }: { where: Where }) => {
+        const i = companies.findIndex((c) => plain(c, where));
+        if (i < 0) throw new Error('not found');
+        return companies.splice(i, 1)[0];
       },
     },
 

@@ -26,7 +26,7 @@ This page is the overview: who can call what, the status flows and the error cod
 | Method | Path | Who | Notes |
 |---|---|---|---|
 | POST | `/auth/login` 🌐 | anyone | `{ identifier (email or phone), password }` → `{ accessToken, refreshToken, user }`. 401 `invalid_credentials`, 403 `account_disabled`, 429 after 5 fails/15 min per account. |
-| POST | `/auth/register` 🌐 | anyone | New **patient** `{ fullName, phone, email?, password, birthDate, sex?, privacyConsent: true }` → logged in + patient file. **`privacyConsent` must be `true`** (422 `fields.privacyConsent` otherwise): the Data Privacy Notice checkbox. 409 `phone_taken` / `email_taken`. 429 after 10 sign-ups/hour per network. |
+| POST | `/auth/register` 🌐 | anyone | New **patient** `{ fullName, phone, email?, password, birthDate, sex?, privacyConsent: true, companyId? }` → logged in + patient file. **`/register/company`** sends `companyId` from `GET /catalog/companies` (422 `fields.companyId` if it isn't a listed company); walk-ins leave it out. **`privacyConsent` must be `true`** (422 `fields.privacyConsent` otherwise): the Data Privacy Notice checkbox. 409 `phone_taken` / `email_taken`. 429 after 10 sign-ups/hour per network. |
 | POST | `/auth/refresh` 🌐 | anyone | Rotates the refresh token. Reusing an old one logs that session family out. |
 | POST | `/auth/logout` 🌐 | anyone | `{ refreshToken }`. |
 | GET | `/auth/me` | logged in | `{ id, email, phone, fullName, role, mustChangePassword, branches }`. Show a banner when `mustChangePassword` (no forced redirect). |
@@ -50,16 +50,36 @@ This page is the overview: who can call what, the status flows and the error cod
 
 | Method | Path | Who | Notes |
 |---|---|---|---|
-| GET | `/patients` | admin, staff, optometrist | Search name/phone/email/code; `homeBranchId` (one or several ids, comma-separated; files with no home branch are left out — send nothing to include them), `hasAccount`, `companyName`. Each item has **`lastVisit`, `visitCount`, `balance`, `nextRecall`** (Manila day of the next open recall, or null). Filters `lastVisit=today\|7d\|30d`, `status=has_balance,overdue_recall,due_today` (one or several, comma-separated; **any** of them matches). Sort `sort=name\|recent\|balance\|next_recall`. |
+| GET | `/patients` | admin, staff, optometrist | Search name/phone/email/code; `homeBranchId` (one or several ids, comma-separated; files with no home branch are left out — send nothing to include them), `hasAccount`, **`hasCompany`** (`true` = company patients, `false` = walk-ins), **`companyId`**, `companyName` (older screens; matched ignoring case/punctuation). Each item has **`lastVisit`, `visitCount`, `balance`, `nextRecall`** (Manila day of the next open recall, or null). Filters `lastVisit=today\|7d\|30d`, `status=has_balance,overdue_recall,due_today` (one or several, comma-separated; **any** of them matches). Sort `sort=name\|recent\|balance\|next_recall`. |
 | POST | `/patients` | admin, staff, optometrist | A file **without** a login (walk-in). Send `privacyConsent: true` when they signed the privacy form. |
 | POST | `/patients/:id/consent` | admin, staff | Records that the patient agreed to the Data Privacy Notice (now, current version, you as recorder). Returns the file. |
-| GET/PATCH | `/patients/:id` | admin, staff, optometrist | `""` clears a field. |
+| GET/PATCH | `/patients/:id` | admin, staff, optometrist | `""` clears a field. Company: send **`companyId`** (from `GET /companies`); `null`/`""` clears it. A typed `companyName` still works: it is matched to the list, and added if missing. |
 | GET | `/patients/:id/history` | admin, staff, optometrist | **One call for the patient profile page.** `{ patient, summary, visits, exams, prescriptions, orders, recalls }`. `summary` = `{ visitCount, lastVisit, balance, nextRecall, lastExamAt, currentPrescriptionId }`. Each list is newest first, up to 100, and uses the same item shape as its own endpoint (`/appointments`, `/exams`, `/prescriptions`, `/orders` with payments + job order, `/recalls`). Covers **both branches** (each item has `branch`); exam drafts only from your own branches. Optometrists get `orders: null` and `summary.balance: null`. |
 | POST | `/patients/:id/portal-access` | admin, staff | Gives the file a login → one-time `temporaryPassword`. 409 `already_has_account`, `phone_taken`, `email_taken`. |
 | POST | `/patients/:id/reset-password` | admin, staff | For patients without email. 409 `no_account`. |
-| GET/PATCH | `/me/patient` | patient | Own file (no staff notes). |
+| GET/PATCH | `/me/patient` | patient | Own file (no staff notes). Company: `companyId` from `GET /catalog/companies`; a typed `companyName` must match a listed company (422 "Ask the clinic staff to add it"). |
+
+Every patient file has **`company`**: `{ id, name }` or `null` (walk-in). `companyName` (= `company.name`) stays for older screens.
 
 Every patient file has **`consent`**: `null` (not agreed yet) or `{ at, version, recordedBy: { id, fullName } \| null }`. `recordedBy` is null when the patient agreed online.
+
+## Companies & field work
+
+Companies are a list (not typed text). Names that differ only in case, spaces or punctuation count as the same company ("ACME Corp." = "Acme Corp").
+
+| Method | Path | Who | Notes |
+|---|---|---|---|
+| GET | `/catalog/companies?search=acm` 🌐 | anyone | For `/register/company`: up to **5** `[{ id, name }]` containing the text, names starting with it first. 422 under **3 letters**. 429 `too_many_attempts` after 60 searches in 10 minutes per network. |
+| GET | `/companies` | admin, staff, optometrist | Paged `{ id, name, patientCount, createdBy, createdAt, updatedAt }`. `search`, `sort=name\|patients` (most patients first). For the Patients page **Company** tab cards and the company pickers. |
+| GET | `/companies/:id` | admin, staff, optometrist | One company with `patientCount`. |
+| POST | `/companies` | admin, staff | `{ name }`: staff can add a missing company on site. **409 `company_exists`** with **`error.existing = { id, name }`** → offer "Use Acme Corp". |
+| PATCH | `/companies/:id` | admin | Rename `{ name }`. 409 `company_exists`. |
+| POST | `/companies/:id/merge` | admin | `{ intoId }`: moves this company's patients and field visits to `intoId`, deletes this one, returns the kept company. 422 `fields.intoId` (same or missing company). |
+| DELETE | `/companies/:id` | admin | 204. Only with no patients and no field visits: **409 `company_in_use`** (merge it instead). |
+| GET | `/field-work/queue?companyId&branchId?&date?` | admin, staff, optometrist | The **Field work** tab. Every patient linked to the company with that day's `queueStatus`: **`registered`** (not checked in) → **`waiting`** (checked in) → **`in_exam`** → **`done`** (exam_done/completed). `{ company, date, counts { registered, waiting, in_exam, done, total }, items [{ patient { id, code, fullName, phone, birthDate, sex, hasAccount }, queueStatus, appointment \| null }] }`. Order: in exam, waiting (by check-in time), registered, done. Default date today; `branchId` default = your branches. |
+| POST | `/field-work/check-in` | admin, staff | `{ companyId, patientId, branchId, optometristId? }` → a **checked_in** appointment starting now, `source: "field_visit"`, `company` = the site. A file with no company is linked to it. 409 **`already_checked_in`** (once a day), 409 **`other_company`** (change the file's company first), 403 `branch_forbidden`. |
+
+**Field-work day:** self-registered employees show as `registered`. Staff register people without phones with `POST /patients` + `companyId`, then **Check in**. The exam moves the visit on like any other (`in_exam` on the first reading, `exam_done` when finalized; exams link with `appointmentId`).
 
 ## Schedules & appointments
 
@@ -77,7 +97,7 @@ Every patient file has **`consent`**: `null` (not agreed yet) or `{ at, version,
 | POST | `/schedule-changes` | admin, staff | `{ date, branchId, optometristId, replacesId, reason? }`: on that date the covering doctor gets the away doctor's slots at that branch, and his pending/confirmed visits there move to her (same time; patients get an `appointment_rescheduled` "Doctor changed" notice). 409 `covering_doctor_busy` (nothing moves), 409 `schedule_change_exists`; 422 if the away doctor has no hours there that day or the date is past. |
 | DELETE | `/schedule-changes/:id` | admin, staff | Undo (today or later): the hours and the moved visits go back. 409 `replaced_doctor_busy`. |
 | GET | `/appointments/slots?branchId&date&optometristId?` | logged in | Each optometrist's slots with `available` (doctor changes for that date applied). **Travel time:** a doctor's visit at one branch makes their slots at the other branch unavailable for `travelMinutes` before and after it (Pasay 9:00–9:30 → Taguig from 10:00). Staff bookings follow the same rule (409 `slot_taken`). Patients get 403 `booking_disabled` if the branch's online booking is off. |
-| GET | `/appointments` | clinic | Filters: `date` or `from`/`to`, `branchId`, `optometristId`, `patientId`, **`status=pending,confirmed`** (one or many), **`open=true`** (not completed/cancelled/no-show). Each item's `patient` has **`hasAccount`** (true = has a login, so the app already reminds them), plus **`lastContactedAt`** and **`contactedBy { id, fullName }`** (null until staff call; always null for patients). |
+| GET | `/appointments` | clinic | Filters: `date` or `from`/`to`, `branchId`, `optometristId`, `patientId`, **`status=pending,confirmed`** (one or many), **`open=true`** (not completed/cancelled/no-show). Each item has **`source`** (`online`, `walk_in`, `staff`, **`field_visit`**) and **`company`** (`{ id, name }` for field visits, else null). Each item's `patient` has **`hasAccount`** (true = has a login, so the app already reminds them), plus **`lastContactedAt`** and **`contactedBy { id, fullName }`** (null until staff call; always null for patients). |
 | GET | `/appointments/:id` | clinic | |
 | POST | `/appointments` | patient, staff, admin | Patient: `{ branchId, startsAt, optometristId?, reason? }` into an open slot. Staff: add `patientId`; `source: "walk_in"` may leave out `startsAt`. Errors: `slot_taken`, `patient_busy`, `booking_disabled`, **`too_many_upcoming`** (online patients max 2 upcoming pending/confirmed). |
 | PATCH | `/appointments/:id/reschedule` | patient (own), staff, admin | `{ startsAt, optometristId? }`. |
@@ -180,7 +200,7 @@ The app polls.
 
 One report per branch per day (Manila). **Admin, staff and doctors all see the money** (clinic decision, Dec 10). The nightly job (9 PM) saves today's report for every branch; staff can save it earlier, and saving again replaces it.
 
-Report data: `{ branch, date, visits { total, seen, walkIns, online, byStatus { pending, confirmed, checked_in, in_exam, exam_done, completed, cancelled, no_show }, unfinished [{ id, startsAt, status, patient { id, code, fullName }, optometrist }] }, exams { finalized, drafts, byOptometrist [{ id, fullName, count }] }, newPatients, ordersConfirmed, jobOrders { pending, atLab, ready, releasedToday, overdue }, stock { movements, low [{ productId, sku, name, quantity, reorderLevel, out }] }, money { sales, discounts, payments, byMethod { cash, gcash, card, salary_deduction } } }`.
+Report data: `{ branch, date, visits { total, seen, walkIns, online, fieldVisits, byStatus { pending, confirmed, checked_in, in_exam, exam_done, completed, cancelled, no_show }, unfinished [{ id, startsAt, status, patient { id, code, fullName }, optometrist }] }, exams { finalized, drafts, byOptometrist [{ id, fullName, count }] }, newPatients, ordersConfirmed, jobOrders { pending, atLab, ready, releasedToday, overdue }, stock { movements, low [{ productId, sku, name, quantity, reorderLevel, out }] }, money { sales, discounts, payments, byMethod { cash, gcash, card, salary_deduction } } }`.
 - `visits.total` = booked and not cancelled/no-show; `seen` = completed; `unfinished` = still open (staff close or fix these).
 - `ordersConfirmed` / `money.sales` = orders **confirmed** that day; `money.payments` = payments **received** that day.
 - `jobOrders` and `stock.low` are as of now (not that day).

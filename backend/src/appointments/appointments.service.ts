@@ -68,7 +68,8 @@ export interface Slot {
 export interface AppointmentView {
   id: string;
   status: AppointmentStatusName;
-  source: 'online' | 'walk_in' | 'staff';
+  /** field_visit: checked in on site during company field work (see `company`). */
+  source: 'online' | 'walk_in' | 'staff' | 'field_visit';
   startsAt: Date;
   endsAt: Date;
   reason: string | null;
@@ -78,6 +79,8 @@ export interface AppointmentView {
   cancelledAt: Date | null;
   branch: { id: string; code: string; name: string };
   optometrist: { id: string; fullName: string } | null;
+  /** Field visits: the company that was the site; null otherwise. */
+  company: { id: string; name: string } | null;
   patient: {
     id: string;
     code: string;
@@ -111,6 +114,7 @@ export const appointmentSelect = {
   optometristId: true,
   branch: { select: { id: true, code: true, name: true } },
   optometrist: { select: { id: true, fullName: true } },
+  company: { select: { id: true, name: true } },
   patient: {
     select: {
       id: true,
@@ -141,6 +145,7 @@ export interface AppointmentRow {
   optometristId: string | null;
   branch: AppointmentView['branch'];
   optometrist: AppointmentView['optometrist'];
+  company: AppointmentView['company'];
   patient: {
     id: string;
     patientNo: number;
@@ -166,6 +171,7 @@ export const toAppointmentView = (
   cancelledAt: a.cancelledAt,
   branch: a.branch,
   optometrist: a.optometrist,
+  company: a.company ?? null,
   patient: {
     id: a.patient.id,
     code: patientCode(a.patient.patientNo),

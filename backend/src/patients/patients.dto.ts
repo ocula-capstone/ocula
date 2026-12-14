@@ -71,7 +71,18 @@ class PatientFields {
 
   @ApiPropertyOptional({
     type: String,
-    description: 'Employer, e.g. for company field work.',
+    description:
+      'Employer, from the company search (GET /companies). null clears it. Wins over companyName.',
+  })
+  @IsOptional()
+  @Transform(emptyToNull)
+  @IsUUID('all', { message: 'Choose a company from the list.' })
+  companyId?: string | null;
+
+  @ApiPropertyOptional({
+    type: String,
+    description:
+      'Older forms: the employer as typed. Matched to the company list (case and punctuation ignored); a company not on the list is added.',
   })
   @IsOptional()
   @Transform(emptyToNull)
@@ -151,7 +162,20 @@ export class UpdateMyPatientDto {
   @MaxLength(120)
   occupation?: string | null;
 
-  @ApiPropertyOptional({ type: String })
+  @ApiPropertyOptional({
+    type: String,
+    description: 'Your employer, from GET /catalog/companies. null clears it.',
+  })
+  @IsOptional()
+  @Transform(emptyToNull)
+  @IsUUID('all', { message: 'Choose your company from the list.' })
+  companyId?: string | null;
+
+  @ApiPropertyOptional({
+    type: String,
+    description:
+      'Older forms: the employer as typed. Must match a listed company (422 otherwise: ask the staff to add it).',
+  })
   @IsOptional()
   @Transform(emptyToNull)
   @Transform(trim)
@@ -217,7 +241,28 @@ export class ListPatientsQueryDto extends PageQueryDto {
   @IsBoolean()
   hasAccount?: boolean;
 
-  @ApiPropertyOptional({ type: String, description: 'Exact company name.' })
+  @ApiPropertyOptional({
+    type: String,
+    description: 'Patients of this company.',
+  })
+  @IsOptional()
+  @IsUUID('all', { message: 'Use a company id.' })
+  companyId?: string;
+
+  @ApiPropertyOptional({
+    type: Boolean,
+    description: 'true: company patients; false: walk-ins (no company).',
+  })
+  @IsOptional()
+  @Transform(toBool)
+  @IsBoolean()
+  hasCompany?: boolean;
+
+  @ApiPropertyOptional({
+    type: String,
+    description:
+      'Older screens: the company name (case and punctuation ignored).',
+  })
   @IsOptional()
   @Transform(trim)
   @IsString()
