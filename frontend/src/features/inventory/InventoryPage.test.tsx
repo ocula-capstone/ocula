@@ -154,6 +154,8 @@ describe('InventoryPage', () => {
     await userEvent.clear(sku);
     await userEvent.type(sku, 'SH-200');
     await userEvent.click(within(dialog).getByRole('button', { name: 'Add item' }));
+    // The page behind stays hidden until the window closes after the save.
+    await waitFor(() => expect(dialog).not.toBeInTheDocument());
     const table = screen.getByRole('table', { name: 'Inventory' });
     await waitFor(() => expect(table).toHaveTextContent('Sport wraparound shades'));
     expect(within(table).getByText('Sport wraparound shades').closest('tr')).toHaveTextContent('4');
