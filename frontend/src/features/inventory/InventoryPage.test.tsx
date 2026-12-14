@@ -128,4 +128,39 @@ describe('InventoryPage', () => {
     expect(history).toHaveTextContent('Two broken in fitting');
     expect(within(dialog).queryByRole('button', { name: 'Save' })).toBeNull();
   });
+
+  it('adds an item with its starting stock, refuses a SKU in use, and keeps lenses off the shelf', async () => {
+    renderPage();
+    await screen.findByRole('table', { name: 'Inventory' });
+    await userEvent.click(screen.getByRole('button', { name: 'Add item' }));
+    let dialog = await screen.findByRole('dialog', { name: 'Add item' });
+    // Staff never see the cost.
+    expect(within(dialog).queryByLabelText('Cost (₱, optional)')).toBeNull();
+    await userEvent.selectOptions(within(dialog).getByLabelText('Kind'), 'Shades');
+    await userEvent.type(within(dialog).getByLabelText('Name'), 'Sport wraparound shades');
+    await userEvent.type(within(dialog).getByLabelText('SKU (e.g. FR-RB-2140)'), 'FR-102');
+    await userEvent.type(within(dialog).getByLabelText('Selling price (₱)'), '1500');
+    await userEvent.type(within(dialog).getByLabelText('Starting stock (optional)'), '4');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Add item' }));
+    expect(
+      await within(dialog).findByText('Another product already uses this SKU.'),
+    ).toBeInTheDocument();
+
+    const sku = within(dialog).getByLabelText('SKU (e.g. FR-RB-2140)');
+    await userEvent.clear(sku);
+    await userEvent.type(sku, 'SH-200');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Add item' }));
+    const table = screen.getByRole('table', { name: 'Inventory' });
+    await waitFor(() => expect(table).toHaveTextContent('Sport wraparound shades'));
+    expect(within(table).getByText('Sport wraparound shades').closest('tr')).toHaveTextContent('4');
+
+    // A lens type is price list only: no starting stock, and not on the shelf.
+    await userEvent.click(screen.getByRole('button', { name: 'Add item' }));
+    dialog = await screen.findByRole('dialog', { name: 'Add item' });
+    await userEvent.selectOptions(within(dialog).getByLabelText('Kind'), 'Lenses');
+    expect(within(dialog).queryByLabelText('Starting stock (optional)')).toBeNull();
+    expect(
+      within(dialog).getByText(/Price list only: lenses are made for each order/),
+    ).toBeInTheDocument();
+  });
 });

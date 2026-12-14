@@ -1226,7 +1226,7 @@ const API_JOB: Record<JobOrder['stage'], string> = {
 // three share one version: bump it to drop saved data when the seeds change. Handlers read the
 // request body before finding what they change, which narrows (not closes) the gap in which
 // another tab's save drops this tab's copy (forgetMockData): fine for one person testing.
-const SAVED_VERSION = 'v4';
+const SAVED_VERSION = 'v5';
 const SAVED = {
   orders: `ocula.mock.orders.${SAVED_VERSION}`,
   jobs: `ocula.mock.jobOrders.${SAVED_VERSION}`,
@@ -1355,7 +1355,9 @@ const allProducts = () =>
   (productList ??= readSavedListOr(SAVED.products, () => [
     ...stock.map((s) => {
       const [category, price] = KIND[s.category];
-      return { id: s.sku, name: s.item, category, price, qty: s.qty, reorderLevel: s.min };
+      // Lenses are made for each order: priced, never stocked (as the server will treat them).
+      const qty = category === 'lens' ? null : s.qty;
+      return { id: s.sku, name: s.item, category, price, qty, reorderLevel: s.min };
     }),
     {
       id: 'SVC-EXAM',
@@ -1719,6 +1721,39 @@ const inventoryChangeHandlers = [
 
 const productHandlers = [
   ...inventoryChangeHandlers,
+  // A new item (admin, staff, doctors). Lenses and services have no stock; the rest start with
+  // none until received.
+  http.post('*/api/products', async ({ request }) => {
+    await wait();
+    const user = authedUser(request);
+    if (!user) return unauthorized();
+    if (user.role === 'patient') return error(403, 'forbidden', 'Clinic staff only.');
+    const sent = await body(request);
+    const sku = str(sent.sku).toUpperCase();
+    const invalid = validate({
+      sku:
+        !/^[A-Z0-9-]{2,40}$/.test(sku) && 'Use 2–40 letters, numbers or dashes, e.g. FR-RB-2140.',
+      name: str(sent.name).length < 2 && 'Enter the name.',
+      price: !(typeof sent.price === 'number' && sent.price >= 0) && 'Enter the price.',
+    });
+    if (invalid) return invalid;
+    if (allProducts().some((p) => p.id === sku))
+      return error(409, 'sku_taken', 'Another product already uses this SKU.');
+    const category = String(sent.category);
+    const product = {
+      id: sku,
+      name: [str(sent.brand), str(sent.name)].filter(Boolean).join(' '),
+      category,
+      price: sent.price as number,
+      qty: category === 'lens' || category === 'service' ? null : 0,
+      reorderLevel: 3,
+    };
+    allProducts().push(product);
+    return HttpResponse.json(
+      { id: product.id, sku, name: product.name, category },
+      { status: 201 },
+    );
+  }),
   // A product's (or a branch's) stock history, newest first.
   http.get('*/api/inventory/movements', async ({ request }) => {
     await wait();

@@ -1,4 +1,5 @@
 import { useMutation, useQuery } from '@tanstack/react-query';
+import { createProduct, type NewProduct } from '@/api/products';
 import {
   adjustStock,
   listMovements,
@@ -85,6 +86,38 @@ export function useStockChange(row: StockRow) {
   return useMutation({
     mutationFn: (c: StockChange) => send(row, c),
     onSuccess: (_, c) => showUndo(done(row, c)),
+    onSettled: refresh,
+  });
+}
+
+// What has no shelf stock: services, and lenses (bought or made for each patient's order). They
+// are price-list entries only.
+export const keepsStock = (category: NewProduct['category']) =>
+  category !== 'service' && category !== 'lens';
+
+// A new item for the price list; with a starting count at the branch being worked in, it is
+// received there too, so it shows in Inventory at once.
+export function useAddItem() {
+  const { current } = useBranch();
+  const refresh = useRefresh('inventory', 'products');
+  return useMutation({
+    mutationFn: async ({
+      product,
+      startingStock,
+    }: {
+      product: NewProduct;
+      startingStock: number;
+    }) => {
+      const productId = await createProduct(product);
+      if (startingStock > 0 && current && keepsStock(product.category))
+        await receiveStock({
+          branchId: current.id,
+          productId,
+          quantity: startingStock,
+          reason: 'Starting stock',
+        });
+    },
+    onSuccess: (_, { product }) => showUndo(`${product.name} added`),
     onSettled: refresh,
   });
 }

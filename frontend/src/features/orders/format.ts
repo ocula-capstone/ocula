@@ -39,8 +39,15 @@ export const paymentWords = (p: Bill['payments'][number]) =>
   `${formatShortDate(p.day)} · ${METHOD[p.method]}${p.reference ? ` ${p.reference}` : ''}`;
 
 // "3 in stock", "out of stock", or "service" for what has no stock (the eye exam).
+// What has no stock: lenses are made to order, the rest (the eye exam) is a service.
 export const stockWords = (p: ProductChoice) =>
-  p.inStock === null ? 'service' : p.inStock === 0 ? 'out of stock' : `${p.inStock} in stock`;
+  p.inStock === null
+    ? p.category === 'lens'
+      ? 'made to order'
+      : 'service'
+    : p.inStock === 0
+      ? 'out of stock'
+      : `${p.inStock} in stock`;
 
 // The New order window's steps, as the booking window has them.
 export const ORDER_STEPS = [

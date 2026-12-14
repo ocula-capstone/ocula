@@ -36,3 +36,21 @@ export const listProducts = (
       inStock: p.stocked ? (p.stock.find((s) => s.branch.id === branchId)?.quantity ?? 0) : null,
     })),
   );
+
+// A new product. Frames and shades may carry their frame details; `cost` is the buying cost, which
+// only admins and doctors see. 409 sku_taken; 422 with the field for a bad value.
+export interface NewProduct {
+  sku: string;
+  name: string;
+  category: ProductCategory;
+  brand: string | null;
+  price: number;
+  cost: number | null;
+  frameModel: string | null;
+  frameColor: string | null;
+  frameSize: string | null;
+  frameMaterial: string | null;
+  frameShape: string | null;
+}
+export const createProduct = (product: NewProduct) =>
+  api<{ id: string }>('/products', { method: 'POST', body: product }).then((p) => p.id);

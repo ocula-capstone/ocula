@@ -2,11 +2,12 @@ import { useState } from 'react';
 import { rowAction } from '@/components/buttons';
 import { DataTable, type Column } from '@/components/DataTable';
 import { FilterTabs } from '@/components/FilterTabs';
-import { PageHeader } from '@/components/PageHeader';
+import { PageHeader, PrimaryAction } from '@/components/PageHeader';
 import { SearchBox } from '@/components/SearchBox';
 import { StatusBadge } from '@/components/Status';
 import { statusTone } from '@/components/statusTone';
 import { useBranch } from '@/features/branches/branchContext';
+import { AddItemModal } from '@/features/inventory/AddItemModal';
 import { stockLevel } from '@/features/inventory/rules';
 import { StockModal } from '@/features/inventory/StockModal';
 import { useStock } from '@/features/inventory/useInventory';
@@ -67,13 +68,15 @@ const categoryOf = (tab: string) =>
 
 // The stock at the branch being worked in (GET /inventory). What is running out comes first: a
 // panel naming it, and those rows at the top of the table. Change stock on a row receives a
-// delivery, puts the count right, sends stock to the other branch or sets its reorder level.
+// delivery, puts the count right, sends stock to the other branch or sets its reorder level; Add
+// item puts a new item on the price list.
 export function InventoryPage() {
   const { current } = useBranch();
   const { rows: all, isLoading, error, retry } = useStock();
   const rows = all.filter((s) => s.category !== 'lens');
   const [query, setQuery] = useState('');
   const [tab, setTab] = useState('All');
+  const [adding, setAdding] = useState(false);
   // Looked up by id, so the window shows the refreshed row after a change.
   const [changingId, setChangingId] = useState<string | null>(null);
   const changing = rows.find((s) => s.productId === changingId);
@@ -87,7 +90,11 @@ export function InventoryPage() {
 
   return (
     <>
-      <PageHeader title="Inventory" description={current ? `Stock at ${current.name}` : 'Stock'} />
+      <PageHeader
+        title="Inventory"
+        description={current ? `Stock at ${current.name}` : 'Stock'}
+        actions={<PrimaryAction label="Add item" onClick={() => setAdding(true)} />}
+      />
       {restock.length > 0 && (
         <section
           aria-labelledby="restock"
@@ -114,6 +121,7 @@ export function InventoryPage() {
         label="Inventory"
       />
       {changing && <StockModal row={changing} onClose={() => setChangingId(null)} />}
+      {adding && <AddItemModal onClose={() => setAdding(false)} />}
     </>
   );
 }
