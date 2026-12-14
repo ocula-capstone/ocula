@@ -1,7 +1,7 @@
 # OCULA backend API — summary for the frontend
 
 Staging: `https://ocula-mu.vercel.app/api` · Full, always-current reference with request/response shapes: **`/api/docs`** (Swagger).
-This page is the overview: who can call what, the status flows and the error codes. Last updated Dec 2, 2026.
+This page is the overview: who can call what, the status flows and the error codes. Last updated Dec 15, 2026.
 
 ## Basics
 
@@ -130,18 +130,18 @@ Companies are a list (not typed text). Names that differ only in case, spaces or
 | GET | `/prescriptions[/:id]` | clinic | `patientId`, `examId`. |
 | GET | `/me/exams` | patient | Final exams only. |
 | GET | `/me/prescriptions` | patient | Newest first, `isExpired`, `prescribedBy` (name), notes. |
-| POST | `/exams/:id/ocr` | staff, optometrist | **Reads the attached slip photo** (lensmeter or auto-refractor printout) and fills the **empty** readings: `od/osSphere`, `od/osCylinder` + `od/osAxis` (together), `od/osAdd`, `pd`. **Never overwrites** a typed value. Sets `source: "ocr"`; `ocrRaw` = `{ provider, model, readAt, device, text, od, os, pd, filled[], kept[] }` (prism is only in `ocrRaw` for now). Plus-cylinder slips are converted to minus cylinder. Returns the exam. Errors: 409 `exam_final`; 422 `no_image` (attach a photo first), 422 `ocr_failed` (nothing readable: retake the photo); 503 `ocr_unavailable` (not set up), 503 `ocr_busy` (Gemini busy, slow (no answer in 25 s) or free limit reached, even after a retry and the fallback model: try again later). Usually answers in 1–5 s; 502 `ocr_error`. Staff always check the numbers before finalizing. |
+| POST | `/exams/:id/ocr` | staff, optometrist | **Reads the attached slip photo** (lensmeter or auto-refractor printout) and fills the **empty** readings: `od/osSphere`, `od/osCylinder` + `od/osAxis` (together), `od/osAdd`, `pd`. **Never overwrites** a typed value. Sets `source: "ocr"`; `ocrRaw` = `{ provider, model, readAt, device, text, od, os, pd, filled[], kept[] }` (prism is only in `ocrRaw` for now). Plus-cylinder slips are converted to minus cylinder. Returns the exam. Errors: 409 `exam_final`; 422 `no_image` (attach a photo first), 422 `ocr_failed` (nothing readable: retake the photo); 503 `ocr_unavailable` (not set up), 503 `ocr_busy` (Gemini busy, slow (no answer in 25 s) or free limit reached, even after a retry and the fallback model: try again later). A slow answer skips the retry and goes to the fallback; the whole read gives up within **50 s**, so the request always answers within Vercel's 60 s. Usually answers in 1–5 s; 502 `ocr_error`. Staff always check the numbers before finalizing. |
 
 ## Products & inventory
 
 | Method | Path | Who | Notes |
 |---|---|---|---|
 | GET | `/catalog/optometrists` 🌐 | anyone | Public Doctors page: active optometrists `[{ id, fullName, branches[{ id, code, name }] }]`. No phone or email. |
-| GET | `/catalog/products` 🌐 | anyone | Public frames/services page: active only, no cost, `availability[{ branch, inStock }]`. `search`, `category`, `branchId`. |
-| GET | `/products[/:id]` | clinic | With stock at your branches. `cost` only for admin and optometrists. |
-| POST/PATCH | `/products[/:id]` | admin, optometrist | SKU unique (409 `sku_taken`), category fixed, `isActive:false` to retire. Categories: `frame`, **`shades`**, `lens`, `contact_lens`, `accessory`, `solution`, `service`. Shades keep the same frame details as frames (`frame` object). |
-| GET | `/inventory` | admin, staff, optometrist | `branchId`, `search`, `category`, **`lowStock=true`**. |
-| POST | `/inventory/receive` · `/adjust` · `/transfer` | admin, staff, optometrist | Adjust needs a `reason`. Transfer = from your branch to the other in one step. 409 `insufficient_stock`, `not_stocked` (services), `product_inactive`. |
+| GET | `/catalog/products` 🌐 | anyone | Public frames/services page: active only, no cost, `availability[{ branch, inStock }]`. `search`, `category`, `branchId` (in stock at that branch; **services and lenses always show**, with `stocked: false` and `availability: []`). |
+| GET | `/products[/:id]` | clinic | With stock at your branches. `cost` only for admin and optometrists. **Services and lenses** have `stocked: false`, `stock: []`. |
+| POST/PATCH | `/products[/:id]` | admin, **staff**, optometrist | SKU unique (409 `sku_taken`), `isActive:false` to retire. Categories: `frame`, **`shades`**, `lens`, `contact_lens`, `accessory`, `solution`, `service`. Shades keep the same frame details as frames (`frame` object). **`cost`: admin and optometrists only**; staff sending `cost` (even `null`) → 422 `fields.cost`, and staff never get `cost` back. **PATCH `category`** may only switch between `frame` and `shades` (anything else → 422 `fields.category`). |
+| GET | `/inventory` | admin, staff, optometrist | `branchId`, `search`, `category`, **`lowStock=true`**. Only stocked products: **services and lenses never show** (lenses are ordered from the lab per job). |
+| POST | `/inventory/receive` · `/adjust` · `/transfer` | admin, staff, optometrist | Adjust needs a `reason`. Transfer = from your branch to the other in one step. 409 `insufficient_stock`, `not_stocked` (services and lenses), `product_inactive`. |
 | PUT | `/inventory/reorder-level` | admin, staff, optometrist | `{ branchId, productId, reorderLevel }`. |
 | GET | `/inventory/movements` | admin, staff, optometrist | Stock history. |
 
@@ -153,14 +153,14 @@ Companies are a list (not typed text). Names that differ only in case, spaces or
 | Method | Path | Who | Notes |
 |---|---|---|---|
 | GET | `/orders` | admin, staff | `status`, `patientId`, `branchId`, `from`/`to`, `search` (OR number), **`withBalance=true`**, **`paid=true`** (confirmed/completed with nothing owed; `paid=false` = owing). |
-| POST | `/orders` | admin, staff | Draft `{ patientId, branchId, items:[{ productId, quantity, lensOptions? }], discount?, discountType?, discountReference?, prescriptionId?, notes? }`. Prices come from the product list. **`discountType`** = `senior` \| `pwd` \| `promo` \| `other` (a discount sent without a type is saved as `other`; no discount → `null`); **`discountReference`** = senior/PWD ID no. or promo code. **`lensOptions`** (lens items only, else 422) = any of `single_vision`, `double_vista`, `progressive`, `reading`, `photochromic`, `transition`, `anti_radiation`, `anti_uv`, `blue_cut`: the patient's choice, **no price of its own** (an option that costs extra = a priced product line). Orders return `discountType`, `discountReference`, `items[].lensOptions`, `refunded`, `refunds[]`, `confirmedAt`, `cancelledAt`; **`amountPaid` = paid − refunded**. |
-| PATCH | `/orders/:id` | admin, staff | Drafts only (409 `order_not_draft`). Sending `items` replaces the list. Same discount and lens fields as create. |
-| POST | `/orders/:id/confirm` | admin, staff | Takes stock out (409 `insufficient_stock`). `{ createJobOrder?, lab?, promisedDate?, notes? }`. |
+| POST | `/orders` | admin, staff | Draft `{ patientId, branchId, items:[{ productId, quantity, lensOptions? }], discount?, discountType?, discountReference?, prescriptionId?, notes? }`. Prices come from the product list. **Typed lines** (e.g. a repair, no product): `{ description, unitPrice, quantity }` with no `productId` (or `productId: null`): `description` 3–120 characters, `unitPrice` > 0 (2 decimals); no stock, no `lensOptions` (422 `items.N.lensOptions`). A product line with `description`/`unitPrice` → 422. Items return **`product: null` + `description`** for typed lines (`description: null` on product lines). **`discountType`** = `senior` \| `pwd` \| `promo` \| `other` (a discount sent without a type is saved as `other`; no discount → `null`); **`discountReference`** = senior/PWD ID no. or promo code. **`lensOptions`** (lens items only, else 422) = any of `single_vision`, `double_vista`, `progressive`, `reading`, `photochromic`, `transition`, `anti_radiation`, `anti_uv`, `blue_cut`: the patient's choice, **no price of its own** (an option that costs extra = a priced product line). Orders return `discountType`, `discountReference`, `items[].lensOptions`, `refunded`, `refunds[]`, `confirmedAt`, `cancelledAt`; **`amountPaid` = paid − refunded**. |
+| PATCH | `/orders/:id` | admin, staff | Drafts only (409 `order_not_draft`). Sending `items` replaces the list (typed lines too). Same discount and lens fields as create. |
+| POST | `/orders/:id/confirm` | admin, staff | Takes stock out (409 `insufficient_stock`); services, lenses and typed lines have no stock. `{ createJobOrder?, lab?, promisedDate?, notes? }`. |
 | POST | `/orders/:id/cancel` | admin, staff | `{ reason, refundMethod?, refundReference? }`. Confirmed orders return stock. If money was kept, send **`refundMethod`** to refund all of it and cancel in one step; without it → 409 `has_payments`. 409 `job_released`. |
 | POST | `/orders/:id/refunds` | admin, staff | **Give money back** on a confirmed order: `{ amount, method, reference?, reason }` (reference required for GCash, card, salary deduction). 409 `refund_too_large` (more than was kept), `invalid_status`. Returns the order. |
 | POST | `/orders/:id/payments` | admin, staff | `{ amount, method: cash\|gcash\|card\|salary_deduction, reference? }` (reference required for GCash/card; **company or employee no.** for salary deduction). 409 `order_not_confirmed`, `overpayment`. |
 | POST | `/orders/:id/job-order` | admin, staff | For a confirmed order without one. 409 `job_order_exists`. |
-| GET/PATCH | `/job-orders[/:id]` | admin, staff | Edit `lab`, `promisedDate`, `notes`. |
+| GET/PATCH | `/job-orders[/:id]` | admin, staff | Edit `lab`, `promisedDate`, `notes`. List filters: `branchId`, `status`, `search` (JO number), **`releasedFrom`** (Manila date: released on or after it), **`sort=createdAt\|releasedAt`** (`releasedAt` = last released first, not yet released at the end; default `createdAt`, newest first). |
 | POST | `/job-orders/:id/status` | admin, staff | `{ status: at_lab\|ready }`. Ready notifies the patient. |
 | POST | `/job-orders/:id/contacted` | admin, staff | "Called" mark (e.g. glasses ready): sets `lastContactedAt` and `contactedBy`. 409 `invalid_status` if released or cancelled. Job orders (and orders) also return `patient.hasAccount` and **`patient.phone`** (for the call button); job orders return `lastContactedAt` + `contactedBy` (not shown in `/me/orders`). |
 | POST | `/job-orders/:id/release` | admin, staff | 409 `balance_due`. |
@@ -220,7 +220,8 @@ Report data: `{ branch, date, visits { total, seen, walkIns, online, fieldVisits
 ```
 { reportNo: "EOD-PASAY-20261214", branch { id, code, name }, date, generatedAt, generatedBy: string | null,
   sales { gross, discounts, net, orders, cancelled { count, amount }, refunds { count, amount } },
-  items [{ productId, name, category, quantity, unitPrice, amount }],   // one row per product and price, before discounts
+  items [{ productId, name, category, quantity, unitPrice, amount }],   // one row per product and price, before discounts;
+                                                                        // typed lines: productId null, category null, name = description (listed last)
   discountsByType [{ type: senior|pwd|promo|other, count, amount }],     // always all 4
   collections { total, count, byMethod [{ method: cash|gcash|card|salary_deduction, count, amount }] },
   receivables { opening, newCredit, collectedOnEarlier, closing, aging { current, days31to60, days61to90, over90 } } }

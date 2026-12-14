@@ -172,7 +172,7 @@ const products = [
     brand: 'Demo Lens',
     price: 1500,
     cost: 600,
-    stock: 30,
+    stock: 0, // lenses are not stocked
   },
   {
     sku: 'DEMO-LN-PG',
@@ -181,7 +181,7 @@ const products = [
     brand: 'Demo Lens',
     price: 6500,
     cost: 3000,
-    stock: 10,
+    stock: 0, // lenses are not stocked
   },
   {
     sku: 'DEMO-CL-30',
@@ -207,6 +207,15 @@ const products = [
     category: 'service',
     brand: null,
     price: 500,
+    cost: null,
+    stock: 0,
+  },
+  {
+    sku: 'DEMO-SVC-REPAIR',
+    name: 'Frame repair',
+    category: 'service',
+    brand: null,
+    price: 300,
     cost: null,
     stock: 0,
   },
@@ -328,7 +337,7 @@ async function main() {
     }
   }
   console.log(
-    `Products: ${products.length} ready (with stock at both branches).`,
+    `Products: ${products.length} ready (stocked ones at both branches).`,
   );
 
   // ── The clinic's real weekly hours (sent by the clinic Dec 8), 30-minute slots ──
@@ -457,10 +466,8 @@ async function main() {
         },
       },
     });
-    for (const [sku, qty] of [
-      ['DEMO-FR-001', 1],
-      ['DEMO-LN-SV', 1],
-    ] as const) {
+    // Only the frame has stock; the lens is ordered from the lab.
+    for (const [sku, qty] of [['DEMO-FR-001', 1]] as const) {
       const key = { productId: productIds[sku], branchId: branchId('PASAY') };
       await prisma.inventoryItem.update({
         where: { productId_branchId: key },

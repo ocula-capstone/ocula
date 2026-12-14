@@ -144,7 +144,7 @@ describe('End-of-day reports (e2e)', () => {
     exam(doctor2Id, 'final');
     exam(doctorId, 'draft');
 
-    // A sale with a job order and two payments; the lens runs low.
+    // A sale with a job order and two payments; the contact lenses run low.
     const product = async (body: Record<string, unknown>) =>
       (await http().post('/api/products').set(admin).send(body).expect(201))
         .body.id as string;
@@ -155,9 +155,9 @@ describe('End-of-day reports (e2e)', () => {
       price: 2500,
     });
     const lens = await product({
-      sku: 'LN-1',
-      name: 'Single vision lens',
-      category: 'lens',
+      sku: 'CL-1',
+      name: 'Monthly contact lenses',
+      category: 'contact_lens',
       price: 750,
     });
     for (const [productId, quantity] of [
@@ -226,9 +226,9 @@ describe('End-of-day reports (e2e)', () => {
       res.body.visits.unfinished.map((v: { status: string }) => v.status),
     ).toEqual(['confirmed', 'checked_in']);
     expect(res.body.visits.unfinished[0].patient.code).toBe('P-000001');
-    // 4 lenses in, 2 sold → 2 left, at or below the reorder level of 3.
+    // 4 boxes in, 2 sold → 2 left, at or below the reorder level of 3.
     expect(res.body.stock.low).toEqual([
-      expect.objectContaining({ sku: 'LN-1', quantity: 2, out: false }),
+      expect.objectContaining({ sku: 'CL-1', quantity: 2, out: false }),
     ]);
     expect(res.body.stock.movements).toBe(4);
   });

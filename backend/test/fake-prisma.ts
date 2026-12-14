@@ -88,6 +88,8 @@ function matchValue(value: unknown, condition: unknown): boolean {
       ? value.getTime() === condition.getTime()
       : value === condition;
   if ('in' in condition) return (condition.in as unknown[]).includes(value);
+  if ('notIn' in condition)
+    return !(condition.notIn as unknown[]).includes(value);
   if ('not' in condition) return value !== condition.not;
   if ('equals' in condition) {
     return condition.mode === 'insensitive'
@@ -140,6 +142,8 @@ function makeMatcher(
     Object.entries(where).every(([key, condition]) => {
       if (key === 'OR')
         return (condition as Where[]).some((w) => matches(row, w));
+      if (key === 'AND')
+        return (condition as Where[]).every((w) => matches(row, w));
       if (key in relations)
         return relations[key](
           row as Record<string, unknown>,
@@ -427,7 +431,8 @@ export function createFakePrisma() {
     status: string;
     createdAt: Date;
   })[] = [];
-  const orderItems: (Row & { orderId: string; productId: string })[] = [];
+  const orderItems: (Row & { orderId: string; productId: string | null })[] =
+    [];
   const payments: (Row & {
     orderId: string;
     paidAt: Date;
@@ -483,15 +488,12 @@ export function createFakePrisma() {
       items: orderItems
         .filter((i) => i.orderId === o.id)
         .map((i) => {
-          const pr = products.find((x) => x.id === i.productId)!;
+          const pr = products.find((x) => x.id === i.productId);
           return {
             ...i,
-            product: {
-              id: pr.id,
-              sku: pr.sku,
-              name: pr.name,
-              category: pr.category,
-            },
+            product: pr
+              ? { id: pr.id, sku: pr.sku, name: pr.name, category: pr.category }
+              : null,
           };
         }),
       payments: payments
@@ -1449,6 +1451,7 @@ export function createFakePrisma() {
           orderItems.push({
             id: randomUUID(),
             lensOptions: [],
+            description: null,
             ...d,
           } as unknown as (typeof orderItems)[number]);
         return { count: data.length };
@@ -1571,19 +1574,29 @@ export function createFakePrisma() {
       },
       findMany: async ({
         where,
+        orderBy,
         skip = 0,
         take,
       }: {
         where?: Where;
+        orderBy?: unknown;
         skip?: number;
         take?: number;
-      }) =>
-        newestFirst(
+      }) => {
+        let rows = newestFirst(
           jobOrders.filter((j) => plain(j, where)),
           'createdAt',
-        )
+        );
+        // sort=releasedAt: last released first, not released at the end.
+        if (Array.isArray(orderBy) && 'releasedAt' in orderBy[0]) {
+          const at = (j: (typeof rows)[number]) =>
+            (j.releasedAt as Date | null | undefined)?.getTime() ?? -Infinity;
+          rows = [...rows].sort((a, b) => at(b) - at(a));
+        }
+        return rows
           .slice(skip, take === undefined ? undefined : skip + take)
-          .map((j) => ({ ...j })),
+          .map((j) => ({ ...j }));
+      },
       count: async ({ where }: { where?: Where } = {}) =>
         jobOrders.filter((j) => plain(j, where)).length,
       update: async ({

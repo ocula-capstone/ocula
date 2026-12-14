@@ -16,6 +16,7 @@ import { decimalToNumber } from '../common/decimal.js';
 import type { Prisma } from '../generated/prisma/client.js';
 import { patientCode } from '../patients/patients.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { UNSTOCKED } from '../products/products.service.js';
 import { ListEodQueryDto } from './reports.dto.js';
 
 const APPOINTMENT_STATUSES = [
@@ -383,7 +384,10 @@ export class ReportsService {
         where: { branchId, createdAt: inDay },
       }),
       this.prisma.inventoryItem.findMany({
-        where: { branchId, product: { isActive: true } },
+        where: {
+          branchId,
+          product: { isActive: true, category: { notIn: UNSTOCKED } },
+        },
         select: {
           quantity: true,
           reorderLevel: true,

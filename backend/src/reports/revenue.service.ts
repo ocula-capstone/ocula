@@ -28,11 +28,13 @@ export interface RevenueReport {
     cancelled: { count: number; amount: number };
     refunds: { count: number; amount: number };
   };
-  /** One row per product and price sold that day (prices before discounts). */
+  /** One row per product (or typed line) and price sold that day (prices before discounts). */
   items: {
-    productId: string;
+    /** null for typed lines (e.g. a repair); name is then the typed description. */
+    productId: string | null;
     name: string;
-    category: string;
+    /** null for typed lines. */
+    category: string | null;
     quantity: number;
     unitPrice: number;
     amount: number;
@@ -75,7 +77,8 @@ interface OrderRow {
   items: {
     quantity: number;
     unitPrice: unknown;
-    product: { id: string; name: string; category: string };
+    description: string | null;
+    product: { id: string; name: string; category: string } | null;
   }[];
   payments: { amount: unknown; method: Method; paidAt: Date }[];
   refunds: { amount: unknown; refundedAt: Date }[];
@@ -145,6 +148,7 @@ export class RevenueService {
             select: {
               quantity: true,
               unitPrice: true,
+              description: true,
               product: { select: { id: true, name: true, category: true } },
             },
           },
@@ -173,16 +177,19 @@ export class RevenueService {
       o.refunds.filter((r) => within(r.refundedAt, start, end)),
     );
 
-    // Items: one row per product and price
+    // Items: one row per product (or typed description) and price
     const items = new Map<string, RevenueReport['items'][number]>();
     for (const o of today)
       for (const i of o.items) {
         const unit = cents(i.unitPrice);
-        const key = `${i.product.id}|${unit}`;
+        const name = i.product?.name ?? i.description ?? '';
+        const key = i.product
+          ? `${i.product.id}|${unit}`
+          : `typed|${name}|${unit}`;
         const row = items.get(key) ?? {
-          productId: i.product.id,
-          name: i.product.name,
-          category: i.product.category,
+          productId: i.product?.id ?? null,
+          name,
+          category: i.product?.category ?? null,
           quantity: 0,
           unitPrice: pesos(unit),
           amount: 0,
@@ -257,7 +264,8 @@ export class RevenueService {
       },
       items: [...items.values()].sort(
         (a, b) =>
-          a.category.localeCompare(b.category) ||
+          // Typed lines go last.
+          (a.category ?? '\uffff').localeCompare(b.category ?? '\uffff') ||
           a.name.localeCompare(b.name) ||
           a.unitPrice - b.unitPrice,
       ),

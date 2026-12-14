@@ -16,6 +16,7 @@ import {
   MaxLength,
   Min,
   MinLength,
+  ValidateIf,
   ValidateNested,
 } from 'class-validator';
 import { PageQueryDto } from '../common/pagination.js';
@@ -63,6 +64,9 @@ export const JOB_STATUSES = [
 ] as const;
 export type JobStatusName = (typeof JOB_STATUSES)[number];
 
+export const JOB_SORTS = ['createdAt', 'releasedAt'] as const;
+export type JobSortName = (typeof JOB_SORTS)[number];
+
 const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 const MONEY = { maxDecimalPlaces: 2 };
 const MAX_MONEY = 9_999_999.99;
@@ -72,10 +76,46 @@ const trim = ({ value }: { value: unknown }) =>
 const emptyToNull = ({ value }: { value: unknown }) =>
   typeof value === 'string' && value.trim() === '' ? null : value;
 
+/** A line is a product from the list (`productId`), or a typed line (`description` + `unitPrice`) with no stock. */
 export class OrderItemDto {
-  @ApiProperty({ type: String })
-  @IsUUID()
-  productId: string;
+  @ApiPropertyOptional({
+    type: String,
+    description: 'A product from the list. Leave out for a typed line.',
+  })
+  @ValidateIf(
+    (o: OrderItemDto) =>
+      o.productId != null || (o.description == null && o.unitPrice == null),
+  )
+  @IsUUID('all', {
+    message: 'Choose a product, or type a description and price.',
+  })
+  productId?: string | null;
+
+  @ApiPropertyOptional({
+    type: String,
+    example: 'Frame repair',
+    description:
+      'Typed lines only (no productId): what was sold, 3–120 characters.',
+  })
+  @ValidateIf((o: OrderItemDto) => o.productId == null)
+  @Transform(trim)
+  @IsString({ message: 'Type what was sold.' })
+  @MinLength(3)
+  @MaxLength(120)
+  description?: string;
+
+  @ApiPropertyOptional({
+    type: Number,
+    example: 250,
+    description:
+      'Typed lines only (no productId): price per piece in PHP, more than 0.',
+  })
+  @ValidateIf((o: OrderItemDto) => o.productId == null)
+  @Type(() => Number)
+  @IsNumber(MONEY, { message: 'Enter an amount with at most 2 decimals.' })
+  @Min(0.01, { message: 'Enter a price above 0.' })
+  @Max(MAX_MONEY)
+  unitPrice?: number;
 
   @ApiProperty({ type: Number, minimum: 1, maximum: 100, example: 1 })
   @Type(() => Number)
@@ -418,6 +458,25 @@ export class ListJobOrdersQueryDto extends PageQueryDto {
   @IsString()
   @MaxLength(20)
   search?: string;
+
+  @ApiPropertyOptional({
+    type: String,
+    example: '2026-12-01',
+    description: 'Only job orders released on or after this Manila day.',
+  })
+  @IsOptional()
+  @Matches(DATE_PATTERN, { message: 'Use a date like 2026-12-08.' })
+  releasedFrom?: string;
+
+  @ApiPropertyOptional({
+    type: String,
+    enum: JOB_SORTS,
+    description:
+      'createdAt (default): newest first. releasedAt: last released first, not yet released at the end.',
+  })
+  @IsOptional()
+  @IsIn(JOB_SORTS, { message: 'Choose createdAt or releasedAt.' })
+  sort?: JobSortName;
 }
 
 export class UpdateJobOrderDto extends JobOrderFieldsDto {}

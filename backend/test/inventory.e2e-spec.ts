@@ -111,15 +111,48 @@ describe('Products and inventory (e2e)', () => {
       expect(db.products[0].frameColor).toBeNull();
     });
 
-    it('admin and optometrists change products; staff and patients cannot; cost hidden from staff', async () => {
+    it('admin, staff and optometrists change products; patients cannot; cost hidden from staff', async () => {
       const { body } = await frame().expect(201);
-      await http().post('/api/products').set(staff).send({}).expect(403);
-      await http()
+      await http().get('/api/products').set(patient).expect(403);
+      await http().post('/api/products').set(patient).send({}).expect(403);
+
+      // Staff add and edit products, but never set or see the cost.
+      const byStaff = await http()
+        .post('/api/products')
+        .set(staff)
+        .send({
+          sku: 'SOL-1',
+          name: 'Solution',
+          category: 'solution',
+          price: 300,
+        })
+        .expect(201);
+      expect(byStaff.body).not.toHaveProperty('cost');
+      const staffCost = await http()
+        .post('/api/products')
+        .set(staff)
+        .send({
+          sku: 'SOL-2',
+          name: 'Solution',
+          category: 'solution',
+          price: 300,
+          cost: 100,
+        })
+        .expect(422);
+      expect(staffCost.body.error.fields).toHaveProperty('cost');
+      const staffEditCost = await http()
         .patch(`/api/products/${body.id}`)
         .set(staff)
-        .send({ price: 1 })
-        .expect(403);
-      await http().get('/api/products').set(patient).expect(403);
+        .send({ cost: null })
+        .expect(422);
+      expect(staffEditCost.body.error.fields).toHaveProperty('cost');
+      const staffEdit = await http()
+        .patch(`/api/products/${body.id}`)
+        .set(staff)
+        .send({ price: 3100 })
+        .expect(200);
+      expect(staffEdit.body.price).toBe(3100);
+      expect(staffEdit.body).not.toHaveProperty('cost');
 
       const byDoctor = await http()
         .post('/api/products')
@@ -248,6 +281,145 @@ describe('Products and inventory (e2e)', () => {
       expect(taguig.body.items.map((p: { id: string }) => p.id)).toEqual([
         b.id,
       ]);
+    });
+  });
+
+  describe('lenses and frame ↔ shades', () => {
+    it('lenses have no stock: not in /inventory, still in /products and /catalog', async () => {
+      const lens = (
+        await frame({
+          sku: 'LN-SV',
+          name: 'Single vision lens',
+          category: 'lens',
+          brand: null,
+          price: 1500,
+        }).expect(201)
+      ).body;
+      expect(lens).toMatchObject({
+        stocked: false,
+        stock: [],
+        totalQuantity: 0,
+      });
+      const frameId = (await frame().expect(201)).body.id as string;
+      await receive(frameId, 2).expect(200);
+
+      const notStocked = await receive(lens.id, 5).expect(409);
+      expect(notStocked.body.error.code).toBe('not_stocked');
+      const adjust = await http()
+        .post('/api/inventory/adjust')
+        .set(staff)
+        .send({
+          branchId: PASAY,
+          productId: lens.id,
+          quantityChange: 1,
+          reason: 'count',
+        })
+        .expect(409);
+      expect(adjust.body.error.code).toBe('not_stocked');
+
+      // An old stock row from before lenses were unstocked stays hidden.
+      db.inventoryItems.push({
+        id: 'old-lens-row',
+        productId: lens.id,
+        branchId: PASAY,
+        quantity: 4,
+        reorderLevel: 3,
+        updatedAt: new Date(),
+      } as (typeof db.inventoryItems)[number]);
+      const inventory = await http()
+        .get('/api/inventory')
+        .set(staff)
+        .expect(200);
+      expect(
+        inventory.body.items.map(
+          (r: { product: { id: string } }) => r.product.id,
+        ),
+      ).toEqual([frameId]);
+      const lensOnly = await http()
+        .get('/api/inventory?category=lens')
+        .set(staff)
+        .expect(200);
+      expect(lensOnly.body.total).toBe(0);
+      const listed = await http()
+        .get('/api/products?category=lens')
+        .set(staff)
+        .expect(200);
+      expect(listed.body.items).toEqual([
+        expect.objectContaining({ id: lens.id, stocked: false, stock: [] }),
+      ]);
+
+      // The public catalog keeps lenses, also when filtering by branch stock.
+      const catalog = await http()
+        .get(`/api/catalog/products?branchId=${TAGUIG}`)
+        .expect(200);
+      expect(catalog.body.items).toEqual([
+        expect.objectContaining({
+          id: lens.id,
+          stocked: false,
+          availability: [],
+        }),
+      ]);
+      const pasay = await http()
+        .get(`/api/catalog/products?branchId=${PASAY}&search=ray`)
+        .expect(200);
+      expect(pasay.body.items.map((p: { id: string }) => p.id)).toEqual([
+        frameId,
+      ]);
+    });
+
+    it('the category switches between frame and shades only', async () => {
+      const { body } = await frame().expect(201);
+      const toShades = await http()
+        .patch(`/api/products/${body.id}`)
+        .set(staff)
+        .send({ category: 'shades' })
+        .expect(200);
+      expect(toShades.body).toMatchObject({
+        category: 'shades',
+        frame: expect.objectContaining({ frameColor: 'Black' }),
+      });
+      expect(
+        db.auditLogs.find((a) => a.action === 'product.update')?.data,
+      ).toMatchObject({ categoryFrom: 'frame', categoryTo: 'shades' });
+      await http()
+        .patch(`/api/products/${body.id}`)
+        .set(doctor)
+        .send({ category: 'frame' })
+        .expect(200);
+      // Sending the same category is fine.
+      await http()
+        .patch(`/api/products/${body.id}`)
+        .set(admin)
+        .send({ category: 'frame', price: 3600 })
+        .expect(200);
+
+      const toLens = await http()
+        .patch(`/api/products/${body.id}`)
+        .set(admin)
+        .send({ category: 'lens' })
+        .expect(422);
+      expect(toLens.body.error.fields).toHaveProperty('category');
+      const service = (
+        await frame({
+          sku: 'SVC-1',
+          name: 'Eye exam',
+          category: 'service',
+          price: 500,
+        }).expect(201)
+      ).body;
+      const fromService = await http()
+        .patch(`/api/products/${service.id}`)
+        .set(admin)
+        .send({ category: 'frame' })
+        .expect(422);
+      expect(fromService.body.error.fields).toHaveProperty('category');
+      const unknown = await http()
+        .patch(`/api/products/${body.id}`)
+        .set(admin)
+        .send({ category: 'hats' })
+        .expect(422);
+      expect(unknown.body.error.fields).toHaveProperty('category');
+      expect(db.products.find((p) => p.id === body.id)?.category).toBe('frame');
     });
   });
 
