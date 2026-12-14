@@ -268,8 +268,8 @@ const toJobOrder = (j: ApiJobOrder): JobOrder => ({
   id: j.id,
   patient: j.patient.fullName,
   patientId: j.patient.id,
-  // The job order lists no products: its order's number stands in for what is being made.
-  item: [j.lab === REPAIR_SHOP && 'Frame repair', j.code, j.order.code].filter(Boolean).join(' · '),
+  // The job order lists no products: its number stands in for what is being made.
+  item: j.lab === REPAIR_SHOP ? `Frame repair · ${j.code}` : j.code,
   ...(j.lab === REPAIR_SHOP && { repair: true }),
   stage: JOB[j.status],
   orderId: j.order.id,

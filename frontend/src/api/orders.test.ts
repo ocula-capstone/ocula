@@ -63,7 +63,7 @@ describe('orders', () => {
         id: 'j1',
         patient: 'Ana Reyes',
         patientId: 'p1',
-        item: 'JO-000012 · OR-000034',
+        item: 'JO-000012',
         stage: 'Ready',
         balance: 500,
         hasAccount: false,
