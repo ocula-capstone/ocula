@@ -2,6 +2,7 @@ import { delay, HttpResponse, http } from 'msw';
 import { users, addRegisteredUser, saveUsers, toApiUser, type MockUser } from '@/mocks/users';
 import { addDays, formatManilaTime, isBirthDate, manilaDayKey, manilaToday } from '@/lib/dates';
 import { toCentavos } from '@/lib/money';
+import { randomId } from '@/lib/randomId';
 import { matchesSearch } from '@/lib/search';
 import { daysSince } from '@/features/patients/format';
 import { patients } from '@/mocks/samples';
@@ -87,7 +88,7 @@ const loadTokens = () => new Map<string, string>(readSavedList(TOKENS_KEY).filte
 const saveTokens = (tokens: Map<string, string>) => writeSavedList(TOKENS_KEY, [...tokens]);
 
 function issueTokens(user: MockUser, tokens = loadTokens()) {
-  const refreshToken = `refresh-${user.id}-${crypto.randomUUID()}`;
+  const refreshToken = `refresh-${user.id}-${randomId()}`;
   tokens.set(refreshToken, user.id);
   saveTokens(tokens);
   return { accessToken: `access-${user.id}`, refreshToken, expiresIn: 900 };
@@ -176,7 +177,7 @@ const authHandlers = [
       return error(409, 'phone_taken', 'Mobile number is already registered');
     }
     const user: MockUser = {
-      id: `u-${crypto.randomUUID()}`,
+      id: `u-${randomId()}`,
       email,
       phone,
       password,
@@ -804,7 +805,7 @@ const examHandlers = [
       return error(422, 'validation_failed', 'Please check the highlighted fields.', {
         contentType: 'Use a JPEG, PNG or WebP photo.',
       });
-    const path = `exams/${exam.id}/${crypto.randomUUID()}.${ext}`;
+    const path = `exams/${exam.id}/${randomId()}.${ext}`;
     return HttpResponse.json({
       path,
       uploadUrl: `${new URL(request.url).origin}/mock-storage/${path}`,
@@ -834,6 +835,39 @@ const examHandlers = [
     examList = allExams().map((e) => (e.id === exam.id ? next : e));
     moveVisit(exam.appointmentId, ['Waiting'], 'In exam');
     return HttpResponse.json(toApiExam(next));
+  }),
+  // Reads the slip as the server does: fills only the empty boxes (cylinder and axis together) from a
+  // demo auto-refractor printout, after a pause like Google's, and says which it filled.
+  http.post('*/api/exams/:id/ocr', async ({ request, params }) => {
+    if (import.meta.env.MODE !== 'test') await delay(1500);
+    if (!authedUser(request)) return unauthorized();
+    const exam = allExams().find((e) => e.id === params.id);
+    if (!exam) return error(404, 'not_found', 'Exam not found.');
+    if (exam.status === 'final') return error(409, 'exam_final', 'This exam is already final.');
+    if (!exam.photo) return error(422, 'no_image', 'Attach a photo of the slip first.');
+    const slip: Rx = {
+      odSphere: -1.25,
+      odCylinder: -0.5,
+      odAxis: 180,
+      odAdd: null,
+      osSphere: -1,
+      osCylinder: -0.75,
+      osAxis: 170,
+      osAdd: null,
+      pd: 62,
+    };
+    const changes: Partial<Rx> = {};
+    for (const eye of ['od', 'os'] as const) {
+      if (exam[`${eye}Sphere`] === null) changes[`${eye}Sphere`] = slip[`${eye}Sphere`];
+      if (exam[`${eye}Cylinder`] === null && exam[`${eye}Axis`] === null) {
+        changes[`${eye}Cylinder`] = slip[`${eye}Cylinder`];
+        changes[`${eye}Axis`] = slip[`${eye}Axis`];
+      }
+    }
+    if (exam.pd === null) changes.pd = slip.pd;
+    const next = { ...exam, ...changes };
+    examList = allExams().map((e) => (e.id === exam.id ? next : e));
+    return HttpResponse.json({ ...toApiExam(next), ocrRaw: { filled: Object.keys(changes) } });
   }),
   http.get('*/api/exams/:id/image', async ({ request, params }) => {
     await wait();

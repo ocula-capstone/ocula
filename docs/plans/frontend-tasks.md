@@ -113,7 +113,9 @@ doctors may list saved days; #41) and the public `GET /catalog/optometrists` (th
       review from an earlier day stay listed.
 - [x] **16. Slip photo** (6 Dec): taken or uploaded on Start exam or later, shown beside the numbers in
       the final prescription.
-- [ ] **52. OCR:** the slip photo fills the exam's boxes by itself (staff check them before the final
+- [x] **52. OCR:** (done 15 Dec: "Read the slip" on the Final prescription window, beside the
+      photo; the filled boxes say "From slip"; a number typed meanwhile stays; busy or 504 says try
+      again later. Reading a paper prescription as a draft exam is not built.) the slip photo fills the exam's boxes by itself (staff check them before the final
       prescription), and a photo of a paper prescription opens as a draft exam. Backend done 8 Dec:
       `POST /exams/:id/ocr` (staff, doctor) on a draft with a photo fills only the **empty** boxes
       (never overwrites; cylinder and axis together; plus cylinder turned to minus), sets
