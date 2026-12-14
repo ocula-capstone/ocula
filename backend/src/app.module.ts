@@ -9,6 +9,7 @@ import { RequestLoggerMiddleware } from './common/request-logger.middleware.js';
 import { SecurityHeadersMiddleware } from './common/security-headers.middleware.js';
 import { validateEnv } from './config/env.validation.js';
 import { BranchesModule } from './branches/branches.module.js';
+import { CompaniesModule } from './companies/companies.module.js';
 import { ExamsModule } from './exams/exams.module.js';
 import { InventoryModule } from './inventory/inventory.module.js';
 import { CronModule } from './cron/cron.module.js';
@@ -40,6 +41,7 @@ import { UsersModule } from './users/users.module.js';
     AuthModule,
     BranchesModule,
     UsersModule,
+    CompaniesModule,
     PatientsModule,
     SchedulesModule,
     AppointmentsModule,

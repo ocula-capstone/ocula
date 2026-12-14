@@ -47,6 +47,8 @@ export interface EodData {
     seen: number;
     walkIns: number;
     online: number;
+    /** Company field work check-ins. */
+    fieldVisits: number;
     byStatus: Record<AppointmentStatus, number>;
     /** Still open at the time of the report: staff close or fix these. */
     unfinished: {
@@ -429,6 +431,7 @@ export class ReportsService {
         seen: byStatus.completed,
         walkIns: kept.filter((v) => v.source === 'walk_in').length,
         online: kept.filter((v) => v.source === 'online').length,
+        fieldVisits: kept.filter((v) => v.source === 'field_visit').length,
         byStatus,
         unfinished: visits
           .filter((v) => !CLOSED.includes(v.status))

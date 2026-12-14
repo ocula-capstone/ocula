@@ -19,6 +19,8 @@ export const LIMITS = {
   resetIp: { max: 10, windowMinutes: 15, lockMinutes: 15 },
   /** New patient accounts per network address (stops mass sign-ups). */
   registerIp: { max: 10, windowMinutes: 60, lockMinutes: 60 },
+  /** Public company search on /register/company (counts every search, not only failures). */
+  companySearchIp: { max: 60, windowMinutes: 10, lockMinutes: 10 },
 } satisfies Record<string, LimitRule>;
 
 /**

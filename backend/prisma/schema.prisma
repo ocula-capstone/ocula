@@ -69,6 +69,7 @@ model User {
   eodReportsChecked     EodReport[]           @relation("EodCheckedBy")
   recallsCalled         Recall[]              @relation("RecallContactedBy")
   consentsRecorded      Patient[]             @relation("ConsentRecordedBy")
+  companiesCreated      Company[]             @relation("CompanyCreatedBy")
   auditLogs             AuditLog[]
   settingsUpdated       ClinicSetting[]
   coveringChanges       ScheduleChange[]      @relation("ScheduleChangeCovering")
@@ -174,7 +175,8 @@ model Patient {
   phone        String? // contact number, +639XXXXXXXXX; not unique (a child may use a parent's number)
   address      String?
   occupation   String?
-  companyName  String?   @map("company_name") // TBD (decision 4): corporate clients may become a table
+  companyId    String?   @map("company_id") @db.Uuid // employer, for company field work
+  companyName  String?   @map("company_name") // legacy text: kept equal to company.name; a later migration drops it
   homeBranchId String?   @map("home_branch_id") @db.Uuid // where they registered; records are still shared
   notes        String?
   consentAt           DateTime? @map("consent_at") // agreed to the Data Privacy Notice (RA 10173)
@@ -185,6 +187,7 @@ model Patient {
 
   user          User?          @relation(fields: [userId], references: [id], onDelete: SetNull)
   homeBranch    Branch?        @relation("PatientHomeBranch", fields: [homeBranchId], references: [id], onDelete: SetNull)
+  company       Company?       @relation(fields: [companyId], references: [id], onDelete: SetNull)
   consentRecordedBy User?      @relation("ConsentRecordedBy", fields: [consentRecordedById], references: [id], onDelete: SetNull)
   appointments  Appointment[]
   exams         EyeExam[]
@@ -194,7 +197,25 @@ model Patient {
 
   @@index([phone])
   @@index([fullName])
+  @@index([companyId])
   @@map("patients")
+}
+
+// Employers the clinic visits for eye-check days. Admin manages the list; staff may add one on site.
+model Company {
+  id          String   @id @default(uuid()) @db.Uuid
+  name        String
+  nameKey     String   @unique @map("name_key") // lower case, letters and digits only: catches duplicates
+  createdById String?  @map("created_by_id") @db.Uuid
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  createdBy    User?         @relation("CompanyCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  patients     Patient[]
+  appointments Appointment[]
+
+  @@index([name])
+  @@map("companies")
 }
 
 // ─────────────────────────────────────────────────────────────
@@ -260,6 +281,7 @@ enum AppointmentSource {
   online // booked by the patient in the app
   walk_in
   staff // booked by staff, e.g. by phone
+  field_visit // checked in on site during company field work
 }
 
 enum CancelledBy {
@@ -285,6 +307,7 @@ model Appointment {
   cancelledBy   CancelledBy?      @map("cancelled_by")
   lastContactedAt   DateTime?     @map("last_contacted_at") // staff called the patient (e.g. reminder for a patient without a login)
   lastContactedById String?       @map("last_contacted_by_id") @db.Uuid
+  companyId     String?           @map("company_id") @db.Uuid // field visits: the company that was the site
   createdAt     DateTime          @default(now()) @map("created_at")
   updatedAt     DateTime          @updatedAt @map("updated_at")
 
@@ -293,11 +316,13 @@ model Appointment {
   optometrist User?    @relation("AppointmentOptometrist", fields: [optometristId], references: [id], onDelete: SetNull)
   createdBy   User?    @relation("AppointmentCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
   lastContactedBy User? @relation("AppointmentContactedBy", fields: [lastContactedById], references: [id], onDelete: SetNull)
+  company     Company? @relation(fields: [companyId], references: [id], onDelete: SetNull)
   exam        EyeExam?
 
   @@index([branchId, startsAt])
   @@index([optometristId, startsAt])
   @@index([patientId, startsAt])
+  @@index([companyId, startsAt])
   @@map("appointments")
 }
 
