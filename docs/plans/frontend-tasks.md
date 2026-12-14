@@ -494,7 +494,7 @@ Still open:
 27. **Refresh token grace:** a page reload mid-refresh (an app update arriving as it opens) loses
     the new token, and reusing the old one revokes the whole family, signing the user out. Could a
     token just rotated stay usable for ~30 s (answering with the same new pair)? (to send 14 Dec)
-28. **Shades category:** shades are `frame` products, so New order tells them apart by name
+28. ~~**Shades category:**~~ (done, backend #91; frames named shades still count until moved) shades are `frame` products, so New order tells them apart by name
     ("shades"/"sunglasses"). Could `ProductCategory` add `shades`? (to send 14 Dec)
 29. **Orders and job orders filters:** (`paid` done 14 Dec; the job-order one still open) `GET /orders?paid=true` (fully paid, confirmed or completed)
     for Billing's Paid tab, and `GET /job-orders?releasedFrom=` (or sort by `releasedAt`) for the

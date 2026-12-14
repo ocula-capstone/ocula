@@ -328,7 +328,7 @@ export interface Notice {
 // The end-of-day revenue report (GET /reports/revenue), worked out live when opened: admin, staff
 // and doctors. Amounts in pesos.
 export type ProductCategory =
-  'frame' | 'lens' | 'contact_lens' | 'accessory' | 'solution' | 'service';
+  'frame' | 'shades' | 'lens' | 'contact_lens' | 'accessory' | 'solution' | 'service';
 
 export interface RevenueReport {
   // "EOD-PASAY-20261214".

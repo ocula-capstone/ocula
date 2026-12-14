@@ -5,6 +5,7 @@ import type { DiscountType, ProductCategory } from '@/types/clinic';
 
 export const CATEGORY_LABEL: Record<ProductCategory, string> = {
   frame: 'Frames',
+  shades: 'Shades',
   lens: 'Lenses',
   contact_lens: 'Contact lenses',
   service: 'Services',

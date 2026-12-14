@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query';
+import { useQueries, useQuery } from '@tanstack/react-query';
 import { listProducts } from '@/api/products';
 import { useBranch } from '@/features/branches/branchContext';
 import { isOtherItem, isShades } from '@/features/orders/rules';
@@ -26,19 +26,23 @@ export function useProductSearch(q: string) {
 
 export type ProductKind = 'frame' | 'shades' | 'lens';
 
-// Every product of one kind, for a dropdown. Shades are 'frame' products on the server, so frames
-// and shades share one list, split by name (isShades).
+// Every product of one kind, for a dropdown. Shades have their own category now, but shades still
+// filed as frames (named "… shades") count as shades until they are moved, so the frame and shades
+// lists both read the frames.
 export function useKindProducts(kind: ProductKind) {
   const { current } = useBranch();
-  const category = kind === 'lens' ? 'lens' : 'frame';
-  const result = useQuery({
-    queryKey: ['products', current?.id ?? 'all', category],
-    queryFn: () => listProducts({ category }, current?.id),
+  const categories =
+    kind === 'lens' ? ['lens'] : kind === 'shades' ? ['shades', 'frame'] : ['frame'];
+  const results = useQueries({
+    queries: categories.map((category) => ({
+      queryKey: ['products', current?.id ?? 'all', category],
+      queryFn: () => listProducts({ category }, current?.id),
+    })),
   });
-  const all = result.data ?? [];
+  const all = results.flatMap((r) => r.data ?? []);
   return {
     products: kind === 'lens' ? all : all.filter((p) => isShades(p) === (kind === 'shades')),
-    isLoading: result.isPending,
-    error: result.error,
+    isLoading: results.some((r) => r.isPending),
+    error: results.find((r) => r.error)?.error ?? null,
   };
 }

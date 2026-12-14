@@ -25,13 +25,15 @@ export function orderTotals(prices: number[], discount: string) {
   };
 }
 
-// Shades are frames on the server (no category of their own), told apart by name. shortcut: a
-// product must be named "… shades" or "… sunglasses"; use a real category once the server has one.
-export const isShades = (p: ProductChoice) => /shades|sunglass/i.test(p.name);
+// Shades: the shades category, or a frame named "… shades" / "… sunglasses" (filed before the
+// category existed). shortcut: drop the name rule once every shade is moved to the category.
+export const isShades = (p: Pick<ProductChoice, 'name' | 'category'>) =>
+  p.category === 'shades' || (p.category === 'frame' && /shades|sunglass/i.test(p.name));
 
 // Frames, shades and lenses are picked in New order's Frame and lenses step (so lenses always make
 // a job order); the Other items search leaves them out.
-export const isOtherItem = (p: ProductChoice) => p.category !== 'frame' && p.category !== 'lens';
+export const isOtherItem = (p: ProductChoice) =>
+  p.category !== 'frame' && p.category !== 'shades' && p.category !== 'lens';
 
 // Does a saved order look like glasses to make (a job order for the lab)? Only lenses tell: shades
 // and eyeglass frames are both 'frame' on the server, and plain shades are handed over at once. A

@@ -48,6 +48,9 @@ describe('order and product rules', () => {
     });
     expect(isShades(p('Polarized shades', 'frame'))).toBe(true);
     expect(isShades(p('Round frame', 'frame'))).toBe(false);
+    // The shades category, whatever the name; a frame named shades counts until it is moved.
+    expect(isShades(p('Ray Classic', 'shades'))).toBe(true);
+    expect(isOtherItem(p('Ray Classic', 'shades'))).toBe(false);
     expect(isOtherItem(p('Round frame', 'frame'))).toBe(false);
     expect(isOtherItem(p('Single vision lens', 'lens'))).toBe(false);
     expect(isOtherItem(p('Lens solution', 'solution'))).toBe(true);
