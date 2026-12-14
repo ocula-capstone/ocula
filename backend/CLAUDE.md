@@ -85,7 +85,7 @@ Deadline: backend done by **Dec 17, 2026**.
 - `test/test-app.ts` provides two helpers: `createTestApp(db, sentMail, storage?)` and `bearer(app, identifier, password)`. `test/fake-storage.ts` is the in-memory Storage; its `upload(path)` stands in for the app's PUT to a signed URL.
 - Test sign-ups must send `privacyConsent: true`.
 - Each feature gets its own `test/<feature>.e2e-spec.ts` that covers the happy path, role checks (403), branch guard (404 / 403), validation (422) and each error code.
-- Before saying a task is done: `npx prisma generate`, `npm test`, `npm run test:e2e`, `npm run lint`, `npm run build` must all pass. Report the test counts (last: **60 unit, 197 e2e**).
+- Before saying a task is done: `npx prisma generate`, `npm test`, `npm run test:e2e`, `npm run lint`, `npm run build` must all pass. Report the test counts (last: **64 unit, 215 e2e**).
 
 ## Security rules (always)
 
