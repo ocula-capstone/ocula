@@ -15,6 +15,7 @@ import {
   rethrowUserConflict,
 } from '../common/conflicts.js';
 import { pastDateColumn } from '../common/clinic-time.js';
+import { consentData } from '../common/privacy.js';
 import { hashPassword, verifyPassword } from '../common/password.js';
 import { normalizePhone } from '../common/phone.js';
 import { EnvironmentVariables } from '../config/env.validation.js';
@@ -209,6 +210,7 @@ export class AuthService {
               phone: dto.phone,
               birthDate,
               sex: dto.sex ?? null,
+              ...consentData(null),
             },
           },
         },

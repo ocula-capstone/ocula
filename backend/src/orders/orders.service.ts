@@ -20,7 +20,10 @@ import {
 } from '../inventory/inventory.service.js';
 import { patientCode } from '../patients/patients.service.js';
 import { fieldError } from '../prescriptions/prescriptions.service.js';
-import { NotificationsService } from '../notifications/notifications.service.js';
+import {
+  type LowStockHit,
+  NotificationsService,
+} from '../notifications/notifications.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { isStocked } from '../products/products.service.js';
 import { SettingsService } from '../settings/settings.service.js';
@@ -637,6 +640,7 @@ export class OrdersService {
     if (order.status !== 'draft') throw this.notDraft();
     const promised = promisedAt(dto.promisedDate);
     const { lowStockThreshold } = await this.settings.get();
+    const lowHits: LowStockHit[] = [];
 
     await this.prisma.$transaction(async (tx: Prisma.TransactionClient) => {
       const { count } = await tx.order.updateMany({
@@ -646,7 +650,7 @@ export class OrdersService {
       if (count === 0) throw this.notDraft();
       for (const item of order.items) {
         if (!isStocked(item.product.category)) continue;
-        await applyMovement(tx, {
+        const hit = await applyMovement(tx, {
           ...this.movement(
             order,
             item.product.id,
@@ -656,6 +660,7 @@ export class OrdersService {
           ),
           defaultReorderLevel: lowStockThreshold,
         });
+        if (hit) lowHits.push(hit);
       }
       if (dto.createJobOrder) {
         await tx.jobOrder.create({
@@ -680,6 +685,7 @@ export class OrdersService {
         jobOrder: Boolean(dto.createJobOrder),
       },
     });
+    await this.notifications.lowStock(lowHits);
     // A ₱0 order with no job order is already done.
     await this.completeIfDone(id);
     return this.get(id, user);

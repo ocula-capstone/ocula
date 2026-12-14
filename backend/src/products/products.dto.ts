@@ -17,6 +17,7 @@ import { PageQueryDto } from '../common/pagination.js';
 
 export const PRODUCT_CATEGORIES = [
   'frame',
+  'shades',
   'lens',
   'contact_lens',
   'accessory',
@@ -25,7 +26,12 @@ export const PRODUCT_CATEGORIES = [
 ] as const;
 export type ProductCategoryName = (typeof PRODUCT_CATEGORIES)[number];
 
-/** Frame details. They are only kept when the category is frame. */
+/** Categories that have frame details (model, color, size, material, shape). */
+export const HAS_FRAME: readonly ProductCategoryName[] = ['frame', 'shades'];
+export const hasFrame = (category: string) =>
+  HAS_FRAME.includes(category as ProductCategoryName);
+
+/** Frame details. They are only kept on frames and shades. */
 export const FRAME_FIELDS = [
   'frameModel',
   'frameColor',

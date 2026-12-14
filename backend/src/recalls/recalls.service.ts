@@ -28,6 +28,15 @@ import {
 } from './recalls.dto.js';
 
 /** Recalls still waiting for the patient to come back. */
+/** "2026-12-15" → "Tue, Dec 15". */
+const fromDay = (day: string) =>
+  new Intl.DateTimeFormat('en-PH', {
+    timeZone: 'UTC',
+    weekday: 'short',
+    month: 'short',
+    day: 'numeric',
+  }).format(toDateColumn(day));
+
 export const OPEN_RECALL: RecallStatusName[] = ['pending', 'notified'];
 
 export const recallSelect = {
@@ -266,7 +275,59 @@ export class RecallsService {
   async run(now = new Date()) {
     const synced = await this.sync(now);
     const { notified } = await this.notifyDue(now);
-    return { ...synced, notified };
+    const { branches: staffSummaries } = await this.staffSummary(now);
+    return { ...synced, notified, staffSummaries };
+  }
+
+  /**
+   * One in-app notice per branch for its staff: how many open recalls will be
+   * due or overdue tomorrow (the cron runs at night, staff read it in the morning).
+   * Branches with none get nothing.
+   */
+  async staffSummary(now = new Date()): Promise<{ branches: number }> {
+    const day = addDays(clinicDateOf(now), 1);
+    const rows = (await this.prisma.recall.findMany({
+      where: {
+        status: { in: OPEN_RECALL },
+        dueDate: { lte: toDateColumn(day) },
+        branchId: { not: null },
+      },
+      select: { branchId: true, dueDate: true },
+    })) as { branchId: string; dueDate: Date }[];
+    const byBranch = new Map<string, { due: number; overdue: number }>();
+    const dayColumn = toDateColumn(day).getTime();
+    for (const r of rows) {
+      const c = byBranch.get(r.branchId) ?? { due: 0, overdue: 0 };
+      c.due += 1;
+      if (r.dueDate.getTime() < dayColumn) c.overdue += 1;
+      byBranch.set(r.branchId, c);
+    }
+    // Once a day per branch, even if the job runs again.
+    const sent = (await this.prisma.notification.findMany({
+      where: {
+        type: 'recalls_due',
+        createdAt: { gte: clinicDayRange(clinicDateOf(now)).start },
+      },
+      select: { data: true },
+    })) as { data: { branchId?: string } | null }[];
+    for (const n of sent) {
+      if (n.data?.branchId) byBranch.delete(n.data.branchId);
+    }
+    for (const [branchId, c] of byBranch) {
+      const who = c.due === 1 ? '1 patient is' : `${c.due} patients are`;
+      await this.notifications.notifyStaff(branchId, {
+        type: 'recalls_due',
+        title: 'Recalls to call',
+        body: `${who} due for a checkup call on ${fromDay(day)}${c.overdue ? ` (${c.overdue} already overdue)` : ''}.`,
+        data: {
+          branchId,
+          date: day,
+          due: String(c.due),
+          overdue: String(c.overdue),
+        },
+      });
+    }
+    return { branches: byBranch.size };
   }
 
   /** The staff call list. Default: still open, overdue or due within the recall window. */

@@ -80,6 +80,7 @@ describe('Notifications and the no-show job (e2e)', () => {
     await http()
       .post('/api/auth/register')
       .send({
+        privacyConsent: true,
         fullName: 'Pat Santos',
         phone: '09171230000',
         email: 'pat@example.com',

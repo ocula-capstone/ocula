@@ -214,6 +214,7 @@ describe('Users and branches (e2e)', () => {
     await http()
       .post('/api/auth/register')
       .send({
+        privacyConsent: true,
         phone: '09170000009',
         birthDate: '1990-01-01',
         email: 'pat@mrb.test',

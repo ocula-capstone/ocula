@@ -26,7 +26,7 @@ This page is the overview: who can call what, the status flows and the error cod
 | Method | Path | Who | Notes |
 |---|---|---|---|
 | POST | `/auth/login` 🌐 | anyone | `{ identifier (email or phone), password }` → `{ accessToken, refreshToken, user }`. 401 `invalid_credentials`, 403 `account_disabled`, 429 after 5 fails/15 min per account. |
-| POST | `/auth/register` 🌐 | anyone | New **patient** `{ fullName, phone, email?, password, birthDate, sex? }` → logged in + patient file. 409 `phone_taken` / `email_taken`. 429 after 10 sign-ups/hour per network. |
+| POST | `/auth/register` 🌐 | anyone | New **patient** `{ fullName, phone, email?, password, birthDate, sex?, privacyConsent: true }` → logged in + patient file. **`privacyConsent` must be `true`** (422 `fields.privacyConsent` otherwise): the Data Privacy Notice checkbox. 409 `phone_taken` / `email_taken`. 429 after 10 sign-ups/hour per network. |
 | POST | `/auth/refresh` 🌐 | anyone | Rotates the refresh token. Reusing an old one logs that session family out. |
 | POST | `/auth/logout` 🌐 | anyone | `{ refreshToken }`. |
 | GET | `/auth/me` | logged in | `{ id, email, phone, fullName, role, mustChangePassword, branches }`. Show a banner when `mustChangePassword` (no forced redirect). |
@@ -51,12 +51,15 @@ This page is the overview: who can call what, the status flows and the error cod
 | Method | Path | Who | Notes |
 |---|---|---|---|
 | GET | `/patients` | admin, staff, optometrist | Search name/phone/email/code; `homeBranchId` (one or several ids, comma-separated; files with no home branch are left out — send nothing to include them), `hasAccount`, `companyName`. Each item has **`lastVisit`, `visitCount`, `balance`, `nextRecall`** (Manila day of the next open recall, or null). Filters `lastVisit=today\|7d\|30d`, `status=has_balance,overdue_recall,due_today` (one or several, comma-separated; **any** of them matches). Sort `sort=name\|recent\|balance\|next_recall`. |
-| POST | `/patients` | admin, staff, optometrist | A file **without** a login (walk-in). |
+| POST | `/patients` | admin, staff, optometrist | A file **without** a login (walk-in). Send `privacyConsent: true` when they signed the privacy form. |
+| POST | `/patients/:id/consent` | admin, staff | Records that the patient agreed to the Data Privacy Notice (now, current version, you as recorder). Returns the file. |
 | GET/PATCH | `/patients/:id` | admin, staff, optometrist | `""` clears a field. |
 | GET | `/patients/:id/history` | admin, staff, optometrist | **One call for the patient profile page.** `{ patient, summary, visits, exams, prescriptions, orders, recalls }`. `summary` = `{ visitCount, lastVisit, balance, nextRecall, lastExamAt, currentPrescriptionId }`. Each list is newest first, up to 100, and uses the same item shape as its own endpoint (`/appointments`, `/exams`, `/prescriptions`, `/orders` with payments + job order, `/recalls`). Covers **both branches** (each item has `branch`); exam drafts only from your own branches. Optometrists get `orders: null` and `summary.balance: null`. |
 | POST | `/patients/:id/portal-access` | admin, staff | Gives the file a login → one-time `temporaryPassword`. 409 `already_has_account`, `phone_taken`, `email_taken`. |
 | POST | `/patients/:id/reset-password` | admin, staff | For patients without email. 409 `no_account`. |
 | GET/PATCH | `/me/patient` | patient | Own file (no staff notes). |
+
+Every patient file has **`consent`**: `null` (not agreed yet) or `{ at, version, recordedBy: { id, fullName } \| null }`. `recordedBy` is null when the patient agreed online.
 
 ## Schedules & appointments
 
@@ -116,7 +119,7 @@ This page is the overview: who can call what, the status flows and the error cod
 | GET | `/catalog/optometrists` 🌐 | anyone | Public Doctors page: active optometrists `[{ id, fullName, branches[{ id, code, name }] }]`. No phone or email. |
 | GET | `/catalog/products` 🌐 | anyone | Public frames/services page: active only, no cost, `availability[{ branch, inStock }]`. `search`, `category`, `branchId`. |
 | GET | `/products[/:id]` | clinic | With stock at your branches. `cost` only for admin and optometrists. |
-| POST/PATCH | `/products[/:id]` | admin, optometrist | SKU unique (409 `sku_taken`), category fixed, `isActive:false` to retire. |
+| POST/PATCH | `/products[/:id]` | admin, optometrist | SKU unique (409 `sku_taken`), category fixed, `isActive:false` to retire. Categories: `frame`, **`shades`**, `lens`, `contact_lens`, `accessory`, `solution`, `service`. Shades keep the same frame details as frames (`frame` object). |
 | GET | `/inventory` | admin, staff, optometrist | `branchId`, `search`, `category`, **`lowStock=true`**. |
 | POST | `/inventory/receive` · `/adjust` · `/transfer` | admin, staff, optometrist | Adjust needs a `reason`. Transfer = from your branch to the other in one step. 409 `insufficient_stock`, `not_stocked` (services), `product_inactive`. |
 | PUT | `/inventory/reorder-level` | admin, staff, optometrist | `{ branchId, productId, reorderLevel }`. |
@@ -158,11 +161,18 @@ A patient is due for a checkup **`recallIntervalMonths` (default 12) after their
 
 ## Notifications
 
-Created when staff **confirm, cancel or reschedule** an appointment, the day **before an appointment** (reminder), when a **checkup is due**, and when **glasses are ready** (email too if the patient has one). The app polls.
+**For patients:** created when staff **confirm, cancel or reschedule** an appointment, the day **before an appointment** (reminder), when a **checkup is due**, and when **glasses are ready** (email too if the patient has one).
+
+**For staff** (that branch's staff + every admin; in-app only, no email):
+- `online_booking`: a patient booked online ("New online booking") or moved their own booking. `data`: `{ appointmentId, patientId, branchId }`.
+- `low_stock`: a sale or adjustment just took a product to its reorder level or below (once, not on every sale after). `data`: `{ productId, branchId }`.
+- `recalls_due`: nightly summary per branch, "N patients are due for a checkup call on Tue, Dec 15 (M already overdue)". At most once a day per branch. `data`: `{ branchId, date, due, overdue }` (numbers as strings).
+
+The app polls.
 
 | Method | Path | Who | Notes |
 |---|---|---|---|
-| GET | `/me/notifications` | logged in | `?unread=true`, paginated. Item: `{ id, type, title, body, data, readAt, createdAt }`. Types: `appointment_confirmed`, `appointment_cancelled`, `appointment_rescheduled`, `appointment_reminder`, `recall_due`, `job_order_ready`. `data` has `appointmentId` / `recallId` / `orderId` / `jobOrderId`. |
+| GET | `/me/notifications` | logged in | `?unread=true`, paginated. Item: `{ id, type, title, body, data, readAt, createdAt }`. Types: `appointment_confirmed`, `appointment_cancelled`, `appointment_rescheduled`, `appointment_reminder`, `recall_due`, `job_order_ready`, and for staff `online_booking`, `low_stock`, `recalls_due`. `data` has `appointmentId` / `recallId` / `orderId` / `jobOrderId` / `productId` / `branchId`. |
 | GET | `/me/notifications/unread-count` | logged in | `{ count }` for the bell. |
 | POST | `/me/notifications/:id/read` · `/read-all` | logged in | |
 

@@ -221,6 +221,7 @@ describe('Patients (e2e)', () => {
     await http()
       .post('/api/auth/register')
       .send({
+        privacyConsent: true,
         fullName: 'Pat',
         phone: '09179990000',
         password: 'patient-pass',
@@ -239,6 +240,7 @@ describe('Patients (e2e)', () => {
     });
     await newFile({ fullName: 'Juan Santos', phone: '09185556666' });
     await http().post('/api/auth/register').send({
+      privacyConsent: true,
       fullName: 'Maria Reyes',
       phone: '09197778888',
       email: 'maria@example.com',
@@ -364,6 +366,7 @@ describe('Patients (e2e)', () => {
       expect(none.body.error.fields.phone).toBeDefined();
 
       await http().post('/api/auth/register').send({
+        privacyConsent: true,
         fullName: 'Parent',
         phone: '09175550001',
         password: 'patient-pass',
@@ -404,6 +407,7 @@ describe('Patients (e2e)', () => {
     const reg = await http()
       .post('/api/auth/register')
       .send({
+        privacyConsent: true,
         fullName: 'Pat',
         phone: '09178880000',
         password: 'patient-pass',
@@ -443,6 +447,7 @@ describe('Patients (e2e)', () => {
   describe('my file (patient portal)', () => {
     it('shows the own file without staff notes, and lets the patient edit a few fields', async () => {
       await http().post('/api/auth/register').send({
+        privacyConsent: true,
         fullName: 'Pat',
         phone: '09176660000',
         password: 'patient-pass',

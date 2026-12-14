@@ -21,6 +21,7 @@ import {
 } from '../common/clinic-time.js';
 import { decimalToNumber } from '../common/decimal.js';
 import { phoneSearchDigits } from '../common/phone.js';
+import { consentData } from '../common/privacy.js';
 import { Page, pageArgs } from '../common/pagination.js';
 import { hashPassword } from '../common/password.js';
 import { temporaryPassword } from '../common/temporary-password.js';
@@ -49,6 +50,12 @@ export interface PatientView {
   companyName: string | null;
   notes: string | null;
   homeBranch: { id: string; code: string; name: string } | null;
+  /** Agreed to the Data Privacy Notice; recordedBy is empty when they agreed online. */
+  consent: {
+    at: Date;
+    version: string;
+    recordedBy: { id: string; fullName: string } | null;
+  } | null;
   /** The portal login, or null for a file without one. */
   account: {
     id: string;
@@ -104,12 +111,18 @@ const patientSelect = {
   updatedAt: true,
   homeBranch: { select: { id: true, code: true, name: true } },
   user: { select: { id: true, email: true, phone: true, isActive: true } },
+  consentAt: true,
+  consentVersion: true,
+  consentRecordedBy: { select: { id: true, fullName: true } },
 } as const;
 
 type PatientRow = Omit<
   PatientView,
-  'code' | 'birthDate' | 'account' | 'sex'
+  'code' | 'birthDate' | 'account' | 'sex' | 'consent'
 > & {
+  consentAt: Date | null;
+  consentVersion: string | null;
+  consentRecordedBy: { id: string; fullName: string } | null;
   sex: string | null;
   birthDate: Date | null;
   user: PatientView['account'];
@@ -138,6 +151,13 @@ const toView = (p: PatientRow): PatientView => ({
   companyName: p.companyName,
   notes: p.notes,
   homeBranch: p.homeBranch,
+  consent: p.consentAt
+    ? {
+        at: p.consentAt,
+        version: p.consentVersion ?? '',
+        recordedBy: p.consentRecordedBy,
+      }
+    : null,
   account: p.user,
   createdAt: p.createdAt,
   updatedAt: p.updatedAt,
@@ -328,12 +348,14 @@ export class PatientsService {
   /** Path B: staff open a file at the counter or on site. No login is created. */
   async create(dto: CreatePatientDto, actorId: string): Promise<PatientView> {
     if (dto.homeBranchId) await this.assertBranchExists(dto.homeBranchId);
-    const fields = definedFields(dto);
+    const { privacyConsent, ...rest } = dto;
+    const fields = definedFields(rest);
     const row = (await this.prisma.patient.create({
       data: {
         ...fields,
         fullName: dto.fullName,
         birthDate: toBirthDate(dto.birthDate) ?? null,
+        ...(privacyConsent ? consentData(actorId) : {}),
       },
       select: patientSelect,
     })) as PatientRow;
@@ -493,6 +515,25 @@ export class PatientsService {
       entityId: id,
     });
     return { temporaryPassword: password };
+  }
+
+  /** Staff record that the patient agreed to the Data Privacy Notice (e.g. on the paper form). */
+  async recordConsent(id: string, actorId: string): Promise<PatientView> {
+    await this.find(id);
+    const row = (await this.prisma.patient.update({
+      where: { id },
+      data: consentData(actorId),
+      select: patientSelect,
+    })) as PatientRow;
+    const view = toView(row);
+    await this.audit.log({
+      userId: actorId,
+      action: 'patient.consent',
+      entity: 'patient',
+      entityId: id,
+      data: { version: view.consent?.version ?? null },
+    });
+    return view;
   }
 
   // ── The patient's own file ──────────────────────────────────

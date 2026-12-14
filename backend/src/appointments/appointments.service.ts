@@ -454,7 +454,18 @@ export class AppointmentsService {
       select: appointmentSelect,
     })) as AppointmentRow;
     await this.closeRecalls(patient.id);
-    return toAppointmentView(row, true);
+    const view = toAppointmentView(row, true);
+    await this.notifications.notifyStaff(branch.id, {
+      type: 'online_booking',
+      title: 'New online booking',
+      body: `${view.patient.fullName} booked ${clinicWhen(slot.startsAt)} at ${branch.name}. Please confirm it.`,
+      data: {
+        appointmentId: view.id,
+        patientId: patient.id,
+        branchId: branch.id,
+      },
+    });
+    return view;
   }
 
   /** Staff book for a patient (by phone, or a walk-in). Already confirmed. */
@@ -712,6 +723,17 @@ export class AppointmentsService {
         title: 'Appointment moved',
         body: `Your appointment at ${current.branch.name} was moved from ${clinicWhen(current.startsAt)} to ${clinicWhen(times.startsAt)}.`,
         data: { appointmentId: id, branchId: current.branchId },
+      });
+    } else {
+      await this.notifications.notifyStaff(current.branchId, {
+        type: 'online_booking',
+        title: 'Online booking moved',
+        body: `${row.patient.fullName} moved their visit at ${current.branch.name} from ${clinicWhen(current.startsAt)} to ${clinicWhen(times.startsAt)}.`,
+        data: {
+          appointmentId: id,
+          patientId: current.patientId,
+          branchId: current.branchId,
+        },
       });
     }
     return toAppointmentView(row, user.role === 'patient');

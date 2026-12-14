@@ -101,6 +101,7 @@ describe('Eye exams and prescriptions (e2e)', () => {
     await http()
       .post('/api/auth/register')
       .send({
+        privacyConsent: true,
         fullName: 'Pat',
         phone: '09171230000',
         password: 'patient-pass',

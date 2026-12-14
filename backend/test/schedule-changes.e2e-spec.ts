@@ -138,6 +138,7 @@ describe('Two branches: overlapping hours, travel time, one-date doctor changes 
     await http()
       .post('/api/auth/register')
       .send({
+        privacyConsent: true,
         fullName: 'Maria Santos',
         phone: '09171230000',
         password: 'patient-pass',

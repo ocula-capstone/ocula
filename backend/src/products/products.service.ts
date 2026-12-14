@@ -15,6 +15,7 @@ import {
   CreateProductDto,
   FRAME_FIELDS,
   FrameField,
+  hasFrame,
   ListProductsQueryDto,
   ProductCategoryName,
   UpdateProductDto,
@@ -141,14 +142,14 @@ export const isLow = (quantity: number, reorderLevel: number) =>
   quantity <= reorderLevel;
 
 const frameOf = (row: ProductRow): ProductView['frame'] =>
-  row.category === 'frame'
+  hasFrame(row.category)
     ? (Object.fromEntries(FRAME_FIELDS.map((f) => [f, row[f]])) as Record<
         FrameField,
         string | null
       >)
     : null;
 
-/** On update: frame fields only change on frames; on other categories they are kept empty. */
+/** On update: frame fields only change on frames and shades; on other categories they are kept empty. */
 function frameData(
   category: ProductCategoryName,
   dto: Partial<Record<FrameField, string | null>>,
@@ -156,7 +157,7 @@ function frameData(
   return Object.fromEntries(
     FRAME_FIELDS.map((f) => [
       f,
-      category === 'frame' ? dto[f] : dto[f] === undefined ? undefined : null,
+      hasFrame(category) ? dto[f] : dto[f] === undefined ? undefined : null,
     ]),
   );
 }
@@ -236,7 +237,7 @@ export class ProductsService {
           ...Object.fromEntries(
             FRAME_FIELDS.map((f) => [
               f,
-              dto.category === 'frame' ? (dto[f] ?? null) : null,
+              hasFrame(dto.category) ? (dto[f] ?? null) : null,
             ]),
           ),
         },

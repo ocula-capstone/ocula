@@ -98,6 +98,7 @@ describe('Orders, payments and job orders (e2e)', () => {
     await http()
       .post('/api/auth/register')
       .send({
+        privacyConsent: true,
         fullName: 'Pat Santos',
         phone: '09171230000',
         password: 'patient-pass',

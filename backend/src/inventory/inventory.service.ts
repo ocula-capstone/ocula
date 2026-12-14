@@ -11,6 +11,10 @@ import { decimalToNumber } from '../common/decimal.js';
 import { Page, pageArgs } from '../common/pagination.js';
 import type { Prisma } from '../generated/prisma/client.js';
 import { fieldError } from '../prescriptions/prescriptions.service.js';
+import {
+  type LowStockHit,
+  NotificationsService,
+} from '../notifications/notifications.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import {
   isLow,
@@ -158,12 +162,15 @@ const toInventoryView = (row: InventoryRow): InventoryView => ({
 /**
  * Applies one stock change inside a transaction and records the movement.
  * Removing more than is there throws 409 insufficient_stock (and rolls the transaction back).
+ * Returns the row when this change just took it to its reorder level or below,
+ * so the caller can tell staff once the transaction is saved.
  */
 export async function applyMovement(
   tx: Prisma.TransactionClient,
   input: MovementInput,
-): Promise<void> {
+): Promise<LowStockHit | null> {
   const key = { productId: input.productId, branchId: input.branchId };
+  let hit: LowStockHit | null = null;
   if (input.quantityChange > 0) {
     await tx.inventoryItem.upsert({
       where: { productId_branchId: key },
@@ -188,6 +195,17 @@ export async function applyMovement(
       });
       throw insufficientStock(row?.quantity ?? 0);
     }
+    const after = (await tx.inventoryItem.findUnique({
+      where: { productId_branchId: key },
+      select: { quantity: true, reorderLevel: true },
+    })) as { quantity: number; reorderLevel: number } | null;
+    if (
+      after &&
+      isLow(after.quantity, after.reorderLevel) &&
+      !isLow(after.quantity + take, after.reorderLevel)
+    ) {
+      hit = key;
+    }
   }
   await tx.stockMovement.create({
     data: {
@@ -199,6 +217,7 @@ export async function applyMovement(
       createdById: input.userId,
     },
   });
+  return hit;
 }
 
 @Injectable()
@@ -209,6 +228,7 @@ export class InventoryService {
     private readonly products: ProductsService,
     private readonly settings: SettingsService,
     private readonly audit: AuditService,
+    private readonly notifications: NotificationsService,
   ) {}
 
   /** Stock rows at your branches. Filtering low stock compares two columns, so it's done here. */
@@ -438,14 +458,17 @@ export class InventoryService {
     inputs: Omit<MovementInput, 'defaultReorderLevel'>[],
   ): Promise<void> {
     const { lowStockThreshold } = await this.settings.get();
+    const hits: LowStockHit[] = [];
     await this.prisma.$transaction(async (tx: Prisma.TransactionClient) => {
       for (const input of inputs) {
-        await applyMovement(tx, {
+        const hit = await applyMovement(tx, {
           ...input,
           defaultReorderLevel: lowStockThreshold,
         });
+        if (hit) hits.push(hit);
       }
     });
+    await this.notifications.lowStock(hits);
   }
 
   private async stockable(
