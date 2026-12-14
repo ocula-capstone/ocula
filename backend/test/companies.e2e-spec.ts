@@ -416,6 +416,64 @@ describe('Companies and field work (e2e)', () => {
     });
   });
 
+  describe('legacy company_name column', () => {
+    const stored = (id: string) =>
+      (db.patients.find((p) => p.id === id) as { companyName: unknown })
+        .companyName;
+
+    it('follows the company link everywhere it changes', async () => {
+      const acme = await addCompany('Acme Corp');
+      const zeta = await addCompany('Zeta Foods');
+
+      const ana = await addPatient('Ana', acme.id);
+      expect(stored(ana.id)).toBe('Acme Corp');
+      const typed = await http()
+        .post('/api/patients')
+        .set(staff)
+        .send({ fullName: 'Ben', companyName: 'ACME corp.' })
+        .expect(201);
+      expect(stored(typed.body.id)).toBe('Acme Corp');
+      await http()
+        .patch(`/api/patients/${typed.body.id}`)
+        .set(staff)
+        .send({ companyId: null })
+        .expect(200);
+      expect(stored(typed.body.id)).toBeNull();
+
+      await http()
+        .patch(`/api/companies/${acme.id}`)
+        .set(admin)
+        .send({ name: 'Acme Corporation' })
+        .expect(200);
+      expect(stored(ana.id)).toBe('Acme Corporation');
+
+      await http()
+        .post(`/api/companies/${acme.id}/merge`)
+        .set(admin)
+        .send({ intoId: zeta.id })
+        .expect(200);
+      expect(stored(ana.id)).toBe('Zeta Foods');
+
+      const walkIn = await addPatient('Walk In');
+      await checkIn({ companyId: zeta.id, patientId: walkIn.id }).expect(201);
+      expect(stored(walkIn.id)).toBe('Zeta Foods');
+
+      await http()
+        .post('/api/auth/register')
+        .send({
+          privacyConsent: true,
+          phone: '09170000009',
+          birthDate: '1990-01-01',
+          password: 'patient-pass',
+          fullName: 'Cora',
+          companyId: zeta.id,
+        })
+        .expect(201);
+      const cora = db.patients.find((p) => p.fullName === 'Cora')!;
+      expect(stored(cora.id)).toBe('Zeta Foods');
+    });
+  });
+
   describe('field work', () => {
     it('employees show as registered until checked in; check-in starts a field visit', async () => {
       const acme = await addCompany('Acme Corp');

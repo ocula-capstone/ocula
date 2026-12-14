@@ -625,19 +625,22 @@ export class PatientsService {
   private async companyLink(
     input: { companyId?: string | null; companyName?: string | null },
     actorId: string | null,
-  ): Promise<{ companyId?: string | null }> {
+  ): Promise<{ companyId?: string | null; companyName?: string | null }> {
+    // company_name (legacy column) always follows the link, for code that still reads it.
+    const link = (c: CompanyRef | null) => ({
+      companyId: c?.id ?? null,
+      companyName: c?.name ?? null,
+    });
     if (input.companyId !== undefined) {
-      if (input.companyId === null) return { companyId: null };
-      return { companyId: (await this.companies.ref(input.companyId)).id };
+      if (input.companyId === null) return link(null);
+      return link(await this.companies.ref(input.companyId));
     }
     if (input.companyName === undefined) return {};
-    if (input.companyName === null) return { companyId: null };
+    if (input.companyName === null) return link(null);
     if (actorId) {
-      return {
-        companyId: (
-          await this.companies.byNameOrCreate(input.companyName, actorId)
-        ).id,
-      };
+      return link(
+        await this.companies.byNameOrCreate(input.companyName, actorId),
+      );
     }
     const found = await this.companies.byName(input.companyName);
     if (!found) {
@@ -646,7 +649,7 @@ export class PatientsService {
         'Your company is not on our list yet. Ask the clinic staff to add it.',
       );
     }
-    return { companyId: found.id };
+    return link(found);
   }
 
   private async assertBranchExists(id: string): Promise<void> {

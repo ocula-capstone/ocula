@@ -175,10 +175,17 @@ export class CompaniesService {
     const nameKey = this.keyOf(name);
     const other = await this.findByKey(nameKey);
     if (other && other.id !== id) throw companyExists(other);
-    await this.prisma.company.update({
-      where: { id },
-      data: { name, nameKey },
-    });
+    await this.prisma.$transaction([
+      this.prisma.company.update({
+        where: { id },
+        data: { name, nameKey },
+      }),
+      // Legacy patients.company_name follows the company's name.
+      this.prisma.patient.updateMany({
+        where: { companyId: id },
+        data: { companyName: name },
+      }),
+    ]);
     if (before.name !== name) {
       await this.audit.log({
         userId: actorId,
@@ -211,7 +218,7 @@ export class CompaniesService {
     const [patients] = (await this.prisma.$transaction([
       this.prisma.patient.updateMany({
         where: { companyId: id },
-        data: { companyId: intoId },
+        data: { companyId: intoId, companyName: into.name },
       }),
       this.prisma.appointment.updateMany({
         where: { companyId: id },

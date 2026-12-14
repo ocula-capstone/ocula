@@ -852,6 +852,7 @@ export function createFakePrisma() {
           address: null,
           occupation: null,
           companyId: null,
+          companyName: null,
           homeBranchId: null,
           notes: null,
           consentAt: null,

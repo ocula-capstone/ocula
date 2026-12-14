@@ -176,6 +176,7 @@ model Patient {
   address      String?
   occupation   String?
   companyId    String?   @map("company_id") @db.Uuid // employer, for company field work
+  companyName  String?   @map("company_name") // legacy text: kept equal to company.name; a later migration drops it
   homeBranchId String?   @map("home_branch_id") @db.Uuid // where they registered; records are still shared
   notes        String?
   consentAt           DateTime? @map("consent_at") // agreed to the Data Privacy Notice (RA 10173)

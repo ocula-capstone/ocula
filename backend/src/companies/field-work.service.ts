@@ -243,7 +243,7 @@ export class FieldWorkService {
     if (!patient.companyId) {
       await this.prisma.patient.update({
         where: { id: patient.id },
-        data: { companyId: company.id },
+        data: { companyId: company.id, companyName: company.name },
       });
     }
     const row = (await this.prisma.appointment.create({

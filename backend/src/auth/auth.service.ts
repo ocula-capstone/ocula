@@ -216,6 +216,7 @@ export class AuthService {
               birthDate,
               sex: dto.sex ?? null,
               companyId: company?.id ?? null,
+              companyName: company?.name ?? null, // legacy column, kept in sync
               ...consentData(null),
             },
           },
