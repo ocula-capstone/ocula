@@ -138,6 +138,9 @@ export interface PatientDetails {
   branch: string | null;
   // The portal login, or null when the patient has none.
   account: { email: string | null; phone: string | null; isActive: boolean } | null;
+  // The Data Privacy Notice agreed to: the Manila day and who recorded it (null: online, at
+  // sign-up); null when not yet.
+  consent: { day: string; version: string; by: string | null } | null;
 }
 
 export interface Prescription {

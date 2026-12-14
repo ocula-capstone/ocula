@@ -15,6 +15,7 @@ function renderPage() {
     <Routes>
       <Route path="/me/notifications" element={<NotificationsPage />} />
       <Route path="/me/appointments" element={<p>My appointments page</p>} />
+      <Route path="/me/orders" element={<p>My orders page</p>} />
     </Routes>,
     { user: fakeUser({ id: 'u-patient', role: 'patient' }), route: '/me/notifications' },
   );
@@ -39,6 +40,12 @@ describe('NotificationsPage', () => {
     expect(await screen.findByText('My appointments page')).toBeInTheDocument();
     renderPage();
     expect(await screen.findByText('2 unread')).toBeInTheDocument();
+  });
+
+  it('tapping glasses ready opens My orders', async () => {
+    renderPage();
+    await userEvent.click(await screen.findByRole('button', { name: /Your glasses are ready/ }));
+    expect(await screen.findByText('My orders page')).toBeInTheDocument();
   });
 
   it('Mark all read clears every unread mark', async () => {

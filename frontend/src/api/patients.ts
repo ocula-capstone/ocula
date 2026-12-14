@@ -84,6 +84,7 @@ interface ApiPatientDetails {
   notes: string | null;
   homeBranch: { name: string } | null;
   account: { email: string | null; phone: string | null; isActive: boolean } | null;
+  consent?: { at: string; version: string; recordedBy: { fullName: string } | null } | null;
 }
 
 interface ApiHistory {
@@ -119,6 +120,13 @@ export async function getPatientHistory(id: string): Promise<PatientProfile> {
       notes: p.notes,
       branch: p.homeBranch?.name ?? null,
       account: p.account,
+      consent: p.consent
+        ? {
+            day: manilaDayKey(p.consent.at),
+            version: p.consent.version,
+            by: p.consent.recordedBy?.fullName ?? null,
+          }
+        : null,
     },
     summary: {
       visits: h.summary.visitCount,
@@ -151,9 +159,16 @@ interface PatientChanges {
 export const updatePatient = (id: string, changes: PatientChanges) =>
   api<unknown>(`/patients/${id}`, { method: 'PATCH', body: changes });
 
-// Opens a new file (staff), at `homeBranchId`; returns its id.
-export const createPatient = (file: PatientChanges & { homeBranchId: string | null }) =>
-  api<{ id: string }>('/patients', { method: 'POST', body: file }).then((p) => p.id);
+// Opens a new file (staff), at `homeBranchId`; returns its id. `privacyConsent` when the patient
+// signed the Data Privacy form.
+export const createPatient = (
+  file: PatientChanges & { homeBranchId: string | null; privacyConsent?: true },
+) => api<{ id: string }>('/patients', { method: 'POST', body: file }).then((p) => p.id);
+
+// Records that the patient agreed to the Data Privacy Notice (now, the current version, by the one
+// signed in). Staff and admin.
+export const recordConsent = (id: string) =>
+  api<unknown>(`/patients/${id}/consent`, { method: 'POST' });
 
 // A login for a file without one: the phone (the file's own number when left out) and an optional
 // email. 409 already_has_account, phone_taken or email_taken.

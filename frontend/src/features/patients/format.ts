@@ -1,5 +1,6 @@
 import { formatMonthYear, formatShortDate } from '@/lib/dates';
 import { daysOrWeeks } from '@/lib/format';
+import type { PatientDetails } from '@/types/clinic';
 
 // Dates as the patient list prints them. Days are "YYYY-MM-DD" in Manila time; `today` is passed
 // in (see manilaToday) so the wording can be tested.
@@ -55,3 +56,10 @@ export const recallClass = (tone: RecallStatus['tone']): string =>
 
 // A balance still owed, the same in the table and on the cards.
 export const BALANCE_CLASS = 'font-semibold text-danger-ink tabular-nums';
+
+// The Data Privacy consent on the file: "Agreed Dec 14 · online", "Agreed Dec 14 · recorded by
+// Rica Santos", or "Not yet".
+export const consentWords = (consent: PatientDetails['consent']): string =>
+  consent
+    ? `Agreed ${formatShortDate(consent.day)} · ${consent.by ? `recorded by ${consent.by}` : 'online'}`
+    : 'Not yet';

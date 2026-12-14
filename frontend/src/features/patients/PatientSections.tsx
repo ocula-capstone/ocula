@@ -6,7 +6,12 @@ import { StatusBadge } from '@/components/Status';
 import { statusTone } from '@/components/statusTone';
 import type { BookingStart } from '@/features/appointments/booking';
 import { upcomingOf } from '@/features/appointments/rules';
-import { BALANCE_CLASS, formatBirthDate, formatVisitDate } from '@/features/patients/format';
+import {
+  BALANCE_CLASS,
+  consentWords,
+  formatBirthDate,
+  formatVisitDate,
+} from '@/features/patients/format';
 import { dueWords, reachedWords } from '@/features/recalls/format';
 import { RecallActions } from '@/features/recalls/RecallActions';
 import { branchPlace, codePlace } from '@/lib/branchName';
@@ -278,7 +283,13 @@ export function Details({
 }: {
   profile: PatientProfile;
   today: string;
-  actions?: { onEdit: () => void; onGiveLogin: () => void; onResetPassword: () => void };
+  actions?: {
+    onEdit: () => void;
+    onGiveLogin: () => void;
+    onResetPassword: () => void;
+    // The patient signed the Data Privacy form at the desk.
+    onRecordConsent: () => void;
+  };
 }) {
   const p = profile.patient;
   const login = p.account
@@ -295,6 +306,7 @@ export function Details({
     ['Company', p.company],
     ['Home branch', p.branch && branchPlace(p.branch)],
     ['App login', login],
+    ['Data privacy', consentWords(p.consent)],
     ['Notes', p.notes],
   ];
   return (
@@ -323,6 +335,15 @@ export function Details({
           className={cn(outlineButton, 'mt-4 w-full')}
         >
           {p.account ? 'Reset password' : 'Give app login'}
+        </button>
+      )}
+      {actions && !p.consent && (
+        <button
+          type="button"
+          onClick={actions.onRecordConsent}
+          className={cn(outlineButton, 'mt-2 w-full')}
+        >
+          Record privacy consent
         </button>
       )}
     </Panel>

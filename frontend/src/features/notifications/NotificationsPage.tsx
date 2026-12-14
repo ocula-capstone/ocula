@@ -9,12 +9,27 @@ import { cn } from '@/lib/utils';
 import type { Role } from '@/types/auth';
 import type { Notice } from '@/types/clinic';
 
-// Where tapping a notice goes, by its server type; null while it has no page (glasses ready waits
-// for My orders, #28; staff notices for Renz). Checkup reminders go where patients book.
-function noticeLink(type: string, role: Role): string | null {
-  if (role !== 'patient') return null;
-  return type.startsWith('appointment_') || type === 'recall_due' ? '/me/appointments' : null;
-}
+// Where tapping a notice goes, by its server type and the reader's area; null when that area has no
+// page for it. Patients: their visits (checkup reminders go where they book) and orders. Staff: a
+// new online booking to confirm, a product at its reorder level, the day's checkup calls. Admins
+// get low stock on their own Inventory page.
+const LINKS: Partial<Record<Role, Record<string, string>>> = {
+  patient: {
+    appointment_confirmed: '/me/appointments',
+    appointment_cancelled: '/me/appointments',
+    appointment_rescheduled: '/me/appointments',
+    appointment_reminder: '/me/appointments',
+    recall_due: '/me/appointments',
+    job_order_ready: '/me/orders',
+  },
+  staff: {
+    online_booking: '/staff/appointments',
+    low_stock: '/staff/inventory',
+    recalls_due: '/staff/recalls',
+  },
+  admin: { low_stock: '/admin/inventory' },
+};
+const noticeLink = (type: string, role: Role): string | null => LINKS[role]?.[type] ?? null;
 
 // Every role's notifications, newest first. Tapping one marks it read and opens its page, if it has
 // one; "Mark all read" clears the bell.

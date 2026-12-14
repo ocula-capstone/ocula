@@ -957,6 +957,16 @@ const recallHandlers = [
 // id.
 const patientEdits = new Map<string, Record<string, unknown>>();
 const patientLogins = new Map<string, { email: string | null; phone: string; isActive: boolean }>();
+// The Data Privacy consent recorded on a file, as the server keeps it (the notice's version).
+const patientConsents = new Map<
+  string,
+  { at: string; version: string; recordedBy: { id: string; fullName: string } | null }
+>();
+const consentBy = (user: { id: string; fullName: string } | null) => ({
+  at: new Date().toISOString(),
+  version: '2026-12',
+  recordedBy: user && { id: user.id, fullName: user.fullName },
+});
 const temporaryPassword = () => `Temp-${Math.random().toString(36).slice(2, 8)}`;
 
 // One patient's file: its whole history from the stores above (each final exam stands in for its
@@ -1000,6 +1010,7 @@ const patientFileHandlers = [
         homeBranch: p.branch ? { name: p.branch } : null,
         ...patientEdits.get(p.id),
         account: patientLogins.get(p.id) ?? null,
+        consent: patientConsents.get(p.id) ?? null,
       },
       summary: {
         visitCount: p.visits,
@@ -1025,8 +1036,9 @@ const patientFileHandlers = [
   // A new file (staff): added to the list with the next patient number, at its home branch.
   http.post('*/api/patients', async ({ request }) => {
     await wait();
-    if (!authedUser(request)) return unauthorized();
-    const sent = await body(request);
+    const user = authedUser(request);
+    if (!user) return unauthorized();
+    const { privacyConsent, ...sent } = await body(request);
     const invalid = validate({ fullName: !str(sent.fullName) && 'Enter the full name.' });
     if (invalid) return invalid;
     const n = 1001 + patients.length;
@@ -1044,7 +1056,21 @@ const patientFileHandlers = [
     };
     patients.push(file);
     patientEdits.set(file.id, sent);
+    // Signed the privacy form at the desk.
+    if (privacyConsent === true) patientConsents.set(file.id, consentBy(user));
     return HttpResponse.json({ ...file, fullName: file.name }, { status: 201 });
+  }),
+  // Staff record that the patient agreed to the Data Privacy Notice (now, by them).
+  http.post('*/api/patients/:id/consent', async ({ request, params }) => {
+    await wait();
+    const user = authedUser(request);
+    if (!user) return unauthorized();
+    if (user.role !== 'staff' && user.role !== 'admin')
+      return error(403, 'forbidden', 'Clinic staff only.');
+    const id = String(params.id);
+    if (!patients.some((x) => x.id === id)) return error(404, 'not_found', 'Patient not found.');
+    patientConsents.set(id, consentBy(user));
+    return HttpResponse.json({ id, consent: patientConsents.get(id) });
   }),
   http.patch('*/api/patients/:id', async ({ request, params }) => {
     await wait();
@@ -1086,8 +1112,9 @@ const patientFileHandlers = [
 ];
 
 // Every mock endpoint. Later phases add their own handlers and list them here.
-// Each person's notifications, newest first. As on the real server today only patients get any;
-// the demo patient starts with three unread and one read (the titles the server uses).
+// Each person's notifications, newest first, with the titles the server uses: the demo patient
+// starts with three unread and one read; the demo staff with a booking to confirm and low stock
+// unread, and the checkup calls read.
 const hoursAgo = (h: number) => new Date(Date.now() - h * 3_600_000).toISOString();
 interface MockNotice {
   id: string;
@@ -1137,6 +1164,38 @@ const notices = new Map<string, MockNotice[]>([
         data: { recallId: null },
         readAt: hoursAgo(40),
         createdAt: hoursAgo(72),
+      },
+    ],
+  ],
+  [
+    'u-staff',
+    [
+      {
+        id: 'ns-3',
+        type: 'online_booking',
+        title: 'New online booking',
+        body: 'Pat Patient booked Tue, Dec 15, 10:00 AM at MRB Optical Clinic Pasay. Please confirm it.',
+        data: { appointmentId: null, patientId: null, branchId: 'b-pasay' },
+        readAt: null,
+        createdAt: hoursAgo(2),
+      },
+      {
+        id: 'ns-2',
+        type: 'low_stock',
+        title: 'Low stock',
+        body: 'Blue-light lens 1.56 (pair) (LN-2003) is down to 2 at MRB Optical Clinic Pasay.',
+        data: { productId: 'LN-2003', branchId: 'b-pasay' },
+        readAt: null,
+        createdAt: hoursAgo(6),
+      },
+      {
+        id: 'ns-1',
+        type: 'recalls_due',
+        title: 'Recalls to call',
+        body: '3 patients are due for a checkup call on Tue, Dec 15 (1 already overdue).',
+        data: { branchId: 'b-pasay', date: null, due: '3', overdue: '1' },
+        readAt: hoursAgo(20),
+        createdAt: hoursAgo(22),
       },
     ],
   ],

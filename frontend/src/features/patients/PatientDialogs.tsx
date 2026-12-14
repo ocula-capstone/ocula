@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { errorMessage } from '@/api/client';
 import { outlineButton, primaryButton } from '@/components/buttons';
-import { FormError, FormField, FormSelect, FormTextArea } from '@/components/FormField';
+import { FormCheck, FormError, FormField, FormSelect, FormTextArea } from '@/components/FormField';
 import { ConfirmDialog, Modal, ModalFooter } from '@/components/Modal';
 import {
   type DetailsFieldsProps,
@@ -54,6 +54,8 @@ export function NewPatientDialog({
     register,
     onSubmit,
     formError,
+    consented,
+    setConsented,
     formState: { errors, isSubmitting },
   } = useNewPatientForm(onCreated);
   return (
@@ -61,6 +63,11 @@ export function NewPatientDialog({
       <form onSubmit={onSubmit} noValidate className="space-y-4">
         <FormError message={formError} />
         <DetailsFields register={register} errors={errors} />
+        <FormCheck
+          label="Patient signed the Data Privacy form"
+          checked={consented}
+          onChange={setConsented}
+        />
         <ModalFooter>
           <button type="button" onClick={onClose} className={outlineButton}>
             Cancel

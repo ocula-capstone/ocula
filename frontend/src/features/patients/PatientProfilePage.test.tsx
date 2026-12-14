@@ -225,6 +225,16 @@ describe('Patient record', () => {
     expect(within(reset).getByText(/^Temp-/)).toBeInTheDocument();
   });
 
+  it('records the privacy consent the patient signed at the desk', async () => {
+    open('uuid-1');
+    await heading();
+    const details = section('Details');
+    expect(within(details).getByText('Not yet')).toBeInTheDocument();
+    await userEvent.click(within(details).getByRole('button', { name: 'Record privacy consent' }));
+    expect(await within(details).findByText(/^Agreed .* · recorded by /)).toBeInTheDocument();
+    expect(within(details).queryByRole('button', { name: 'Record privacy consent' })).toBeNull();
+  });
+
   it('works the open recall from the record, as on the Recalls page', async () => {
     open('uuid-1');
     await heading();

@@ -102,6 +102,8 @@ export function useNewPatientForm(onCreated: (id: string, name: string) => void)
   const queryClient = useQueryClient();
   const { current } = useBranch();
   const [formError, setFormError] = useState('');
+  // The patient signed the Data Privacy form (it can also be recorded later on the record).
+  const [consented, setConsented] = useState(false);
   const form = useForm<DetailsInput, unknown, NewPatientValues>({
     resolver: zodResolver(newPatientSchema),
     mode: 'onTouched',
@@ -111,7 +113,11 @@ export function useNewPatientForm(onCreated: (id: string, name: string) => void)
   const onSubmit = form.handleSubmit(async (values) => {
     setFormError('');
     try {
-      const id = await createPatient({ ...values, homeBranchId: current?.id ?? null });
+      const id = await createPatient({
+        ...values,
+        homeBranchId: current?.id ?? null,
+        ...(consented && { privacyConsent: true as const }),
+      });
       await queryClient.invalidateQueries({ queryKey: ['patients'] });
       showUndo(`${values.fullName}'s file created`);
       onCreated(id, values.fullName);
@@ -120,7 +126,7 @@ export function useNewPatientForm(onCreated: (id: string, name: string) => void)
     }
   });
 
-  return { ...form, formError, onSubmit };
+  return { ...form, formError, onSubmit, consented, setConsented };
 }
 
 export const loginSchema = z.object({

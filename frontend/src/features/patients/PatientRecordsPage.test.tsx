@@ -303,6 +303,7 @@ describe('Patient records', () => {
 
     await userEvent.type(within(form).getByLabelText('Birth date'), '1990-05-14');
     await userEvent.type(within(form).getByLabelText('Mobile number'), '0917 123 4567');
+    await userEvent.click(within(form).getByLabelText('Patient signed the Data Privacy form'));
     await userEvent.click(within(form).getByRole('button', { name: 'Create patient' }));
     expect(await screen.findByText('Record page')).toBeInTheDocument();
     expect(server.created[0]).toMatchObject({
@@ -310,6 +311,7 @@ describe('Patient records', () => {
       birthDate: '1990-05-14',
       phone: '+639171234567',
       homeBranchId: 'b-pasay',
+      privacyConsent: true,
     });
   });
 });

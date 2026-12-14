@@ -42,11 +42,13 @@ doctors may list saved days; #41) and the public `GET /catalog/optometrists` (th
 - [x] **2. Signing out in one tab signs out the others** (`storage` event).
 - [x] **3. Any code error showed "You're offline".** A failed `fetch` is its own network error.
 - [ ] **25. Register: email optional**, matching the backend and our decision.
-- [ ] **26. Consent checkbox** on Register and on the staff new-patient form (#20), and a **Privacy
+- [x] **26. Consent checkbox** on Register and on the staff new-patient form (#20), and a **Privacy
       Policy page** linked from both. Text from the team and adviser (placeholder until supplied).
       Register done 14 Dec: required box, sends `privacyConsent: true` (Renz's next merge requires
-      it), links to `/privacy` (placeholder page). Left: the staff new-patient form and the consent
-      on the patient file, once Renz merges `POST /patients/:id/consent`.
+      it), links to `/privacy` (placeholder page). 15 Dec (backend #91): New patient has "Patient
+      signed the Data Privacy form" (`privacyConsent: true`); the record shows "Data privacy: Agreed
+      Dec 15 · recorded by …" or "Not yet", with Record privacy consent for staff. Left: the
+      notice's text from the team.
 - [ ] **29. Patients edit their own details** (address, occupation, email) in Settings
       (`PATCH /me/patient`). Settings now says to ask the clinic admin.
 - [ ] **64. 30-minute idle logout** for admin, staff and doctors (not patients).
@@ -186,7 +188,7 @@ scope). A patient with no login gets no message, so staff phone them (#75).
 
 **Part 3: Reminders and pickup notices**
 
-- [ ] **31. Notifications** (Phase 9): the bell count (`/me/notifications/unread-count`) and the
+- [x] **31. Notifications** (Phase 9): the bell count (`/me/notifications/unread-count`) and the
       notifications page (now a placeholder) for every role: list, unread dot, mark read, read all,
       tap opens the linked visit, recall or order. What the server sends by itself:
       - **Appointment tomorrow** (nightly, to every patient with a visit the next day; "the clinic still
@@ -196,8 +198,9 @@ scope). A patient with no login gets no message, so staff phone them (#75).
       - appointment **confirmed, cancelled or rescheduled** by staff.
       **Checked 8 Dec:** the server sends these to patients only. The user wants staff notified too:
       **low stock**, **appointments** (e.g. a new online booking to confirm) and **recalls** (due).
-      ⏳ Question 14 for Renz. The bell and page are built for every role, so staff notices appear
-      as soon as the server sends them; a type the page does not know shows without a link.
+      15 Dec (backend #91): staff get **New online booking** (opens Appointments), **Low stock**
+      (Inventory; admins their own) and **Recalls to call** (Recalls); patients' **Your glasses are
+      ready** opens My orders.
 - [ ] **75. "To call" list for patients with no login** (new): the patients the server cannot message.
       The Recalls page becomes the staff's one call list, with three tabs: **Checkups due** (#30),
       **Tomorrow's visits** (`GET /appointments` for tomorrow) and **Glasses ready**
@@ -449,7 +452,7 @@ Still open:
     manual kind with **no printout**, so the only slip photographed is the **auto-refractor
     printout** (the eyes). OCR filling the exam boxes is right. Tell Renz: test with an
     auto-refractor printout, not an LM-8 slip, and word the prompt for it.
-14. Staff notifications (#31): today only patients get notified. The clinic wants staff notified of
+14. ~~Staff notifications (#31):~~ (done, backend #91) today only patients get notified. The clinic wants staff notified of
     **low stock**, **appointments** (e.g. a new online booking to confirm) and **recalls** (due), to
     every staff member of that branch, with ids in `data` (`productId`, `appointmentId`,
     `recallId`). (to send 8 Dec)
@@ -474,7 +477,7 @@ Still open:
     product and price, from OrderItem), `discountsByType [{ type, count, amount }]` (needs a discount
     type on Order: senior / pwd / promo / other), `collections { total, count, byMethod }`,
     `receivables { opening, newCredit, collectedOnEarlier, closing, aging }`. (to send 9 Dec)
-21. **Consent on the patient file (#26):** the Data Privacy consent needs to be saved with the patient
+21. ~~**Consent on the patient file (#26):**~~ (done, backend #91) the Data Privacy consent needs to be saved with the patient
     (who agreed, when, which version of the text). `POST /patients` and register have no consent
     field. Could you add `consentAt` (and the text version) on Patient, set at register and when staff
     open a file? (to send 9 Dec)

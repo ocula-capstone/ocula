@@ -24,7 +24,7 @@ import {
   Recalls,
   Visits,
 } from '@/features/patients/PatientSections';
-import { usePatientProfile } from '@/features/patients/usePatientProfile';
+import { usePatientProfile, useRecordConsent } from '@/features/patients/usePatientProfile';
 import { manilaToday } from '@/lib/dates';
 import { plural } from '@/lib/format';
 import { cn } from '@/lib/utils';
@@ -45,6 +45,7 @@ export function PatientProfilePage() {
   const { id = '' } = useParams();
   const { user } = useAuth();
   const { data, error, refetch } = usePatientProfile(id);
+  const consent = useRecordConsent(id, data?.patient.name ?? 'The patient');
   const [open, setOpen] = useState<Open | null>(null);
   const close = () => setOpen(null);
   const { bill, openBill, closeBill } = useOpenBill();
@@ -123,6 +124,7 @@ export function PatientProfilePage() {
                     onEdit: () => setOpen({ kind: 'edit' }),
                     onGiveLogin: () => setOpen({ kind: 'login' }),
                     onResetPassword: () => setOpen({ kind: 'reset' }),
+                    onRecordConsent: () => consent.mutate(),
                   }
                 : undefined
             }
