@@ -185,7 +185,7 @@ describe('Recalls call list', () => {
     const panel = await screen.findByRole('region', { name: /^Ready for pickup/ });
     expect(within(panel).getByText('Miguel Santos', { selector: 'p' })).toBeInTheDocument();
     expect(within(panel).queryByText('Liza Mendoza', { selector: 'p' })).not.toBeInTheDocument();
-    expect(within(panel).getByText(/JO-1036 · OR-1036 · .*500.* to pay/)).toBeInTheDocument();
+    expect(within(panel).getByText(/JO-1036 · .*500.* to pay/)).toBeInTheDocument();
     await userEvent.click(
       within(panel).getByRole('button', { name: 'Mark called, Miguel Santos' }),
     );

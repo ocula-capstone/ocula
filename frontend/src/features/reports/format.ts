@@ -3,16 +3,6 @@ import type { DiscountType, ProductCategory } from '@/types/clinic';
 
 // How the revenue report says things.
 
-export const CATEGORY_LABEL: Record<ProductCategory, string> = {
-  frame: 'Frames',
-  shades: 'Shades',
-  lens: 'Lenses',
-  contact_lens: 'Contact lenses',
-  service: 'Services',
-  solution: 'Solutions',
-  accessory: 'Accessories',
-};
-
 // The printed report names each discount in full, with the rate the law gives (Billing's short
 // "Senior" is for the desk); the amounts are whatever was given.
 export const DISCOUNT_LINE: Record<DiscountType, string> = {

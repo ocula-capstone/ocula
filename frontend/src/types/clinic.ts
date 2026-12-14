@@ -169,6 +169,19 @@ export interface PatientOrder {
   job: JobStage | 'Cancelled' | null;
 }
 
+// One product's stock at one branch (GET /inventory). `low`: at or below its reorder level.
+export interface StockRow {
+  productId: string;
+  sku: string;
+  name: string;
+  category: ProductCategory;
+  price: number;
+  branchId: string;
+  quantity: number;
+  reorderLevel: number;
+  low: boolean;
+}
+
 // A product as an order picks it: its price and the stock at the branch.
 export interface ProductChoice {
   id: string;
@@ -178,6 +191,8 @@ export interface ProductChoice {
   price: number;
   // Pieces on the shelf at the branch; null for what has no stock (a service such as the exam).
   inStock: number | null;
+  // Typed in New order's Others (what was done and its amount): no product on the server.
+  typed?: boolean;
 }
 
 export type PaymentMethod = 'cash' | 'gcash' | 'card' | 'salary_deduction';
@@ -262,6 +277,11 @@ export interface JobOrder {
   contactedBy?: string;
   // The Manila day the glasses were handed over.
   pickedUpOn?: string;
+  // A frame repair, at the repair shop rather than the lab.
+  repair?: boolean;
+  // When it was ordered, and when it last moved (sent, made ready): ISO times from the server.
+  orderedAt?: string;
+  movedAt?: string;
   // From the server too: its order (paid from the board at pickup) and the patient's phone for the
   // call button.
   orderId?: string;
@@ -298,7 +318,7 @@ export interface Scan {
 export interface StockItem {
   sku: string;
   item: string;
-  category: 'Frames' | 'Lenses' | 'Contact lenses' | 'Solutions';
+  category: 'Frames' | 'Shades' | 'Lenses' | 'Contact lenses' | 'Solutions';
   qty: number;
   // At or below this count the item needs restocking.
   min: number;

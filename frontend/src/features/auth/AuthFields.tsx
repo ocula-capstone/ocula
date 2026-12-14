@@ -274,7 +274,7 @@ export function MobileSubmitButton({
     <button
       type="submit"
       disabled={pending}
-      className="mt-3 flex h-14 w-full items-center justify-center gap-2 rounded-2xl bg-brand text-base font-semibold text-white shadow-[0_2px_8px_-2px_rgba(16,43,70,0.35)] transition hover:bg-brand-hover focus-visible:ring-4 focus-visible:ring-brand/30 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-70"
+      className="mt-3 flex h-14 w-full items-center justify-center gap-2 rounded-2xl bg-action text-base font-semibold text-white shadow-[0_2px_8px_-2px_color-mix(in_oklab,var(--color-action)_35%,transparent)] transition hover:bg-action-hover focus-visible:ring-4 focus-visible:ring-action/30 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-70"
     >
       {pending && <LoaderCircle className="size-5 animate-spin" aria-hidden />}
       {pending ? pendingLabel : label}

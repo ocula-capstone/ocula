@@ -193,7 +193,7 @@ export function CalendarPanel({
                 }}
                 className={cn(
                   'min-h-11 rounded-lg px-2 text-sm font-medium outline-none focus-visible:ring-2 focus-visible:ring-brand-link disabled:pointer-events-none disabled:opacity-35',
-                  current ? 'bg-brand text-white' : 'text-ink hover:bg-page',
+                  current ? 'bg-action text-white' : 'text-ink hover:bg-page',
                 )}
               >
                 {MONTHS_SHORT[i]}

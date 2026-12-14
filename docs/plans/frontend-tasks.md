@@ -46,8 +46,12 @@ doctors may list saved days; #41) and the public `GET /catalog/optometrists` (th
       Policy page** linked from both. Text from the team and adviser (placeholder until supplied).
       Register done 14 Dec: required box, sends `privacyConsent: true` (Renz's next merge requires
       it), links to `/privacy` (placeholder page). 15 Dec, the user: consent is only the required
-      Register box; New patient and the patient record show nothing about it. Left: the notice's
-      text from the team.
+      Register box; New patient and the patient record show nothing about it. The notice's text is
+      #80.
+- [ ] **80. Data Privacy Notice text** on `/privacy` (a placeholder now; Register's required box links
+      to it, #26). ⏳ The user gets the text from the team and adviser (what is collected, why, who
+      sees it, how long it is kept, the patient's rights under the Data Privacy Act), reviewed by
+      the clinic; never written by us. Then: a page with the text, and its version.
 - [ ] **29. Patients edit their own details** (address, occupation, email) in Settings
       (`PATCH /me/patient`). Settings now says to ask the clinic admin.
 - [ ] **64. 30-minute idle logout** for admin, staff and doctors (not patients).
@@ -256,10 +260,16 @@ scope). A patient with no login gets no message, so staff phone them (#75).
       and no in-house (Ordered to Ready) button: not used by the clinic. The Glasses ready tab (#75)
       has its call link too. Left: the staff dashboard and EOD page still count the demo job orders
       (#39, #41).
-- [ ] **34. Inventory on the real API** (Phase 8): stock per branch, low stock, receive, adjust with a
+- [x] **34. Inventory on the real API** (Phase 8): stock per branch, low stock, receive, adjust with a
       reason, transfer, reorder level, stock history; the accessory and service categories; product
       create and edit for admin and doctors. Hide the cost price from staff (the API only sends it to
-      admin and doctors).
+      admin and doctors). Done 15 Dec: stock list (status in words, restock panel, category tabs
+      with Shades, search); Update stock window (receive, count with a reason, transfer, reorder
+      level, history); Add item and edit or retire (staff too, by the user's decision; cost for
+      admins and doctors only). Lenses are not kept in stock (made for each order): no Lenses tab,
+      price-list entries only, "made to order" in New order. ⏳ Renz: `lens` unstocked, staff on
+      `POST/PATCH /products`, and moving the shades filed as frames (PATCH cannot change a
+      category).
 - [x] **77. Lens type picker** (new, 8 Dec): the patient chooses the kind of lens, e.g.
       photochromic, transition, double vista (bifocal), reading, anti-radiation, anti-UV and the
       other UV kinds. **Not stock:** it is only the patient's choice, saved on the lens item of the

@@ -1,6 +1,13 @@
-import { formatShortDate } from '@/lib/dates';
+import { daysAgo, formatShortDate, manilaDayKey } from '@/lib/dates';
 import { METHOD } from '@/lib/format';
-import type { Bill, DiscountType, JobOrder, LensOption, ProductChoice } from '@/types/clinic';
+import type {
+  Bill,
+  DiscountType,
+  JobOrder,
+  JobStage,
+  LensOption,
+  ProductChoice,
+} from '@/types/clinic';
 
 // How Billing and the job-order board say things.
 
@@ -38,9 +45,15 @@ export const itemWords = (item: Bill['items'][number]) =>
 export const paymentWords = (p: Bill['payments'][number]) =>
   `${formatShortDate(p.day)} · ${METHOD[p.method]}${p.reference ? ` ${p.reference}` : ''}`;
 
-// "3 in stock", "out of stock", or "service" for what has no stock (the eye exam).
+// "3 in stock", "out of stock", "made to order" for lenses, or "service" (the eye exam).
 export const stockWords = (p: ProductChoice) =>
-  p.inStock === null ? 'service' : p.inStock === 0 ? 'out of stock' : `${p.inStock} in stock`;
+  p.inStock === null
+    ? p.category === 'lens'
+      ? 'made to order'
+      : 'service'
+    : p.inStock === 0
+      ? 'out of stock'
+      : `${p.inStock} in stock`;
 
 // The New order window's steps, as the booking window has them.
 export const ORDER_STEPS = [
@@ -58,7 +71,36 @@ export const ORDER_STEPS = [
 
 // A job-order card's one button, and the toast once done. Picked up is the end.
 export const JOB_NEXT: Partial<Record<JobOrder['stage'], { label: string; done: string }>> = {
-  Ordered: { label: 'Send to lab', done: 'sent to the lab' },
+  Ordered: { label: 'Send for processing', done: 'sent for processing' },
   'In lab': { label: 'Mark ready', done: 'ready for pickup' },
-  Ready: { label: 'Picked up', done: 'picked up' },
+  Ready: { label: 'Hand over', done: 'handed over' },
 };
+
+// The board's column titles.
+export const STAGE_TITLE: Record<JobStage, string> = {
+  Ordered: 'Ordered',
+  'In lab': 'Processing',
+  Ready: 'Ready for pickup',
+  'Picked up': 'Picked up',
+};
+
+// What a card is: glasses, or a frame repair (at the repair shop while it is out).
+export const jobKindWords = (j: JobOrder) =>
+  !j.repair
+    ? 'Eyeglasses'
+    : j.stage === 'In lab'
+      ? 'Frame repair · At the repair shop'
+      : 'Frame repair · Outside shop';
+
+// A card's time line: when it was ordered, sent, made ready or picked up.
+export function jobTimeWords(j: JobOrder): string {
+  const day = j.stage === 'Ordered' ? j.orderedAt : j.movedAt;
+  if (j.stage === 'Picked up')
+    return j.pickedUpOn ? `Picked up ${formatShortDate(j.pickedUpOn)} · Paid` : 'Picked up · Paid';
+  if (!day) return '';
+  const ago = daysAgo(day);
+  if (j.stage === 'Ready')
+    return `Ready ${ago === 0 ? 'today' : ago === 1 ? 'since yesterday' : `since ${formatShortDate(manilaDayKey(day))}`}`;
+  const when = ago === 0 ? 'today' : ago === 1 ? 'yesterday' : `${ago} days ago`;
+  return `${j.stage === 'Ordered' ? 'Ordered' : 'Started'} ${when}`;
+}

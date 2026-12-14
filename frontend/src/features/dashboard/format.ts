@@ -37,7 +37,7 @@ export function needsAttention(
   limit = 5,
 ): AttentionItem[] {
   const lowStock = data.stock
-    .filter((s) => stockLevel(s) !== 'In stock')
+    .filter((s) => stockLevel(s.qty, s.qty <= s.min) !== 'In stock')
     .map<AttentionItem>((s) => ({
       id: `stock-${s.sku}`,
       tone: 'warning',

@@ -80,7 +80,7 @@ function CheckupsDue() {
                       meta={reachedWords(r)}
                       action={
                         <div className="flex items-center gap-2">
-                          {r.phone && <CallLink icon phone={r.phone} name={r.patient} />}
+                          {r.phone && <CallLink variant="icon" phone={r.phone} name={r.patient} />}
                           <RecallActions recall={r} onBook={setBooking} />
                         </div>
                       }
@@ -118,7 +118,7 @@ function TomorrowsVisits() {
             meta={callWords(v, 'Gets an app reminder')}
             action={
               <div className="flex items-center gap-2">
-                {v.phone && <CallLink icon phone={v.phone} name={v.patient} />}
+                {v.phone && <CallLink variant="icon" phone={v.phone} name={v.patient} />}
                 <MarkCalled name={v.patient} disabled={isCalling} onClick={() => markCalled(v)} />
               </div>
             }
@@ -151,7 +151,7 @@ function GlassesReady() {
             meta={callWords(j, 'Notified in the app')}
             action={
               <div className="flex items-center gap-2">
-                {j.phone && <CallLink icon phone={j.phone} name={j.patient} />}
+                {j.phone && <CallLink variant="icon" phone={j.phone} name={j.patient} />}
                 <MarkCalled name={j.patient} disabled={isCalling} onClick={() => markCalled(j)} />
               </div>
             }

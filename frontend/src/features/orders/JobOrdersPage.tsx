@@ -1,24 +1,46 @@
 import { useState } from 'react';
 import { JOB_STAGES } from '@/api/orders';
-import { rowAction } from '@/components/buttons';
+import { outlineButton, primaryButton } from '@/components/buttons';
 import { CallLink } from '@/components/CallLink';
 import { ErrorState } from '@/components/EmptyState';
 import { PageHeader } from '@/components/PageHeader';
 import { SearchBox } from '@/components/SearchBox';
 import { BillModal } from '@/features/orders/BillModal';
-import { JOB_NEXT } from '@/features/orders/format';
+import { JOB_NEXT, jobKindWords, jobTimeWords, STAGE_TITLE } from '@/features/orders/format';
 import { paysFirst } from '@/features/orders/rules';
 import { useOpenBill } from '@/features/orders/useBilling';
 import { useAdvanceJob, useJobBoard } from '@/features/orders/useJobOrders';
-import { owedWords, plural } from '@/lib/format';
+import { plural } from '@/lib/format';
+import { formatPeso } from '@/lib/money';
 import { matchesSearch } from '@/lib/search';
-import type { JobOrder } from '@/types/clinic';
+import { cn } from '@/lib/utils';
+import type { JobOrder, JobStage } from '@/types/clinic';
 
-// A tracker of where each order's glasses are (the lab is another company): ordered, in the lab,
-// ready, picked up, left to right. Each card has its one next step; Ready ones show what is still
-// owed and a call button, and Picked up on one that owes opens its order's payment first (paid in
-// full, the glasses are handed over and the receipt opens). Four columns on wide screens, two on
-// tablets, stacked on phones.
+// Each column's dot: grey ordered, blue processing, green ready, teal picked up.
+const STAGE_DOT: Record<JobStage, string> = {
+  Ordered: 'bg-icon',
+  'In lab': 'bg-action',
+  Ready: 'bg-success',
+  'Picked up': 'bg-brand-link',
+};
+
+// Each step's button, in its column's colour: white outlined to send, blue to mark ready, green
+// to hand over (dark text on the lighter green of dark mode).
+const STEP_BUTTON: Partial<Record<JobStage, string>> = {
+  Ordered: cn(outlineButton, 'border-neutral-line bg-surface'),
+  'In lab': primaryButton,
+  Ready: cn(
+    primaryButton,
+    'bg-success hover:bg-success/90 focus-visible:ring-success dark:text-navy-900',
+  ),
+};
+
+// A tracker of where each order's glasses are (the lab is another company), and frame repairs (an
+// outside shop): ordered, processing, ready for pickup, picked up, left to right. Each card names
+// the patient, the job order and what it is, when it last moved, and its one next step; ready ones
+// show the balance, Hand over and Call patient. Hand over on one that owes opens its order's
+// payment first (paid in full, the glasses are handed over and the receipt opens). Four columns on
+// wide screens, two on tablets, stacked on phones.
 export function JobOrdersPage() {
   const { jobOrders, isLoading, error, retry } = useJobBoard();
   const advance = useAdvanceJob();
@@ -32,17 +54,18 @@ export function JobOrdersPage() {
 
   return (
     <>
-      <PageHeader title="Job orders" description="Glasses being made, from order to pickup" />
-      <div className="flex flex-wrap items-center gap-3">
-        <SearchBox label="Search patient or job order" value={query} onChange={setQuery} />
-        {!isLoading && (
-          <p role="status" className="text-sm text-subtle">
-            {plural(jobOrders.length, 'order')} · {ready} ready for pickup
-          </p>
-        )}
-      </div>
+      <PageHeader
+        title="Job orders"
+        description={
+          isLoading
+            ? 'Loading…'
+            : `${plural(jobOrders.length, 'order')} · ${ready} ready for pickup`
+        }
+        actions={
+          <SearchBox label="Search patient or job order" value={query} onChange={setQuery} />
+        }
+      />
       {error && <ErrorState error={error} onRetry={retry} />}
-      {isLoading && <p className="text-sm text-subtle">Loading job orders…</p>}
       {!isLoading && !error && (
         <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
           {JOB_STAGES.map((stage) => {
@@ -53,27 +76,49 @@ export function JobOrdersPage() {
               <section
                 key={stage}
                 aria-labelledby={headingId}
-                className="rounded-2xl bg-surface/60 p-3 ring-1 ring-line"
+                className="rounded-2xl bg-neutral-line/40 p-3"
               >
-                <h2 id={headingId} className="px-1 pb-3 text-base font-semibold text-ink">
-                  {stage} <span className="font-normal text-subtle">{orders.length}</span>
+                <div className="mb-3 flex items-center justify-between gap-2 rounded-xl bg-neutral-line/70 px-3 py-2">
+                  <h2
+                    id={headingId}
+                    className="flex items-center gap-2 text-sm font-semibold text-ink"
+                  >
+                    <span aria-hidden className={cn('size-2 rounded-full', STAGE_DOT[stage])} />
+                    {STAGE_TITLE[stage]}
+                    <span className="rounded-full bg-surface px-2 text-xs font-semibold tabular-nums">
+                      {orders.length}
+                    </span>
+                  </h2>
                   {stage === 'Picked up' && (
-                    <span className="block text-[13px] font-normal text-subtle">Last 7 days</span>
+                    <span className="text-[13px] text-subtle">Last 7 days</span>
                   )}
-                </h2>
+                </div>
                 <ul className="space-y-3">
                   {orders.map((j) => (
-                    <li
-                      key={j.id}
-                      className="flex flex-col gap-1 rounded-xl border border-line bg-surface p-4"
-                    >
-                      <p className="font-semibold text-ink">{j.patient}</p>
-                      <p className="text-[13px] text-subtle">{j.item}</p>
+                    <li key={j.id} className="rounded-xl border border-line bg-surface p-4">
+                      <div className="flex items-baseline justify-between gap-3">
+                        <h3 className="min-w-0 truncate font-semibold text-ink">{j.patient}</h3>
+                        <span className="shrink-0 text-[13px] text-subtle tabular-nums">
+                          {j.item}
+                        </span>
+                      </div>
+                      <p className="text-[13px] text-subtle">{jobKindWords(j)}</p>
+                      <p className="mt-2 text-[13px] text-subtle">{jobTimeWords(j)}</p>
                       {stage === 'Ready' && (
-                        <p className="text-[13px] font-medium text-ink">{owedWords(j.balance)}</p>
+                        <p className="mt-3 flex items-baseline justify-between text-sm">
+                          <span className="text-subtle">Balance due</span>
+                          <span className="font-semibold text-ink tabular-nums">
+                            {j.balance ? formatPeso(j.balance) : 'Paid'}
+                          </span>
+                        </p>
                       )}
                       {next && (
-                        <div className="mt-2 flex items-center gap-2">
+                        <div
+                          className={cn(
+                            'mt-3 flex items-center gap-3 border-t border-line pt-3',
+                            stage === 'Ready' && 'justify-between',
+                          )}
+                        >
                           <button
                             type="button"
                             aria-label={`${next.label}, ${j.patient}`}
@@ -83,12 +128,12 @@ export function JobOrdersPage() {
                               setPaying(j);
                               openBill(j.orderId);
                             }}
-                            className={rowAction}
+                            className={STEP_BUTTON[stage]}
                           >
                             {openingId && openingId === j.orderId ? 'Opening…' : next.label}
                           </button>
                           {stage === 'Ready' && j.phone && (
-                            <CallLink icon phone={j.phone} name={j.patient} />
+                            <CallLink variant="link" phone={j.phone} name={j.patient} />
                           )}
                         </div>
                       )}

@@ -77,9 +77,9 @@ describe('Job orders', () => {
   it('moves glasses to the lab and to ready, one step at a time', async () => {
     renderPage();
     await userEvent.click(
-      await screen.findByRole('button', { name: 'Send to lab, Ordered Patient' }),
+      await screen.findByRole('button', { name: 'Send for processing, Ordered Patient' }),
     );
-    const mark = await within(column('In lab')).findByRole('button', {
+    const mark = await within(column('Processing')).findByRole('button', {
       name: 'Mark ready, Ordered Patient',
     });
     await userEvent.click(mark);
@@ -96,22 +96,22 @@ describe('Job orders', () => {
       ),
     );
     renderPage();
-    const pickup = await screen.findByRole('button', { name: 'Picked up, Owing Patient' });
+    const pickup = await screen.findByRole('button', { name: 'Hand over, Owing Patient' });
     await userEvent.click(pickup);
     await vi.waitFor(() => expect(currentToast()?.message).toBe('The server is down.'));
     expect(pickup).toBeEnabled();
-    expect(pickup).toHaveTextContent('Picked up');
+    expect(pickup).toHaveTextContent('Hand over');
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 
   it('hands over paid glasses, and takes the balance first when money is owed', async () => {
     renderPage();
-    const ready = await screen.findByRole('button', { name: 'Picked up, Owing Patient' });
-    expect(within(column('Ready')).getByText('₱500.00 to pay')).toBeInTheDocument();
+    const ready = await screen.findByRole('button', { name: 'Hand over, Owing Patient' });
+    expect(within(column('Ready')).getByText('₱500.00')).toBeInTheDocument();
     expect(
       within(column('Ready')).getByRole('link', { name: 'Call Owing Patient' }),
     ).toHaveAttribute('href', 'tel:+639170000002');
-    // Picked up opens the order's payment, starting at the balance; paid, the glasses go and the
+    // Hand over opens the order's payment, starting at the balance; paid, the glasses go and the
     // receipt opens.
     await userEvent.click(ready);
     const dialog = await screen.findByRole('dialog', { name: /^OR-12/ });
@@ -121,7 +121,7 @@ describe('Job orders', () => {
     await userEvent.click(within(receipt).getByRole('button', { name: 'Close' }));
     expect(await within(column('Picked up')).findByText('Owing Patient')).toBeInTheDocument();
 
-    await userEvent.click(screen.getByRole('button', { name: 'Picked up, Paid Patient' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Hand over, Paid Patient' }));
     expect(await within(column('Picked up')).findByText('Paid Patient')).toBeInTheDocument();
   });
 
@@ -135,7 +135,7 @@ describe('Job orders', () => {
       ),
     );
     renderPage();
-    await userEvent.click(await screen.findByRole('button', { name: 'Picked up, Moved Patient' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Hand over, Moved Patient' }));
     const dialog = await screen.findByRole('dialog', { name: /^OR-14/ });
     await userEvent.click(within(dialog).getByRole('button', { name: 'Record payment' }));
     await vi.waitFor(() => expect(currentToast()?.message).toBe('This job order changed.'));

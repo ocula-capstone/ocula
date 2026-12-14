@@ -10,12 +10,12 @@ import { PatientPicker, type PatientChoice } from '@/features/patients/PatientPi
 import { useBranch } from '@/features/branches/branchContext';
 import { DISCOUNT, LENS_OPTION, ORDER_STEPS } from '@/features/orders/format';
 import { PaymentFields, type PaymentDraft } from '@/features/orders/PaymentFields';
-import { PickedProduct, ProductSearch, ProductSelect } from '@/features/orders/ProductPicker';
-import { lawDiscount, orderTotals } from '@/features/orders/rules';
+import { PickedProduct, ProductSelect } from '@/features/orders/ProductPicker';
+import { isRepair, jobPlace, lawDiscount, orderTotals } from '@/features/orders/rules';
 import { useSaveOrder } from '@/features/orders/useBilling';
 import { usePatientProfile } from '@/features/patients/usePatientProfile';
 import { formatShortDate } from '@/lib/dates';
-import { formatPeso } from '@/lib/money';
+import { formatPeso, isAmount } from '@/lib/money';
 import { cn } from '@/lib/utils';
 import type { DiscountType, LensOption, ProductChoice } from '@/types/clinic';
 
@@ -26,6 +26,60 @@ function Group({ title, children }: { title: string; children: ReactNode }) {
       <h4 className="text-sm font-semibold text-ink">{title}</h4>
       {children}
     </section>
+  );
+}
+
+// Other items, one dropdown per kind; each pick adds one (pick again for a second).
+const OTHER_KINDS = [
+  ['contact_lens', 'Contact lenses'],
+  ['solution', 'Solutions'],
+  ['accessory', 'Accessories'],
+  ['service', 'Services'],
+] as const;
+
+// Others: something not on the price list (e.g. "Frame repair: broken temple"), what was done and
+// its amount as typed. A typed repair goes to the repair shop like the Frame repair service.
+function OthersField({ onAdd }: { onAdd: (p: ProductChoice) => void }) {
+  const [what, setWhat] = useState('');
+  const [amount, setAmount] = useState('');
+  const ok = what.trim().length >= 3 && isAmount(amount) && Number(amount) > 0;
+  return (
+    <Group title="Others">
+      <div className="grid gap-4 sm:grid-cols-[1fr_10rem_auto] sm:items-end">
+        <FormField
+          label="What was done"
+          name="order-other-what"
+          value={what}
+          onChange={(e) => setWhat(e.target.value)}
+        />
+        <FormField
+          label="Amount (₱)"
+          name="order-other-amount"
+          inputMode="decimal"
+          value={amount}
+          onChange={(e) => setAmount(e.target.value)}
+        />
+        <button
+          type="button"
+          disabled={!ok}
+          onClick={() => {
+            onAdd({
+              id: `typed-${crypto.randomUUID()}`,
+              name: what.trim(),
+              category: 'service',
+              price: Number(amount),
+              inStock: null,
+              typed: true,
+            });
+            setWhat('');
+            setAmount('');
+          }}
+          className={outlineButton}
+        >
+          Add
+        </button>
+      </div>
+    </Group>
   );
 }
 
@@ -106,11 +160,15 @@ export function NewOrderModal({
           patientId: patient.id,
           branchId: current.id,
           prescriptionId: lens && rxId ? rxId : null,
-          items: items.map((p) => ({
-            productId: p.id,
-            quantity: 1,
-            ...(p === lens && lensOptions.length > 0 && { lensOptions }),
-          })),
+          items: items.map((p) =>
+            p.typed
+              ? { description: p.name, unitPrice: p.price, quantity: 1 }
+              : {
+                  productId: p.id,
+                  quantity: 1,
+                  ...(p === lens && lensOptions.length > 0 && { lensOptions }),
+                },
+          ),
           discount: discountType ? off : 0,
           discountType: discountType || null,
           discountReference: (discountType && discountReference.trim()) || null,
@@ -118,8 +176,10 @@ export function NewOrderModal({
           notes: ownFrame ? 'Own frame (patient brought it)' : null,
         },
         // A frame (the lab cuts the lenses to fit it) or lenses, which also makes graded shades;
-        // plain shades and other items are handed over at once.
-        job: Boolean(bought || lens),
+        // or a repair, which goes to the repair shop. Plain shades and other items are handed
+        // over at once.
+        job: Boolean(bought || lens || items.some(isRepair)),
+        lab: jobPlace(items),
         downPayment: payNow.amount.trim() ? payNow : null,
       },
       {
@@ -265,11 +325,20 @@ export function NewOrderModal({
                   }
                 />
               ))}
-              <ProductSearch
-                label="Add contact lenses, solution or another item"
-                onPick={(p) => setExtras((xs) => [...xs, p])}
-              />
+              <div className="grid gap-4 sm:grid-cols-2">
+                {OTHER_KINDS.map(([kind, label]) => (
+                  <ProductSelect
+                    key={kind}
+                    label={label}
+                    none={`Add ${label.toLowerCase()}`}
+                    kind={kind}
+                    value={null}
+                    onChange={(p) => p && setExtras((xs) => [...xs, p])}
+                  />
+                ))}
+              </div>
             </Group>
+            <OthersField onAdd={(p) => setExtras((xs) => [...xs, p])} />
             <Group title="Discount">
               <div className="grid gap-4 sm:grid-cols-2">
                 <FormSelect

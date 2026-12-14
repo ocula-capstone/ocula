@@ -122,6 +122,12 @@ export const dateToDay = (date?: Date): string =>
     ? `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
     : '';
 
+// Whole Manila days from a moment until today (0 today, 1 yesterday).
+export const daysAgo = (iso: string, now: Date = new Date()): number =>
+  Math.round(
+    (dayToDate(manilaToday(now)).getTime() - dayToDate(manilaDayKey(iso)).getTime()) / 864e5,
+  );
+
 // A "YYYY-MM-DD" day moved by `n` days (negative goes back).
 export const addDays = (day: string, n: number): string => {
   const d = dayToDate(day);

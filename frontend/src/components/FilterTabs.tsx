@@ -39,7 +39,7 @@ export function FilterTabs({
           aria-hidden
           style={slide.style}
           className={cn(
-            'pointer-events-none absolute top-0 left-0 rounded-lg bg-brand',
+            'pointer-events-none absolute top-0 left-0 rounded-lg bg-action',
             slide.animate &&
               'transition-[transform,width,opacity] duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] motion-reduce:transition-none',
           )}

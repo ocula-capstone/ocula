@@ -5,7 +5,7 @@ import { FormCheck, FormError } from '@/components/FormField';
 import { Modal, ModalFooter } from '@/components/Modal';
 import { discountWords, itemWords, paymentWords } from '@/features/orders/format';
 import { GiveBackDialog } from '@/features/orders/GiveBackDialog';
-import { needsLab } from '@/features/orders/rules';
+import { jobPlace, needsLab } from '@/features/orders/rules';
 import { PaymentFields, type PaymentDraft } from '@/features/orders/PaymentFields';
 import { AmountRow, ReceiptPreview } from '@/features/orders/ReceiptPreview';
 import { useConfirmOrder, useRecordPayment } from '@/features/orders/useBilling';
@@ -125,7 +125,11 @@ export function BillModal({
         )}
         {bill.status === 'Draft' && (
           <FormCheck
-            label="Send glasses to the lab (job order)"
+            label={
+              jobPlace(bill.items)
+                ? 'Send to the repair shop (job order)'
+                : 'Send glasses to the lab (job order)'
+            }
             checked={jobOrder}
             onChange={setJobOrder}
           />

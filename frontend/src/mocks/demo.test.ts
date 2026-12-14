@@ -137,7 +137,7 @@ describe('demo data: every filter has something to find', () => {
   });
 
   it('inventory: every category, and stock that is out, low and fine', () => {
-    expect(distinct(demo.stock, (s) => s.category)).toBe(4);
+    expect(distinct(demo.stock, (s) => s.category)).toBe(5);
     expect(demo.stock.some((s) => s.qty === 0)).toBe(true);
     expect(demo.stock.some((s) => s.qty > 0 && s.qty <= s.min)).toBe(true);
     expect(demo.stock.some((s) => s.qty > s.min)).toBe(true);

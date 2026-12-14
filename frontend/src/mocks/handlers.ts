@@ -10,6 +10,7 @@ import { formatPhone, normalizePhone } from '@/lib/phone';
 import { readSavedList, readSavedListOr, writeSavedList } from '@/mocks/storage';
 import { branches } from '@/mocks/branches';
 import { from24, to24 } from '@/features/appointments/days';
+import { REPAIR_SHOP } from '@/api/orders';
 import { DISCOUNT, LENS_OPTION } from '@/features/orders/format';
 import {
   agenda,
@@ -1211,8 +1212,9 @@ const notificationHandlers = [
 
 // Job orders as the server lists them: the demo board's, copied on first use (tests that never ask
 // need not supply them), plus one for each order confirmed with a job order (JO- for its OR-
-// number). Each belongs to its patient's home branch. A demo one owes 500 pesos when its number is
-// even, so both "to pay" and "Paid" show; one from an order owes that order's balance.
+// number). Each belongs to its order's branch (a sample with no order: its patient's home
+// branch). A demo one owes 500 pesos when its number is even, so both "to pay" and "Paid" show; one
+// from an order owes that order's balance.
 const API_JOB: Record<JobOrder['stage'], string> = {
   Ordered: 'pending',
   'In lab': 'at_lab',
@@ -1226,7 +1228,7 @@ const API_JOB: Record<JobOrder['stage'], string> = {
 // three share one version: bump it to drop saved data when the seeds change. Handlers read the
 // request body before finding what they change, which narrows (not closes) the gap in which
 // another tab's save drops this tab's copy (forgetMockData): fine for one person testing.
-const SAVED_VERSION = 'v2';
+const SAVED_VERSION = 'v6';
 const SAVED = {
   orders: `ocula.mock.orders.${SAVED_VERSION}`,
   jobs: `ocula.mock.jobOrders.${SAVED_VERSION}`,
@@ -1253,6 +1255,13 @@ const toApiJob = (j: JobOrder) => {
     id: j.id,
     code: j.id,
     status: API_JOB[j.stage],
+    lab: j.repair ? REPAIR_SHOP : null,
+    // Samples: ordered 2 to 5 days ago and moved a day later, by their number.
+    createdAt:
+      j.orderedAt ??
+      `${addDays(manilaToday(), -(2 + (Number(j.id.slice(-1)) % 4)))}T10:00:00+08:00`,
+    updatedAt:
+      j.movedAt ?? `${addDays(manilaToday(), -(1 + (Number(j.id.slice(-1)) % 3)))}T10:00:00+08:00`,
     // Every picked-up job (sample or released here) counts as handed over today.
     releasedAt: j.stage === 'Picked up' ? `${manilaToday()}T10:00:00+08:00` : null,
     lastContactedAt: j.lastContactedOn ? `${j.lastContactedOn}T10:00:00+08:00` : null,
@@ -1276,7 +1285,7 @@ const jobOrderHandlers = [
     const branch = branches.find((b) => b.id === q.get('branchId'));
     const items = allJobs()
       .filter((j) => !status || API_JOB[j.stage] === status)
-      .filter((j) => !branch || jobPatient(j)?.branch === branch.name)
+      .filter((j) => !branch || (jobOrderOf(j)?.branch ?? jobPatient(j)?.branch) === branch.name)
       .map(toApiJob);
     return HttpResponse.json({ items, total: items.length, page: 1, pageSize: 100 });
   }),
@@ -1305,6 +1314,7 @@ const jobOrderHandlers = [
     if (!from[String(status)]?.includes(job.stage))
       return error(409, 'invalid_status', `A job order that is ${API_JOB[job.stage]} can't move.`);
     job.stage = status === 'at_lab' ? 'In lab' : 'Ready';
+    job.movedAt = new Date().toISOString();
     return HttpResponse.json(toApiJob(job));
   }),
   http.post('*/api/job-orders/:id/release', async ({ request, params }) => {
@@ -1336,6 +1346,7 @@ const jobOrderHandlers = [
 // Each demo stock category's server category and demo price.
 const KIND: Record<StockItem['category'], [string, number]> = {
   Frames: ['frame', 2500],
+  Shades: ['shades', 1800],
   Lenses: ['lens', 1500],
   'Contact lenses': ['contact_lens', 1200],
   Solutions: ['solution', 350],
@@ -1345,16 +1356,39 @@ interface MockProduct {
   name: string;
   category: string;
   price: number;
+  // On the shelf (the same at every branch here); null for what has no stock (a service).
   qty: number | null;
+  reorderLevel: number;
+  // false once removed; the brand, cost and frame details staff typed.
+  active?: boolean;
+  details?: Record<string, string | number | null>;
 }
 let productList: MockProduct[] | undefined;
 const allProducts = () =>
-  (productList ??= readSavedListOr(SAVED.products, () => [
+  (productList ??= readSavedListOr<MockProduct>(SAVED.products, () => [
     ...stock.map((s) => {
       const [category, price] = KIND[s.category];
-      return { id: s.sku, name: s.item, category, price, qty: s.qty };
+      // Lenses are made for each order: priced, never stocked (as the server will treat them).
+      const qty = category === 'lens' ? null : s.qty;
+      return { id: s.sku, name: s.item, category, price, qty, reorderLevel: s.min };
     }),
-    { id: 'SVC-EXAM', name: 'Eye exam', category: 'service', price: 500, qty: null },
+    {
+      id: 'SVC-EXAM',
+      name: 'Eye exam',
+      category: 'service',
+      price: 500,
+      qty: null,
+      reorderLevel: 0,
+    },
+    // A sample price; the clinic sets its own with Edit item.
+    {
+      id: 'SVC-REPAIR',
+      name: 'Frame repair',
+      category: 'service',
+      price: 300,
+      qty: null,
+      reorderLevel: 0,
+    },
   ]));
 
 interface MockItem {
@@ -1508,7 +1542,8 @@ const toApiOrder = (o: MockOrder) => ({
   prescriptionId: o.prescriptionId,
   notes: o.notes,
   items: o.items.map((i) => ({
-    product: { name: i.name, category: i.category },
+    product: i.productId ? { name: i.name, category: i.category } : null,
+    description: i.productId ? null : i.name,
     quantity: i.quantity,
     unitPrice: i.unitPrice,
     lineTotal: i.unitPrice * i.quantity,
@@ -1545,13 +1580,33 @@ const completeIfDone = (o: MockOrder) => {
 // unknown product.
 function itemsFrom(sent: unknown): MockItem[] | Response {
   const list = Array.isArray(sent)
-    ? (sent as { productId?: unknown; quantity?: unknown; lensOptions?: unknown }[])
+    ? (sent as {
+        productId?: unknown;
+        quantity?: unknown;
+        lensOptions?: unknown;
+        description?: unknown;
+        unitPrice?: unknown;
+      }[])
     : [];
   if (list.length === 0)
     return error(422, 'validation_failed', 'Add at least one item.', {
       items: 'Add at least one item.',
     });
   const items = list.map((i) => {
+    // A line typed in Others: what was done and its amount; a service, no stock.
+    if (typeof i.description === 'string')
+      return (
+        i.description.trim().length >= 3 &&
+        typeof i.unitPrice === 'number' &&
+        i.unitPrice > 0 && {
+          productId: '',
+          name: i.description.trim(),
+          category: 'service',
+          quantity: Number(i.quantity),
+          unitPrice: i.unitPrice,
+          lensOptions: [],
+        }
+      );
     const p = allProducts().find((x) => x.id === i.productId);
     return (
       p && {
@@ -1564,7 +1619,8 @@ function itemsFrom(sent: unknown): MockItem[] | Response {
       }
     );
   });
-  if (!items.every(Boolean)) return error(422, 'validation_failed', 'A product was not found.');
+  if (!items.every(Boolean))
+    return error(422, 'validation_failed', 'A product was not found, or a typed line is empty.');
   // Lens options go on lens items only, from the server's list.
   const badOptions = (items as MockItem[]).some(
     (i) =>
@@ -1578,7 +1634,263 @@ function itemsFrom(sent: unknown): MockItem[] | Response {
     : (items as MockItem[]);
 }
 
+// A stock row as the server sends it, for a product at a branch.
+const stockRowOf = (p: MockProduct, b: (typeof branches)[number]) => ({
+  product: {
+    id: p.id,
+    sku: p.id,
+    name: p.name,
+    category: p.category,
+    brand: null,
+    price: p.price,
+    isActive: true,
+  },
+  branch: { id: b.id, code: b.code, name: b.name },
+  quantity: p.qty ?? 0,
+  reorderLevel: p.reorderLevel,
+  isLow: (p.qty ?? 0) <= p.reorderLevel,
+});
+
+// Every stock change, newest last, as GET /inventory/movements lists them (this visit only).
+interface MockMovement {
+  id: string;
+  type: string;
+  quantityChange: number;
+  reason: string | null;
+  productId: string;
+  branchId: string;
+  createdBy: { fullName: string } | null;
+  createdAt: string;
+}
+const movements: MockMovement[] = [];
+const moved = (
+  type: string,
+  productId: string,
+  branchId: string,
+  quantityChange: number,
+  reason: string | null,
+  by: { fullName: string } | null,
+) =>
+  movements.push({
+    id: `mv-${movements.length + 1}`,
+    type,
+    quantityChange,
+    reason,
+    productId,
+    branchId,
+    createdBy: by && { fullName: by.fullName },
+    createdAt: new Date().toISOString(),
+  });
+const branchIdOf = (name: string) => branches.find((b) => b.name === name)?.id ?? '';
+
+// The product and branch of a stock change, or the server's refusal. shortcut: one shelf count per
+// product shared by every branch (a transfer only checks there is enough); keep a count per branch
+// if a demo needs transfers to show.
+async function stockChange(request: Request) {
+  const user = authedUser(request);
+  if (!user) return unauthorized();
+  const sent = await body(request);
+  const p = allProducts().find((x) => x.id === sent.productId);
+  const b = branches.find((x) => x.id === (sent.branchId ?? sent.fromBranchId));
+  if (!p || !b) return error(404, 'not_found', 'Product or branch not found.');
+  if (p.qty === null) return error(409, 'not_stocked', 'Services have no stock.');
+  return { sent, p, b, user };
+}
+const notEnough = (p: MockProduct) =>
+  error(409, 'insufficient_stock', `Not enough stock. Only ${p.qty} left at this branch.`);
+const wholeOr = (v: unknown, min: number, field: string, message: string) =>
+  Number.isInteger(v) && (v as number) >= min
+    ? null
+    : error(422, 'validation_failed', 'Please check the highlighted fields.', { [field]: message });
+
+const inventoryChangeHandlers = [
+  http.post('*/api/inventory/receive', async ({ request }) => {
+    await wait();
+    const c = await stockChange(request);
+    if (c instanceof Response) return c;
+    const bad = wholeOr(c.sent.quantity, 1, 'quantity', 'Enter a whole number.');
+    if (bad) return bad;
+    c.p.qty = (c.p.qty ?? 0) + (c.sent.quantity as number);
+    moved('receive', c.p.id, c.b.id, c.sent.quantity as number, str(c.sent.reason) || null, c.user);
+    return HttpResponse.json(stockRowOf(c.p, c.b));
+  }),
+  http.post('*/api/inventory/adjust', async ({ request }) => {
+    await wait();
+    const c = await stockChange(request);
+    if (c instanceof Response) return c;
+    const change = c.sent.quantityChange;
+    if (!Number.isInteger(change) || change === 0)
+      return error(422, 'validation_failed', 'Please check the highlighted fields.', {
+        quantityChange: 'Enter a change other than 0.',
+      });
+    if (str(c.sent.reason).length < 3)
+      return error(422, 'validation_failed', 'Please check the highlighted fields.', {
+        reason: 'Say why the stock changed.',
+      });
+    if ((c.p.qty ?? 0) + (change as number) < 0) return notEnough(c.p);
+    c.p.qty = (c.p.qty ?? 0) + (change as number);
+    moved('adjustment', c.p.id, c.b.id, change as number, str(c.sent.reason), c.user);
+    return HttpResponse.json(stockRowOf(c.p, c.b));
+  }),
+  http.post('*/api/inventory/transfer', async ({ request }) => {
+    await wait();
+    const c = await stockChange(request);
+    if (c instanceof Response) return c;
+    const to = branches.find((x) => x.id === c.sent.toBranchId);
+    if (!to || to.id === c.b.id)
+      return error(422, 'validation_failed', 'Please check the highlighted fields.', {
+        toBranchId: 'Choose a different branch.',
+      });
+    const bad = wholeOr(c.sent.quantity, 1, 'quantity', 'Enter a whole number.');
+    if (bad) return bad;
+    if ((c.sent.quantity as number) > (c.p.qty ?? 0)) return notEnough(c.p);
+    const n = c.sent.quantity as number;
+    moved('transfer_out', c.p.id, c.b.id, -n, str(c.sent.reason) || null, c.user);
+    moved('transfer_in', c.p.id, to.id, n, str(c.sent.reason) || null, c.user);
+    return HttpResponse.json({ from: stockRowOf(c.p, c.b), to: stockRowOf(c.p, to) });
+  }),
+  http.put('*/api/inventory/reorder-level', async ({ request }) => {
+    await wait();
+    const c = await stockChange(request);
+    if (c instanceof Response) return c;
+    const level = c.sent.reorderLevel;
+    if (!Number.isInteger(level) || (level as number) < 0 || (level as number) > 1000)
+      return error(422, 'validation_failed', 'Please check the highlighted fields.', {
+        reorderLevel: 'Enter a whole number from 0 to 1,000.',
+      });
+    c.p.reorderLevel = level as number;
+    return HttpResponse.json(stockRowOf(c.p, c.b));
+  }),
+];
+
+// The brand, cost and frame details sent for a product (those not sent are left out).
+const FRAME_KEYS = ['frameModel', 'frameColor', 'frameSize', 'frameMaterial', 'frameShape'];
+const detailsOf = (sent: Record<string, unknown>) =>
+  Object.fromEntries(
+    ['brand', 'cost', ...FRAME_KEYS]
+      .filter((k) => sent[k] !== undefined)
+      .map((k) => [k, sent[k] as string | number | null]),
+  );
+
 const productHandlers = [
+  ...inventoryChangeHandlers,
+  // A new item (admin, staff, doctors). Lenses and services have no stock; the rest start with
+  // none until received.
+  http.post('*/api/products', async ({ request }) => {
+    await wait();
+    const user = authedUser(request);
+    if (!user) return unauthorized();
+    if (user.role === 'patient') return error(403, 'forbidden', 'Clinic staff only.');
+    const sent = await body(request);
+    const sku = str(sent.sku).toUpperCase();
+    const invalid = validate({
+      sku:
+        !/^[A-Z0-9-]{2,40}$/.test(sku) && 'Use 2–40 letters, numbers or dashes, e.g. FR-RB-2140.',
+      name: str(sent.name).length < 2 && 'Enter the name.',
+      price: !(typeof sent.price === 'number' && sent.price >= 0) && 'Enter the price.',
+    });
+    if (invalid) return invalid;
+    if (allProducts().some((p) => p.id === sku))
+      return error(409, 'sku_taken', 'Another product already uses this SKU.');
+    const category = String(sent.category);
+    const product = {
+      id: sku,
+      name: [str(sent.brand), str(sent.name)].filter(Boolean).join(' '),
+      category,
+      price: sent.price as number,
+      qty: category === 'lens' || category === 'service' ? null : 0,
+      reorderLevel: 3,
+    };
+    allProducts().push({ ...product, details: detailsOf(sent) });
+    return HttpResponse.json(
+      { id: product.id, sku, name: product.name, category },
+      { status: 201 },
+    );
+  }),
+  // One product, as its edit window reads it; the cost only for admins and doctors.
+  http.get('*/api/products/:id', async ({ request, params }) => {
+    await wait();
+    const user = authedUser(request);
+    if (!user) return unauthorized();
+    const p = allProducts().find((x) => x.id === params.id);
+    if (!p) return error(404, 'not_found', 'Product not found.');
+    const d = p.details ?? {};
+    const framed = p.category === 'frame' || p.category === 'shades';
+    return HttpResponse.json({
+      id: p.id,
+      sku: p.id,
+      name: p.name,
+      category: p.category,
+      brand: d.brand ?? null,
+      price: p.price,
+      ...(user.role !== 'staff' && { cost: d.cost ?? null }),
+      isActive: p.active !== false,
+      frame: framed
+        ? Object.fromEntries(FRAME_KEYS.map((k) => [k, (d[k] as string | null) ?? null]))
+        : null,
+    });
+  }),
+  // Changes to a product (its category stays); isActive false removes it.
+  http.patch('*/api/products/:id', async ({ request, params }) => {
+    await wait();
+    const user = authedUser(request);
+    if (!user) return unauthorized();
+    if (user.role === 'patient') return error(403, 'forbidden', 'Clinic staff only.');
+    const sent = await body(request);
+    const p = allProducts().find((x) => x.id === params.id);
+    if (!p) return error(404, 'not_found', 'Product not found.');
+    const sku = sent.sku === undefined ? p.id : str(sent.sku).toUpperCase();
+    if (sku !== p.id && allProducts().some((x) => x.id === sku))
+      return error(409, 'sku_taken', 'Another product already uses this SKU.');
+    if (typeof sent.isActive === 'boolean') p.active = sent.isActive;
+    if (sent.name !== undefined) p.name = str(sent.name);
+    if (typeof sent.price === 'number') p.price = sent.price;
+    p.details = { ...p.details, ...detailsOf(sent) };
+    return HttpResponse.json({ id: p.id });
+  }),
+  // A product's (or a branch's) stock history, newest first.
+  http.get('*/api/inventory/movements', async ({ request }) => {
+    await wait();
+    if (!authedUser(request)) return unauthorized();
+    const q = new URL(request.url).searchParams;
+    const items = movements
+      .filter((m) => !q.get('branchId') || m.branchId === q.get('branchId'))
+      .filter((m) => !q.get('productId') || m.productId === q.get('productId'))
+      .reverse()
+      .map(({ productId, branchId, ...m }) => {
+        const p = allProducts().find((x) => x.id === productId);
+        const b = branches.find((x) => x.id === branchId);
+        return {
+          ...m,
+          orderId: null,
+          product: { id: productId, sku: productId, name: p?.name ?? '' },
+          branch: b && { id: b.id, code: b.code, name: b.name },
+        };
+      });
+    return HttpResponse.json({ items, total: items.length, page: 1, pageSize: 50 });
+  }),
+  // Each stocked product at each branch you work at (or the one asked), by name; services and
+  // lenses have none.
+  http.get('*/api/inventory', async ({ request }) => {
+    await wait();
+    const user = authedUser(request);
+    if (!user) return unauthorized();
+    if (user.role === 'patient') return error(403, 'forbidden', 'Clinic staff only.');
+    const q = new URL(request.url).searchParams;
+    const at = branches.filter(
+      (b) =>
+        (!q.get('branchId') || b.id === q.get('branchId')) &&
+        (user.role === 'admin' || user.branchIds.includes(b.id)),
+    );
+    const items = allProducts()
+      .filter((p) => p.qty !== null && (!q.get('category') || p.category === q.get('category')))
+      .filter((p) => q.get('isActive') !== 'true' || p.active !== false)
+      .filter((p) => matchesSearch(q.get('search') ?? '', p.name, p.id))
+      .flatMap((p) => at.map((b) => stockRowOf(p, b)))
+      .filter((row) => q.get('lowStock') !== 'true' || row.isLow)
+      .sort((a, b) => a.product.name.localeCompare(b.product.name));
+    return HttpResponse.json({ items, total: items.length, page: 1, pageSize: 100 });
+  }),
   http.get('*/api/products', async ({ request }) => {
     await wait();
     if (!authedUser(request)) return unauthorized();
@@ -1588,6 +1900,7 @@ const productHandlers = [
     const items = allProducts()
       .filter(
         (p) =>
+          (q.get('isActive') !== 'true' || p.active !== false) &&
           (!category || p.category === category) &&
           matchesSearch(q.get('search') ?? '', p.name, p.id),
       )
@@ -1712,19 +2025,25 @@ const orderHandlers = [
   // Takes the stock: a product with fewer on the shelf than ordered refuses the whole order.
   http.post('*/api/orders/:id/confirm', async ({ request, params }) => {
     await wait();
-    if (!authedUser(request)) return unauthorized();
+    const user = authedUser(request);
+    if (!user) return unauthorized();
     const sent = await body(request);
     const order = find(params.id);
     if (!order) return error(404, 'not_found', 'Order not found.');
     if (order.status !== 'draft') return error(409, 'order_not_draft', 'Only a draft can change.');
+    // Lines of one product add up: the server takes them off the shelf one by one.
+    const wanted = new Map<string, number>();
     const short = order.items.find((i) => {
       const p = allProducts().find((x) => x.id === i.productId);
-      return p?.qty != null && p.qty < i.quantity;
+      wanted.set(i.productId, (wanted.get(i.productId) ?? 0) + i.quantity);
+      return p?.qty != null && p.qty < (wanted.get(i.productId) ?? 0);
     });
     if (short) return error(409, 'insufficient_stock', `Not enough ${short.name} in stock.`);
     for (const i of order.items) {
       const p = allProducts().find((x) => x.id === i.productId);
-      if (p?.qty != null) p.qty -= i.quantity;
+      if (p?.qty == null) continue;
+      p.qty -= i.quantity;
+      moved('sale', p.id, branchIdOf(order.branch), -i.quantity, order.id, user);
     }
     Object.assign(order, { status: 'confirmed', job: sent.createJobOrder === true });
     if (order.job) {
@@ -1733,6 +2052,9 @@ const orderHandlers = [
         patient: order.patient.fullName,
         item: order.items.map((i) => i.name).join(', '),
         stage: 'Ordered',
+        orderedAt: new Date().toISOString(),
+        movedAt: new Date().toISOString(),
+        ...(sent.lab === REPAIR_SHOP && { repair: true }),
       });
     }
     return HttpResponse.json(toApiOrder(order));
@@ -1804,7 +2126,9 @@ const orderHandlers = [
     if (order.status === 'confirmed')
       for (const i of order.items) {
         const p = allProducts().find((x) => x.id === i.productId);
-        if (p?.qty != null) p.qty += i.quantity;
+        if (p?.qty == null) continue;
+        p.qty += i.quantity;
+        moved('return', p.id, branchIdOf(order.branch), i.quantity, order.id, user);
       }
     if (job) job.stage = 'Cancelled';
     order.status = 'cancelled';

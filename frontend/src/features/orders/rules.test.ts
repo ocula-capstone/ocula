@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
   isOrderNo,
-  isOtherItem,
   isShades,
+  jobPlace,
   lawDiscount,
   orderTotals,
   paysFirst,
@@ -33,6 +33,18 @@ describe('order money', () => {
 });
 
 describe('order and product rules', () => {
+  it('sends a repair alone to the repair shop; glasses with a repair go to the lab', () => {
+    const repair = { name: 'Frame repair', category: 'service' as const };
+    const exam = { name: 'Eye exam', category: 'service' as const };
+    const lens = { name: 'Single vision lens', category: 'lens' as const };
+    expect(jobPlace([repair, exam])).toBe('Repair shop');
+    expect(jobPlace([repair, lens])).toBeNull();
+    expect(jobPlace([exam])).toBeNull();
+    // Plain shades are handed over at once, so the repair still goes to the shop.
+    expect(jobPlace([repair, { name: 'Aviator shades', category: 'frame' }])).toBe('Repair shop');
+    expect(jobPlace([repair, { name: 'Round frame', category: 'frame' }])).toBeNull();
+  });
+
   it('reads OR-000123, OR123 and 123 as an order number, and a name as not one', () => {
     expect(['OR-000123', 'or123', '123'].map(isOrderNo)).toEqual([true, true, true]);
     expect(['Ana', 'OR-', ''].map(isOrderNo)).toEqual([false, false, false]);
@@ -50,10 +62,6 @@ describe('order and product rules', () => {
     expect(isShades(p('Round frame', 'frame'))).toBe(false);
     // The shades category, whatever the name; a frame named shades counts until it is moved.
     expect(isShades(p('Ray Classic', 'shades'))).toBe(true);
-    expect(isOtherItem(p('Ray Classic', 'shades'))).toBe(false);
-    expect(isOtherItem(p('Round frame', 'frame'))).toBe(false);
-    expect(isOtherItem(p('Single vision lens', 'lens'))).toBe(false);
-    expect(isOtherItem(p('Lens solution', 'solution'))).toBe(true);
   });
 
   it('takes the payment first only for glasses ready with money owed', () => {
