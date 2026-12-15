@@ -132,14 +132,14 @@ export interface NewExam {
   optometristId: string;
 }
 
-// An empty draft exam for a checked-in visit; its readings come after (saveExamReadings, or the slip
-// photo). The visit should become In exam at once: asked of the server (question 31), which today
-// waits for the first reading. 409 appointment_has_exam or invalid_status.
+// An empty draft exam for a checked-in visit; the server moves the visit to In exam at once, and the
+// readings come after (saveExamReadings, or the slip photo). 409 appointment_has_exam or
+// invalid_status.
 export const createExam = (input: NewExam) =>
   api<ApiExam>('/exams', { method: 'POST', body: input }).then(toScan);
 
-// Starts the visit's exam; when it already has one (a draft left open: until question 31 the
-// server keeps such a visit checked in, so Start exam is offered again), that draft comes back.
+// Starts the visit's exam; when it already has one (two people pressed Start exam at once, or a
+// screen not yet refreshed), that visit's draft comes back instead of the refusal.
 export async function startExam(input: NewExam) {
   try {
     return await createExam(input);

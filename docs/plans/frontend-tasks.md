@@ -354,7 +354,9 @@ scope). A patient with no login gets no message, so staff phone them (#75).
       (the server lets only its name, email and phone change). Patient logins are on the patient file,
       not `/users`: the admin menu has **Patients** (the staff list and record), where the admin
       edits a file, gives an app login and resets its password; booking and billing stay staff's.
-- [ ] **43. Admin Branches:** name, address, phone, online booking on or off, closing time.
+- [x] **43. Admin Branches:** name, address, phone, online booking on or off, closing time.
+      Done 15 Dec on `/admin/branches`: each branch's details, booking and closing time; Edit saves
+      them (`PATCH /branches/:id`).
 - [ ] **44. Admin Settings:** recall interval and window (#30), low-stock threshold (#34)
       (`/settings`).
 - [ ] **45. Admin Audit log:** filter by user, entity and date; password resets listed.
@@ -526,7 +528,7 @@ Still open:
     `hasAccount`) for staff and the admin. To also show "Not signed in yet" (a login given but never
     used), could `account` on `GET /patients` and the record carry `lastLoginAt` and
     `mustChangePassword`, with a filter such as `hasAccount=true&signedIn=false`? (to send 15 Dec)
-31. **Start exam sets In exam at once:** the app now starts an empty exam first (patient and
+31. ~~**Start exam sets In exam at once:**~~ (done, backend `50893e0`, live on staging 15 Dec) the app now starts an empty exam first (patient and
     doctor), then takes the photo or numbers. `POST /exams` moves the visit to `in_exam` only when
     the exam has a reading (`if (hasReading(row)) await markInExam(...)`), so the visit stays
     `checked_in` until the first photo or number. Could `create` call `markInExam` always? (to send
