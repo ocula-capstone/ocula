@@ -52,6 +52,14 @@ const tooManyCodes = (message: string) =>
     HttpStatus.TOO_MANY_REQUESTS,
   );
 
+const mailUnavailable = () =>
+  new ServiceUnavailableException({
+    error: {
+      code: 'mail_unavailable',
+      message: "We couldn't send your sign-in code. Please try again.",
+    },
+  });
+
 const codeKey = (userId: string) => `login-code:user:${userId}`;
 
 const codeHash = (challengeId: string, code: string) =>
@@ -91,6 +99,7 @@ export class LoginCodeService {
 
   /** After a correct password: a new challenge (older ones stop working) and the email. */
   async start(user: CodeUser): Promise<CodeStep> {
+    this.assertCanSend();
     await this.limits.assertNotLocked(codeKey(user.id));
     await this.prisma.loginChallenge.deleteMany({
       where: { userId: user.id },
@@ -118,6 +127,7 @@ export class LoginCodeService {
 
   /** A new code for the same challenge. Wrong tries so far still count. */
   async resend(challengeId: string, ip: string): Promise<CodeStep> {
+    this.assertCanSend();
     await this.limits.assertNotLocked(`login-ip:${ip}`);
     const ch = await this.prisma.loginChallenge.findUnique({
       where: { id: challengeId },
@@ -254,13 +264,17 @@ export class LoginCodeService {
       this.logger.error(
         `Sign-in code email failed: ${error instanceof Error ? error.message : String(error)}`,
       );
-      throw new ServiceUnavailableException({
-        error: {
-          code: 'mail_unavailable',
-          message: "We couldn't send your sign-in code. Please try again.",
-        },
-      });
+      throw mailUnavailable();
     }
+  }
+
+  /** Without mail settings on the server, say so now instead of "check your email" for a code that never comes. */
+  private assertCanSend(): void {
+    if (this.mail.canDeliver) return;
+    this.logger.error(
+      'Sign-in code not sent: MAIL_USER / MAIL_APP_PASSWORD are not set on this server.',
+    );
+    throw mailUnavailable();
   }
 }
 

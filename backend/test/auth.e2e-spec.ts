@@ -2,6 +2,7 @@ import type { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import { hashToken } from './../src/auth/token.service.js';
 import { hashPassword } from './../src/common/password.js';
+import { MailService } from './../src/mail/mail.service.js';
 import type { MailMessage } from './../src/mail/mail.service.js';
 import { createFakePrisma, FakePrisma } from './fake-prisma.js';
 import { createTestApp, lastLoginCode, signIn } from './test-app.js';
@@ -866,6 +867,37 @@ describe('Auth (e2e)', () => {
       }).expect(401);
       expect(wrong.body.error.code).toBe('invalid_credentials');
       expect(sent).toHaveLength(0);
+    });
+
+    it('mail_unavailable when the server cannot send email, and nothing is left pending', async () => {
+      const mail = app.get(MailService) as unknown as { canDeliver: boolean };
+      mail.canDeliver = false;
+      const res = await raw({
+        identifier: 'staff@mrb.test',
+        password: 'staff-password',
+        portal: 'clinic',
+      }).expect(503);
+      expect(res.body.error.code).toBe('mail_unavailable');
+      expect(db.loginChallenges).toHaveLength(0);
+      expect(sent).toHaveLength(0);
+
+      // A challenge made before mail broke can't be resent either.
+      mail.canDeliver = true;
+      const { body } = await raw({
+        identifier: 'staff@mrb.test',
+        password: 'staff-password',
+      }).expect(200);
+      mail.canDeliver = false;
+      challenge(body.challengeId).lastSentAt = new Date(Date.now() - 31_000);
+      const again = await resend(body.challengeId).expect(503);
+      expect(again.body.error.code).toBe('mail_unavailable');
+
+      // Patients don't need email to sign in.
+      await raw({
+        identifier: 'juan@gmail.com',
+        password: 'patient-pass',
+        portal: 'patient',
+      }).expect(200);
     });
 
     it('a disabled account cannot finish the code step', async () => {
