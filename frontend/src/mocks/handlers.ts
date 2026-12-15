@@ -120,6 +120,7 @@ const authHandlers = [
         'This account has been disabled. Please contact the clinic.',
       );
     user.lastLoginAt = new Date().toISOString();
+    allAudit().unshift(auditEntry('auth.login', user, user.lastLoginAt));
     return HttpResponse.json(authResponse(user));
   }),
 
@@ -238,6 +239,63 @@ const authHandlers = [
     user.mustChangePassword = false;
     saveUsers();
     return new HttpResponse(null, { status: 204 });
+  }),
+];
+
+// The audit log (this visit only): a few demo entries, then every sign-in here.
+const auditEntry = (action: string, who: MockUser | undefined, at: string) => ({
+  id: `al-${randomId()}`,
+  action,
+  entity: action.split('.')[0],
+  entityId: null,
+  createdAt: at,
+  user: who ? { id: who.id, fullName: who.fullName, email: who.email ?? '', role: who.role } : null,
+});
+let auditList: ReturnType<typeof auditEntry>[] | undefined;
+const allAudit = () =>
+  (auditList ??= [
+    auditEntry(
+      'settings.update',
+      users.find((u) => u.role === 'admin'),
+      hoursAgo(3),
+    ),
+    auditEntry(
+      'user.reset_password',
+      users.find((u) => u.role === 'admin'),
+      hoursAgo(5),
+    ),
+    auditEntry(
+      'order.confirm',
+      users.find((u) => u.role === 'staff'),
+      hoursAgo(26),
+    ),
+    auditEntry('appointment.no_show_auto', undefined, hoursAgo(30)),
+  ]);
+const auditHandlers = [
+  http.get('*/api/audit-logs', async ({ request }) => {
+    await wait();
+    const user = authedUser(request);
+    if (!user) return unauthorized();
+    if (user.role !== 'admin') return error(403, 'forbidden', 'Admins only.');
+    const q = new URL(request.url).searchParams;
+    const page = Number(q.get('page') ?? 1);
+    const size = Number(q.get('pageSize') ?? 20);
+    const action = q.get('action');
+    const userId = q.get('userId');
+    const from = q.get('from');
+    const to = q.get('to');
+    const rows = allAudit()
+      .filter((e) => !action || e.action.startsWith(action))
+      .filter((e) => !userId || e.user?.id === userId)
+      .filter((e) => !from || Date.parse(e.createdAt) >= Date.parse(from))
+      .filter((e) => !to || Date.parse(e.createdAt) <= Date.parse(to))
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+    return HttpResponse.json({
+      items: rows.slice((page - 1) * size, page * size),
+      total: rows.length,
+      page,
+      pageSize: size,
+    });
   }),
 ];
 
@@ -2525,6 +2583,7 @@ const userHandlers = [
 ];
 
 export const handlers = [
+  ...auditHandlers,
   ...userHandlers,
   ...authHandlers,
   ...branchHandlers,

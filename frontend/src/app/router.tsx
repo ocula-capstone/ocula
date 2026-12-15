@@ -25,6 +25,7 @@ import { PatientRecordsPage } from '@/features/patients/PatientRecordsPage';
 import { RecallsPage } from '@/features/recalls/RecallsPage';
 import { MyRecordsPage } from '@/features/exams/MyRecordsPage';
 import { NotificationsPage } from '@/features/notifications/NotificationsPage';
+import { AuditLogPage } from '@/features/audit/AuditLogPage';
 import { BranchesPage } from '@/features/branches/BranchesPage';
 import { RevenueReportPage } from '@/features/reports/RevenueReportPage';
 import { UsersPage } from '@/features/users/UsersPage';
@@ -110,7 +111,7 @@ export const router = createBrowserRouter([
           { path: 'branches', element: <BranchesPage /> },
           { path: 'inventory', element: <InventoryPage /> },
           { path: 'reports', element: <RevenueReportPage /> },
-          { path: 'audit-log', element: <Placeholder title="Audit log" /> },
+          { path: 'audit-log', element: <AuditLogPage /> },
           ...shared,
         ],
       },
