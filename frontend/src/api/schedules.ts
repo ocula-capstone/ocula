@@ -13,6 +13,7 @@ export interface DoctorHours {
   startTime: string;
   endTime: string;
   isActive: boolean;
+  slotMinutes: number;
 }
 
 // The active hours, at one branch on one weekday when given (every doctor's otherwise).
@@ -24,3 +25,23 @@ export const listSchedules = (filter: { branchId?: string; dayOfWeek?: number } 
       ...(filter.dayOfWeek !== undefined && { dayOfWeek: String(filter.dayOfWeek) }),
     })}`,
   );
+
+// A doctor's hours as the admin types them (times "09:00", 24-hour; visits 15–60 minutes).
+export interface HoursInput {
+  optometristId: string;
+  branchId: string;
+  dayOfWeek: number;
+  startTime: string;
+  endTime: string;
+  slotMinutes: number;
+}
+
+// Add or change hours (admin, staff). 409 schedule_overlap with the same doctor's hours at that
+// branch that day; 422 under the field for a bad time or length.
+export const createSchedule = (input: HoursInput) =>
+  api<DoctorHours>('/schedules', { method: 'POST', body: input });
+
+export const updateSchedule = (id: string, input: HoursInput) =>
+  api<DoctorHours>(`/schedules/${id}`, { method: 'PATCH', body: input });
+
+export const deleteSchedule = (id: string) => api<void>(`/schedules/${id}`, { method: 'DELETE' });

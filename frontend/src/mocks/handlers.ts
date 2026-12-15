@@ -272,23 +272,27 @@ const scheduleHandlers = [
     const q = new URL(request.url).searchParams;
     const code = branches.find((b) => b.id === q.get('branchId'))?.code;
     const dow = q.get('dayOfWeek');
-    const rows = schedule()
-      .filter((s) => !code || s.branch === code)
-      .flatMap((s) =>
-        s.days
-          .filter((d) => dow === null || d === Number(dow))
-          .map((d) => ({
-            id: `${s.branch}-${s.doctor}-${d}-${s.from}`,
-            optometrist: doctorRef(s.doctor),
-            branch: branchRef(s.branch),
-            dayOfWeek: d,
-            startTime: s.from,
-            endTime: s.to,
-            slotMinutes: 30,
-            isActive: true,
-          })),
-      );
+    const rows = allHours()
+      .filter((h) => (!code || h.branch === code) && (dow === null || h.day === Number(dow)))
+      .map(toApiHours);
     return HttpResponse.json(rows);
+  }),
+  // Add, change or remove a doctor's hours (admin, staff), checked as the server does: the times,
+  // the visit length, and no overlap with the same doctor's hours at that branch that day.
+  http.post('*/api/schedules', async ({ request }) => saveHours(request)),
+  http.patch('*/api/schedules/:id', async ({ request, params }) =>
+    saveHours(request, String(params.id)),
+  ),
+  http.delete('*/api/schedules/:id', async ({ request, params }) => {
+    await wait();
+    const user = authedUser(request);
+    if (!user) return unauthorized();
+    if (user.role !== 'admin' && user.role !== 'staff')
+      return error(403, 'forbidden', 'Admins and staff only.');
+    if (!allHours().some((h) => h.id === params.id))
+      return error(404, 'not_found', 'Schedule not found.');
+    hoursList = allHours().filter((h) => h.id !== params.id);
+    return new HttpResponse(null, { status: 204 });
   }),
   http.get('*/api/schedule-changes', async ({ request }) => {
     await wait();
@@ -600,6 +604,93 @@ function schedule() {
     { branch: 'PASAY', doctor: daisie, days: WEEKDAYS, from: '17:00', to: '18:30' },
   ].filter((s) => s.doctor);
 }
+// The weekly hours as the admin edits them (this visit only): one row per doctor, branch and day,
+// starting from the clinic's hours above.
+interface MockHours {
+  id: string;
+  branch: string;
+  doctor: string;
+  day: number;
+  from: string;
+  to: string;
+  slot: number;
+}
+let hoursList: MockHours[] | undefined;
+const allHours = () =>
+  (hoursList ??= schedule().flatMap((s) =>
+    s.days.map((day) => ({
+      id: `${s.branch}-${s.doctor}-${day}-${s.from}`,
+      branch: s.branch,
+      doctor: s.doctor,
+      day,
+      from: s.from,
+      to: s.to,
+      slot: 30,
+    })),
+  ));
+const CLOCK = /^([01]\d|2[0-3]):[0-5]\d$/;
+async function saveHours(request: Request, id?: string) {
+  await wait();
+  const user = authedUser(request);
+  if (!user) return unauthorized();
+  if (user.role !== 'admin' && user.role !== 'staff')
+    return error(403, 'forbidden', 'Admins and staff only.');
+  const old = id ? allHours().find((h) => h.id === id) : undefined;
+  if (id && !old) return error(404, 'not_found', 'Schedule not found.');
+  const b = await body(request);
+  const branch = branches.find((x) => x.id === b.branchId)?.code ?? old?.branch;
+  const next: MockHours = {
+    id: old?.id ?? `sch-${randomId()}`,
+    branch: branch ?? '',
+    doctor: typeof b.optometristId === 'string' ? b.optometristId : (old?.doctor ?? ''),
+    day: typeof b.dayOfWeek === 'number' ? b.dayOfWeek : (old?.day ?? -1),
+    from: typeof b.startTime === 'string' ? b.startTime : (old?.from ?? ''),
+    to: typeof b.endTime === 'string' ? b.endTime : (old?.to ?? ''),
+    slot: typeof b.slotMinutes === 'number' ? b.slotMinutes : (old?.slot ?? 30),
+  };
+  const invalid = validate({
+    optometristId: !next.doctor && 'Choose the optometrist.',
+    branchId: !branch && 'Choose a branch.',
+    dayOfWeek: !(next.day >= 0 && next.day <= 6) && 'Choose a day.',
+    startTime: !CLOCK.test(next.from) && 'Use 24-hour time like 09:00.',
+    endTime:
+      (!CLOCK.test(next.to) && 'Use 24-hour time like 17:00.') ||
+      (next.to <= next.from && 'End after the start.'),
+    slotMinutes:
+      ![15, 20, 30, 45, 60].includes(next.slot) && 'Choose 15, 20, 30, 45 or 60 minutes.',
+  });
+  if (invalid) return invalid;
+  const clash = allHours().find(
+    (h) =>
+      h.id !== next.id &&
+      h.doctor === next.doctor &&
+      h.branch === next.branch &&
+      h.day === next.day &&
+      h.from < next.to &&
+      next.from < h.to,
+  );
+  if (clash)
+    return error(
+      409,
+      'schedule_overlap',
+      `This overlaps ${clash.from}–${clash.to} at ${toApiHours(clash).branch.name}.`,
+    );
+  hoursList = old ? allHours().map((h) => (h.id === next.id ? next : h)) : [...allHours(), next];
+  return HttpResponse.json(toApiHours(next), { status: old ? 200 : 201 });
+}
+const toApiHours = (h: MockHours) => ({
+  id: h.id,
+  optometrist: { id: h.doctor, fullName: h.doctor },
+  branch: (() => {
+    const b = branches.find((x) => x.code === h.branch) ?? branches[0];
+    return { id: b.id, code: b.code, name: b.name };
+  })(),
+  dayOfWeek: h.day,
+  startTime: h.from,
+  endTime: h.to,
+  slotMinutes: h.slot,
+  isActive: true,
+});
 // Travel: a doctor seen at one branch before 10:00 cannot be at the other branch before 10:00.
 const morning = (time: string) => to24(time) < '10:00';
 const active = (v: Appointment) => v.status !== 'Cancelled' && v.status !== 'No-show';
@@ -645,13 +736,13 @@ const instant = (day: string, time: string) => `${day}T${to24(time)}:00+08:00`;
 function slotsOn(branch: string, day: string) {
   const weekday = new Date(`${day}T12:00:00+08:00`).getUTCDay();
   const now = Date.now();
-  return schedule()
-    .filter((s) => s.branch === branch && s.days.includes(weekday))
+  return allHours()
+    .filter((s) => s.branch === branch && s.day === weekday)
     .map((s) => ({ ...s, doctor: doctorInFor(branch, day, s.doctor) }))
     .flatMap((s) => {
       const [from, to] = [s.from, s.to].map((t) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3)));
       const out = [];
-      for (let m = from; m < to; m += 30) {
+      for (let m = from; m < to; m += s.slot) {
         const hh = String(Math.floor(m / 60)).padStart(2, '0');
         const time = from24(`${hh}:${String(m % 60).padStart(2, '0')}`);
         out.push({
