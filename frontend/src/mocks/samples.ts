@@ -1,0 +1,42 @@
+// shortcut: the data each screen shows until its API exists. It is empty in a real build. Run the
+// dev server with VITE_USE_MOCKS=true (the same switch as the mock API) and demo.ts fills every
+// screen with made-up patients, visits, bills, job orders, stock and scans you can filter and click
+// through. Each feature phase replaces its block with an api/ call, a query hook and an MSW
+// handler.
+import { buildDemo } from '@/mocks/demo';
+import type {
+  Appointment,
+  Exam,
+  JobOrder,
+  OpenSlot,
+  PatientSummary,
+  Recall,
+  Scan,
+} from '@/types/clinic';
+import type { Receipt, StockItem } from '@/mocks/demo';
+
+// Fake rows only while developing with mocks on. In a production build `import.meta.env.DEV` is
+// false, so this is always null and the demo module is dropped from the bundle.
+const demo = import.meta.env.DEV && import.meta.env.VITE_USE_MOCKS === 'true' ? buildDemo() : null;
+
+export const recalls: Recall[] = demo?.recalls ?? [];
+
+export const patients: PatientSummary[] = demo?.patients ?? [];
+
+// Appointments page: every booked visit (each carries its own day) and the free gaps between them.
+export const agenda: Appointment[] = demo?.agenda ?? [];
+export const openSlots: OpenSlot[] = demo?.openSlots ?? [];
+// The optometrists who can be booked, by full name.
+export const doctors: string[] = ['Dr. Jun Bueza', 'Dr. Daisie Bueza'];
+
+export const receipts: Receipt[] = demo?.receipts ?? [];
+
+export const jobOrders: JobOrder[] = demo?.jobOrders ?? [];
+
+export const scans: Scan[] = demo?.scans ?? [];
+
+export const stock: StockItem[] = demo?.stock ?? [];
+
+// The signed-in patient's own records. null means none yet.
+export const myPatientNumber: string | null = demo?.myPatientNumber ?? null;
+export const myExams: Exam[] = demo?.myExams ?? [];

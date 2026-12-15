@@ -1,0 +1,10 @@
+node_modules
+dist
+*.tsbuildinfo
+.env
+.env.*
+!.env.example
+coverage
+
+# Prisma client (made by `prisma generate`)
+src/generated

@@ -1,0 +1,60 @@
+import { Link, useSearchParams } from 'react-router';
+import { Button } from '@/components/ui/button';
+import { FormError, FormField } from '@/components/FormField';
+import { AuthCard } from '@/features/auth/AuthCard';
+import { useResetPasswordForm } from '@/features/auth/forms';
+import { resetFrom } from '@/features/auth/savedLogin';
+
+export function ResetPasswordPage() {
+  const token = useSearchParams()[0].get('token');
+  const {
+    register,
+    onSubmit,
+    formError,
+    done,
+    formState: { errors, isSubmitting },
+  } = useResetPasswordForm(token ?? '');
+
+  const footer = (
+    <Link to={done ? resetFrom() : '/forgot-password'} className="underline">
+      {done ? 'Go to sign in' : 'Request a new reset link'}
+    </Link>
+  );
+
+  if (!token) {
+    return (
+      <AuthCard title="Reset password" footer={footer}>
+        <FormError message="This reset link is missing its token." />
+      </AuthCard>
+    );
+  }
+
+  return (
+    <AuthCard title="Reset password" description="Choose a new password." footer={footer}>
+      {done ? (
+        <p role="status">Your password has been reset. You can now sign in.</p>
+      ) : (
+        <form onSubmit={onSubmit} noValidate className="space-y-4">
+          <FormError message={formError} />
+          <FormField
+            label="New password"
+            type="password"
+            autoComplete="new-password"
+            error={errors.newPassword?.message}
+            {...register('newPassword')}
+          />
+          <FormField
+            label="Confirm new password"
+            type="password"
+            autoComplete="new-password"
+            error={errors.confirmPassword?.message}
+            {...register('confirmPassword')}
+          />
+          <Button type="submit" disabled={isSubmitting} className="w-full">
+            {isSubmitting ? 'Saving…' : 'Reset password'}
+          </Button>
+        </form>
+      )}
+    </AuthCard>
+  );
+}

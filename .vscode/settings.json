@@ -1,0 +1,8 @@
+{
+  // Fixed pixel classes such as size-[18px] are intentional: the desktop root font is 14px, so
+  // the suggested rem forms would render smaller. Only this one Tailwind suggestion is turned off.
+  "tailwindCSS.lint.suggestCanonicalClasses": "ignore",
+  // Open CSS in the Tailwind CSS mode, which knows Tailwind v4 rules (@theme, @custom-variant,
+  // @apply); the built-in CSS checker marks them as unknown.
+  "files.associations": { "*.css": "tailwindcss" }
+}

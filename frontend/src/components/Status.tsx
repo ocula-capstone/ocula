@@ -1,0 +1,66 @@
+import type { ReactNode } from 'react';
+import { TONE_FILL } from '@/components/statusTone';
+import { cn } from '@/lib/utils';
+
+export type StatusTone = 'neutral' | 'info' | 'success' | 'warning' | 'danger' | 'brand';
+
+// A status chip: a quiet tinted fill (no border, TONE_FILL), a small dot of the tone's colour and
+// dark ink.
+
+// A coloured label for a status such as "Confirmed" or "Paid": 30px tall, 13px text.
+export function StatusBadge({ tone, children }: { tone: StatusTone; children: ReactNode }) {
+  return (
+    <span
+      className={cn(
+        'inline-flex h-[30px] shrink-0 items-center gap-2 rounded-lg px-3 text-[13px] font-medium whitespace-nowrap',
+        TONE_FILL[tone],
+      )}
+    >
+      <span aria-hidden className={cn('size-2 rounded-full', DOT[tone])} />
+      {children}
+    </span>
+  );
+}
+
+const DOT: Record<StatusTone, string> = {
+  neutral: 'bg-icon',
+  info: 'bg-info',
+  success: 'bg-success',
+  warning: 'bg-warning',
+  danger: 'bg-danger',
+  brand: 'bg-brand',
+};
+const TEXT: Record<StatusTone, string> = {
+  neutral: 'text-subtle',
+  info: 'text-info-ink',
+  success: 'text-success-ink',
+  warning: 'text-warning-ink',
+  danger: 'text-danger-ink',
+  brand: 'text-ink',
+};
+
+// A state written out plainly, with a small dot of its colour: no border, no pill. The word carries
+// the meaning and the dot only backs it up, so it still reads without colour. Text colours are dark
+// enough to read on white (and light enough on the dark theme).
+export function StatusLabel({
+  tone,
+  children,
+  className,
+}: {
+  tone: StatusTone;
+  children: ReactNode;
+  className?: string;
+}) {
+  return (
+    <span
+      className={cn(
+        'inline-flex items-center gap-2 text-sm leading-none font-medium whitespace-nowrap',
+        TEXT[tone],
+        className,
+      )}
+    >
+      <span aria-hidden className={cn('size-2 shrink-0 rounded-full', DOT[tone])} />
+      {children}
+    </span>
+  );
+}
