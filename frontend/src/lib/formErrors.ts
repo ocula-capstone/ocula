@@ -21,6 +21,13 @@ interface SubmitErrorOptions<T extends FieldValues> {
 }
 
 // What every form does when its submit fails.
+// A login's mobile number or email already used by another account (409 phone_taken / email_taken),
+// shown under its box.
+export const ACCOUNT_TAKEN = {
+  phone_taken: ['phone', 'Another account already uses this mobile number'],
+  email_taken: ['email', 'Another account already uses this email'],
+} as const;
+
 export function handleSubmitError<T extends FieldValues>(
   err: unknown,
   { setError, setFormError, fields, byCode = {} }: SubmitErrorOptions<T>,

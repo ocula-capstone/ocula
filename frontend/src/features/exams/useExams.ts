@@ -67,12 +67,11 @@ const useExamRefresh = () => useRefresh('exams', 'appointments', 'patients');
 // finalized exam refreshes it.
 export function useExamsThisWeek(optometristId: string) {
   const today = manilaToday();
-  const { data } = useQuery({
+  return useQuery({
     queryKey: ['exams', 'count', optometristId, today],
     queryFn: () => countFinalExams(optometristId, weekOf(today)[0], today),
     enabled: optometristId !== '',
   });
-  return data;
 }
 
 // Starts the exam, then attaches the slip photo when one was taken. A photo that fails to save does

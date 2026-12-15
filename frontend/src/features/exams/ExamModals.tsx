@@ -16,7 +16,7 @@ import {
   useStartExam,
 } from '@/features/exams/useExams';
 import { ReadingFields } from '@/features/exams/ReadingFields';
-import { fillFromSlip, photoProblem, readingsOf, toSaved } from '@/features/exams/rules';
+import { fillFromSlip, photoProblem, readingsOf, slipMarks, toSaved } from '@/features/exams/rules';
 import { useBranch } from '@/features/branches/branchContext';
 import { cn } from '@/lib/utils';
 import type { Appointment, Scan } from '@/types/clinic';
@@ -225,6 +225,7 @@ export function FinalPrescriptionModal({
   const [readings, setReadings] = useState<Readings>(exam);
   const [filled, setFilled] = useState<string[] | null>(null);
   const read = useReadSlip();
+  const marks = filled && slipMarks(readings, exam, filled);
   const [doctorId, setDoctorId] = useState(scan.doctorId ?? '');
   const { error, boxes, refused } = useRefusal();
   const finish = useFinishExam();
@@ -246,6 +247,7 @@ export function FinalPrescriptionModal({
                 read.mutate(scan.id, {
                   onSuccess: (res) => {
                     const next = readingsOf(res.scan);
+                    // From the boxes as they are now: a number typed while it read stays.
                     setReadings((boxes) => fillFromSlip(boxes, next, res.filled));
                     setExam(next);
                     setFilled(res.filled);
@@ -261,9 +263,9 @@ export function FinalPrescriptionModal({
                 ? 'This takes a few seconds.'
                 : read.error
                   ? ''
-                  : filled?.length === 0
+                  : marks?.length === 0
                     ? 'Nothing new to fill: the boxes the slip shows already have numbers.'
-                    : filled
+                    : marks
                       ? 'Check the boxes marked "From slip" against the photo.'
                       : 'Fills the empty boxes from the photo.'}
             </p>
@@ -280,7 +282,7 @@ export function FinalPrescriptionModal({
           value={readings}
           machine={exam}
           errors={boxes}
-          filled={filled ?? []}
+          filled={marks ?? []}
           onChange={setReadings}
         />
         <DoctorMenu

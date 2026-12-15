@@ -6,9 +6,9 @@ import type { StaffAccount } from '@/types/auth';
 // used as is. Errors: 409 email_taken / phone_taken; 403 admin_protected (an admin's role,
 // branches and status stay) and cannot_disable_self.
 
-export type StaffRole = 'staff' | 'optometrist';
+type StaffRole = 'staff' | 'optometrist';
 
-export interface UserInput {
+interface UserInput {
   fullName: string;
   email: string;
   // +639XXXXXXXXX

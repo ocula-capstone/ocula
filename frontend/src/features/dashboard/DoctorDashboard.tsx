@@ -9,7 +9,7 @@ import { doctorsVisits } from '@/features/appointments/rules';
 import { useTodayVisits } from '@/features/appointments/useVisits';
 import { useAuth } from '@/features/auth/authContext';
 import { PrintEodButton } from '@/features/reports/PrintEodButton';
-import { greetingFor } from '@/features/dashboard/format';
+import { greetingFor, statValue } from '@/features/dashboard/format';
 import { formatLastVisit } from '@/features/patients/format';
 import { manilaToday } from '@/lib/dates';
 import { useTodayLine } from '@/features/branches/branchContext';
@@ -17,7 +17,7 @@ import { useExamsThisWeek } from '@/features/exams/useExams';
 import { usePatientCount, useRecentPatients } from '@/features/patients/usePatientList';
 
 // The optometrist's day: the schedule, with the patient being seen now outlined; their final exams
-// this week, every patient file, and the patients seen most recently. "…" while a number loads.
+// this week, every patient file, and the patients seen most recently.
 export function DoctorDashboard() {
   const { user } = useAuth();
   const todayLine = useTodayLine();
@@ -27,7 +27,7 @@ export function DoctorDashboard() {
   const done = doctorSchedule.filter((v) => v.status === 'Completed').length;
   const examsThisWeek = useExamsThisWeek(user?.id ?? '');
   const records = usePatientCount();
-  const recent = useRecentPatients();
+  const { data: recent, isError: recentFailed } = useRecentPatients();
 
   return (
     <>
@@ -46,13 +46,13 @@ export function DoctorDashboard() {
         <StatCard
           label="Examinations"
           icon={Eye}
-          value={examsThisWeek === undefined ? '…' : String(examsThisWeek)}
+          value={statValue(examsThisWeek)}
           inlineNote="This week"
         />
         <StatCard
           label="Total records"
           icon={Activity}
-          value={records === undefined ? '…' : String(records)}
+          value={statValue(records)}
           inlineNote="Across both branches"
         />
       </div>
@@ -90,6 +90,7 @@ export function DoctorDashboard() {
           }
           className="lg:col-span-2"
         >
+          {recentFailed && <PanelEmpty>Could not load recent patients.</PanelEmpty>}
           {recent?.length === 0 && <PanelEmpty>No patients yet</PanelEmpty>}
           <ul>
             {recent?.map((p) => (

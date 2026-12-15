@@ -6,6 +6,7 @@ import { PageHeader, PrimaryAction } from '@/components/PageHeader';
 import type { BookingStart } from '@/features/appointments/booking';
 import { StaffBookingModal } from '@/features/appointments/StaffBookingModal';
 import { useAuth } from '@/features/auth/authContext';
+import { managesPatients } from '@/features/patients/rules';
 import { FinalPrescriptionModal, OutsidePrescriptionModal } from '@/features/exams/ExamModals';
 import { BillModal } from '@/features/orders/BillModal';
 import { NewOrderModal } from '@/features/orders/NewOrderModal';
@@ -70,8 +71,7 @@ export function PatientProfilePage() {
   const today = manilaToday();
   const isStaff = user?.role === 'staff';
   const isDoctor = user?.role === 'optometrist';
-  // The file's details and its login: staff, and the admin (who looks after every account).
-  const managesFile = isStaff || user?.role === 'admin';
+  const managesFile = managesPatients(user?.role);
   const book = (start: BookingStart) => setOpen({ kind: 'book', start });
 
   return (

@@ -14,29 +14,27 @@ import { lastLoginWords } from '@/features/users/format';
 import { notSignedInYet } from '@/features/users/rules';
 import { ResetUserPasswordDialog, UserDialog } from '@/features/users/UserDialogs';
 import { useSetActive, useUsers } from '@/features/users/useUsers';
+import { plural } from '@/lib/format';
 import { formatPhone } from '@/lib/phone';
 import type { StaffAccount } from '@/types/auth';
 
-const TABS = {
-  All: undefined,
-  Staff: 'staff',
-  Optometrists: 'optometrist',
-  Admins: 'admin',
-} as const;
-type Tab = keyof typeof TABS;
+// The role tabs, named as roles are everywhere else (ROLE_LABEL).
+const ROLES = ['staff', 'optometrist', 'admin'] as const;
+const TABS = ['All', ...ROLES.map((r) => ROLE_LABEL[r])];
+const roleOf = (tab: string) => ROLES.find((r) => ROLE_LABEL[r] === tab);
 
 // The admin's list of clinic accounts: who they are, their role and branches, and when they last
 // signed in. New user makes a staff member or optometrist and shows their one-time password once;
 // each one can be edited, given a new password, or disabled (Undo in the toast). The admin account
 // itself has no actions here: the server lets only its name, email and phone change.
 export function UsersPage() {
-  const [tab, setTab] = useState<Tab>('All');
+  const [tab, setTab] = useState('All');
   const [query, setQuery] = useState('');
   const [open, setOpen] = useState<
     { kind: 'new' } | { kind: 'edit' | 'reset'; user: StaffAccount } | null
   >(null);
   const [waiting, setWaiting] = useState(false);
-  const list = useUsers(TABS[tab], query);
+  const list = useUsers(roleOf(tab), query);
   const { isLoading, error, retry } = list;
   const users = waiting ? list.users.filter(notSignedInYet) : list.users;
 
@@ -44,7 +42,7 @@ export function UsersPage() {
     <>
       <PageHeader
         title="Users"
-        description={isLoading ? 'Loading…' : `${users.length} accounts`}
+        description={isLoading ? 'Loading…' : plural(users.length, 'account')}
         actions={
           <div className="flex flex-wrap items-center gap-3">
             <SearchBox label="Search name, email or phone" value={query} onChange={setQuery} />
@@ -60,12 +58,7 @@ export function UsersPage() {
         }
       />
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <FilterTabs
-          label="Role"
-          options={Object.keys(TABS)}
-          value={tab}
-          onChange={(t) => setTab(t as Tab)}
-        />
+        <FilterTabs label="Role" options={TABS} value={tab} onChange={setTab} />
         <FormCheck label="Not signed in yet" checked={waiting} onChange={setWaiting} />
       </div>
       {error ? (

@@ -20,6 +20,8 @@ import { greetingFor } from '@/features/dashboard/format';
 import { codePlace } from '@/lib/branchName';
 import { formatLongDay } from '@/lib/dates';
 import { cn } from '@/lib/utils';
+// shortcut: exams and the patient number are demo data (empty on the real site) until task 23
+// reads /me/exams, /me/prescriptions and /me/patient.
 import { myExams, myPatientNumber } from '@/mocks/samples';
 
 const EYE_NAME: Record<string, string> = { OD: 'Right', OS: 'Left' };

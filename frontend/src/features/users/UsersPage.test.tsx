@@ -34,7 +34,7 @@ describe('UsersPage', () => {
     expect(within(list()).queryByText('Sam Staff')).toBeNull();
     await userEvent.click(screen.getByLabelText('Not signed in yet'));
 
-    await userEvent.click(screen.getByRole('button', { name: 'Optometrists' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Optometrist' }));
     await waitFor(() => expect(within(list()).queryByText('Sam Staff')).toBeNull());
     expect(within(list()).getByText('Dr. Theo Temp')).toBeInTheDocument();
   });

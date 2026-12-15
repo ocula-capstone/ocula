@@ -10,11 +10,10 @@ import type {
   JobOrder,
   OpenSlot,
   PatientSummary,
-  Receipt,
   Recall,
   Scan,
-  StockItem,
 } from '@/types/clinic';
+import type { Receipt, StockItem } from '@/mocks/demo';
 
 // Fake rows only while developing with mocks on. In a production build `import.meta.env.DEV` is
 // false, so this is always null and the demo module is dropped from the bundle.

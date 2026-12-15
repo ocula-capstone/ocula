@@ -1,6 +1,6 @@
 import { daysAgo, manilaHour } from '@/lib/dates';
 import { plural } from '@/lib/format';
-import { formatPesoShort } from '@/lib/money';
+import { formatPesoShort, sumCentavos } from '@/lib/money';
 import type { Bill, StockRow } from '@/types/clinic';
 import { stockLevel } from '@/features/inventory/rules';
 
@@ -58,3 +58,13 @@ export function needsAttention(
 
   return [...lowStock, ...unpaid].slice(0, limit);
 }
+
+// A number card's value: "…" while it loads, "—" when it could not load.
+export const statValue = (q: { data?: number; isError: boolean }) =>
+  q.isError ? '—' : q.data === undefined ? '…' : String(q.data);
+
+// What is still owed on these orders, in pesos, and how many days the oldest has waited.
+export const unpaidSummary = (bills: Bill[], now: Date = new Date()) => ({
+  total: sumCentavos(bills.map((b) => b.balance)) / 100,
+  oldest: Math.max(0, ...bills.map((b) => daysAgo(b.day, now))),
+});

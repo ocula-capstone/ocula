@@ -1,3 +1,4 @@
+import type { Role } from '@/types/auth';
 import type { LastVisitWithin, PatientSort, PatientStatus } from '@/api/patients';
 import { daysSince } from '@/features/patients/format';
 import type { PatientSummary } from '@/types/clinic';
@@ -84,3 +85,7 @@ export function groupRows(rows: PatientSummary[], g: Groups): PatientSummary[] {
     .sort((a, b) => a.k[0] - b.k[0] || a.k[1] - b.k[1] || a.k[2] - b.k[2])
     .map(({ p }) => p);
 }
+
+// Who looks after patient files and their app logins: staff, and the admin (who looks after every
+// account). Doctors read files only.
+export const managesPatients = (role: Role | undefined) => role === 'staff' || role === 'admin';

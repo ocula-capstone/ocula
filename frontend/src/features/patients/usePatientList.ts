@@ -234,19 +234,17 @@ export function usePatientSearch(q: string) {
 }
 
 // The five patients seen most recently, both branches (the doctor's dashboard).
-export function useRecentPatients() {
-  const { data } = useQuery({
+export const useRecentPatients = () =>
+  useQuery({
     queryKey: ['patients', 'recent'],
     queryFn: () => listPatients({ page: 1, pageSize: 5, sort: 'recent' }),
+    select: (page) => page.items,
   });
-  return data?.items;
-}
 
 // How many patient files there are in all, for the page heading ("1,248 patients").
-export function usePatientCount(): number | undefined {
-  const { data } = useQuery({
+export const usePatientCount = () =>
+  useQuery({
     queryKey: ['patients', 'count'],
     queryFn: () => listPatients({ page: 1, pageSize: 1 }),
+    select: (page) => page.total,
   });
-  return data?.total;
-}

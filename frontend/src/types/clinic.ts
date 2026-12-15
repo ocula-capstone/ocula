@@ -249,19 +249,6 @@ export interface Bill extends PatientOrder {
   cancelledOn: string | null;
 }
 
-type ReceiptStatus = 'Paid' | 'Unpaid' | 'Partial';
-
-export interface Receipt {
-  id: string;
-  patient: string;
-  items: string;
-  // Pesos, like the API's Decimal amounts; shown with formatPeso.
-  amount: number;
-  status: ReceiptStatus;
-  // Days since the receipt was issued, for "oldest unpaid".
-  ageDays: number;
-}
-
 export type JobStage = 'Ordered' | 'In lab' | 'Ready' | 'Picked up';
 
 export interface JobOrder {
@@ -314,15 +301,6 @@ export interface Scan {
   doctor?: string;
   // A photo of the machine slip is attached.
   hasPhoto?: boolean;
-}
-
-export interface StockItem {
-  sku: string;
-  item: string;
-  category: 'Frames' | 'Shades' | 'Lenses' | 'Contact lenses' | 'Solutions';
-  qty: number;
-  // At or below this count the item needs restocking.
-  min: number;
 }
 
 export interface Exam {

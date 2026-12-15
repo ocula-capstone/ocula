@@ -2,6 +2,7 @@ import { EmptyState } from '@/components/EmptyState';
 import { EyeReading } from '@/components/EyeReading';
 import { PageHeader } from '@/components/PageHeader';
 import { Panel } from '@/components/Panel';
+// shortcut: demo exams (empty on the real site) until task 24 reads /me/exams and /me/prescriptions.
 import { myExams } from '@/mocks/samples';
 
 // The patient's exams, newest first, each with its prescription.

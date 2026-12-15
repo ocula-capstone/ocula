@@ -5,6 +5,9 @@
 @custom-variant dark (&:is(.dark *));
 
 @theme {
+  /* The sign-in pages: the form card, and the navy panel on wide screens (navy #102b46 shadows). */
+  --shadow-auth-card: 0 6px 20px -12px rgb(16 43 70 / 0.18);
+  --shadow-auth-panel: 0 32px 70px -28px rgb(16 43 70 / 0.5);
   --font-inter: 'Inter', system-ui, sans-serif;
 
   /* Brand tokens: the Clinical Vision colour guide (see docs/design-system.md). Navy fills the

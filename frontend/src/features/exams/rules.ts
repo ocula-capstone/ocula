@@ -77,19 +77,48 @@ export const readingsOf = (s: Scan): Readings => ({
 });
 
 // Where each server field sits in the boxes.
-const SLOT: Record<string, (r: Readings) => [string[], number]> = {
-  odSphere: (r) => [r.od, 0],
-  odCylinder: (r) => [r.od, 1],
-  odAxis: (r) => [r.od, 2],
-  osSphere: (r) => [r.os, 0],
-  osCylinder: (r) => [r.os, 1],
-  osAxis: (r) => [r.os, 2],
-  odAdd: (r) => [r.add, 0],
-  osAdd: (r) => [r.add, 1],
+type Slot = { get: (r: Readings) => string; set: (r: Readings, v: string) => void };
+const eyeBox = (eye: 'od' | 'os', i: number): Slot => ({
+  get: (r) => r[eye][i],
+  set: (r, v) => {
+    r[eye][i] = v;
+  },
+});
+const addBox = (i: number): Slot => ({
+  get: (r) => r.add[i],
+  set: (r, v) => {
+    r.add[i] = v;
+  },
+});
+const SLOTS: Record<string, Slot> = {
+  odSphere: eyeBox('od', 0),
+  odCylinder: eyeBox('od', 1),
+  odAxis: eyeBox('od', 2),
+  osSphere: eyeBox('os', 0),
+  osCylinder: eyeBox('os', 1),
+  osAxis: eyeBox('os', 2),
+  odAdd: addBox(0),
+  osAdd: addBox(1),
+  pd: {
+    get: (r) => r.pd,
+    set: (r, v) => {
+      r.pd = v;
+    },
+  },
 };
+// Cylinder and axis go in together, as the server fills them (one without the other is refused).
+const UNITS = [
+  ['odSphere'],
+  ['odCylinder', 'odAxis'],
+  ['osSphere'],
+  ['osCylinder', 'osAxis'],
+  ['odAdd'],
+  ['osAdd'],
+  ['pd'],
+];
 
-// The boxes once the slip is read: each box the server `filled` takes the exam's new number, unless
-// something was typed in it here meanwhile (that stays, as the server never overwrites either).
+// The boxes once the slip is read: what the server `filled` goes into the boxes still empty here. A
+// number typed meanwhile stays (the server never overwrites either), and so does its pair's other box.
 export function fillFromSlip(boxes: Readings, exam: Readings, filled: string[]): Readings {
   const next: Readings = {
     od: [...boxes.od] as Reading,
@@ -97,15 +126,14 @@ export function fillFromSlip(boxes: Readings, exam: Readings, filled: string[]):
     add: [...boxes.add] as AddPair,
     pd: boxes.pd,
   };
-  for (const key of filled) {
-    if (key === 'pd') {
-      if (next.pd.trim() === '') next.pd = exam.pd;
-      continue;
-    }
-    const slot = SLOT[key];
-    if (!slot) continue;
-    const [box, i] = slot(next);
-    if (box[i].trim() === '') box[i] = slot(exam)[0][i];
-  }
+  for (const unit of UNITS)
+    if (unit.every((k) => filled.includes(k) && SLOTS[k].get(next).trim() === ''))
+      for (const k of unit) SLOTS[k].set(next, SLOTS[k].get(exam));
   return next;
 }
+
+// The boxes that now hold the slip's number: what the server filled and the box took.
+export const slipMarks = (boxes: Readings, exam: Readings, filled: string[]) =>
+  filled.filter(
+    (k) => SLOTS[k] && SLOTS[k].get(boxes) !== '' && SLOTS[k].get(boxes) === SLOTS[k].get(exam),
+  );

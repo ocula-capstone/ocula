@@ -1,4 +1,5 @@
 import { keepPreviousData, useMutation, useQuery } from '@tanstack/react-query';
+import { errorMessage } from '@/api/client';
 import { listUsers, resetUserPassword, updateUser } from '@/api/users';
 import { showUndo } from '@/lib/undoToast';
 import { useDebounced } from '@/lib/useDebounced';
@@ -34,10 +35,14 @@ export function useSetActive() {
     onSuccess: (_, { user, isActive }) =>
       showUndo(
         `${user.fullName} ${isActive ? 'enabled' : 'disabled'}`,
-        () => void setActive(user, !isActive),
+        () => void setActive(user, !isActive).catch((e) => showUndo(errorMessage(e))),
       ),
+    onError: (e) => showUndo(errorMessage(e)),
   });
 }
 
-export const useResetUserPassword = (id: string) =>
-  useMutation({ mutationFn: () => resetUserPassword(id) });
+// The account is signed out and back on a one-time password: its row and filter change too.
+export function useResetUserPassword(id: string) {
+  const refresh = useRefresh('users');
+  return useMutation({ mutationFn: () => resetUserPassword(id), onSettled: refresh });
+}

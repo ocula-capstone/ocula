@@ -6,7 +6,7 @@ import { z } from 'zod';
 import { createPatient, givePortalAccess, updatePatient } from '@/api/patients';
 import { useBranch } from '@/features/branches/branchContext';
 import { isBirthDate } from '@/lib/dates';
-import { handleSubmitError } from '@/lib/formErrors';
+import { ACCOUNT_TAKEN, handleSubmitError } from '@/lib/formErrors';
 import { formatPhone, normalizePhone } from '@/lib/phone';
 import { showUndo } from '@/lib/undoToast';
 import type { PatientDetails } from '@/types/clinic';
@@ -140,8 +140,7 @@ type LoginValues = z.output<typeof loginSchema>;
 
 const LOGIN_TAKEN = {
   already_has_account: 'This patient already has a login.',
-  phone_taken: ['phone', 'Another account already uses this mobile number'],
-  email_taken: ['email', 'Another account already uses this email'],
+  ...ACCOUNT_TAKEN,
 } as const;
 
 // Gives a file its login (POST /patients/:id/portal-access). On success `password` holds the

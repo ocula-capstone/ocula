@@ -22,16 +22,16 @@ import { useTodayVisits, useVisitActions } from '@/features/appointments/useVisi
 import { WalkInModal } from '@/features/appointments/WalkInModal';
 import { useAuth } from '@/features/auth/authContext';
 import { PrintEodButton } from '@/features/reports/PrintEodButton';
-import { greetingFor, needsAttention } from '@/features/dashboard/format';
-import { daysAgo, formatManilaTodayShort } from '@/lib/dates';
+import { greetingFor, needsAttention, unpaidSummary } from '@/features/dashboard/format';
+import { formatManilaTodayShort } from '@/lib/dates';
 import { plural } from '@/lib/format';
-import { formatPesoShort, sumCentavos } from '@/lib/money';
+import { formatPesoShort } from '@/lib/money';
 import { cn } from '@/lib/utils';
 import { dueWords, recallGroup } from '@/features/recalls/format';
 import { useOverdueCount, useRecalls } from '@/features/recalls/useRecalls';
 import { useState } from 'react';
 import { from24 } from '@/features/appointments/days';
-import { useBranch, useBranches } from '@/features/branches/branchContext';
+import { useClosingTime } from '@/features/branches/branchContext';
 import { useStock } from '@/features/inventory/useInventory';
 import { useBills } from '@/features/orders/useBilling';
 import { useReadyJobOrders } from '@/features/orders/useJobOrders';
@@ -69,10 +69,8 @@ export function StaffDashboard() {
   const ready = useReadyJobOrders().jobOrders.length;
   const { bills: owed } = useBills('Unpaid', '');
   const { rows: stock } = useStock();
-  const owedTotal = sumCentavos(owed.map((b) => b.balance)) / 100;
-  const oldest = Math.max(0, ...owed.map((b) => daysAgo(b.day)));
-  const { current } = useBranch();
-  const closes = useBranches().data?.find((b) => b.id === current?.id)?.closingTime;
+  const { total: owedTotal, oldest } = unpaidSummary(owed);
+  const closes = useClosingTime();
 
   return (
     <>

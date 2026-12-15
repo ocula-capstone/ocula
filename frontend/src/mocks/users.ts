@@ -16,7 +16,8 @@ export interface MockUser {
   patientId?: string;
   // Ids of the branches this person works at. Patients have none. An admin sees every branch
   // whatever this says, as on the real server.
-  branchIds: string[]; // false: disabled by the admin, so they cannot sign in. Missing means active.
+  branchIds: string[];
+  // false: disabled by the admin, so they cannot sign in. Missing means active.
   isActive?: boolean;
   lastLoginAt?: string;
 }
@@ -120,8 +121,18 @@ const ROLES: readonly string[] = ['admin', 'staff', 'optometrist', 'patient'];
 // they (and a branchIds that is not a list) get no branches.
 function toMockUser(entry: unknown): MockUser | null {
   if (typeof entry !== 'object' || entry === null) return null;
-  const { id, email, phone, password, fullName, role, mustChangePassword, branchIds, isActive } =
-    entry as Record<string, unknown>;
+  const {
+    id,
+    email,
+    phone,
+    password,
+    fullName,
+    role,
+    mustChangePassword,
+    branchIds,
+    isActive,
+    lastLoginAt,
+  } = entry as Record<string, unknown>;
   if (
     typeof id !== 'string' ||
     seededIds.has(id) ||
@@ -143,6 +154,7 @@ function toMockUser(entry: unknown): MockUser | null {
     role: role as Role,
     mustChangePassword,
     isActive: isActive !== false,
+    ...(typeof lastLoginAt === 'string' && { lastLoginAt }),
     branchIds: Array.isArray(branchIds)
       ? branchIds.filter((branchId): branchId is string => typeof branchId === 'string')
       : [],

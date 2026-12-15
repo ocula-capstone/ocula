@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { getOrder, JOB_STAGES, listBills, listJobOrders, toOrder } from '@/api/orders';
+import { JOB_STAGES, listJobOrders } from '@/api/jobOrders';
+import { getOrder, listBills, toOrder } from '@/api/orders';
 
 afterEach(() => vi.unstubAllGlobals());
 

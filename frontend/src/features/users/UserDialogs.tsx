@@ -1,4 +1,5 @@
 import { errorMessage } from '@/api/client';
+import { ROLE_LABEL } from '@/app/nav';
 import { outlineButton, primaryButton } from '@/components/buttons';
 import { FormCheck, FormError, FormField, FormSelect } from '@/components/FormField';
 import { ConfirmDialog, Modal, ModalFooter } from '@/components/Modal';
@@ -56,8 +57,8 @@ export function UserDialog({ editing, onClose }: { editing?: StaffAccount; onClo
           />
         </div>
         <FormSelect label="Role" error={errors.role?.message} {...register('role')}>
-          <option value="staff">Staff</option>
-          <option value="optometrist">Optometrist</option>
+          <option value="staff">{ROLE_LABEL.staff}</option>
+          <option value="optometrist">{ROLE_LABEL.optometrist}</option>
         </FormSelect>
         <fieldset className="space-y-2">
           <legend className="mb-2 text-sm text-subtle">Works at</legend>

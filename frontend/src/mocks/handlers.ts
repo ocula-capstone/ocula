@@ -11,7 +11,7 @@ import { formatPhone, normalizePhone } from '@/lib/phone';
 import { readSavedList, readSavedListOr, writeSavedList } from '@/mocks/storage';
 import { branches } from '@/mocks/branches';
 import { from24, to24 } from '@/features/appointments/days';
-import { REPAIR_SHOP } from '@/api/orders';
+import { REPAIR_SHOP } from '@/api/jobOrders';
 import { DISCOUNT, LENS_OPTION } from '@/features/orders/format';
 import {
   agenda,
@@ -28,37 +28,33 @@ import type {
   Reading,
   Recall,
   RevenueReport,
-  StockItem,
   VisitStatus,
 } from '@/types/clinic';
+import type { StockItem } from '@/mocks/demo';
 
 // Helpers every handler uses (the tests use some too).
 
 // A short fake network delay in the browser, like a fast connection, so loading states still show;
 // none in tests, so they stay fast.
-export const wait = () =>
+const wait = () =>
   import.meta.env.MODE === 'test' ? Promise.resolve() : delay(100 + Math.random() * 100);
 
-export const error = (
-  status: number,
-  code: string,
-  message: string,
-  fields?: Record<string, string>,
-) => HttpResponse.json({ error: { code, message, ...(fields && { fields }) } }, { status });
+const error = (status: number, code: string, message: string, fields?: Record<string, string>) =>
+  HttpResponse.json({ error: { code, message, ...(fields && { fields }) } }, { status });
 
 const validation = (fields: Record<string, string>) =>
   error(422, 'validation_failed', 'Validation failed', fields);
 
 // Each check maps a field to its error message, or false when the field is fine.
 // Returns the 422 response when any check failed, otherwise null.
-export function validate(checks: Record<string, string | false>) {
+function validate(checks: Record<string, string | false>) {
   const fields = Object.fromEntries(Object.entries(checks).filter(([, message]) => message));
   return Object.keys(fields).length ? validation(fields as Record<string, string>) : null;
 }
 
 const passwordTooShort = (password: string) => password.length < 8 && 'Use at least 8 characters';
 
-export const unauthorized = () => error(401, 'unauthorized', 'Missing or invalid access token');
+const unauthorized = () => error(401, 'unauthorized', 'Missing or invalid access token');
 
 // The signed-in user for a request, read from its "Authorization: Bearer access-<id>" header.
 // A token sent without the Bearer prefix is rejected, as the real server does.
@@ -69,7 +65,7 @@ export function authedUser(request: Request) {
   return users.find((u) => `access-${u.id}` === token);
 }
 
-export const body = async (request: Request) =>
+const body = async (request: Request) =>
   ((await request.json().catch(() => ({}))) ?? {}) as Record<string, unknown>;
 
 const str = (v: unknown) => (typeof v === 'string' ? v.trim() : '');
@@ -2410,7 +2406,7 @@ const userHandlers = [
     if (invalid) return invalid;
     const password = temporaryPassword();
     const user: MockUser = {
-      id: `u-${crypto.randomUUID()}`,
+      id: `u-${randomId()}`,
       email: str(b.email).toLowerCase(),
       phone: normalizePhone(b.phone),
       password,
@@ -2457,6 +2453,12 @@ const userHandlers = [
     if (refused) return refused;
     const user = staffAccount(params.id);
     if (!user) return error(404, 'not_found', 'User not found.');
+    if (user.role === 'admin')
+      return error(
+        403,
+        'admin_protected',
+        'Use "Forgot password" or "Change password" for the admin account.',
+      );
     user.password = temporaryPassword();
     user.mustChangePassword = true;
     saveUsers();

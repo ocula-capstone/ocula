@@ -54,7 +54,7 @@ function RegisterDesktop({ form }: { form: RegisterForm }) {
     <div className="flex min-h-screen font-sans">
       <BrandPanel />
       <main className="flex flex-1 flex-col justify-center bg-page px-10 py-8">
-        <div className="mx-auto w-full max-w-[640px] rounded-2xl border border-line bg-surface p-8 shadow-[0_6px_20px_-12px_rgba(16,43,70,0.18)]">
+        <div className="mx-auto w-full max-w-[640px] rounded-2xl border border-line bg-surface p-8 shadow-auth-card">
           <header className="mb-6">
             <h1 className="text-[28px] leading-[1.2] font-bold text-balance text-ink">
               Create Patient Account
