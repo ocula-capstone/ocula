@@ -329,7 +329,7 @@ describe('Eye exams and prescriptions (e2e)', () => {
       expect(elsewhere.body.error.fields).toHaveProperty('appointmentId');
     });
 
-    it('visit flow: checked_in → in_exam (first reading) → exam_done (prescription) → completed', async () => {
+    it('visit flow: checked_in → in_exam (exam started) → exam_done (prescription) → completed', async () => {
       const status = (id: string) =>
         db.appointments.find((a) => a.id === id)!.status;
       const visit = addAppointment('checked_in');
@@ -337,8 +337,8 @@ describe('Eye exams and prescriptions (e2e)', () => {
         appointmentId: visit,
         chiefComplaint: 'Headache',
       }).expect(201);
-      // A complaint alone is not a reading.
-      expect(status(visit)).toBe('checked_in');
+      // Starting the exam moves the visit on, even before any reading.
+      expect(status(visit)).toBe('in_exam');
 
       await http()
         .patch(`/api/exams/${exam.body.id as string}`)
@@ -366,7 +366,7 @@ describe('Eye exams and prescriptions (e2e)', () => {
         .expect(200);
       expect(done.body.status).toBe('completed');
 
-      // Typed numbers at create start the exam; finalize without a prescription ends it.
+      // Typed numbers at create also start the exam; finalize without a prescription ends it.
       const visit2 = addAppointment('checked_in');
       const exam2 = await newExam({
         appointmentId: visit2,

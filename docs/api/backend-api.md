@@ -79,7 +79,7 @@ Companies are a list (not typed text). Names that differ only in case, spaces or
 | GET | `/field-work/queue?companyId&branchId?&date?` | admin, staff, optometrist | The **Field work** tab. Every patient linked to the company with that day's `queueStatus`: **`registered`** (not checked in) → **`waiting`** (checked in) → **`in_exam`** → **`done`** (exam_done/completed). `{ company, date, counts { registered, waiting, in_exam, done, total }, items [{ patient { id, code, fullName, phone, birthDate, sex, hasAccount }, queueStatus, appointment \| null }] }`. Order: in exam, waiting (by check-in time), registered, done. Default date today; `branchId` default = your branches. |
 | POST | `/field-work/check-in` | admin, staff | `{ companyId, patientId, branchId, optometristId? }` → a **checked_in** appointment starting now, `source: "field_visit"`, `company` = the site. A file with no company is linked to it. 409 **`already_checked_in`** (once a day), 409 **`other_company`** (change the file's company first), 403 `branch_forbidden`. |
 
-**Field-work day:** self-registered employees show as `registered`. Staff register people without phones with `POST /patients` + `companyId`, then **Check in**. The exam moves the visit on like any other (`in_exam` on the first reading, `exam_done` when finalized; exams link with `appointmentId`).
+**Field-work day:** self-registered employees show as `registered`. Staff register people without phones with `POST /patients` + `companyId`, then **Check in**. The exam moves the visit on like any other (`in_exam` when the exam is started, `exam_done` when finalized; exams link with `appointmentId`).
 
 ## Schedules & appointments
 
@@ -115,7 +115,7 @@ Companies are a list (not typed text). Names that differ only in case, spaces or
 - Staff **and** optometrists at the exam's branch create, edit and finalize exams and upload the photo. Drafts are visible to the admin and to that branch's staff/optometrists; final exams to every clinic user.
 - Staff must send **`optometristId`** (exam) / **`prescribedById`** (prescription): an active optometrist at that branch. Optometrists default to themselves.
 - The **exam** holds the machine reading; the **prescription** holds the final numbers.
-- First reading (typed numbers or photo) → visit **in_exam**. Saving the final prescription (or finalizing) → exam **final** + visit **exam_done**.
+- Starting the exam (`POST /exams` with an `appointmentId`, even with no readings yet) → visit **in_exam**. Saving the final prescription (or finalizing) → exam **final** + visit **exam_done**.
 - Refraction (minus-cylinder): sphere ±30 and cylinder −10…0 in 0.25 steps; axis 1–180 required when cylinder ≠ 0; add +0.75…+4.00; PD 50–75; VA ≤ 20 chars.
 
 | Method | Path | Who | Notes |
