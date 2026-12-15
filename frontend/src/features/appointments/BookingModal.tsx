@@ -34,7 +34,7 @@ export function BookingModal({
   today: string;
   // A patient booking for themselves: their name is fixed and there is no "Book another".
   self?: boolean;
-  // For a patient, who works at no branch: the branches they can choose between.
+  // The branches to choose between: a patient's, or staff and the admin working at more than one.
   branchChoices?: { code: string; name: string }[];
   description?: string;
   useSource: UseBookingSource;

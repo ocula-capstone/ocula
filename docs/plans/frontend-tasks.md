@@ -105,7 +105,7 @@ doctors may list saved days; #41) and the public `GET /catalog/optometrists` (th
       scheduled doctor's hours that day and a Doctor in menu; picking the other doctor asks, moves the
       booked visits (409 `covering_doctor_busy` shows the clash times), Undo puts them back. The
       weekly-hours screen itself is still to do.
-- [ ] **36. Branch menu in the booking window for staff and admin** (patients already have one):
+- [x] **36. Branch menu in the booking window for staff and admin** (done 15 Dec: shown to anyone working at both branches, starting on the current one) (patients already have one):
       decide whether staff book only at the branch they are working in.
 - Appointment reminders ("Appointment tomorrow") are part of CRM: see #31 and #75.
 
