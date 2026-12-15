@@ -285,8 +285,10 @@ scope). A patient with no login gets no message, so staff phone them (#75).
 
 ## 7. Dashboards and reports
 
-- [ ] **39. Staff dashboard on real data:** today's queue, overdue recalls (#30), ready for pickup
-      (#33), unpaid balances; Check in and Complete call the real actions.
+- [x] **39. Staff dashboard on real data:** today's queue, overdue recalls (#30), ready for pickup
+      (#33), unpaid balances; Check in and Complete call the real actions. Done 15 Dec: Ready for
+      pickup, Unpaid balances and Needs attention (low stock, oldest owed) use the same lists as Job
+      orders, Billing and Inventory; "Clinic open until" is the branch's `closingTime`.
 - [ ] **40. Doctor dashboard on real data:** only the doctor's own visits, exams this week, recent
       patients; stat cards in the staff style.
 - [ ] **23. Patient dashboard on real data:** next visit, total visits, last exam, patient ID

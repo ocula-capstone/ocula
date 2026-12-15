@@ -13,7 +13,6 @@ import { fakeUser, renderWithProviders } from '@/test/render';
 vi.mock('@/mocks/samples', () => ({
   examinationsThisWeek: 0,
   recalls: [],
-  clinicClosesAt: null,
   patients: [],
   recentPatients: [],
   agenda: [],

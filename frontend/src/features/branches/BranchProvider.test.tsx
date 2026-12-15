@@ -65,6 +65,7 @@ describe('BranchProvider', () => {
       address: null,
       phone: null,
       onlineBookingEnabled: false,
+      closingTime: '17:00',
     }));
     vi.mocked(branchesApi.listBranches).mockResolvedValue(full);
     renderWithProviders(<Probe />, { user: fakeUser({ role: 'admin', branches: [] }) });

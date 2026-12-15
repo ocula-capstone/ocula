@@ -9,6 +9,8 @@ export const PASAY: Branch = {
   address: null,
   phone: null,
   onlineBookingEnabled: true,
+  // The doctors' evening hours end at 6:30 PM.
+  closingTime: '18:30',
 };
 
 export const TAGUIG: Branch = {
@@ -18,6 +20,7 @@ export const TAGUIG: Branch = {
   address: null,
   phone: null,
   onlineBookingEnabled: true,
+  closingTime: '17:00',
 };
 
 // Sorted by name, like GET /branches on the real server.
