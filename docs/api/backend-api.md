@@ -238,4 +238,4 @@ Additional feature: **frame recommendation**.
 
 ## Test accounts (staging)
 
-`demo.staff@ocula.test` (Pasay), `demo.staff.taguig@ocula.test` (Taguig), `demo.doctor@ocula.test` (both; Mon–Sat 9–5 at Pasay), `demo.patient@ocula.test`. Phones `09170000001`–`04`. The password is shared privately; never commit it.
+Demo staff (Pasay) `09170000001`, demo staff (Taguig) `09170000002`, demo doctor `09170000003` (both branches; Mon–Sat 9–5 at Pasay), demo patient `09170000004`; sign in with the phone. Their emails are plus addresses on the team's demo inbox (`DEMO_INBOX`, e.g. `team+demo.staff@gmail.com`), so the sign-in codes for staff and doctors arrive there. The password is shared privately; never commit it.

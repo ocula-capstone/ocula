@@ -7,6 +7,9 @@
  *
  * Accounts use DEMO_PASSWORD from .env (at least 12 characters). If it is unset, a random one is
  * made and printed once. Share it with the team privately, never in a group chat or a commit.
+ * Their emails come from DEMO_INBOX in .env, a real Gmail inbox the team can open: each account
+ * gets a plus address on it (team@gmail.com → team+demo.staff@gmail.com), so staff and doctors
+ * receive their sign-in codes there. Re-running moves existing demo accounts to these addresses.
  * Everything it creates is marked "[demo]" (or uses DEMO-/demo. names) so it is easy to find.
  * Never run this against the production database.
  */
@@ -33,46 +36,58 @@ const prisma = new PrismaClient({
 });
 
 const MARK = '[demo]';
+
+/** team@gmail.com + demo.staff → team+demo.staff@gmail.com; without DEMO_INBOX, demo.staff@ocula.test. */
+const inbox = process.env.DEMO_INBOX?.trim().toLowerCase();
+const inboxParts = inbox
+  ? /^([^@\s+]+)(?:\+[^@\s]*)?@([^@\s]+\.[^@\s]+)$/.exec(inbox)
+  : null;
+if (inbox && !inboxParts) {
+  console.error(`DEMO_INBOX must be one email address, like team@gmail.com.`);
+  process.exit(1);
+}
+const demoEmail = (tag: string) =>
+  inboxParts ? `${inboxParts[1]}+${tag}@${inboxParts[2]}` : `${tag}@ocula.test`;
 const DAY = 24 * 60 * 60 * 1000;
 
 const accounts = [
   {
-    email: 'demo.staff@ocula.test',
+    tag: 'demo.staff',
     phone: '+639170000001',
     fullName: 'Demo Staff (Pasay)',
     role: 'staff',
     branches: ['PASAY'],
   },
   {
-    email: 'demo.staff.taguig@ocula.test',
+    tag: 'demo.staff.taguig',
     phone: '+639170000002',
     fullName: 'Demo Staff (Taguig)',
     role: 'staff',
     branches: ['TAGUIG'],
   },
   {
-    email: 'demo.doctor@ocula.test',
+    tag: 'demo.doctor',
     phone: '+639170000003',
     fullName: 'Dr. Demo Optometrist',
     role: 'optometrist',
     branches: ['PASAY', 'TAGUIG'],
   },
   {
-    email: 'demo.jun@ocula.test',
+    tag: 'demo.jun',
     phone: '+639170000005',
     fullName: 'Dr. Jun Bueza',
     role: 'optometrist',
     branches: ['PASAY', 'TAGUIG'],
   },
   {
-    email: 'demo.daisie@ocula.test',
+    tag: 'demo.daisie',
     phone: '+639170000006',
     fullName: 'Dr. Daisie Bueza',
     role: 'optometrist',
     branches: ['PASAY', 'TAGUIG'],
   },
   {
-    email: 'demo.patient@ocula.test',
+    tag: 'demo.patient',
     phone: '+639170000004',
     fullName: 'Demo Patient',
     role: 'patient',
@@ -244,17 +259,33 @@ async function main() {
   const hash = await hashPassword(password);
   const ids: Record<string, string> = {};
   for (const a of accounts) {
+    const email = demoEmail(a.tag);
+    // Found by phone, which never changes, so a new DEMO_INBOX updates the email in place.
     const existing = await prisma.user.findUnique({
-      where: { email: a.email },
+      where: { phone: a.phone },
     });
     if (existing) {
-      ids[a.email] = existing.id;
-      console.log(`Account ${a.email}: already exists (password unchanged).`);
+      ids[a.tag] = existing.id;
+      if (existing.email === email) {
+        console.log(`Account ${email}: already exists (password unchanged).`);
+        continue;
+      }
+      const taken = await prisma.user.findUnique({ where: { email } });
+      if (taken) {
+        console.warn(
+          `Account ${a.phone}: ${email} belongs to another account, email left as ${existing.email}.`,
+        );
+        continue;
+      }
+      await prisma.user.update({ where: { id: existing.id }, data: { email } });
+      console.log(
+        `Account ${a.phone}: email ${existing.email} → ${email} (password unchanged).`,
+      );
       continue;
     }
     const user = await prisma.user.create({
       data: {
-        email: a.email,
+        email,
         phone: a.phone,
         fullName: a.fullName,
         role: a.role,
@@ -265,7 +296,7 @@ async function main() {
         },
       },
     });
-    ids[a.email] = user.id;
+    ids[a.tag] = user.id;
     if (a.role === 'patient') {
       await prisma.patient.create({
         data: {
@@ -278,10 +309,10 @@ async function main() {
         },
       });
     }
-    console.log(`Account ${a.email}: created (${a.role}).`);
+    console.log(`Account ${email}: created (${a.role}).`);
   }
-  const doctorId = ids['demo.doctor@ocula.test'];
-  const staffId = ids['demo.staff@ocula.test'];
+  const doctorId = ids['demo.doctor'];
+  const staffId = ids['demo.staff'];
 
   // ── Patient files (no login) ──
   for (const f of patientFiles) {
@@ -343,8 +374,8 @@ async function main() {
   // ── The clinic's real weekly hours (sent by the clinic Dec 8), 30-minute slots ──
   // Reset every run for the two clinic doctors. The Pasay morning (9–10) is the default and
   // can be changed in /schedules; Pasay evenings only fill when someone books.
-  const jun = ids['demo.jun@ocula.test'];
-  const daisie = ids['demo.daisie@ocula.test'];
+  const jun = ids['demo.jun'];
+  const daisie = ids['demo.daisie'];
   const MON_FRI = [1, 2, 3, 4, 5];
   const hours: [string, string, number[], string, string][] = [
     [jun, 'PASAY', MON_FRI, '09:00', '10:00'],
@@ -504,7 +535,11 @@ async function main() {
 
   console.log('\nDemo logins (email or phone):');
   for (const a of accounts)
-    console.log(`  ${a.role.padEnd(11)} ${a.email}  /  ${a.phone}`);
+    console.log(`  ${a.role.padEnd(11)} ${demoEmail(a.tag)}  /  ${a.phone}`);
+  if (!inboxParts)
+    console.warn(
+      '\nDEMO_INBOX is not set: demo staff and doctors use @ocula.test emails and cannot receive sign-in codes.',
+    );
   if (generated) {
     console.log(
       `\nPassword for NEW demo accounts: ${password}\n(Shown once. Share it privately, or set DEMO_PASSWORD in .env next time.)`,
