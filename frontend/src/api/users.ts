@@ -4,7 +4,7 @@ import type { StaffAccount } from '@/types/auth';
 // The clinic's accounts (admin only): the list, a new staff member or optometrist, changes to
 // one (details, branches, disable or enable) and a new one-time password. The server's shape is
 // used as is. Errors: 409 email_taken / phone_taken; 403 admin_protected (an admin's role,
-// branches and status stay) and cannot_disable_self.
+// branches, status and password stay) and cannot_disable_self.
 
 type StaffRole = 'staff' | 'optometrist';
 

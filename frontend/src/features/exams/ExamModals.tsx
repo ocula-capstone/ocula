@@ -226,6 +226,14 @@ export function FinalPrescriptionModal({
   const [filled, setFilled] = useState<string[] | null>(null);
   const read = useReadSlip();
   const marks = filled && slipMarks(readings, exam, filled);
+  // How many boxes took the slip's numbers, counted once when a reading lands, so the note stays
+  // true while staff go on editing.
+  const [landed, setLanded] = useState<number | null>(null);
+  const [counted, setCounted] = useState(filled);
+  if (filled !== counted) {
+    setCounted(filled);
+    setLanded(marks ? marks.length : null);
+  }
   const [doctorId, setDoctorId] = useState(scan.doctorId ?? '');
   const { error, boxes, refused } = useRefusal();
   const finish = useFinishExam();
@@ -263,9 +271,9 @@ export function FinalPrescriptionModal({
                 ? 'This takes a few seconds.'
                 : read.error
                   ? ''
-                  : marks?.length === 0
+                  : landed === 0
                     ? 'Nothing new to fill: the boxes the slip shows already have numbers.'
-                    : marks
+                    : landed
                       ? 'Check the boxes marked "From slip" against the photo.'
                       : 'Fills the empty boxes from the photo.'}
             </p>

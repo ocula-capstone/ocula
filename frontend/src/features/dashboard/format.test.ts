@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { greeting, greetingFor, greetingName, needsAttention } from '@/features/dashboard/format';
+import {
+  greeting,
+  greetingFor,
+  greetingName,
+  needsAttention,
+  statValue,
+  unpaidSummary,
+} from '@/features/dashboard/format';
 import { addDays } from '@/lib/dates';
 import type { Bill, StockRow } from '@/types/clinic';
 
@@ -94,5 +101,21 @@ describe('needsAttention', () => {
 
   it('is empty when nothing needs attention', () => {
     expect(needsAttention({ stock: [], bills: [] })).toEqual([]);
+  });
+});
+
+describe('statValue', () => {
+  it('shows … while loading, — when it failed, else the number', () => {
+    expect(statValue({ isError: false })).toBe('…');
+    expect(statValue({ isError: true })).toBe('—');
+    expect(statValue({ data: 0, isError: false })).toBe('0');
+  });
+});
+
+describe('unpaidSummary', () => {
+  it('adds what is still owed to the centavo and finds the oldest', () => {
+    const owed = [bill({ balance: 0.1, ago: 2 }), bill({ id: 'o2', balance: 0.2, ago: 7 })];
+    expect(unpaidSummary(owed, now)).toEqual({ total: 0.3, oldest: 7 });
+    expect(unpaidSummary([], now)).toEqual({ total: 0, oldest: 0 });
   });
 });

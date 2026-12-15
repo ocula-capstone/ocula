@@ -13,7 +13,7 @@ import type {
 } from '@/types/clinic';
 
 // The demo's own shapes: its bills and shelf, which the fake server turns into orders and products.
-export type ReceiptStatus = 'Paid' | 'Unpaid' | 'Partial';
+type ReceiptStatus = 'Paid' | 'Unpaid' | 'Partial';
 
 export interface Receipt {
   id: string;
