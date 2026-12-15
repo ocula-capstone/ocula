@@ -179,7 +179,11 @@ export class ReportsService {
     return data;
   }
 
-  /** Saves (or replaces) the report for that branch and day. */
+  /**
+   * Saves (or replaces) the report for that branch and day. A re-save (the 9 PM
+   * job included) keeps an existing check: staff don't print the sheet, so the
+   * check is the only approval and must not be wiped.
+   */
   async save(
     branchId: string,
     date: string | undefined,
@@ -196,9 +200,6 @@ export class ReportsService {
       summary: data as unknown as Prisma.InputJsonValue,
       generatedById: user?.id ?? null,
       generatedAt: new Date(),
-      // New numbers need a new approval.
-      checkedById: null,
-      checkedAt: null,
     };
     const row = (await this.prisma.eodReport.upsert({
       where: {
