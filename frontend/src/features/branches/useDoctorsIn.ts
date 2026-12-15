@@ -1,32 +1,33 @@
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { errorMessage } from '@/api/client';
+import { ApiError, errorMessage } from '@/api/client';
 import {
   createScheduleChange,
   deleteScheduleChange,
   listScheduleChanges,
-  type DoctorChange,
 } from '@/api/scheduleChanges';
-import { listSchedules, type DoctorHours } from '@/api/schedules';
-import { allDoctors, doctorsIn } from '@/features/branches/rules';
+import { listSchedules, type Doctor } from '@/api/schedules';
+import { allDoctors, branchesOf } from '@/features/branches/rules';
+import { dayToDate } from '@/lib/dates';
+import { plural } from '@/lib/format';
 import { useRefresh } from '@/lib/useRefresh';
 
 // Who is in on a day: the weekly hours (kept under 'schedules') and that day's one-day changes
-// (under 'schedule-changes'), per branch and for the whole clinic; and setting who is in. A change
-// moves visits, so the visit lists refresh too.
-
-const weekdayOf = (day: string) => new Date(`${day}T12:00:00+08:00`).getUTCDay();
+// (under 'schedule-changes') at every branch; and setting who is in. A change moves visits and free
+// times, so the visit lists and the booking slots refresh too.
 
 // The day's weekly hours and changes at every branch.
-export function useDay(day: string) {
+export function useDoctorsOn(day: string) {
+  const weekday = dayToDate(day).getDay();
   const hours = useQuery({
-    queryKey: ['schedules', 'all', weekdayOf(day)],
-    queryFn: () => listSchedules({ dayOfWeek: weekdayOf(day) }),
+    queryKey: ['schedules', 'all', weekday],
+    queryFn: () => listSchedules({ dayOfWeek: weekday }),
   });
   const changes = useQuery({
     queryKey: ['schedule-changes', day],
     queryFn: () => listScheduleChanges(day),
   });
   return {
+    day,
     hours: hours.data ?? [],
     changes: changes.data ?? [],
     isLoading: hours.isPending || changes.isPending,
@@ -34,13 +35,7 @@ export function useDay(day: string) {
     retry: () => void Promise.all([hours.refetch(), changes.refetch()]),
   };
 }
-
-// One branch's doctors that day, with who is in instead.
-export const branchDoctorsIn = (branchId: string, day: ReturnType<typeof useDay>) =>
-  doctorsIn(
-    day.hours.filter((h) => h.branch.id === branchId),
-    day.changes.filter((c) => c.branch.id === branchId),
-  );
+export type DoctorsOn = ReturnType<typeof useDoctorsOn>;
 
 // Every doctor who can be in (anyone with weekly hours).
 export const useDoctors = () =>
@@ -50,50 +45,57 @@ export const useDoctors = () =>
     select: allDoctors,
   }).data ?? [];
 
-// What happened at each branch: moved (with how many visits) or refused (the server's reason).
-export type BranchResult = { branch: string; moved?: number; refused?: string };
+// What happened at one branch: its result line, and whether it went wrong.
+type BranchResult = { branch: string; text: string; failed?: boolean };
 
-// Sets who is in on a day: first undoes that day's changes, then, when one doctor is away, moves
-// their booked visits to the other at every branch the away doctor was scheduled. A branch the
-// server refuses (the doctor in is busy then) is reported and left as it was; the rest still move.
+// The server's reason in words: a refused field (e.g. the doctor is not assigned to that branch)
+// says which, not "Please check the highlighted fields".
+const reasonOf = (e: unknown) =>
+  e instanceof ApiError && e.fields ? Object.values(e.fields).join(' ') : errorMessage(e);
+
+// Sets who is in on a day. First the day's changes are undone, branch by branch; then, when one
+// doctor is in alone, the other's booked visits move to them at each branch the other was
+// scheduled. Every branch reports what happened. A branch whose undo is refused stops the move, so
+// a day never ends half one way and half the other without saying so.
 export function useSetDoctorsIn() {
-  const refresh = useRefresh('schedule-changes', 'appointments');
+  const refresh = useRefresh('schedule-changes', 'appointments', 'slots');
   return useMutation({
     mutationFn: async ({
-      day,
-      away,
+      on,
       inDoctor,
-      hours,
-      changes,
+      away,
       reason,
     }: {
-      day: string;
-      away: DoctorHours['optometrist'] | null;
-      inDoctor: DoctorHours['optometrist'] | null;
-      hours: DoctorHours[];
-      changes: DoctorChange[];
+      on: DoctorsOn;
+      inDoctor: Doctor | null;
+      away: Doctor | null;
       reason: string;
     }): Promise<BranchResult[]> => {
-      for (const c of changes) await deleteScheduleChange(c.id);
-      if (!away || !inDoctor) return [];
-      const branches = [
-        ...new Map(
-          hours.filter((h) => h.optometrist.id === away.id).map((h) => [h.branch.id, h.branch]),
-        ).values(),
-      ];
       const results: BranchResult[] = [];
-      for (const b of branches) {
+      for (const c of on.changes) {
+        try {
+          await deleteScheduleChange(c.id);
+          results.push({
+            branch: c.branch.name,
+            text: `back to ${c.replaces.fullName}; ${plural(c.movedAppointments, 'visit')} moved back`,
+          });
+        } catch (e) {
+          results.push({ branch: c.branch.name, text: `not undone: ${reasonOf(e)}`, failed: true });
+        }
+      }
+      if (!inDoctor || !away || results.some((r) => r.failed)) return results;
+      for (const b of branchesOf(away, on.hours)) {
         try {
           const c = await createScheduleChange({
-            date: day,
+            date: on.day,
             branchId: b.id,
             optometristId: inDoctor.id,
             replacesId: away.id,
             ...(reason && { reason }),
           });
-          results.push({ branch: b.name, moved: c.movedAppointments });
+          results.push({ branch: b.name, text: `${plural(c.movedAppointments, 'visit')} moved` });
         } catch (e) {
-          results.push({ branch: b.name, refused: errorMessage(e) });
+          results.push({ branch: b.name, text: reasonOf(e), failed: true });
         }
       }
       return results;

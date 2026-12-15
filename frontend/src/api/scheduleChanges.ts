@@ -28,6 +28,7 @@ export const createScheduleChange = (change: {
   reason?: string;
 }) => api<DoctorChange>('/schedule-changes', { method: 'POST', body: change });
 
-// Undo (today or later): the hours and the moved visits go back. 409 replaced_doctor_busy.
+// Undo: the hours and the moved visits go back. 409 invalid_status for a past day,
+// replaced_doctor_busy when the scheduled doctor now has visits at those times.
 export const deleteScheduleChange = (id: string) =>
-  api<unknown>(`/schedule-changes/${id}`, { method: 'DELETE' });
+  api<void>(`/schedule-changes/${id}`, { method: 'DELETE' });

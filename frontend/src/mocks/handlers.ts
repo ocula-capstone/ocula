@@ -331,6 +331,8 @@ const scheduleHandlers = [
         `${replaces} is already covered at ${branch.name} on that day. Undo that change first.`,
       );
     const moving = bookedOf(replaces, branch.code, date);
+    // shortcut: a clash is the same day and time; the server also counts overlapping visits and
+    // travel time between branches. Match it if a test needs those.
     const clashes = moving
       .filter((m) =>
         visits.some((v) => v.doctor === doctor && v.day === date && v.time === m.time && active(v)),
@@ -359,9 +361,29 @@ const scheduleHandlers = [
   // Undo: the moved visits go back to the scheduled doctor.
   http.delete('*/api/schedule-changes/:id', async ({ request, params }) => {
     await wait();
-    if (!authedUser(request)) return unauthorized();
+    const user = authedUser(request);
+    if (!user) return unauthorized();
+    if (user.role !== 'admin' && user.role !== 'staff')
+      return error(403, 'forbidden', 'Admins and staff only.');
     const change = changeList.find((c) => c.id === params.id);
     if (!change) return error(404, 'not_found', 'Schedule change not found.');
+    if (change.date < manilaToday())
+      return error(409, 'invalid_status', 'A change for a past day cannot be undone.');
+    // The scheduled doctor must be free again at the moved visits' times.
+    const back = visits.filter((v) => change.moved.includes(v.id));
+    const busy = back
+      .filter((m) =>
+        visits.some(
+          (v) => v.doctor === change.replaces && v.day === m.day && v.time === m.time && active(v),
+        ),
+      )
+      .map((m) => m.time);
+    if (busy.length)
+      return error(
+        409,
+        'replaced_doctor_busy',
+        `${change.replaces} is not free at ${busy.join(', ')}. Move those visits first.`,
+      );
     visits = visits.map((v) =>
       change.moved.includes(v.id)
         ? { ...v, doctor: change.replaces, doctorId: change.replaces }
@@ -549,7 +571,6 @@ const toApiAppointment = (v: Appointment) => ({
 // for both, and Dr. Jun's Pasay morning when someone books it. doctors[0] is Dr. Jun, doctors[1]
 // Dr. Daisie; the doctor's id is the name. Times are "HH:MM", 30-minute slots.
 const WEEKDAYS = [1, 2, 3, 4, 5];
-// Built when asked, not on load: tests replace the doctors list with their own.
 // One-day doctor changes (this visit only): on `date` at `branch` (a code), `doctor` is in instead of
 // `replaces`, whose visits `moved` went to them.
 interface MockChange {
@@ -566,6 +587,7 @@ const doctorInFor = (branch: string, day: string, doctor: string) =>
   changeList.find((c) => c.branch === branch && c.date === day && c.replaces === doctor)?.doctor ??
   doctor;
 
+// Built when asked, not on load: tests replace the doctors list with their own.
 function schedule() {
   const [jun, daisie] = doctors;
   return [

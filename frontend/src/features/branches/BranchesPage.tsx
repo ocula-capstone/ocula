@@ -9,35 +9,33 @@ import { Panel, PanelEmpty } from '@/components/Panel';
 import { from24 } from '@/features/appointments/days';
 import { useBranches } from '@/features/branches/branchContext';
 import { useBranchForm } from '@/features/branches/forms';
-import { awayOn, doctorInWords } from '@/features/branches/rules';
+import type { Doctor } from '@/api/schedules';
+import { branchDoctorsIn, branchesOf, doctorInWords } from '@/features/branches/rules';
 import {
-  branchDoctorsIn,
-  useDay,
   useDoctors,
+  useDoctorsOn,
   useSetDoctorsIn,
+  type DoctorsOn,
 } from '@/features/branches/useDoctorsIn';
-import { plural } from '@/lib/format';
 import { formatWeekday, manilaToday } from '@/lib/dates';
 import type { Branch } from '@/types/branch';
 
-type Doctor = { id: string; fullName: string };
-
 // The admin's branches: each one's address and phone, whether patients may book it in the app, and
 // when it closes (visits not checked in by then become no-shows). Edit changes them. On top, who
-// is in on the day picked (today first): both doctors, or only one (the other's booked visits move
-// to them); each branch then shows its doctors that day.
+// is in on the day picked (today first): both doctors, or one of them (the other's booked visits
+// move to them); each branch then shows its doctors that day.
 export function BranchesPage() {
   const { data: branches = [], isPending, error, refetch } = useBranches();
   const [editing, setEditing] = useState<Branch | null>(null);
   const [day, setDay] = useState(manilaToday());
-  const today = useDay(day);
+  const on = useDoctorsOn(day);
   return (
     <>
       <PageHeader
         title="Branches"
         description="Each branch's details, online booking, closing time and doctors in."
       />
-      <DoctorsInDay day={day} setDay={setDay} today={today} />
+      <DoctorsInDay setDay={setDay} on={on} />
       {error ? (
         <ErrorState error={error} onRetry={() => void refetch()} />
       ) : (
@@ -46,7 +44,7 @@ export function BranchesPage() {
           {!isPending && branches.length === 0 && <PanelEmpty>No branches yet.</PanelEmpty>}
           <ul className="divide-y divide-line">
             {branches.map((b) => {
-              const rows = branchDoctorsIn(b.id, today);
+              const rows = branchDoctorsIn(b.id, on.hours, on.changes);
               return (
                 <li key={b.id} className="flex flex-wrap items-start gap-x-4 gap-y-2 px-2 py-3">
                   <div className="min-w-0 flex-1 text-[13px] text-subtle">
@@ -61,11 +59,13 @@ export function BranchesPage() {
                     </p>
                     <p className="mt-2 text-ink">
                       {formatWeekday(day)}:{' '}
-                      {today.isLoading
-                        ? 'Loading…'
-                        : rows.length === 0
-                          ? 'No doctor scheduled'
-                          : rows.map(doctorInWords).join(' · ')}
+                      {on.error
+                        ? '—'
+                        : on.isLoading
+                          ? 'Loading…'
+                          : rows.length === 0
+                            ? 'No doctor scheduled'
+                            : rows.map(doctorInWords).join(' · ')}
                     </p>
                   </div>
                   <button
@@ -87,74 +87,73 @@ export function BranchesPage() {
   );
 }
 
-// Who is in on the day picked, for the whole clinic: both doctors, or one of them. Picking a doctor
-// asks first; "Both doctors" puts the away doctor's visits back.
-function DoctorsInDay({
-  day,
-  setDay,
-  today,
-}: {
-  day: string;
-  setDay: (day: string) => void;
-  today: ReturnType<typeof useDay>;
-}) {
+// What happened at each branch after a change of who is in.
+function BranchResults({ results }: { results: { branch: string; text: string }[] }) {
+  return (
+    <ul className="space-y-1 text-sm">
+      {results.map((r, i) => (
+        <li key={i}>
+          <span className="font-semibold text-ink">{r.branch}:</span> {r.text}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+// Who is in on the day picked, for the whole clinic: both doctors, or one of them (read from the
+// day's saved changes). Picking a doctor asks first; "Both doctors" puts the visits back, and says
+// per branch if one could not be put back.
+function DoctorsInDay({ setDay, on }: { setDay: (day: string) => void; on: DoctorsOn }) {
   const doctors = useDoctors();
   const set = useSetDoctorsIn();
   const [asking, setAsking] = useState<Doctor | null>(null);
-  const away = awayOn(today.changes);
-  const options = ['Both doctors', ...doctors.map((d) => d.fullName)];
-  const value = away ? (doctors.find((d) => d.id !== away.id)?.fullName ?? '') : 'Both doctors';
+  const value = on.changes[0]?.optometrist.fullName ?? 'Both doctors';
   return (
-    <div className="flex flex-wrap items-end gap-4 rounded-2xl border border-line bg-surface p-4">
-      <div className="w-44">
-        <FormField
-          label="Doctors in on"
-          name="doctors-day"
-          type="date"
-          min={manilaToday()}
-          value={day}
-          onChange={(e) => e.target.value && setDay(e.target.value)}
-        />
-      </div>
-      {today.error ? (
-        <ErrorState error={today.error} onRetry={today.retry} />
-      ) : (
-        <div className="w-56">
-          <FormSelect
-            label="Doctors in"
-            name="doctors-in"
-            value={value}
-            disabled={set.isPending}
-            onChange={(e) => {
-              const picked = e.target.value;
-              if (picked === value || set.isPending) return;
-              if (picked === 'Both doctors')
-                set.mutate({
-                  day,
-                  away: null,
-                  inDoctor: null,
-                  hours: today.hours,
-                  changes: today.changes,
-                  reason: '',
-                });
-              else setAsking(doctors.find((d) => d.fullName === picked) ?? null);
-            }}
-          >
-            {options.map((o) => (
-              <option key={o} value={o}>
-                {o}
-              </option>
-            ))}
-          </FormSelect>
+    <div className="space-y-3 rounded-2xl border border-line bg-surface p-4">
+      <div className="flex flex-wrap items-end gap-4">
+        <div className="w-44">
+          <FormField
+            label="Doctors in on"
+            name="doctors-day"
+            type="date"
+            min={manilaToday()}
+            value={on.day}
+            onChange={(e) => e.target.value >= manilaToday() && setDay(e.target.value)}
+          />
         </div>
-      )}
+        {on.error ? (
+          <ErrorState error={on.error} onRetry={on.retry} />
+        ) : (
+          <div className="w-56">
+            <FormSelect
+              label="Doctors in"
+              name="doctors-in"
+              value={value}
+              disabled={set.isPending || on.isLoading}
+              onChange={(e) => {
+                const picked = e.target.value;
+                if (picked === value) return;
+                if (picked === 'Both doctors')
+                  set.mutate({ on, inDoctor: null, away: null, reason: '' });
+                else setAsking(doctors.find((d) => d.fullName === picked) ?? null);
+              }}
+            >
+              {['Both doctors', ...doctors.map((d) => d.fullName)].map((o) => (
+                <option key={o} value={o}>
+                  {o}
+                </option>
+              ))}
+            </FormSelect>
+          </div>
+        )}
+      </div>
+      {set.data?.some((r) => r.failed) && <BranchResults results={set.data} />}
       {set.error && <FormError message={errorMessage(set.error)} />}
       {asking && (
         <OneDoctorInDialog
-          day={day}
+          on={on}
           inDoctor={asking}
           away={doctors.find((d) => d.id !== asking.id) ?? null}
-          today={today}
           onClose={() => setAsking(null)}
         />
       )}
@@ -162,35 +161,28 @@ function DoctorsInDay({
   );
 }
 
-// Asks before one doctor is in without the other: the other's booked visits that day move to them at the same
-// times, at each branch, and the patients are told. Then says what happened at each branch: a
-// branch the server refuses (the doctor in already has visits then) stays as it was.
+// Asks before one doctor is in without the other: the other's booked visits that day move to them
+// at the same times, at each branch, and the patients are told. Says so up front when the other is
+// not scheduled that day; afterwards, says what happened at each branch whenever something was
+// undone first or a branch was refused (it stays as it was).
 function OneDoctorInDialog({
-  day,
+  on,
   inDoctor,
   away,
-  today,
   onClose,
 }: {
-  day: string;
+  on: DoctorsOn;
   inDoctor: Doctor;
   away: Doctor | null;
-  today: ReturnType<typeof useDay>;
   onClose: () => void;
 }) {
   const set = useSetDoctorsIn();
   const [reason, setReason] = useState('');
-  if (set.data && set.data.some((r) => r.refused))
+  const branches = away ? branchesOf(away, on.hours) : [];
+  if (set.data && (set.data.some((r) => r.failed) || on.changes.length > 0))
     return (
-      <Modal title="Not every visit moved" onClose={onClose}>
-        <ul className="space-y-2 text-sm">
-          {set.data.map((r) => (
-            <li key={r.branch}>
-              <span className="font-semibold text-ink">{r.branch}:</span>{' '}
-              {r.refused ?? `${plural(r.moved ?? 0, 'visit')} moved`}
-            </li>
-          ))}
-        </ul>
+      <Modal title="Doctors in changed" onClose={onClose}>
+        <BranchResults results={set.data} />
         <ModalFooter>
           <button type="button" onClick={onClose} className={primaryButton}>
             Done
@@ -201,34 +193,33 @@ function OneDoctorInDialog({
   return (
     <ConfirmDialog
       title={`${inDoctor.fullName} in?`}
-      description={`On ${formatWeekday(day)}, ${away?.fullName ?? 'the other doctor'}'s booked visits move to ${inDoctor.fullName} at the same times, at each branch, and the patients are told.`}
+      description={
+        branches.length === 0
+          ? `${away?.fullName ?? 'The other doctor'} is not scheduled on ${formatWeekday(on.day)}: there are no visits to move.`
+          : `On ${formatWeekday(on.day)}, ${away?.fullName}'s booked visits move to ${inDoctor.fullName} at the same times, at ${branches.map((b) => b.name).join(' and ')}, and the patients are told.`
+      }
       confirmLabel={set.isPending ? 'Saving…' : 'Change doctors'}
-      disabled={set.isPending || !away}
+      disabled={set.isPending || branches.length === 0}
       onConfirm={() =>
         set.mutate(
-          {
-            day,
-            away,
-            inDoctor,
-            hours: today.hours,
-            changes: today.changes,
-            reason: reason.trim(),
-          },
+          { on, inDoctor, away, reason: reason.trim() },
           {
             onSuccess: (results) => {
-              if (!results.some((r) => r.refused)) onClose();
+              if (!results.some((r) => r.failed) && on.changes.length === 0) onClose();
             },
           },
         )
       }
       onClose={onClose}
     >
-      <FormField
-        label="Reason (optional)"
-        name="change-reason"
-        value={reason}
-        onChange={(e) => setReason(e.target.value)}
-      />
+      {branches.length > 0 && (
+        <FormField
+          label="Reason (optional)"
+          name="change-reason"
+          value={reason}
+          onChange={(e) => setReason(e.target.value)}
+        />
+      )}
       {set.error && <FormError message={errorMessage(set.error)} />}
     </ConfirmDialog>
   );
