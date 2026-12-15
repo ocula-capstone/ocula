@@ -134,8 +134,16 @@ describe('Auto-refractor', () => {
     expect(box('Right eye (OD) Cylinder').parentElement).toHaveTextContent('From slip');
     expect(box('Both eyes PD (mm)')).toHaveValue('64');
     expect(within(final).getByText(/Check the boxes marked "From slip"/)).toBeInTheDocument();
-    // Editing a filled box afterwards does not turn the note into "Nothing new to fill".
-    await type(final, 'Right eye (OD) Cylinder', '-0.75');
+    // Changing every filled box afterwards (so none is marked any more) does not turn the note
+    // into "Nothing new to fill".
+    const slipBoxes = within(final)
+      .getAllByText('From slip')
+      .map((mark) => mark.closest('label')?.querySelector('input') as HTMLInputElement);
+    for (const input of slipBoxes) {
+      await userEvent.clear(input);
+      await userEvent.type(input, '1');
+    }
+    expect(within(final).queryByText('From slip')).toBeNull();
     expect(within(final).getByText(/Check the boxes marked "From slip"/)).toBeInTheDocument();
   });
 
