@@ -6,6 +6,7 @@ import { PageHeader } from '@/components/PageHeader';
 import { Panel } from '@/components/Panel';
 import { ROLE_HOME, useAuth } from '@/features/auth/authContext';
 import { useBranch } from '@/features/branches/branchContext';
+import { ClinicSettingsPanel } from '@/features/settings/ClinicSettingsPanel';
 import { cn } from '@/lib/utils';
 import type { Role } from '@/types/auth';
 
@@ -30,7 +31,7 @@ const ALERTS: Record<Role, { id: string; label: string; hint: string }[]> = {
   ],
 };
 
-// Who you are, your password, and what we notify you about.
+// Who you are, your password, and what we notify you about; for the admin, the clinic settings.
 export function SettingsPage() {
   const { user } = useAuth();
   const { branches } = useBranch();
@@ -107,6 +108,7 @@ export function SettingsPage() {
             </ul>
           </Panel>
         </div>
+        {user.role === 'admin' && <ClinicSettingsPanel />}
       </div>
     </>
   );
