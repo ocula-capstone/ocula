@@ -740,13 +740,15 @@ const examHandlers = [
     const to = q.get('to') ?? '9999-99-99';
     const code = branches.find((b) => b.id === q.get('branchId'))?.code;
     const status = q.get('status');
+    const doctor = q.get('optometristId');
     const items = allExams()
       .filter(
         (e) =>
           e.day >= from &&
           e.day <= to &&
           (!code || e.branch === code) &&
-          (!status || e.status === status),
+          (!status || e.status === status) &&
+          (!doctor || e.doctor === doctor),
       )
       .map(toApiExam);
     return HttpResponse.json({ items, total: items.length, page: 1, pageSize: 100 });

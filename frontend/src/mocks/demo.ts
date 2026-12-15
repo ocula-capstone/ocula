@@ -307,10 +307,8 @@ export function buildDemo(now: Date = new Date()) {
 
   return {
     patients,
-    recentPatients: [...patients].sort((a, b) => (a.lastVisit < b.lastVisit ? 1 : -1)).slice(0, 5),
     agenda,
     openSlots,
-    examinationsThisWeek: 23,
     recalls,
     receipts,
     jobOrders,

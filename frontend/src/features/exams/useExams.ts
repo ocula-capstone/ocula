@@ -2,6 +2,7 @@ import { useMutation, useQueries, useQuery } from '@tanstack/react-query';
 import {
   addOutsidePrescription,
   attachSlipPhoto,
+  countFinalExams,
   createExam,
   listExams,
   saveFinalPrescription,
@@ -11,7 +12,7 @@ import {
 } from '@/api/exams';
 import { ApiError, errorMessage } from '@/api/client';
 import { useBranch } from '@/features/branches/branchContext';
-import { manilaToday } from '@/lib/dates';
+import { manilaToday, weekOf } from '@/lib/dates';
 import { showUndo } from '@/lib/undoToast';
 import { useRefresh } from '@/lib/useRefresh';
 import type { Scan } from '@/types/clinic';
@@ -60,6 +61,18 @@ export const boxErrors = (e: unknown): Record<string, string> =>
 
 // The patient's record lists the exam and its prescription.
 const useExamRefresh = () => useRefresh('exams', 'appointments', 'patients');
+
+// How many final exams a doctor did this week (Sunday to today, Manila), under 'exams' so a
+// finalized exam refreshes it.
+export function useExamsThisWeek(optometristId: string) {
+  const today = manilaToday();
+  const { data } = useQuery({
+    queryKey: ['exams', 'count', optometristId, today],
+    queryFn: () => countFinalExams(optometristId, weekOf(today)[0], today),
+    enabled: optometristId !== '',
+  });
+  return data;
+}
 
 // Starts the exam, then attaches the slip photo when one was taken. A photo that fails to save does
 // not undo the exam: the toast says so, and the numbers typed are kept.

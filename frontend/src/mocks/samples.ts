@@ -20,12 +20,9 @@ import type {
 // false, so this is always null and the demo module is dropped from the bundle.
 const demo = import.meta.env.DEV && import.meta.env.VITE_USE_MOCKS === 'true' ? buildDemo() : null;
 
-export const examinationsThisWeek = demo?.examinationsThisWeek ?? 0;
-
 export const recalls: Recall[] = demo?.recalls ?? [];
 
 export const patients: PatientSummary[] = demo?.patients ?? [];
-export const recentPatients: PatientSummary[] = demo?.recentPatients ?? [];
 
 // Appointments page: every booked visit (each carries its own day) and the free gaps between them.
 export const agenda: Appointment[] = demo?.agenda ?? [];

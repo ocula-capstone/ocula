@@ -119,6 +119,12 @@ export const listExams = (
     })}`,
   ).then((res) => res.items.map(toScan));
 
+// How many final exams one optometrist did between two Manila days (the server's total).
+export const countFinalExams = (optometristId: string, from: string, to: string) =>
+  api<{ total: number }>(
+    `/exams?${new URLSearchParams({ optometristId, status: 'final', from, to, pageSize: '1' })}`,
+  ).then((res) => res.total);
+
 export interface NewExam {
   patientId: string;
   branchId: string;

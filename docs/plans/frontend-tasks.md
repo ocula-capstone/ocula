@@ -289,8 +289,10 @@ scope). A patient with no login gets no message, so staff phone them (#75).
       (#33), unpaid balances; Check in and Complete call the real actions. Done 15 Dec: Ready for
       pickup, Unpaid balances and Needs attention (low stock, oldest owed) use the same lists as Job
       orders, Billing and Inventory; "Clinic open until" is the branch's `closingTime`.
-- [ ] **40. Doctor dashboard on real data:** only the doctor's own visits, exams this week, recent
-      patients; stat cards in the staff style.
+- [x] **40. Doctor dashboard on real data:** only the doctor's own visits, exams this week, recent
+      patients; stat cards in the staff style. Done 15 Dec: Examinations = the doctor's final exams
+      Sunday to today (`GET /exams?optometristId&status=final&from&to`, its total); Total records =
+      every patient file; Recent patients = `GET /patients?sort=recent`, five.
 - [ ] **23. Patient dashboard on real data:** next visit, total visits, last exam, patient ID
       (`/me/patient`, `/me/appointments`, `/me/exams`), latest prescription (`/me/prescriptions`).
 - [ ] **22. The staff dashboard's New menu opens the create forms** (new patient, new appointment, new
