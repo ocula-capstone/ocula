@@ -41,6 +41,8 @@ export async function createTestApp(
       send: async (m: MailMessage) => {
         sentMail.push(m);
       },
+      // Set to false in a test to act like a deployed server without mail settings.
+      canDeliver: true,
     })
     .compile();
 

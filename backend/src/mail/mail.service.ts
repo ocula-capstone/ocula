@@ -40,6 +40,15 @@ export class MailService {
     return Boolean(this.transporter);
   }
 
+  /**
+   * False only on a deployed server (Vercel) without MAIL_* set: there an email would only
+   * reach the log, so anything that needs it to arrive (sign-in codes) must fail instead.
+   * Locally the log is fine.
+   */
+  get canDeliver(): boolean {
+    return this.isConfigured || !process.env.VERCEL;
+  }
+
   async send(message: MailMessage): Promise<void> {
     if (!this.transporter) {
       this.logger.warn(
