@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Link } from 'react-router';
 import { errorMessage } from '@/api/client';
 import { outlineButton, primaryButton, rowAction } from '@/components/buttons';
 import { ErrorState } from '@/components/EmptyState';
@@ -184,6 +185,12 @@ function OneDoctorInDialog({
       <Modal title="Doctors in changed" onClose={onClose}>
         <BranchResults results={set.data} />
         <ModalFooter>
+          {set.data.some((r) => r.failed) && (
+            // Move the clashing visits there, then try again.
+            <Link to="/admin/appointments" className={outlineButton}>
+              Open Appointments
+            </Link>
+          )}
           <button type="button" onClick={onClose} className={primaryButton}>
             Done
           </button>

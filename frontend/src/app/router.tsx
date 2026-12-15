@@ -110,6 +110,7 @@ export const router = createBrowserRouter([
           { path: 'users', element: <UsersPage /> },
           { path: 'patients', element: <PatientRecordsPage /> },
           { path: 'patients/:id', element: <PatientProfilePage /> },
+          { path: 'appointments', element: <AppointmentsPage /> },
           { path: 'branches', element: <BranchesPage /> },
           { path: 'doctor-hours', element: <DoctorHoursPage /> },
           { path: 'inventory', element: <InventoryPage /> },

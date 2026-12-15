@@ -88,6 +88,10 @@ describe('BranchesPage', () => {
     expect(result).toHaveTextContent(
       'MRB Optical Clinic Pasay: Dr. Jun Bueza is not free at 5:30 PM. Move those visits first.',
     );
+    expect(within(result).getByRole('link', { name: 'Open Appointments' })).toHaveAttribute(
+      'href',
+      '/admin/appointments',
+    );
     await userEvent.click(within(result).getByRole('button', { name: 'Done' }));
     expect(
       await within(taguig).findByText(/Dr. Jun Bueza, 9:00 AM – 5:00 PM \(Dr. Daisie Bueza away\)/),
