@@ -485,7 +485,7 @@ Still open:
     the day's revenue to **admin, staff and doctors** (this replaces "staff never see revenue").
     `/reports/eod` sends `money` only to the admin today. Could it send it to staff and
     optometrists too? (to send 9 Dec)
-17. ~~**EOD approval (#78):**~~ (done, backend #88; saving the day again clears it) could a saved EOD report store `checkedBy { id, fullName }` and
+17. ~~**EOD approval (#78):**~~ (done, backend #88; since #108 (15 Dec) saving the day again, the 9 PM nightly save included, keeps the check) could a saved EOD report store `checkedBy { id, fullName }` and
     `checkedAt`, set by e.g. `POST /reports/eod/:id/check`, and return them in the list and get?
     **The user decided 9 Dec: staff and doctors may check.** Should saving the day again keep or clear
     it? (to send 9 Dec)
