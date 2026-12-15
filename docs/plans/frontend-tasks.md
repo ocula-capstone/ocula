@@ -54,7 +54,8 @@ doctors may list saved days; #41) and the public `GET /catalog/optometrists` (th
       the clinic; never written by us. Then: a page with the text, and its version.
 - [ ] **29. Patients edit their own details** (address, occupation, email) in Settings
       (`PATCH /me/patient`). Settings now says to ask the clinic admin.
-- [ ] **64. 30-minute idle logout** for admin, staff and doctors (not patients).
+- [x] **64. 30-minute idle logout** for admin, staff and doctors (not patients). Done 15 Dec: no
+      click, key, scroll or touch for 30 minutes (shared across tabs) signs out; the login page says why.
 - [ ] **69. Google sign-in and recovery-code reset** (Phase 14). ⏳ Needs Renz's endpoints and the
       Google client ID.
 

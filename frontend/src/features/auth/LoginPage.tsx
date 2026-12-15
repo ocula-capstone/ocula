@@ -1,5 +1,6 @@
 import { useLoginForm, type LoginForm } from '@/features/auth/forms';
 import { Navigate, Link, useLocation } from 'react-router';
+import { signedOutIdle } from '@/features/auth/useIdleLogout';
 import { landingFor, useAuth, useFromState } from '@/features/auth/authContext';
 import { useIsDesktop } from '@/lib/useMediaQuery';
 import { useState } from 'react';
@@ -49,6 +50,14 @@ function LoginDesktop({ form }: { form: LoginForm }) {
             <p className="mt-1 text-sm text-subtle">Sign in to your OCULA account.</p>
           </header>
           <form onSubmit={onSubmit} noValidate className="flex flex-col gap-3">
+            {signedOutIdle(state) && !formError && (
+              <p
+                role="status"
+                className="rounded-xl border border-line bg-page p-3.5 text-[13px] text-ink"
+              >
+                You were signed out after 30 minutes without activity.
+              </p>
+            )}
             {formError && (
               <div
                 role="alert"
@@ -132,6 +141,14 @@ function LoginMobile({ form }: { form: LoginForm }) {
       title="Welcome back"
       subtitle="Sign in to your OCULA account."
     >
+      {signedOutIdle(state) && !formError && (
+        <p
+          role="status"
+          className="rounded-xl border border-line bg-page px-4 py-3 text-sm text-ink"
+        >
+          You were signed out after 30 minutes without activity.
+        </p>
+      )}
       {formError && (
         <div
           role="alert"

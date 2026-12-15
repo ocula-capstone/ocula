@@ -8,6 +8,7 @@ import { UndoToastHost } from '@/components/UndoToast';
 import { UserMenu } from '@/app/UserMenu';
 import { Sheet, SheetClose, SheetContent, SheetTitle, SheetTrigger } from '@/components/ui/sheet';
 import { ROLE_HOME, useAuth } from '@/features/auth/authContext';
+import { useIdleLogout } from '@/features/auth/useIdleLogout';
 import { useIsDesktop } from '@/lib/useMediaQuery';
 import { useBranch } from '@/features/branches/branchContext';
 import { useApplyTheme } from '@/lib/theme';
@@ -23,6 +24,7 @@ const iconButton =
 
 export function AppShell() {
   useApplyTheme();
+  useIdleLogout();
   const { user } = useAuth();
   const { current } = useBranch();
   const { pathname } = useLocation();
