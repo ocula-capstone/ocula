@@ -2,6 +2,7 @@ import { delay, HttpResponse, http } from 'msw';
 import { users, addRegisteredUser, saveUsers, toApiUser, type MockUser } from '@/mocks/users';
 import { addDays, formatManilaTime, isBirthDate, manilaDayKey, manilaToday } from '@/lib/dates';
 import { toCentavos } from '@/lib/money';
+import { randomId } from '@/lib/randomId';
 import { matchesSearch } from '@/lib/search';
 import { daysSince } from '@/features/patients/format';
 import { patients } from '@/mocks/samples';
@@ -10,7 +11,7 @@ import { formatPhone, normalizePhone } from '@/lib/phone';
 import { readSavedList, readSavedListOr, writeSavedList } from '@/mocks/storage';
 import { branches } from '@/mocks/branches';
 import { from24, to24 } from '@/features/appointments/days';
-import { REPAIR_SHOP } from '@/api/orders';
+import { REPAIR_SHOP } from '@/api/jobOrders';
 import { DISCOUNT, LENS_OPTION } from '@/features/orders/format';
 import {
   agenda,
@@ -27,37 +28,33 @@ import type {
   Reading,
   Recall,
   RevenueReport,
-  StockItem,
   VisitStatus,
 } from '@/types/clinic';
+import type { StockItem } from '@/mocks/demo';
 
 // Helpers every handler uses (the tests use some too).
 
 // A short fake network delay in the browser, like a fast connection, so loading states still show;
 // none in tests, so they stay fast.
-export const wait = () =>
+const wait = () =>
   import.meta.env.MODE === 'test' ? Promise.resolve() : delay(100 + Math.random() * 100);
 
-export const error = (
-  status: number,
-  code: string,
-  message: string,
-  fields?: Record<string, string>,
-) => HttpResponse.json({ error: { code, message, ...(fields && { fields }) } }, { status });
+const error = (status: number, code: string, message: string, fields?: Record<string, string>) =>
+  HttpResponse.json({ error: { code, message, ...(fields && { fields }) } }, { status });
 
 const validation = (fields: Record<string, string>) =>
   error(422, 'validation_failed', 'Validation failed', fields);
 
 // Each check maps a field to its error message, or false when the field is fine.
 // Returns the 422 response when any check failed, otherwise null.
-export function validate(checks: Record<string, string | false>) {
+function validate(checks: Record<string, string | false>) {
   const fields = Object.fromEntries(Object.entries(checks).filter(([, message]) => message));
   return Object.keys(fields).length ? validation(fields as Record<string, string>) : null;
 }
 
 const passwordTooShort = (password: string) => password.length < 8 && 'Use at least 8 characters';
 
-export const unauthorized = () => error(401, 'unauthorized', 'Missing or invalid access token');
+const unauthorized = () => error(401, 'unauthorized', 'Missing or invalid access token');
 
 // The signed-in user for a request, read from its "Authorization: Bearer access-<id>" header.
 // A token sent without the Bearer prefix is rejected, as the real server does.
@@ -68,7 +65,7 @@ export function authedUser(request: Request) {
   return users.find((u) => `access-${u.id}` === token);
 }
 
-export const body = async (request: Request) =>
+const body = async (request: Request) =>
   ((await request.json().catch(() => ({}))) ?? {}) as Record<string, unknown>;
 
 const str = (v: unknown) => (typeof v === 'string' ? v.trim() : '');
@@ -87,7 +84,7 @@ const loadTokens = () => new Map<string, string>(readSavedList(TOKENS_KEY).filte
 const saveTokens = (tokens: Map<string, string>) => writeSavedList(TOKENS_KEY, [...tokens]);
 
 function issueTokens(user: MockUser, tokens = loadTokens()) {
-  const refreshToken = `refresh-${user.id}-${crypto.randomUUID()}`;
+  const refreshToken = `refresh-${user.id}-${randomId()}`;
   tokens.set(refreshToken, user.id);
   saveTokens(tokens);
   return { accessToken: `access-${user.id}`, refreshToken, expiresIn: 900 };
@@ -116,6 +113,13 @@ const authHandlers = [
     if (!user) {
       return error(401, 'invalid_credentials', 'Incorrect email, mobile number or password');
     }
+    if (user.isActive === false)
+      return error(
+        403,
+        'account_disabled',
+        'This account has been disabled. Please contact the clinic.',
+      );
+    user.lastLoginAt = new Date().toISOString();
     return HttpResponse.json(authResponse(user));
   }),
 
@@ -176,7 +180,7 @@ const authHandlers = [
       return error(409, 'phone_taken', 'Mobile number is already registered');
     }
     const user: MockUser = {
-      id: `u-${crypto.randomUUID()}`,
+      id: `u-${randomId()}`,
       email,
       phone,
       password,
@@ -306,6 +310,8 @@ const patientHandlers = [
         (r) => r.lastVisit && daysSince(r.lastVisit.slice(0, 10), today) <= within,
       );
     }
+    const hasAccount = q.get('hasAccount');
+    if (hasAccount) rows = rows.filter((r) => patientLogins.has(r.id) === (hasAccount === 'true'));
     // status=a,b keeps a patient that matches at least one.
     if (statuses.length)
       rows = rows.filter(
@@ -740,13 +746,15 @@ const examHandlers = [
     const to = q.get('to') ?? '9999-99-99';
     const code = branches.find((b) => b.id === q.get('branchId'))?.code;
     const status = q.get('status');
+    const doctor = q.get('optometristId');
     const items = allExams()
       .filter(
         (e) =>
           e.day >= from &&
           e.day <= to &&
           (!code || e.branch === code) &&
-          (!status || e.status === status),
+          (!status || e.status === status) &&
+          (!doctor || e.doctor === doctor),
       )
       .map(toApiExam);
     return HttpResponse.json({ items, total: items.length, page: 1, pageSize: 100 });
@@ -804,7 +812,7 @@ const examHandlers = [
       return error(422, 'validation_failed', 'Please check the highlighted fields.', {
         contentType: 'Use a JPEG, PNG or WebP photo.',
       });
-    const path = `exams/${exam.id}/${crypto.randomUUID()}.${ext}`;
+    const path = `exams/${exam.id}/${randomId()}.${ext}`;
     return HttpResponse.json({
       path,
       uploadUrl: `${new URL(request.url).origin}/mock-storage/${path}`,
@@ -834,6 +842,39 @@ const examHandlers = [
     examList = allExams().map((e) => (e.id === exam.id ? next : e));
     moveVisit(exam.appointmentId, ['Waiting'], 'In exam');
     return HttpResponse.json(toApiExam(next));
+  }),
+  // Reads the slip as the server does: fills only the empty boxes (cylinder and axis together) from a
+  // demo auto-refractor printout, after a pause like Google's, and says which it filled.
+  http.post('*/api/exams/:id/ocr', async ({ request, params }) => {
+    if (import.meta.env.MODE !== 'test') await delay(1500);
+    if (!authedUser(request)) return unauthorized();
+    const exam = allExams().find((e) => e.id === params.id);
+    if (!exam) return error(404, 'not_found', 'Exam not found.');
+    if (exam.status === 'final') return error(409, 'exam_final', 'This exam is already final.');
+    if (!exam.photo) return error(422, 'no_image', 'Attach a photo of the slip first.');
+    const slip: Rx = {
+      odSphere: -1.25,
+      odCylinder: -0.5,
+      odAxis: 180,
+      odAdd: null,
+      osSphere: -1,
+      osCylinder: -0.75,
+      osAxis: 170,
+      osAdd: null,
+      pd: 62,
+    };
+    const changes: Partial<Rx> = {};
+    for (const eye of ['od', 'os'] as const) {
+      if (exam[`${eye}Sphere`] === null) changes[`${eye}Sphere`] = slip[`${eye}Sphere`];
+      if (exam[`${eye}Cylinder`] === null && exam[`${eye}Axis`] === null) {
+        changes[`${eye}Cylinder`] = slip[`${eye}Cylinder`];
+        changes[`${eye}Axis`] = slip[`${eye}Axis`];
+      }
+    }
+    if (exam.pd === null) changes.pd = slip.pd;
+    const next = { ...exam, ...changes };
+    examList = allExams().map((e) => (e.id === exam.id ? next : e));
+    return HttpResponse.json({ ...toApiExam(next), ocrRaw: { filled: Object.keys(changes) } });
   }),
   http.get('*/api/exams/:id/image', async ({ request, params }) => {
     await wait();
@@ -901,6 +942,7 @@ const toApiRecall = (r: Recall) => ({
   reason: r.reason,
   status: r.state,
   lastContactedAt: r.lastContactedOn && `${r.lastContactedOn}T09:00:00+08:00`,
+  contactedBy: r.contactedBy ? { id: r.contactedBy, fullName: r.contactedBy } : null,
 });
 const setRecall = (id: string, change: Partial<Recall>) => {
   recallList = allRecalls().map((r) => (r.id === id ? { ...r, ...change } : r));
@@ -937,14 +979,19 @@ const recallHandlers = [
   }),
   http.post('*/api/recalls/:id/:action', async ({ request, params }) => {
     await wait();
-    if (!authedUser(request)) return unauthorized();
+    const user = authedUser(request);
+    if (!user) return unauthorized();
     const r = allRecalls().find((x) => x.id === params.id);
     if (!r) return error(404, 'not_found', 'Recall not found.');
     if (r.state === 'booked' || r.state === 'dismissed')
       return error(409, 'invalid_status', 'This recall is already closed.');
     const next =
       params.action === 'contacted'
-        ? setRecall(r.id, { state: 'notified', lastContactedOn: manilaToday() })
+        ? setRecall(r.id, {
+            state: 'notified',
+            lastContactedOn: manilaToday(),
+            contactedBy: user.fullName,
+          })
         : params.action === 'booked'
           ? setRecall(r.id, { state: 'booked' })
           : params.action === 'dismiss'
@@ -2281,7 +2328,146 @@ const reportHandlers = [
 ];
 
 // Every mock endpoint. Later phases add their own handlers and list them here.
+// The clinic's accounts (admin only), as GET/POST/PATCH /users and their reset-password: the
+// demo logins themselves, so a new account can sign in with its one-time password. shortcut: a
+// seeded account's edits other than its password last for this visit only.
+const STAFF_ROLES: readonly string[] = ['admin', 'staff', 'optometrist'];
+const toApiStaff = (u: MockUser) => ({
+  id: u.id,
+  email: u.email,
+  phone: u.phone,
+  fullName: u.fullName,
+  role: u.role,
+  isActive: u.isActive !== false,
+  mustChangePassword: u.mustChangePassword,
+  lastLoginAt: u.lastLoginAt ?? null,
+  createdAt: '2026-11-01T09:00:00+08:00',
+  branches: branches
+    .filter((b) => u.branchIds.includes(b.id))
+    .map(({ id, code, name }) => ({ id, code, name })),
+});
+const adminOnly = (request: Request) => {
+  const me = authedUser(request);
+  if (!me) return { refused: unauthorized() };
+  if (me.role !== 'admin') return { refused: error(403, 'forbidden', 'Admins only.') };
+  return { me };
+};
+// The checks POST and PATCH share; `self` is the account being changed (its own email and phone
+// are not "taken").
+const staffInvalid = (b: Record<string, unknown>, partial: boolean, self?: MockUser) => {
+  const has = (key: string) => !partial || key in b;
+  const email = str(b.email).toLowerCase();
+  const phone = normalizePhone(b.phone);
+  const ids = Array.isArray(b.branchIds) ? b.branchIds : [];
+  const invalid = validate({
+    fullName: has('fullName') && !str(b.fullName) && 'Enter the full name.',
+    email: has('email') && !/^\S+@\S+\.\S+$/.test(email) && 'Enter a valid email address.',
+    phone: has('phone') && !phone && 'Enter a valid mobile number.',
+    role:
+      has('role') &&
+      b.role !== 'staff' &&
+      b.role !== 'optometrist' &&
+      'Choose staff or optometrist.',
+    branchIds:
+      has('branchIds') &&
+      (ids.length === 0 || !ids.every((id) => branches.some((x) => x.id === id))) &&
+      'Choose at least one branch.',
+  });
+  if (invalid) return invalid;
+  const others = users.filter((u) => u !== self);
+  if (has('email') && others.some((u) => u.email === email))
+    return error(409, 'email_taken', 'An account with this email already exists.');
+  if (has('phone') && others.some((u) => u.phone === phone))
+    return error(409, 'phone_taken', 'An account with this mobile number already exists.');
+  return null;
+};
+const staffAccount = (id: unknown) =>
+  users.find((u) => u.id === id && STAFF_ROLES.includes(u.role));
+
+const userHandlers = [
+  http.get('*/api/users', async ({ request }) => {
+    await wait();
+    const { refused } = adminOnly(request);
+    if (refused) return refused;
+    const q = new URL(request.url).searchParams;
+    const role = q.get('role');
+    const items = users
+      .filter((u) => STAFF_ROLES.includes(u.role) && (!role || u.role === role))
+      .filter((u) => matchesSearch(q.get('search') ?? '', u.fullName, u.email ?? '', u.phone ?? ''))
+      .map(toApiStaff);
+    return HttpResponse.json({ items, total: items.length, page: 1, pageSize: 100 });
+  }),
+  http.post('*/api/users', async ({ request }) => {
+    await wait();
+    const { refused } = adminOnly(request);
+    if (refused) return refused;
+    const b = await body(request);
+    const invalid = staffInvalid(b, false);
+    if (invalid) return invalid;
+    const password = temporaryPassword();
+    const user: MockUser = {
+      id: `u-${randomId()}`,
+      email: str(b.email).toLowerCase(),
+      phone: normalizePhone(b.phone),
+      password,
+      fullName: str(b.fullName),
+      role: b.role as MockUser['role'],
+      mustChangePassword: true,
+      branchIds: b.branchIds as string[],
+    };
+    addRegisteredUser(user);
+    return HttpResponse.json(
+      { user: toApiStaff(user), temporaryPassword: password },
+      { status: 201 },
+    );
+  }),
+  http.patch('*/api/users/:id', async ({ request, params }) => {
+    await wait();
+    const { me, refused } = adminOnly(request);
+    if (refused) return refused;
+    const user = staffAccount(params.id);
+    if (!user) return error(404, 'not_found', 'User not found.');
+    const b = await body(request);
+    if (user.role === 'admin' && ('role' in b || b.isActive === false || 'branchIds' in b))
+      return error(
+        403,
+        'admin_protected',
+        'The admin account can only have its name, email and phone changed.',
+      );
+    if (user.id === me.id && b.isActive === false)
+      return error(403, 'cannot_disable_self', 'You cannot disable your own account.');
+    const invalid = staffInvalid(b, true, user);
+    if (invalid) return invalid;
+    if ('fullName' in b) user.fullName = str(b.fullName);
+    if ('email' in b) user.email = str(b.email).toLowerCase();
+    if ('phone' in b) user.phone = normalizePhone(b.phone);
+    if ('role' in b) user.role = b.role as MockUser['role'];
+    if ('branchIds' in b) user.branchIds = b.branchIds as string[];
+    if (typeof b.isActive === 'boolean') user.isActive = b.isActive;
+    saveUsers();
+    return HttpResponse.json(toApiStaff(user));
+  }),
+  http.post('*/api/users/:id/reset-password', async ({ request, params }) => {
+    await wait();
+    const { refused } = adminOnly(request);
+    if (refused) return refused;
+    const user = staffAccount(params.id);
+    if (!user) return error(404, 'not_found', 'User not found.');
+    if (user.role === 'admin')
+      return error(
+        403,
+        'admin_protected',
+        'Use "Forgot password" or "Change password" for the admin account.',
+      );
+    user.password = temporaryPassword();
+    user.mustChangePassword = true;
+    saveUsers();
+    return HttpResponse.json({ temporaryPassword: user.password });
+  }),
+];
+
 export const handlers = [
+  ...userHandlers,
   ...authHandlers,
   ...branchHandlers,
   ...patientHandlers,

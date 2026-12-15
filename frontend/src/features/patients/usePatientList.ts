@@ -24,6 +24,7 @@ export const PAGE_SIZES = [10, 25, 50, 100];
 const ALL_BRANCHES = 'all';
 const ANY_STATUS = 'any';
 const ANY_TIME = 'any';
+const ANY_LOGIN = 'any';
 
 const STATUS_LABELS: Record<PatientStatus, string> = {
   has_balance: 'Has balance',
@@ -35,6 +36,7 @@ const VISIT_LABELS: Record<LastVisitWithin, string> = {
   '7d': 'Last 7 days',
   '30d': 'Last 30 days',
 };
+const LOGIN_LABELS = { yes: 'Has app login', no: 'No app login' };
 const SORT_LABELS: Record<PatientSort, string> = {
   recent: 'Recently visited',
   name: 'Name A–Z',
@@ -49,6 +51,7 @@ const toOptions = (labels: Record<string, string>): MenuOption[] =>
 
 const STATUS_OPTIONS = [{ value: ANY_STATUS, label: 'Any status' }, ...toOptions(STATUS_LABELS)];
 const VISIT_OPTIONS = [{ value: ANY_TIME, label: 'Any time' }, ...toOptions(VISIT_LABELS)];
+const LOGIN_OPTIONS = [{ value: ANY_LOGIN, label: 'Any' }, ...toOptions(LOGIN_LABELS)];
 const SORT_OPTIONS = toOptions(SORT_LABELS);
 const labelOf = (options: MenuOption[], value: string) =>
   options.find((o) => o.value === value)?.label ?? value;
@@ -61,6 +64,7 @@ export function usePatientList(q: string) {
   const [statuses, setStatuses] = useState<string[]>([]);
   const [visits, setVisits] = useState<string[]>([]);
   const [sorts, setSorts] = useState<string[]>([]);
+  const [logins, setLogins] = useState<string[]>([]);
   const [pageSize, setPageSize] = useState(50);
   const [page, setPage] = useState(0);
 
@@ -87,6 +91,9 @@ export function usePatientList(q: string) {
   const pickedStatuses = statuses.filter((s) => isOneOf(STATUS_LABELS, s));
   const pickedVisits = visits.filter((v) => isOneOf(VISIT_LABELS, v));
   const pickedSorts = sorts.filter((v) => isOneOf(SORT_LABELS, v));
+  const pickedLogins = logins.filter((v) => isOneOf(LOGIN_LABELS, v));
+  // Both picked is the same as neither: no limit.
+  const hasAccount = pickedLogins.length === 1 ? pickedLogins[0] === 'yes' : undefined;
   // shortcut: the API takes one homeBranchId, so both branches sends none and patients with no home
   // branch show too; send both once GET /patients accepts several.
   const homeBranchId = picked.length === 1 ? picked[0] : undefined;
@@ -98,6 +105,7 @@ export function usePatientList(q: string) {
     status: pickedStatuses.length ? pickedStatuses : undefined,
     // Newest visit first until a sort is picked.
     sort: pickedSorts[0] ?? 'recent',
+    hasAccount,
     page: page + 1,
     pageSize,
   };
@@ -140,12 +148,18 @@ export function usePatientList(q: string) {
     setPageSize: change(setPageSize),
 
     // A Sort by pick counts too: "Clear all" puts the list back the way it opened.
-    filtering: branches.length > 0 || statuses.length > 0 || visits.length > 0 || sorts.length > 0,
+    filtering:
+      branches.length > 0 ||
+      statuses.length > 0 ||
+      visits.length > 0 ||
+      sorts.length > 0 ||
+      logins.length > 0,
     clearAll: () => {
       setBranches([]);
       setStatuses([]);
       setVisits([]);
       setSorts([]);
+      setLogins([]);
       setPage(0);
     },
 
@@ -182,6 +196,15 @@ export function usePatientList(q: string) {
       selected: visits,
       onChange: withAll(visits, ANY_TIME, setVisits),
     },
+    login: {
+      summary: logins.includes(ANY_LOGIN)
+        ? 'Any'
+        : pickedLogins.map((v) => labelOf(LOGIN_OPTIONS, v)).join(', ') || null,
+      active: pickedLogins.length > 0,
+      options: LOGIN_OPTIONS,
+      selected: logins,
+      onChange: withAll(logins, ANY_LOGIN, setLogins),
+    },
     sort: {
       // "Highest balance, then Name A–Z"
       summary: pickedSorts.map((v) => labelOf(SORT_OPTIONS, v)).join(', then ') || null,
@@ -210,11 +233,18 @@ export function usePatientSearch(q: string) {
   };
 }
 
+// The five patients seen most recently, both branches (the doctor's dashboard).
+export const useRecentPatients = () =>
+  useQuery({
+    queryKey: ['patients', 'recent'],
+    queryFn: () => listPatients({ page: 1, pageSize: 5, sort: 'recent' }),
+    select: (page) => page.items,
+  });
+
 // How many patient files there are in all, for the page heading ("1,248 patients").
-export function usePatientCount(): number | undefined {
-  const { data } = useQuery({
+export const usePatientCount = () =>
+  useQuery({
     queryKey: ['patients', 'count'],
     queryFn: () => listPatients({ page: 1, pageSize: 1 }),
+    select: (page) => page.total,
   });
-  return data?.total;
-}

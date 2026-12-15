@@ -2,6 +2,8 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { StaffDashboard } from '@/features/dashboard/StaffDashboard';
+import { forgetMockData } from '@/mocks/handlers';
+import { PASAY } from '@/mocks/branches';
 import { jobOrders } from '@/mocks/samples';
 import { startFakeServer } from '@/test/fakeServer';
 import { fakeUser, renderWithProviders } from '@/test/render';
@@ -30,7 +32,6 @@ vi.mock('@/mocks/samples', () => {
   const day = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Manila' }).format(new Date());
   const today = { day, branch: 'PASAY', doctor: null };
   return {
-    clinicClosesAt: '8:00 PM',
     // Every row is today: the queue is built from the live appointments, not a fixed list.
     agenda: [
       {
@@ -92,7 +93,12 @@ vi.mock('@/mocks/samples', () => {
     ],
     // Each recall's patient lives at Pasay (the fake server files a recall under its patient's
     // branch).
-    patients: ['r1', 'r2', 'r3', 'r4'].map((id) => ({ id, branch: 'MRB Optical Clinic Pasay' })),
+    // Each patient lives at Pasay: the fake server files recalls, orders and job orders by the
+    // patient's branch.
+    patients: [
+      ...['r1', 'r2', 'r3', 'r4'],
+      ...['R1', 'R2', 'R3', 'Carlo Lim', 'Grace Tan', 'Half Payer', 'Paid Person'],
+    ].map((id) => ({ id, name: id, branch: 'MRB Optical Clinic Pasay' })),
     jobOrders: [
       { id: 'JO-1042', patient: 'Carlo Lim', item: 'Lenses', stage: 'In lab' },
       { id: 'JO-1050', patient: 'R1', item: 'Frame', stage: 'Ready' },
@@ -125,7 +131,7 @@ vi.mock('@/mocks/samples', () => {
         ageDays: 9,
       },
     ],
-    stock: [{ sku: 'LN-1', item: '1.56 blue-cut lenses', category: 'Lenses', qty: 4, min: 8 }],
+    stock: [{ sku: 'FR-1', item: 'Metal frame, black', category: 'Frames', qty: 4, min: 8 }],
   };
 });
 
@@ -134,7 +140,7 @@ startFakeServer();
 
 function renderPage() {
   return renderWithProviders(<StaffDashboard />, {
-    user: fakeUser({ role: 'staff', fullName: 'Sam Staff' }),
+    user: fakeUser({ role: 'staff', fullName: 'Sam Staff', branches: [PASAY] }),
     route: '/staff',
   });
 }
@@ -146,12 +152,12 @@ async function renderWithVisits() {
 }
 
 describe('StaffDashboard header', () => {
-  it('greets by first name with the date and when the clinic closes', () => {
+  it('greets by first name with the date and when the branch closes', async () => {
     renderPage();
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(
       /^Good (morning|afternoon|evening), Sam$/,
     );
-    expect(screen.getByText(/Clinic open until 8:00 PM/)).toBeInTheDocument();
+    expect(await screen.findByText(/Clinic open until 6:30 PM/)).toBeInTheDocument();
   });
 
   it('Add walk-in opens the walk-in window; the New menu leads to each create page', async () => {
@@ -215,10 +221,10 @@ describe('StaffDashboard stat cards', () => {
     expect(card).toHaveClass('bg-warning-soft');
   });
 
-  it('ready for pickup: how many job orders are ready', () => {
+  it('ready for pickup: how many job orders are ready', async () => {
     renderPage();
     const card = screen.getByRole('group', { name: 'Ready for pickup' });
-    expect(within(card).getByText('3')).toBeInTheDocument();
+    expect(await within(card).findByText('3')).toBeInTheDocument();
     expect(within(card).getByText('job orders')).toBeInTheDocument();
     expect(within(card).getByRole('link', { name: 'View ready orders' })).toHaveAttribute(
       'href',
@@ -226,21 +232,24 @@ describe('StaffDashboard stat cards', () => {
     );
   });
 
-  it('ready for pickup: says "job order" for exactly one', () => {
+  it('ready for pickup: says "job order" for exactly one', async () => {
     const removed = jobOrders.splice(2, 2);
+    forgetMockData();
     try {
       renderPage();
       const card = screen.getByRole('group', { name: 'Ready for pickup' });
-      expect(within(card).getByText('job order')).toBeInTheDocument();
+      expect(await within(card).findByText('job order')).toBeInTheDocument();
     } finally {
       jobOrders.push(...removed);
+      forgetMockData();
     }
   });
 
-  it('unpaid balances: the total owed (unpaid and part-paid), how many, and how old', () => {
+  it('unpaid balances: what is still owed (unpaid, and the rest of part-paid), how many, and how old', async () => {
     renderPage();
     const card = screen.getByRole('group', { name: 'Unpaid balances' });
-    expect(within(card).getByText('₱6,450')).toBeInTheDocument();
+    // 3,200 unpaid + half of 3,250 still owed.
+    expect(await within(card).findByText('₱4,825')).toBeInTheDocument();
     expect(within(card).getByText('2 invoices · oldest 5 days')).toBeInTheDocument();
   });
 
@@ -303,12 +312,12 @@ describe("StaffDashboard today's queue", () => {
 });
 
 describe('StaffDashboard side panels', () => {
-  it('needs attention lists low stock and unpaid balances', () => {
+  it('needs attention lists low stock and unpaid balances', async () => {
     renderPage();
     const panel = screen.getByRole('region', { name: 'Needs attention' });
-    expect(within(panel).getByText('Low stock: 1.56 blue-cut lenses')).toBeInTheDocument();
+    expect(await within(panel).findByText('Low stock: Metal frame, black')).toBeInTheDocument();
+    expect(await within(panel).findByText('Unpaid balance · Grace Tan')).toBeInTheDocument();
     expect(within(panel).getByText('4 left')).toBeInTheDocument();
-    expect(within(panel).getByText('Unpaid balance · Grace Tan')).toBeInTheDocument();
     expect(within(panel).getByText('₱3,200 · 5 days')).toBeInTheDocument();
   });
 

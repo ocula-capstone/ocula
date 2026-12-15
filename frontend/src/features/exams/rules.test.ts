@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import type { Readings } from '@/api/exams';
 import {
+  fillFromSlip,
   formatPower,
   hasPlusCylinder,
   MAX_POWER,
   photoProblem,
+  slipMarks,
   toSaved,
 } from '@/features/exams/rules';
 
@@ -82,5 +84,42 @@ describe('photoProblem', () => {
     expect(photoProblem(new File(['x'], 'a.gif', { type: 'image/gif' }))).toMatch(/JPEG, PNG/);
     const big = new File([new Uint8Array(10 * 1024 * 1024 + 1)], 'b.png', { type: 'image/png' });
     expect(photoProblem(big)).toMatch(/10 MB/);
+  });
+});
+
+describe('reading the slip', () => {
+  const empty: Readings = { od: ['', '', ''], os: ['', '', ''], add: ['', ''], pd: '' };
+  const exam: Readings = {
+    od: ['-1.25', '-0.50', '180'],
+    os: ['-1.00', '', ''],
+    add: ['', ''],
+    pd: '62',
+  };
+  const filled = ['odSphere', 'odCylinder', 'odAxis', 'osSphere', 'pd'];
+
+  it('fills the empty boxes and marks them', () => {
+    const boxes = fillFromSlip(empty, exam, filled);
+    expect(boxes.od).toEqual(['-1.25', '-0.50', '180']);
+    expect(boxes.pd).toBe('62');
+    expect(slipMarks(boxes, exam, filled)).toEqual(filled);
+  });
+
+  it('keeps a number typed meanwhile, and its cylinder/axis pair stays as typed', () => {
+    const typed: Readings = { ...empty, od: ['', '', '90'], pd: '64' };
+    const boxes = fillFromSlip(typed, exam, filled);
+    // The axis was typed, so the slip's cylinder does not go in beside it.
+    expect(boxes.od).toEqual(['-1.25', '', '90']);
+    expect(boxes.pd).toBe('64');
+    expect(slipMarks(boxes, exam, filled)).toEqual(['odSphere', 'osSphere']);
+  });
+
+  it('marks nothing when every box the slip filled was already typed', () => {
+    const typed: Readings = {
+      od: ['-2.00', '-1.00', '90'],
+      os: ['-3.00', '', ''],
+      add: ['', ''],
+      pd: '64',
+    };
+    expect(slipMarks(fillFromSlip(typed, exam, filled), exam, filled)).toEqual([]);
   });
 });

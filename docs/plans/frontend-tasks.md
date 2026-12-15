@@ -113,7 +113,9 @@ doctors may list saved days; #41) and the public `GET /catalog/optometrists` (th
       review from an earlier day stay listed.
 - [x] **16. Slip photo** (6 Dec): taken or uploaded on Start exam or later, shown beside the numbers in
       the final prescription.
-- [ ] **52. OCR:** the slip photo fills the exam's boxes by itself (staff check them before the final
+- [x] **52. OCR:** (done 15 Dec: "Read the slip" on the Final prescription window, beside the
+      photo; the filled boxes say "From slip"; a number typed meanwhile stays; busy or 504 says try
+      again later. Reading a paper prescription as a draft exam is not built.) the slip photo fills the exam's boxes by itself (staff check them before the final
       prescription), and a photo of a paper prescription opens as a draft exam. Backend done 8 Dec:
       `POST /exams/:id/ocr` (staff, doctor) on a draft with a photo fills only the **empty** boxes
       (never overwrites; cylinder and axis together; plus cylinder turned to minus), sets
@@ -204,7 +206,8 @@ scope). A patient with no login gets no message, so staff phone them (#75).
       15 Dec (backend #91): staff get **New online booking** (opens Appointments), **Low stock**
       (Inventory; admins their own) and **Recalls to call** (Recalls); patients' **Your glasses are
       ready** opens My orders.
-- [ ] **75. "To call" list for patients with no login** (new): the patients the server cannot message.
+- [x] **75. "To call" list for patients with no login** (done in PR #85; the recalls tab names who
+      called since 15 Dec): the patients the server cannot message.
       The Recalls page becomes the staff's one call list, with three tabs: **Checkups due** (#30),
       **Tomorrow's visits** (`GET /appointments` for tomorrow) and **Glasses ready**
       (`GET /job-orders?status=ready`). Each row: name, phone (tap to call), what it is about, and
@@ -226,7 +229,6 @@ scope). A patient with no login gets no message, so staff phone them (#75).
          `api/orders.ts`; fake server `GET /job-orders` and its `/contacted`. Call link added 14 Dec
          (`patient.phone`, #88).
       4. Tests: the conversion (hasAccount, contactedBy), the 409, the "Notified in the app" row.
-      The recalls tab says "Called Mon" without a name until Renz adds `contactedBy` (question 11).
 - [x] **37. Staff dashboard "Send pickup texts"** (done 9 Dec, now "View ready orders"): no texting (SMS is out of scope). Rename it to
       "View ready orders", opening the Glasses ready tab (#75).
 - [x] **76. Fake server hours match staging** (9 Dec): added Dr. Jun at Taguig Tue/Thu 3:30–5:00 PM (Renz's
@@ -285,10 +287,14 @@ scope). A patient with no login gets no message, so staff phone them (#75).
 
 ## 7. Dashboards and reports
 
-- [ ] **39. Staff dashboard on real data:** today's queue, overdue recalls (#30), ready for pickup
-      (#33), unpaid balances; Check in and Complete call the real actions.
-- [ ] **40. Doctor dashboard on real data:** only the doctor's own visits, exams this week, recent
-      patients; stat cards in the staff style.
+- [x] **39. Staff dashboard on real data:** today's queue, overdue recalls (#30), ready for pickup
+      (#33), unpaid balances; Check in and Complete call the real actions. Done 15 Dec: Ready for
+      pickup, Unpaid balances and Needs attention (low stock, oldest owed) use the same lists as Job
+      orders, Billing and Inventory; "Clinic open until" is the branch's `closingTime`.
+- [x] **40. Doctor dashboard on real data:** only the doctor's own visits, exams this week, recent
+      patients; stat cards in the staff style. Done 15 Dec: Examinations = the doctor's final exams
+      Sunday to today (`GET /exams?optometristId&status=final&from&to`, its total); Total records =
+      every patient file; Recent patients = `GET /patients?sort=recent`, five.
 - [ ] **23. Patient dashboard on real data:** next visit, total visits, last exam, patient ID
       (`/me/patient`, `/me/appointments`, `/me/exams`), latest prescription (`/me/prescriptions`).
 - [ ] **22. The staff dashboard's New menu opens the create forms** (new patient, new appointment, new
@@ -341,8 +347,13 @@ scope). A patient with no login gets no message, so staff phone them (#75).
 
 ## 8. Admin
 
-- [ ] **42. Admin Users** (Phase 11): list by role, create staff or optometrist (temporary password
-      shown once), edit branches, deactivate, reset password.
+- [x] **42. Admin Users** (Phase 11): list by role, create staff or optometrist (temporary password
+      shown once), edit branches, deactivate, reset password. Done 15 Dec on `/users`: role tabs and search;
+      New user (name, email, mobile, staff or optometrist, branches) shows the one-time password
+      once; Edit; Reset password; Disable or Enable with Undo. The admin account has no actions
+      (the server lets only its name, email and phone change). Patient logins are on the patient file,
+      not `/users`: the admin menu has **Patients** (the staff list and record), where the admin
+      edits a file, gives an app login and resets its password; booking and billing stay staff's.
 - [ ] **43. Admin Branches:** name, address, phone, online booking on or off, closing time.
 - [ ] **44. Admin Settings:** recall interval and window (#30), low-stock threshold (#34)
       (`/settings`).
@@ -451,7 +462,7 @@ Still open:
    booking from the Recalls list for now; bookings made elsewhere wait for the night.
 10. Job orders (and orders) send no patient `phone`, so the Glasses ready tab (#75) has no call link.
     Could they send it, like appointments and recalls? (to send 8 Dec)
-11. Recalls: `contactedBy { id, fullName }` like appointments and job orders (needs a
+11. ~~Recalls `contactedBy`~~ (done, backend #88): `contactedBy { id, fullName }` like appointments and job orders (needs a
     `lastContactedById` column on `Recall`). (to send 8 Dec)
 12. ~~OCR timing~~ (Renz, 9 Dec, PR #83): Flash-Lite first, most reads take 1–5 s (tested on
     staging: all 6 readings in ~2 s). When Google is busy it still retries and falls back (3 calls ×
@@ -511,4 +522,8 @@ Still open:
 29. **Orders and job orders filters:** (`paid` done 14 Dec; the job-order one still open) `GET /orders?paid=true` (fully paid, confirmed or completed)
     for Billing's Paid tab, and `GET /job-orders?releasedFrom=` (or sort by `releasedAt`) for the
     board's Picked up column (last 7 days). (to send 14 Dec)
+30. **Patients' last sign-in:** the Patients list has an App login filter (has / no login, on
+    `hasAccount`) for staff and the admin. To also show "Not signed in yet" (a login given but never
+    used), could `account` on `GET /patients` and the record carry `lastLoginAt` and
+    `mustChangePassword`, with a filter such as `hasAccount=true&signedIn=false`? (to send 15 Dec)
 

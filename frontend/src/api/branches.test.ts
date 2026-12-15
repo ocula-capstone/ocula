@@ -14,6 +14,7 @@ const pasay: Branch = {
   address: null,
   phone: null,
   onlineBookingEnabled: true,
+  closingTime: '17:00',
 };
 
 describe('listBranches', () => {

@@ -112,11 +112,12 @@ vi.useFakeTimers({ toFake: ['Date'] });
 vi.setSystemTime(new Date('2026-11-26T07:00:00Z'));
 startFakeServer();
 
-// Signs in as staff or the doctor (the fake server reads the role from the token), then opens the
+// Signs in as staff, the doctor or the admin (the fake server reads the role from the token), then opens the
 // record.
 const SIGNED_IN = {
   staff: fakeUser({ id: 'u-staff', role: 'staff' }),
   optometrist: fakeUser({ id: 'u-doctor', role: 'optometrist', fullName: 'Dr. Jun Bueza' }),
+  admin: fakeUser({ id: 'u-admin', role: 'admin' }),
 };
 const open = (id: string, role: keyof typeof SIGNED_IN = 'staff') => {
   const user = SIGNED_IN[role];
@@ -223,6 +224,21 @@ describe('Patient record', () => {
     );
     const reset = await screen.findByRole('dialog', { name: 'Password reset' });
     expect(within(reset).getByText(/^Temp-/)).toBeInTheDocument();
+  });
+
+  it('the admin looks after the file and its login, but does not book or bill', async () => {
+    open('uuid-1', 'admin');
+    await heading();
+    // Ana got her login in the test before: the admin can give her a new one-time password.
+    await userEvent.click(screen.getByRole('button', { name: 'Reset password' }));
+    await userEvent.click(
+      within(screen.getByRole('dialog', { name: 'Reset password?' })).getByRole('button', {
+        name: 'Reset password',
+      }),
+    );
+    const reset = await screen.findByRole('dialog', { name: 'Password reset' });
+    expect(within(reset).getByText(/^Temp-/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Book appointment' })).toBeNull();
   });
 
   it('works the open recall from the record, as on the Recalls page', async () => {

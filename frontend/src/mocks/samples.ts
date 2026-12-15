@@ -10,25 +10,18 @@ import type {
   JobOrder,
   OpenSlot,
   PatientSummary,
-  Receipt,
   Recall,
   Scan,
-  StockItem,
 } from '@/types/clinic';
+import type { Receipt, StockItem } from '@/mocks/demo';
 
 // Fake rows only while developing with mocks on. In a production build `import.meta.env.DEV` is
 // false, so this is always null and the demo module is dropped from the bundle.
 const demo = import.meta.env.DEV && import.meta.env.VITE_USE_MOCKS === 'true' ? buildDemo() : null;
 
-export const examinationsThisWeek = demo?.examinationsThisWeek ?? 0;
-
 export const recalls: Recall[] = demo?.recalls ?? [];
 
-// Front desk header: "Clinic open until 8:00 PM". null hides it until the branch hours are known.
-export const clinicClosesAt: string | null = demo?.clinicClosesAt ?? null;
-
 export const patients: PatientSummary[] = demo?.patients ?? [];
-export const recentPatients: PatientSummary[] = demo?.recentPatients ?? [];
 
 // Appointments page: every booked visit (each carries its own day) and the free gaps between them.
 export const agenda: Appointment[] = demo?.agenda ?? [];

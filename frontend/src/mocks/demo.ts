@@ -6,13 +6,34 @@ import type {
   JobOrder,
   OpenSlot,
   PatientSummary,
-  Receipt,
   Recall,
   Reading,
   Scan,
-  StockItem,
   VisitStatus,
 } from '@/types/clinic';
+
+// The demo's own shapes: its bills and shelf, which the fake server turns into orders and products.
+type ReceiptStatus = 'Paid' | 'Unpaid' | 'Partial';
+
+export interface Receipt {
+  id: string;
+  patient: string;
+  items: string;
+  // Pesos, like the API's Decimal amounts; shown with formatPeso.
+  amount: number;
+  status: ReceiptStatus;
+  // Days since the receipt was issued, for "oldest unpaid".
+  ageDays: number;
+}
+
+export interface StockItem {
+  sku: string;
+  item: string;
+  category: 'Frames' | 'Shades' | 'Lenses' | 'Contact lenses' | 'Solutions';
+  qty: number;
+  // At or below this count the item needs restocking.
+  min: number;
+}
 
 // The demo patients' home branch, by place.
 type Branch = 'Pasay' | 'Taguig';
@@ -306,12 +327,9 @@ export function buildDemo(now: Date = new Date()) {
   });
 
   return {
-    clinicClosesAt: '8:00 PM',
     patients,
-    recentPatients: [...patients].sort((a, b) => (a.lastVisit < b.lastVisit ? 1 : -1)).slice(0, 5),
     agenda,
     openSlots,
-    examinationsThisWeek: 23,
     recalls,
     receipts,
     jobOrders,

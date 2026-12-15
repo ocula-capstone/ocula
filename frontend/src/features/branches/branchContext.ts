@@ -28,6 +28,12 @@ export function useTodayLine(): string {
   return [formatManilaToday(), current?.name].filter(Boolean).join(' · ');
 }
 
+// The branch being worked in closes at ("17:00", Manila), once the branches have loaded.
+export function useClosingTime(): string | undefined {
+  const { current } = useBranch();
+  return useBranches().data?.find((b) => b.id === current?.id)?.closingTime;
+}
+
 // Every branch of the clinic (GET /branches), cached under one key for all the screens that list
 // them.
 export const useBranches = (enabled = true) =>

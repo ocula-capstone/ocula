@@ -26,6 +26,7 @@ import { RecallsPage } from '@/features/recalls/RecallsPage';
 import { MyRecordsPage } from '@/features/exams/MyRecordsPage';
 import { NotificationsPage } from '@/features/notifications/NotificationsPage';
 import { RevenueReportPage } from '@/features/reports/RevenueReportPage';
+import { UsersPage } from '@/features/users/UsersPage';
 import { SettingsPage } from '@/features/settings/SettingsPage';
 
 // Pages every signed-in area has. The menu (src/app/nav.ts) links to settings; the bell to
@@ -102,7 +103,9 @@ export const router = createBrowserRouter([
         element: <AppShell />,
         children: [
           { index: true, element: <Placeholder title="Admin dashboard" /> },
-          { path: 'users', element: <Placeholder title="Users" /> },
+          { path: 'users', element: <UsersPage /> },
+          { path: 'patients', element: <PatientRecordsPage /> },
+          { path: 'patients/:id', element: <PatientProfilePage /> },
           { path: 'branches', element: <Placeholder title="Branches" /> },
           { path: 'inventory', element: <InventoryPage /> },
           { path: 'reports', element: <RevenueReportPage /> },

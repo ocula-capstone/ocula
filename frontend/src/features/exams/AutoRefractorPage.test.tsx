@@ -1,5 +1,6 @@
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { HttpResponse, http } from 'msw';
 import { describe, expect, it, vi } from 'vitest';
 import { AutoRefractorPage } from '@/features/exams/AutoRefractorPage';
 import { startFakeServer } from '@/test/fakeServer';
@@ -54,7 +55,7 @@ const renderPage = () =>
 vi.useFakeTimers({ toFake: ['Date'] });
 vi.setSystemTime(new Date('2026-11-26T07:00:00Z'));
 
-startFakeServer();
+const server = startFakeServer();
 
 const startExam = async (name: string) => {
   await userEvent.click(screen.getByRole('button', { name: 'Start exam' }));
@@ -122,6 +123,46 @@ describe('Auto-refractor', () => {
     expect(
       await screen.findByRole('img', { name: 'Machine slip for Waiting Two' }),
     ).toBeInTheDocument();
+
+    // Reading the slip fills the empty boxes and marks them; a number typed meanwhile stays.
+    const final = screen.getByRole('dialog');
+    await type(final, 'Both eyes PD (mm)', '64');
+    await userEvent.click(within(final).getByRole('button', { name: 'Read the slip' }));
+    const box = (name: string) => within(final).getByLabelText(name);
+    await vi.waitFor(() => expect(box('Right eye (OD) Cylinder')).toHaveValue('-0.50'));
+    expect(box('Right eye (OD) Axis')).toHaveValue('180');
+    expect(box('Right eye (OD) Cylinder').parentElement).toHaveTextContent('From slip');
+    expect(box('Both eyes PD (mm)')).toHaveValue('64');
+    expect(within(final).getByText(/Check the boxes marked "From slip"/)).toBeInTheDocument();
+    // Changing every filled box afterwards (so none is marked any more) does not turn the note
+    // into "Nothing new to fill".
+    const slipBoxes = within(final)
+      .getAllByText('From slip')
+      .map((mark) => mark.closest('label')?.querySelector('input') as HTMLInputElement);
+    for (const input of slipBoxes) {
+      await userEvent.clear(input);
+      await userEvent.type(input, '1');
+    }
+    expect(within(final).queryByText('From slip')).toBeNull();
+    expect(within(final).getByText(/Check the boxes marked "From slip"/)).toBeInTheDocument();
+  });
+
+  it('says to try again later when Google is busy reading the slip', async () => {
+    server.use(
+      http.post('*/api/exams/:id/ocr', () =>
+        HttpResponse.json({ error: { code: 'ocr_busy', message: 'Busy.' } }, { status: 503 }),
+      ),
+    );
+    renderPage();
+    const card = (await screen.findByRole('heading', { name: 'Waiting Two' })).closest(
+      'li',
+    ) as HTMLElement;
+    await userEvent.click(within(card).getByRole('button', { name: /Save final prescription/ }));
+    const final = await screen.findByRole('dialog');
+    await userEvent.click(within(final).getByRole('button', { name: 'Read the slip' }));
+    expect(await within(final).findByRole('alert')).toHaveTextContent(
+      'Google is busy. Try again later, or type the numbers.',
+    );
   });
 
   it("starting an exam lists it to review, and the final prescription saves the doctor's numbers", async () => {

@@ -1,3 +1,4 @@
+import { Camera } from 'lucide-react';
 import { useState } from 'react';
 import { outlineButton, primaryButton } from '@/components/buttons';
 import { FormField, FormSelect } from '@/components/FormField';
@@ -8,13 +9,16 @@ import {
   boxErrors,
   examError,
   useAddOutsidePrescription,
+  slipError,
   useFinishExam,
+  useReadSlip,
   useSlipPhoto,
   useStartExam,
 } from '@/features/exams/useExams';
 import { ReadingFields } from '@/features/exams/ReadingFields';
-import { photoProblem, toSaved } from '@/features/exams/rules';
+import { fillFromSlip, photoProblem, readingsOf, slipMarks, toSaved } from '@/features/exams/rules';
 import { useBranch } from '@/features/branches/branchContext';
+import { cn } from '@/lib/utils';
 import type { Appointment, Scan } from '@/types/clinic';
 
 // The reading forms: starting an exam with the machine readings, its final prescription, and a
@@ -154,22 +158,29 @@ export function StartExamModal({
         </div>
         <DoctorMenu label="Doctor" doctors={doctors} value={doctorId} onChange={setDoctorId} />
         <ReadingFields value={readings} errors={boxes} onChange={setReadings} />
-        <label className="flex flex-col gap-2 text-sm font-semibold text-ink">
-          Slip photo (optional)
-          {/* capture opens the camera on a phone; a computer picks a file. */}
-          <input
-            type="file"
-            accept={PHOTO_TYPES.join(',')}
-            capture="environment"
-            onChange={(e) => {
-              const file = e.target.files?.[0] ?? null;
-              const problem = file && photoProblem(file);
-              setError(problem ?? '');
-              setPhoto(problem ? null : file);
-            }}
-            className="text-sm font-normal text-subtle file:mr-3 file:h-11 file:rounded-xl file:border file:border-field-border file:bg-surface file:px-4 file:text-sm file:font-semibold file:text-ink"
-          />
-        </label>
+        <div className="flex flex-col gap-2">
+          <span className="text-sm font-semibold text-ink">Slip photo (optional)</span>
+          {/* Our own button: the browser's file box says "Choose file" even when it opens the
+              camera. capture opens the back camera on a phone; a computer picks a file. */}
+          <label className={cn(outlineButton, 'w-full cursor-pointer sm:w-auto sm:self-start')}>
+            <Camera aria-hidden className="size-4" />
+            {photo ? 'Retake photo' : 'Take photo'}
+            <input
+              type="file"
+              aria-label="Slip photo (optional)"
+              accept={PHOTO_TYPES.join(',')}
+              capture="environment"
+              onChange={(e) => {
+                const file = e.target.files?.[0] ?? null;
+                const problem = file && photoProblem(file);
+                setError(problem ?? '');
+                setPhoto(problem ? null : file);
+              }}
+              className="sr-only"
+            />
+          </label>
+          {photo && <p className="text-[13px] text-subtle">Photo ready to attach.</p>}
+        </div>
       </div>
       <FormFooter
         error={error}
@@ -197,8 +208,9 @@ export function StartExamModal({
 }
 
 // The final prescription starts as a copy of the exam's readings; staff change only what the doctor
-// changed, pick who prescribed it (the exam's doctor to begin with), and save. Mount it only while
-// open.
+// changed, pick who prescribed it (the exam's doctor to begin with), and save. With a slip photo,
+// Read the slip fills the empty boxes from it, each marked "From slip" to check against the photo.
+// Mount it only while open.
 export function FinalPrescriptionModal({
   scan,
   doctors,
@@ -209,13 +221,19 @@ export function FinalPrescriptionModal({
   onClose: () => void;
 }) {
   // The exam's own numbers, which the final boxes start from and are compared with.
-  const exam: Readings = {
-    od: scan.od,
-    os: scan.os,
-    add: scan.add ?? ['', ''],
-    pd: scan.pd ?? '',
-  };
+  const [exam, setExam] = useState<Readings>(() => readingsOf(scan));
   const [readings, setReadings] = useState<Readings>(exam);
+  const [filled, setFilled] = useState<string[] | null>(null);
+  const read = useReadSlip();
+  const marks = filled && slipMarks(readings, exam, filled);
+  // How many boxes took the slip's numbers, counted once when a reading lands, so the note stays
+  // true while staff go on editing.
+  const [landed, setLanded] = useState<number | null>(null);
+  const [counted, setCounted] = useState(filled);
+  if (filled !== counted) {
+    setCounted(filled);
+    setLanded(marks ? marks.length : null);
+  }
   const [doctorId, setDoctorId] = useState(scan.doctorId ?? '');
   const { error, boxes, refused } = useRefusal();
   const finish = useFinishExam();
@@ -229,10 +247,52 @@ export function FinalPrescriptionModal({
           ) : (
             <p className="p-4 text-sm text-subtle">Loading the slip photo…</p>
           )}
+          <div className="flex flex-wrap items-center gap-3 border-t border-line bg-surface p-3">
+            <button
+              type="button"
+              disabled={read.isPending}
+              onClick={() =>
+                read.mutate(scan.id, {
+                  onSuccess: (res) => {
+                    const next = readingsOf(res.scan);
+                    // From the boxes as they are now: a number typed while it read stays.
+                    setReadings((boxes) => fillFromSlip(boxes, next, res.filled));
+                    setExam(next);
+                    setFilled(res.filled);
+                  },
+                })
+              }
+              className={outlineButton}
+            >
+              {read.isPending ? 'Reading the slip…' : 'Read the slip'}
+            </button>
+            <p role="status" className="text-[13px] text-subtle">
+              {read.isPending
+                ? 'This takes a few seconds.'
+                : read.error
+                  ? ''
+                  : landed === 0
+                    ? 'Nothing new to fill: the boxes the slip shows already have numbers.'
+                    : landed
+                      ? 'Check the boxes marked "From slip" against the photo.'
+                      : 'Fills the empty boxes from the photo.'}
+            </p>
+            {read.error && (
+              <p role="alert" className="w-full text-[13px] font-medium text-danger-ink">
+                {slipError(read.error)}
+              </p>
+            )}
+          </div>
         </div>
       )}
       <div className="flex flex-col gap-5">
-        <ReadingFields value={readings} machine={exam} errors={boxes} onChange={setReadings} />
+        <ReadingFields
+          value={readings}
+          machine={exam}
+          errors={boxes}
+          filled={marks ?? []}
+          onChange={setReadings}
+        />
         <DoctorMenu
           label="Prescribed by"
           doctors={doctors}

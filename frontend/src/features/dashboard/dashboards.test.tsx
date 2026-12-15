@@ -1,6 +1,6 @@
 import userEvent from '@testing-library/user-event';
 import { HttpResponse, http } from 'msw';
-import { screen } from '@testing-library/react';
+import { screen, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { DoctorDashboard } from '@/features/dashboard/DoctorDashboard';
 import { PatientDashboard } from '@/features/dashboard/PatientDashboard';
@@ -11,11 +11,8 @@ import { fakeUser, renderWithProviders } from '@/test/render';
 // A clinic with no records yet: every dashboard must still render and say so. StaffDashboard.test
 // covers the staff dashboard with data.
 vi.mock('@/mocks/samples', () => ({
-  examinationsThisWeek: 0,
   recalls: [],
-  clinicClosesAt: null,
   patients: [],
-  recentPatients: [],
   agenda: [],
   doctors: [],
   openSlots: [],
@@ -39,10 +36,13 @@ describe('dashboards with no data yet', () => {
     expect(screen.getByText('Nothing booked next')).toBeInTheDocument();
   });
 
-  it('doctor dashboard says the schedule is empty', () => {
+  it('doctor dashboard says the schedule is empty, with the counts from the server', async () => {
     renderWithProviders(<DoctorDashboard />, { user: fakeUser({ role: 'optometrist' }) });
     expect(screen.getByText('No visits scheduled today')).toBeInTheDocument();
-    expect(screen.getByText('No patients yet')).toBeInTheDocument();
+    expect(await screen.findByText('No patients yet')).toBeInTheDocument();
+    for (const name of ['Examinations', 'Total records']) {
+      expect(await within(screen.getByRole('group', { name })).findByText('0')).toBeInTheDocument();
+    }
   });
 
   it('staff and doctors have the EOD report button on their dashboard (it is not in the menu)', () => {

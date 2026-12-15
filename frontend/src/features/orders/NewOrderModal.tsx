@@ -16,6 +16,7 @@ import { useSaveOrder } from '@/features/orders/useBilling';
 import { usePatientProfile } from '@/features/patients/usePatientProfile';
 import { formatShortDate } from '@/lib/dates';
 import { formatPeso, isAmount } from '@/lib/money';
+import { randomId } from '@/lib/randomId';
 import { cn } from '@/lib/utils';
 import type { DiscountType, LensOption, ProductChoice } from '@/types/clinic';
 
@@ -64,7 +65,7 @@ function OthersField({ onAdd }: { onAdd: (p: ProductChoice) => void }) {
           disabled={!ok}
           onClick={() => {
             onAdd({
-              id: `typed-${crypto.randomUUID()}`,
+              id: `typed-${randomId()}`,
               name: what.trim(),
               category: 'service',
               price: Number(amount),

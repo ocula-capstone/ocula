@@ -10,6 +10,7 @@ import { Pagination } from '@/components/Pagination';
 import type { BookingStart } from '@/features/appointments/booking';
 import { StaffBookingModal } from '@/features/appointments/StaffBookingModal';
 import { useAuth } from '@/features/auth/authContext';
+import { managesPatients } from '@/features/patients/rules';
 import { PatientCards, PatientTable } from '@/features/patients/PatientList';
 import { NewPatientDialog } from '@/features/patients/PatientDialogs';
 import { PAGE_SIZES, usePatientCount, usePatientList } from '@/features/patients/usePatientList';
@@ -30,6 +31,7 @@ export function PatientRecordsPage() {
   // Staff book a patient straight from the list: the booking window opens with them filled in.
   const [booking, setBooking] = useState<BookingStart | null>(null);
   const isStaff = user?.role === 'staff';
+  const managesLogins = managesPatients(user?.role);
   const onBook = isStaff
     ? (p: PatientSummary) => setBooking({ day: today, patient: p.name, patientId: p.id })
     : undefined;
@@ -55,7 +57,7 @@ export function PatientRecordsPage() {
     setParams(value ? { q: value } : {}, { replace: true });
   };
   const list = usePatientList(q);
-  const count = usePatientCount();
+  const count = usePatientCount().data;
   const filtering = list.filtering || q !== '';
 
   const footer = list.total > 0 && (
@@ -107,13 +109,20 @@ export function PatientRecordsPage() {
           {isWide && <FilterTabs label="View" options={VIEWS} value={view} onChange={setView} />}
         </div>
 
-        <div className="mt-4 grid grid-cols-2 gap-x-3 gap-y-4 lg:grid-cols-4 lg:gap-x-4">
+        <div
+          className={`mt-4 grid grid-cols-2 gap-x-3 gap-y-4 lg:gap-x-4 ${managesLogins ? 'lg:grid-cols-5' : 'lg:grid-cols-4'}`}
+        >
           <FilterField label="Branch">
             <OptionMenu field multi label="Branch" {...list.branch} />
           </FilterField>
           <FilterField label="Status">
             <OptionMenu field multi label="Status" {...list.status} />
           </FilterField>
+          {managesLogins && (
+            <FilterField label="App login">
+              <OptionMenu field multi label="App login" {...list.login} />
+            </FilterField>
+          )}
           <FilterField label="Last visit">
             <OptionMenu field multi label="Last visit" {...list.visit} />
           </FilterField>

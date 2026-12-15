@@ -2,8 +2,10 @@ import { useMutation, useQueries, useQuery } from '@tanstack/react-query';
 import {
   addOutsidePrescription,
   attachSlipPhoto,
+  countFinalExams,
   createExam,
   listExams,
+  readSlip,
   saveFinalPrescription,
   slipPhotoUrl,
   type NewExam,
@@ -11,7 +13,7 @@ import {
 } from '@/api/exams';
 import { ApiError, errorMessage } from '@/api/client';
 import { useBranch } from '@/features/branches/branchContext';
-import { manilaToday } from '@/lib/dates';
+import { manilaToday, weekOf } from '@/lib/dates';
 import { showUndo } from '@/lib/undoToast';
 import { useRefresh } from '@/lib/useRefresh';
 import type { Scan } from '@/types/clinic';
@@ -61,6 +63,17 @@ export const boxErrors = (e: unknown): Record<string, string> =>
 // The patient's record lists the exam and its prescription.
 const useExamRefresh = () => useRefresh('exams', 'appointments', 'patients');
 
+// How many final exams a doctor did this week (Sunday to today, Manila), under 'exams' so a
+// finalized exam refreshes it.
+export function useExamsThisWeek(optometristId: string) {
+  const today = manilaToday();
+  return useQuery({
+    queryKey: ['exams', 'count', optometristId, today],
+    queryFn: () => countFinalExams(optometristId, weekOf(today)[0], today),
+    enabled: optometristId !== '',
+  });
+}
+
 // Starts the exam, then attaches the slip photo when one was taken. A photo that fails to save does
 // not undo the exam: the toast says so, and the numbers typed are kept.
 export function useStartExam() {
@@ -95,6 +108,19 @@ export function useSlipPhoto(scan: Scan) {
     // The link lasts 5 minutes; a fresh one is asked after 4.
     staleTime: 4 * 60 * 1000,
   }).data;
+}
+
+// Google is busy (or the request ran out of time): the same advice either way.
+const SLIP_BUSY = 'Google is busy. Try again later, or type the numbers.';
+export const slipError = (e: unknown) =>
+  e instanceof ApiError && (e.code === 'ocr_busy' || e.status === 504)
+    ? SLIP_BUSY
+    : errorMessage(e);
+
+// Reads the exam's slip photo; the exams list then shows the filled numbers.
+export function useReadSlip() {
+  const refresh = useExamRefresh();
+  return useMutation({ mutationFn: readSlip, onSettled: refresh });
 }
 
 export function useFinishExam() {

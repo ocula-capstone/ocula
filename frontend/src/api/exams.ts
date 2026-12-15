@@ -119,6 +119,12 @@ export const listExams = (
     })}`,
   ).then((res) => res.items.map(toScan));
 
+// How many final exams one optometrist did between two Manila days (the server's total).
+export const countFinalExams = (optometristId: string, from: string, to: string) =>
+  api<{ total: number }>(
+    `/exams?${new URLSearchParams({ optometristId, status: 'final', from, to, pageSize: '1' })}`,
+  ).then((res) => res.total);
+
 export interface NewExam {
   patientId: string;
   branchId: string;
@@ -166,8 +172,7 @@ export const PHOTO_MAX_BYTES = 10 * 1024 * 1024;
 
 // Attaches the machine slip's photo to a draft exam in three steps: the server gives an upload
 // link, the photo goes straight to file storage, then the server attaches it (and moves the visit
-// to In exam). shortcut: until OCR exists the photo is only kept and shown; once POST /ocr reads
-// it, its numbers fill the exam by themselves.
+// to In exam). Read the slip (readSlip) then fills the exam from it.
 export async function attachSlipPhoto(examId: string, photo: File) {
   const link = await api<{ path: string; uploadUrl: string; contentType: string }>(
     `/exams/${examId}/image/upload-url`,
@@ -185,6 +190,15 @@ export async function attachSlipPhoto(examId: string, photo: File) {
     throw new ApiError(res.status, 'upload_failed', 'The photo could not be uploaded. Try again.');
   await api(`/exams/${examId}/image`, { method: 'PUT', body: { path: link.path } });
 }
+
+// Reads the slip photo of a draft exam: the server fills only its empty boxes (never one already
+// typed) and returns the exam with the boxes it filled (odSphere, pd, …). Usually 1–5 s, up to ~30 s
+// when Google is busy. 409 exam_final; 422 no_image, ocr_failed; 503 ocr_busy, ocr_unavailable;
+// 502 ocr_error.
+export const readSlip = (examId: string) =>
+  api<ApiExam & { ocrRaw: { filled?: string[] } | null }>(`/exams/${examId}/ocr`, {
+    method: 'POST',
+  }).then((e) => ({ scan: toScan(e), filled: e.ocrRaw?.filled ?? [] }));
 
 // A link to view the slip photo, valid for 5 minutes.
 export const slipPhotoUrl = (examId: string) =>

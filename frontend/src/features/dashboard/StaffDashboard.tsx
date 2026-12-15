@@ -22,15 +22,19 @@ import { useTodayVisits, useVisitActions } from '@/features/appointments/useVisi
 import { WalkInModal } from '@/features/appointments/WalkInModal';
 import { useAuth } from '@/features/auth/authContext';
 import { PrintEodButton } from '@/features/reports/PrintEodButton';
-import { greetingFor, needsAttention } from '@/features/dashboard/format';
+import { greetingFor, needsAttention, unpaidSummary } from '@/features/dashboard/format';
 import { formatManilaTodayShort } from '@/lib/dates';
 import { plural } from '@/lib/format';
-import { formatPesoShort, sumCentavos } from '@/lib/money';
+import { formatPesoShort } from '@/lib/money';
 import { cn } from '@/lib/utils';
 import { dueWords, recallGroup } from '@/features/recalls/format';
 import { useOverdueCount, useRecalls } from '@/features/recalls/useRecalls';
-import { clinicClosesAt, jobOrders, receipts, stock } from '@/mocks/samples';
 import { useState } from 'react';
+import { from24 } from '@/features/appointments/days';
+import { useClosingTime } from '@/features/branches/branchContext';
+import { useStock } from '@/features/inventory/useInventory';
+import { useBills } from '@/features/orders/useBilling';
+import { useReadyJobOrders } from '@/features/orders/useJobOrders';
 import { FilterTabs } from '@/components/FilterTabs';
 import { ListRow } from '@/components/ListRow';
 import { Panel, PanelEmpty } from '@/components/Panel';
@@ -61,19 +65,18 @@ export function StaffDashboard() {
   const { recalls } = useRecalls('');
   const recallCount = (group: string) => recalls.filter((r) => recallGroup(r) === group).length;
   const overdue = useOverdueCount() ?? 0;
-  const ready = jobOrders.filter((j) => j.stage === 'Ready').length;
-  const owed = receipts.filter((r) => r.status !== 'Paid');
-  const owedTotal = sumCentavos(owed.map((r) => r.amount)) / 100;
-  const oldest = Math.max(0, ...owed.map((r) => r.ageDays));
+  // The same lists as Job orders' Glasses ready, Billing's Unpaid tab and Inventory, at this branch.
+  const ready = useReadyJobOrders().jobOrders.length;
+  const { bills: owed } = useBills('Unpaid', '');
+  const { rows: stock } = useStock();
+  const { total: owedTotal, oldest } = unpaidSummary(owed);
+  const closes = useClosingTime();
 
   return (
     <>
       <PageHeader
         title={greetingFor(user?.fullName ?? '')}
-        description={[
-          formatManilaTodayShort(),
-          clinicClosesAt && `Clinic open until ${clinicClosesAt}`,
-        ]
+        description={[formatManilaTodayShort(), closes && `Clinic open until ${from24(closes)}`]
           .filter(Boolean)
           .join(' · ')}
         actions={
@@ -151,7 +154,7 @@ export function StaffDashboard() {
       <div className="grid items-start gap-4 xl:grid-cols-3">
         <TodayQueue visits={todayQueue} className="xl:col-span-2" />
         <div className="space-y-4">
-          <NeedsAttention data={{ stock, receipts }} />
+          <NeedsAttention data={{ stock, bills: owed }} />
           <RecallsToCall recalls={recalls} />
         </div>
       </div>
