@@ -2,6 +2,7 @@ import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
 import {
   Equals,
+  IsBoolean,
   IsEmail,
   IsIn,
   IsISO8601,
@@ -9,11 +10,15 @@ import {
   IsOptional,
   IsString,
   IsUUID,
+  Matches,
   MaxLength,
   MinLength,
   ValidateIf,
 } from 'class-validator';
 import { IsPhMobile } from '../../common/phone.js';
+
+export const LOGIN_PORTALS = ['patient', 'clinic'] as const;
+export type LoginPortal = (typeof LOGIN_PORTALS)[number];
 
 const lowerTrim = ({ value }: { value: unknown }) =>
   typeof value === 'string' ? value.trim().toLowerCase() : value;
@@ -52,6 +57,54 @@ export class LoginDto {
   @IsString()
   @IsNotEmpty({ message: 'Enter your password.' })
   password: string;
+
+  @ApiPropertyOptional({
+    enum: LOGIN_PORTALS,
+    description:
+      'The sign-in page used. patient accepts only patient accounts; clinic only staff, optometrist and admin (403 wrong_portal, checked after the password).',
+  })
+  @IsOptional()
+  @IsIn(LOGIN_PORTALS, { message: 'portal must be patient or clinic.' })
+  portal?: LoginPortal;
+
+  @ApiPropertyOptional({
+    type: String,
+    description:
+      'From an earlier /auth/login/verify with rememberDevice: skips the sign-in code on this device (not for admin).',
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(200)
+  deviceToken?: string;
+}
+
+export class VerifyLoginDto {
+  @ApiProperty({ type: String, format: 'uuid' })
+  @IsUUID('all', { message: 'Please sign in again.' })
+  challengeId: string;
+
+  @ApiProperty({ type: String, example: '123456' })
+  @Transform(({ value }: { value: unknown }) =>
+    typeof value === 'string' ? value.replace(/\s/g, '') : value,
+  )
+  @IsString()
+  @Matches(/^\d{6}$/, { message: 'Enter the 6-digit code.' })
+  code: string;
+
+  @ApiPropertyOptional({
+    type: Boolean,
+    description:
+      'Return a deviceToken that skips the code on this device for 30 days. Ignored for admin.',
+  })
+  @IsOptional()
+  @IsBoolean()
+  rememberDevice?: boolean;
+}
+
+export class ResendLoginCodeDto {
+  @ApiProperty({ type: String, format: 'uuid' })
+  @IsUUID('all', { message: 'Please sign in again.' })
+  challengeId: string;
 }
 
 export class RegisterDto {

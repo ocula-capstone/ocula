@@ -48,6 +48,8 @@ model User {
   patient             Patient? // set when role = patient (a patient file may also exist without a login)
   refreshTokens       RefreshToken[]
   passwordResetTokens PasswordResetToken[]
+  loginChallenges     LoginChallenge[]
+  trustedDevices      TrustedDevice[]
   notifications       Notification[]
 
   schedules             OptometristSchedule[] @relation("OptometristSchedules")
@@ -125,6 +127,40 @@ model PasswordResetToken {
   @@map("password_reset_tokens")
 }
 
+/// The emailed sign-in code for a clinic account (staff, optometrist, admin): the second step after the password.
+model LoginChallenge {
+  id         String    @id @default(uuid()) @db.Uuid
+  userId     String    @map("user_id") @db.Uuid
+  codeHash   String    @map("code_hash") // SHA-256 of "<id>:<code>"
+  attempts   Int       @default(0) // wrong codes so far
+  sendCount  Int       @default(1) @map("send_count")
+  lastSentAt DateTime  @default(now()) @map("last_sent_at")
+  expiresAt  DateTime  @map("expires_at")
+  usedAt     DateTime? @map("used_at")
+  createdAt  DateTime  @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("login_challenges")
+}
+
+/// "Remember this device": skips the sign-in code on that device until it expires. Never for admin.
+model TrustedDevice {
+  id         String    @id @default(uuid()) @db.Uuid
+  userId     String    @map("user_id") @db.Uuid
+  tokenHash  String    @unique @map("token_hash")
+  userAgent  String?   @map("user_agent")
+  expiresAt  DateTime  @map("expires_at")
+  lastUsedAt DateTime? @map("last_used_at")
+  createdAt  DateTime  @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("trusted_devices")
+}
+
 // ─────────────────────────────────────────────────────────────
 // Branches
 // ─────────────────────────────────────────────────────────────
@@ -166,34 +202,34 @@ enum Sex {
 }
 
 model Patient {
-  id           String    @id @default(uuid()) @db.Uuid
-  userId       String?   @unique @map("user_id") @db.Uuid // the portal login, if the patient has one
-  patientNo    Int       @unique @default(autoincrement()) @map("patient_no") // shown as P-000123
-  fullName     String    @map("full_name")
-  birthDate    DateTime? @map("birth_date") @db.Date
-  sex          Sex?
-  phone        String? // contact number, +639XXXXXXXXX; not unique (a child may use a parent's number)
-  address      String?
-  occupation   String?
-  companyId    String?   @map("company_id") @db.Uuid // employer, for company field work
-  companyName  String?   @map("company_name") // legacy text: kept equal to company.name; a later migration drops it
-  homeBranchId String?   @map("home_branch_id") @db.Uuid // where they registered; records are still shared
-  notes        String?
+  id                  String    @id @default(uuid()) @db.Uuid
+  userId              String?   @unique @map("user_id") @db.Uuid // the portal login, if the patient has one
+  patientNo           Int       @unique @default(autoincrement()) @map("patient_no") // shown as P-000123
+  fullName            String    @map("full_name")
+  birthDate           DateTime? @map("birth_date") @db.Date
+  sex                 Sex?
+  phone               String? // contact number, +639XXXXXXXXX; not unique (a child may use a parent's number)
+  address             String?
+  occupation          String?
+  companyId           String?   @map("company_id") @db.Uuid // employer, for company field work
+  companyName         String?   @map("company_name") // legacy text: kept equal to company.name; a later migration drops it
+  homeBranchId        String?   @map("home_branch_id") @db.Uuid // where they registered; records are still shared
+  notes               String?
   consentAt           DateTime? @map("consent_at") // agreed to the Data Privacy Notice (RA 10173)
   consentVersion      String?   @map("consent_version")
   consentRecordedById String?   @map("consent_recorded_by_id") @db.Uuid // staff who recorded it; empty when the patient agreed online
-  createdAt    DateTime  @default(now()) @map("created_at")
-  updatedAt    DateTime  @updatedAt @map("updated_at")
+  createdAt           DateTime  @default(now()) @map("created_at")
+  updatedAt           DateTime  @updatedAt @map("updated_at")
 
-  user          User?          @relation(fields: [userId], references: [id], onDelete: SetNull)
-  homeBranch    Branch?        @relation("PatientHomeBranch", fields: [homeBranchId], references: [id], onDelete: SetNull)
-  company       Company?       @relation(fields: [companyId], references: [id], onDelete: SetNull)
-  consentRecordedBy User?      @relation("ConsentRecordedBy", fields: [consentRecordedById], references: [id], onDelete: SetNull)
-  appointments  Appointment[]
-  exams         EyeExam[]
-  prescriptions Prescription[]
-  orders        Order[]
-  recalls       Recall[]
+  user              User?          @relation(fields: [userId], references: [id], onDelete: SetNull)
+  homeBranch        Branch?        @relation("PatientHomeBranch", fields: [homeBranchId], references: [id], onDelete: SetNull)
+  company           Company?       @relation(fields: [companyId], references: [id], onDelete: SetNull)
+  consentRecordedBy User?          @relation("ConsentRecordedBy", fields: [consentRecordedById], references: [id], onDelete: SetNull)
+  appointments      Appointment[]
+  exams             EyeExam[]
+  prescriptions     Prescription[]
+  orders            Order[]
+  recalls           Recall[]
 
   @@index([phone])
   @@index([fullName])
@@ -291,33 +327,33 @@ enum CancelledBy {
 }
 
 model Appointment {
-  id            String            @id @default(uuid()) @db.Uuid
-  patientId     String            @map("patient_id") @db.Uuid
-  branchId      String            @map("branch_id") @db.Uuid
-  optometristId String?           @map("optometrist_id") @db.Uuid
-  startsAt      DateTime          @map("starts_at")
-  endsAt        DateTime          @map("ends_at")
-  status        AppointmentStatus @default(pending)
-  source        AppointmentSource
-  reason        String?
-  notes         String?
-  createdById   String?           @map("created_by_id") @db.Uuid
-  cancelledAt   DateTime?         @map("cancelled_at")
-  cancelReason  String?           @map("cancel_reason")
-  cancelledBy   CancelledBy?      @map("cancelled_by")
-  lastContactedAt   DateTime?     @map("last_contacted_at") // staff called the patient (e.g. reminder for a patient without a login)
-  lastContactedById String?       @map("last_contacted_by_id") @db.Uuid
-  companyId     String?           @map("company_id") @db.Uuid // field visits: the company that was the site
-  createdAt     DateTime          @default(now()) @map("created_at")
-  updatedAt     DateTime          @updatedAt @map("updated_at")
+  id                String            @id @default(uuid()) @db.Uuid
+  patientId         String            @map("patient_id") @db.Uuid
+  branchId          String            @map("branch_id") @db.Uuid
+  optometristId     String?           @map("optometrist_id") @db.Uuid
+  startsAt          DateTime          @map("starts_at")
+  endsAt            DateTime          @map("ends_at")
+  status            AppointmentStatus @default(pending)
+  source            AppointmentSource
+  reason            String?
+  notes             String?
+  createdById       String?           @map("created_by_id") @db.Uuid
+  cancelledAt       DateTime?         @map("cancelled_at")
+  cancelReason      String?           @map("cancel_reason")
+  cancelledBy       CancelledBy?      @map("cancelled_by")
+  lastContactedAt   DateTime?         @map("last_contacted_at") // staff called the patient (e.g. reminder for a patient without a login)
+  lastContactedById String?           @map("last_contacted_by_id") @db.Uuid
+  companyId         String?           @map("company_id") @db.Uuid // field visits: the company that was the site
+  createdAt         DateTime          @default(now()) @map("created_at")
+  updatedAt         DateTime          @updatedAt @map("updated_at")
 
-  patient     Patient  @relation(fields: [patientId], references: [id], onDelete: Restrict)
-  branch      Branch   @relation(fields: [branchId], references: [id], onDelete: Restrict)
-  optometrist User?    @relation("AppointmentOptometrist", fields: [optometristId], references: [id], onDelete: SetNull)
-  createdBy   User?    @relation("AppointmentCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
-  lastContactedBy User? @relation("AppointmentContactedBy", fields: [lastContactedById], references: [id], onDelete: SetNull)
-  company     Company? @relation(fields: [companyId], references: [id], onDelete: SetNull)
-  exam        EyeExam?
+  patient         Patient  @relation(fields: [patientId], references: [id], onDelete: Restrict)
+  branch          Branch   @relation(fields: [branchId], references: [id], onDelete: Restrict)
+  optometrist     User?    @relation("AppointmentOptometrist", fields: [optometristId], references: [id], onDelete: SetNull)
+  createdBy       User?    @relation("AppointmentCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  lastContactedBy User?    @relation("AppointmentContactedBy", fields: [lastContactedById], references: [id], onDelete: SetNull)
+  company         Company? @relation(fields: [companyId], references: [id], onDelete: SetNull)
+  exam            EyeExam?
 
   @@index([branchId, startsAt])
   @@index([optometristId, startsAt])
@@ -400,12 +436,12 @@ enum PrescriptionType {
 
 // The prescription handed to the patient and used for orders and job orders.
 model Prescription {
-  id         String           @id @default(uuid()) @db.Uuid
-  patientId  String           @map("patient_id") @db.Uuid
-  examId     String?          @map("exam_id") @db.Uuid // null for an outside prescription the patient brought in
-  issuedById String?          @map("issued_by_id") @db.Uuid // who typed it in
-  prescribedById String?      @map("prescribed_by_id") @db.Uuid // the optometrist named on it
-  type       PrescriptionType @default(spectacles)
+  id             String           @id @default(uuid()) @db.Uuid
+  patientId      String           @map("patient_id") @db.Uuid
+  examId         String?          @map("exam_id") @db.Uuid // null for an outside prescription the patient brought in
+  issuedById     String?          @map("issued_by_id") @db.Uuid // who typed it in
+  prescribedById String?          @map("prescribed_by_id") @db.Uuid // the optometrist named on it
+  type           PrescriptionType @default(spectacles)
 
   odSphere   Decimal? @map("od_sphere") @db.Decimal(5, 2)
   odCylinder Decimal? @map("od_cylinder") @db.Decimal(5, 2)
@@ -422,12 +458,12 @@ model Prescription {
   expiresAt DateTime? @map("expires_at") @db.Date
   createdAt DateTime  @default(now()) @map("created_at")
 
-  patient   Patient    @relation(fields: [patientId], references: [id], onDelete: Restrict)
-  exam      EyeExam?   @relation(fields: [examId], references: [id], onDelete: SetNull)
-  issuedBy  User?      @relation("PrescriptionIssuedBy", fields: [issuedById], references: [id], onDelete: SetNull)
-  prescribedBy User?   @relation("PrescriptionPrescribedBy", fields: [prescribedById], references: [id], onDelete: SetNull)
-  orders    Order[]
-  jobOrders JobOrder[]
+  patient      Patient    @relation(fields: [patientId], references: [id], onDelete: Restrict)
+  exam         EyeExam?   @relation(fields: [examId], references: [id], onDelete: SetNull)
+  issuedBy     User?      @relation("PrescriptionIssuedBy", fields: [issuedById], references: [id], onDelete: SetNull)
+  prescribedBy User?      @relation("PrescriptionPrescribedBy", fields: [prescribedById], references: [id], onDelete: SetNull)
+  orders       Order[]
+  jobOrders    JobOrder[]
 
   @@index([patientId, issuedAt])
   @@map("prescriptions")
@@ -534,23 +570,23 @@ enum OrderStatus {
 }
 
 model Order {
-  id             String      @id @default(uuid()) @db.Uuid
-  orderNo        Int         @unique @default(autoincrement()) @map("order_no") // shown as OR-000123
-  patientId      String      @map("patient_id") @db.Uuid
-  branchId       String      @map("branch_id") @db.Uuid
-  prescriptionId String?     @map("prescription_id") @db.Uuid
-  status         OrderStatus @default(draft)
-  subtotal       Decimal     @default(0) @db.Decimal(10, 2)
-  discount       Decimal     @default(0) @db.Decimal(10, 2)
-  discountType   DiscountType? @map("discount_type") // senior and PWD kept apart for BIR
-  discountReference String?  @map("discount_reference") // senior / PWD ID number, promo code
-  total          Decimal     @default(0) @db.Decimal(10, 2)
-  notes          String?
-  createdById    String?     @map("created_by_id") @db.Uuid
-  confirmedAt    DateTime?   @map("confirmed_at") // when it became a sale (counts in that day's EOD)
-  cancelledAt    DateTime?   @map("cancelled_at")
-  createdAt      DateTime    @default(now()) @map("created_at")
-  updatedAt      DateTime    @updatedAt @map("updated_at")
+  id                String        @id @default(uuid()) @db.Uuid
+  orderNo           Int           @unique @default(autoincrement()) @map("order_no") // shown as OR-000123
+  patientId         String        @map("patient_id") @db.Uuid
+  branchId          String        @map("branch_id") @db.Uuid
+  prescriptionId    String?       @map("prescription_id") @db.Uuid
+  status            OrderStatus   @default(draft)
+  subtotal          Decimal       @default(0) @db.Decimal(10, 2)
+  discount          Decimal       @default(0) @db.Decimal(10, 2)
+  discountType      DiscountType? @map("discount_type") // senior and PWD kept apart for BIR
+  discountReference String?       @map("discount_reference") // senior / PWD ID number, promo code
+  total             Decimal       @default(0) @db.Decimal(10, 2)
+  notes             String?
+  createdById       String?       @map("created_by_id") @db.Uuid
+  confirmedAt       DateTime?     @map("confirmed_at") // when it became a sale (counts in that day's EOD)
+  cancelledAt       DateTime?     @map("cancelled_at")
+  createdAt         DateTime      @default(now()) @map("created_at")
+  updatedAt         DateTime      @updatedAt @map("updated_at")
 
   patient        Patient         @relation(fields: [patientId], references: [id], onDelete: Restrict)
   branch         Branch          @relation(fields: [branchId], references: [id], onDelete: Restrict)
@@ -568,16 +604,16 @@ model Order {
 }
 
 model OrderItem {
-  id        String  @id @default(uuid()) @db.Uuid
-  orderId   String  @map("order_id") @db.Uuid
-  productId String? @map("product_id") @db.Uuid // null = a typed line (e.g. a repair), no stock
+  id          String   @id @default(uuid()) @db.Uuid
+  orderId     String   @map("order_id") @db.Uuid
+  productId   String?  @map("product_id") @db.Uuid // null = a typed line (e.g. a repair), no stock
   description String? // typed lines: what was sold
-  quantity  Int
-  unitPrice Decimal @map("unit_price") @db.Decimal(10, 2) // price at the time of sale
-  lineTotal Decimal @map("line_total") @db.Decimal(10, 2)
+  quantity    Int
+  unitPrice   Decimal  @map("unit_price") @db.Decimal(10, 2) // price at the time of sale
+  lineTotal   Decimal  @map("line_total") @db.Decimal(10, 2)
   lensOptions String[] @default([]) @map("lens_options") // lens items: photochromic, anti_uv, ... (the patient's choice; no price of its own)
 
-  order   Order   @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  order   Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
   product Product? @relation(fields: [productId], references: [id], onDelete: Restrict)
 
   @@index([orderId])
@@ -645,25 +681,25 @@ enum JobOrderStatus {
 
 // The work order for making a pair of glasses from an order and a prescription.
 model JobOrder {
-  id             String         @id @default(uuid()) @db.Uuid
-  jobNo          Int            @unique @default(autoincrement()) @map("job_no") // shown as JO-000123
-  orderId        String         @unique @map("order_id") @db.Uuid
-  branchId       String         @map("branch_id") @db.Uuid
-  prescriptionId String?        @map("prescription_id") @db.Uuid
-  status         JobOrderStatus @default(pending)
-  lab            String? // outside lab name, if any
-  promisedAt     DateTime?      @map("promised_at")
-  releasedAt     DateTime?      @map("released_at")
-  notes          String?
-  lastContactedAt   DateTime?   @map("last_contacted_at") // staff called the patient (glasses ready)
-  lastContactedById String?     @map("last_contacted_by_id") @db.Uuid
-  createdAt      DateTime       @default(now()) @map("created_at")
-  updatedAt      DateTime       @updatedAt @map("updated_at")
+  id                String         @id @default(uuid()) @db.Uuid
+  jobNo             Int            @unique @default(autoincrement()) @map("job_no") // shown as JO-000123
+  orderId           String         @unique @map("order_id") @db.Uuid
+  branchId          String         @map("branch_id") @db.Uuid
+  prescriptionId    String?        @map("prescription_id") @db.Uuid
+  status            JobOrderStatus @default(pending)
+  lab               String? // outside lab name, if any
+  promisedAt        DateTime?      @map("promised_at")
+  releasedAt        DateTime?      @map("released_at")
+  notes             String?
+  lastContactedAt   DateTime?      @map("last_contacted_at") // staff called the patient (glasses ready)
+  lastContactedById String?        @map("last_contacted_by_id") @db.Uuid
+  createdAt         DateTime       @default(now()) @map("created_at")
+  updatedAt         DateTime       @updatedAt @map("updated_at")
 
-  lastContactedBy User?        @relation("JobOrderContactedBy", fields: [lastContactedById], references: [id], onDelete: SetNull)
-  order        Order         @relation(fields: [orderId], references: [id], onDelete: Restrict)
-  branch       Branch        @relation(fields: [branchId], references: [id], onDelete: Restrict)
-  prescription Prescription? @relation(fields: [prescriptionId], references: [id], onDelete: SetNull)
+  lastContactedBy User?         @relation("JobOrderContactedBy", fields: [lastContactedById], references: [id], onDelete: SetNull)
+  order           Order         @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  branch          Branch        @relation(fields: [branchId], references: [id], onDelete: Restrict)
+  prescription    Prescription? @relation(fields: [prescriptionId], references: [id], onDelete: SetNull)
 
   @@index([branchId, status])
   @@map("job_orders")
@@ -698,17 +734,17 @@ enum RecallStatus {
 
 // "Time for your yearly eye check" reminders, created by the daily cron job.
 model Recall {
-  id              String       @id @default(uuid()) @db.Uuid
-  patientId       String       @map("patient_id") @db.Uuid
-  branchId        String?      @map("branch_id") @db.Uuid
-  dueDate         DateTime     @map("due_date") @db.Date
-  reason          String
-  status          RecallStatus @default(pending)
-  riskScore       Decimal?     @map("risk_score") @db.Decimal(5, 2) // TBD (decision 7)
-  lastContactedAt DateTime?    @map("last_contacted_at")
-  lastContactedById String?    @map("last_contacted_by_id") @db.Uuid
-  createdAt       DateTime     @default(now()) @map("created_at")
-  updatedAt       DateTime     @updatedAt @map("updated_at")
+  id                String       @id @default(uuid()) @db.Uuid
+  patientId         String       @map("patient_id") @db.Uuid
+  branchId          String?      @map("branch_id") @db.Uuid
+  dueDate           DateTime     @map("due_date") @db.Date
+  reason            String
+  status            RecallStatus @default(pending)
+  riskScore         Decimal?     @map("risk_score") @db.Decimal(5, 2) // TBD (decision 7)
+  lastContactedAt   DateTime?    @map("last_contacted_at")
+  lastContactedById String?      @map("last_contacted_by_id") @db.Uuid
+  createdAt         DateTime     @default(now()) @map("created_at")
+  updatedAt         DateTime     @updatedAt @map("updated_at")
 
   patient         Patient @relation(fields: [patientId], references: [id], onDelete: Cascade)
   branch          Branch? @relation(fields: [branchId], references: [id], onDelete: SetNull)
@@ -721,17 +757,17 @@ model Recall {
 
 // One end-of-day summary per branch per day. TBD (decision 7): exact contents.
 model EodReport {
-  id            String   @id @default(uuid()) @db.Uuid
-  branchId      String   @map("branch_id") @db.Uuid
-  reportDate    DateTime @map("report_date") @db.Date
-  totalSales    Decimal  @default(0) @map("total_sales") @db.Decimal(12, 2)
-  totalPayments Decimal  @default(0) @map("total_payments") @db.Decimal(12, 2)
-  orderCount    Int      @default(0) @map("order_count")
-  patientCount  Int      @default(0) @map("patient_count")
+  id            String    @id @default(uuid()) @db.Uuid
+  branchId      String    @map("branch_id") @db.Uuid
+  reportDate    DateTime  @map("report_date") @db.Date
+  totalSales    Decimal   @default(0) @map("total_sales") @db.Decimal(12, 2)
+  totalPayments Decimal   @default(0) @map("total_payments") @db.Decimal(12, 2)
+  orderCount    Int       @default(0) @map("order_count")
+  patientCount  Int       @default(0) @map("patient_count")
   summary       Json? // breakdown by payment method, top products, etc.
-  generatedById String?  @map("generated_by_id") @db.Uuid
-  generatedAt   DateTime @default(now()) @map("generated_at")
-  checkedById   String?  @map("checked_by_id") @db.Uuid // staff or doctor who approved the day; cleared when re-saved
+  generatedById String?   @map("generated_by_id") @db.Uuid
+  generatedAt   DateTime  @default(now()) @map("generated_at")
+  checkedById   String?   @map("checked_by_id") @db.Uuid // staff or doctor who approved the day; cleared when re-saved
   checkedAt     DateTime? @map("checked_at")
 
   branch      Branch @relation(fields: [branchId], references: [id], onDelete: Cascade)

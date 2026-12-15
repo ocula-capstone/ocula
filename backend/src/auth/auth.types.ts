@@ -84,3 +84,21 @@ export function toUserView(
             .sort((a, b) => a.name.localeCompare(b.name)),
   };
 }
+
+/** Clinic accounts: the password was right, now the emailed code is needed. */
+export interface CodeStep {
+  step: 'code';
+  challengeId: string;
+  /** Seconds until the code expires. */
+  expiresIn: number;
+  /** The email the code went to, partly hidden (m•••@gmail.com). */
+  sentTo: string;
+}
+
+export type LoginResult = AuthResult | CodeStep;
+
+export interface VerifiedLogin extends AuthResult {
+  /** Only with rememberDevice (never for admin): send it as deviceToken on later logins. */
+  deviceToken?: string;
+  deviceTokenExpiresAt?: string;
+}

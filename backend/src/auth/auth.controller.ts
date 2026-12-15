@@ -8,6 +8,7 @@ import {
   ApiAcceptedResponse,
   ApiBadRequestResponse,
   ApiOkResponse,
+  ApiServiceUnavailableResponse,
   ApiTags,
   ApiTooManyRequestsResponse,
   ApiUnauthorizedResponse,
@@ -15,8 +16,11 @@ import {
 import type {
   AuthResult,
   AuthUser,
+  CodeStep,
+  LoginResult,
   TokenPair,
   UserView,
+  VerifiedLogin,
 } from './auth.types.js';
 import { AuthService } from './auth.service.js';
 import { CurrentUser } from './decorators/current-user.decorator.js';
@@ -29,7 +33,9 @@ import {
   LoginDto,
   RefreshDto,
   RegisterDto,
+  ResendLoginCodeDto,
   ResetPasswordDto,
+  VerifyLoginDto,
 } from './dto/auth.dto.js';
 
 @ApiTags('auth')
@@ -40,17 +46,65 @@ export class AuthController {
   @Public()
   @Post('login')
   @HttpCode(200)
-  @ApiOkResponse({ description: 'Tokens and the user.' })
+  @ApiOkResponse({
+    description:
+      'Patients (and clinic accounts on a remembered device): tokens and the user. ' +
+      "Other clinic accounts: { step: 'code', challengeId, expiresIn, sentTo } and a code by email.",
+  })
   @ApiUnauthorizedResponse({ description: 'invalid_credentials' })
+  @ApiForbiddenResponse({
+    description: 'account_disabled, wrong_portal, email_required',
+  })
   @ApiTooManyRequestsResponse({
     description: 'too_many_attempts, with a Retry-After header (seconds)',
   })
+  @ApiServiceUnavailableResponse({ description: 'mail_unavailable' })
   login(
     @Body() dto: LoginDto,
     @ClientIp() ip: string,
     @UserAgent() userAgent?: string,
-  ): Promise<AuthResult> {
+  ): Promise<LoginResult> {
     return this.auth.login(dto, ip, userAgent);
+  }
+
+  @Public()
+  @Post('login/verify')
+  @HttpCode(200)
+  @ApiOkResponse({
+    description:
+      'Tokens and the user; with rememberDevice also deviceToken and deviceTokenExpiresAt (not for admin).',
+  })
+  @ApiBadRequestResponse({ description: 'code_invalid, code_expired' })
+  @ApiTooManyRequestsResponse({
+    description:
+      'too_many_attempts: 5 wrong codes close the challenge (sign in again)',
+  })
+  verifyLogin(
+    @Body() dto: VerifyLoginDto,
+    @ClientIp() ip: string,
+    @UserAgent() userAgent?: string,
+  ): Promise<VerifiedLogin> {
+    return this.auth.verifyLogin(dto, ip, userAgent);
+  }
+
+  @Public()
+  @Post('login/resend')
+  @HttpCode(200)
+  @ApiOkResponse({
+    description:
+      'A new code for the same challenge; the old code stops working.',
+  })
+  @ApiBadRequestResponse({ description: 'code_expired' })
+  @ApiTooManyRequestsResponse({
+    description:
+      'too_many_attempts: 30 s between sends (Retry-After), at most 3 resends',
+  })
+  @ApiServiceUnavailableResponse({ description: 'mail_unavailable' })
+  resendLoginCode(
+    @Body() dto: ResendLoginCodeDto,
+    @ClientIp() ip: string,
+  ): Promise<CodeStep> {
+    return this.auth.resendLoginCode(dto, ip);
   }
 
   @Public()

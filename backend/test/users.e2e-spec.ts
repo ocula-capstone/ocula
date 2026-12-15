@@ -2,7 +2,7 @@ import type { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import { hashPassword } from './../src/common/password.js';
 import { createFakePrisma, FakePrisma } from './fake-prisma.js';
-import { bearer, createTestApp } from './test-app.js';
+import { bearer, createTestApp, signIn } from './test-app.js';
 
 const PASAY = '11111111-1111-4111-8111-111111111111';
 const TAGUIG = '22222222-2222-4222-8222-222222222222';
@@ -77,10 +77,10 @@ describe('Users and branches (e2e)', () => {
     expect(JSON.stringify(res.body)).not.toContain('passwordHash');
 
     // The new person can log in with it and is told to change it.
-    const login = await http()
-      .post('/api/auth/login')
-      .send({ email: 'maria@gmail.com', password: res.body.temporaryPassword })
-      .expect(200);
+    const login = await signIn(app, {
+      email: 'maria@gmail.com',
+      password: res.body.temporaryPassword,
+    }).expect(200);
     expect(login.body.user.mustChangePassword).toBe(true);
   });
 
@@ -231,10 +231,10 @@ describe('Users and branches (e2e)', () => {
   });
 
   it('disabling an account logs it out everywhere and blocks login', async () => {
-    const staffLogin = await http()
-      .post('/api/auth/login')
-      .send({ email: 'staff@mrb.test', password: 'staff-password' })
-      .expect(200);
+    const staffLogin = await signIn(app, {
+      email: 'staff@mrb.test',
+      password: 'staff-password',
+    }).expect(200);
     const staffId = staffLogin.body.user.id as string;
 
     const res = await http()
@@ -251,11 +251,24 @@ describe('Users and branches (e2e)', () => {
       .post('/api/auth/refresh')
       .send({ refreshToken: staffLogin.body.refreshToken })
       .expect(401);
-    const blocked = await http()
-      .post('/api/auth/login')
-      .send({ email: 'staff@mrb.test', password: 'staff-password' })
-      .expect(403);
+    const blocked = await signIn(app, {
+      email: 'staff@mrb.test',
+      password: 'staff-password',
+    }).expect(403);
     expect(blocked.body.error.code).toBe('account_disabled');
+  });
+
+  it('a clinic account cannot have its email cleared', async () => {
+    const staffId = db.users.find((u) => u.email === 'staff@mrb.test')!.id;
+    const res = await http()
+      .patch(`/api/users/${staffId}`)
+      .set(admin)
+      .send({ email: null })
+      .expect(422);
+    expect(res.body.error.fields.email).toBeDefined();
+    expect(db.users.find((u) => u.id === staffId)!.email).toBe(
+      'staff@mrb.test',
+    );
   });
 
   it('protects the admin account', async () => {
@@ -286,14 +299,14 @@ describe('Users and branches (e2e)', () => {
       .set(admin)
       .expect(200);
 
-    await http()
-      .post('/api/auth/login')
-      .send({ email: 'staff@mrb.test', password: 'staff-password' })
-      .expect(401);
-    const login = await http()
-      .post('/api/auth/login')
-      .send({ email: 'staff@mrb.test', password: res.body.temporaryPassword })
-      .expect(200);
+    await signIn(app, {
+      email: 'staff@mrb.test',
+      password: 'staff-password',
+    }).expect(401);
+    const login = await signIn(app, {
+      email: 'staff@mrb.test',
+      password: res.body.temporaryPassword,
+    }).expect(200);
     expect(login.body.user.mustChangePassword).toBe(true);
   });
 
@@ -375,10 +388,10 @@ describe('Users and branches (e2e)', () => {
         adminId,
       ]);
 
-      await http()
-        .post('/api/auth/login')
-        .send({ identifier: '09175550000', password: 'admin-password' })
-        .expect(200);
+      await signIn(app, {
+        identifier: '09175550000',
+        password: 'admin-password',
+      }).expect(200);
     });
   });
 });

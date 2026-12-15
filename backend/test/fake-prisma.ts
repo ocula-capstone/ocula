@@ -39,6 +39,28 @@ interface ResetRow {
   usedAt: Date | null;
 }
 
+export interface LoginChallengeRow {
+  id: string;
+  userId: string;
+  codeHash: string;
+  attempts: number;
+  sendCount: number;
+  lastSentAt: Date;
+  expiresAt: Date;
+  usedAt: Date | null;
+  createdAt: Date;
+}
+
+export interface TrustedDeviceRow {
+  id: string;
+  userId: string;
+  tokenHash: string;
+  userAgent: string | null;
+  expiresAt: Date;
+  lastUsedAt: Date | null;
+  createdAt: Date;
+}
+
 export interface BranchRow {
   id: string;
   code: string;
@@ -176,6 +198,8 @@ export function createFakePrisma() {
     lockedUntil: Date | null;
   }[] = [];
   const passwordResetTokens: ResetRow[] = [];
+  const loginChallenges: LoginChallengeRow[] = [];
+  const trustedDevices: TrustedDeviceRow[] = [];
   const branches: BranchRow[] = [];
   const userBranches: { userId: string; branchId: string }[] = [];
   const auditLogs: AuditRow[] = [];
@@ -585,6 +609,8 @@ export function createFakePrisma() {
     refreshTokens,
     patients,
     passwordResetTokens,
+    loginChallenges,
+    trustedDevices,
     branches,
     userBranches,
     auditLogs,
@@ -1786,6 +1812,94 @@ export function createFakePrisma() {
         const rows = passwordResetTokens.filter((t) => plain(t, where));
         rows.forEach((r) => Object.assign(r, data));
         return { count: rows.length };
+      },
+    },
+
+    loginChallenge: {
+      findUnique: async ({ where }: { where: Where }) => {
+        const row = loginChallenges.find((c) => plain(c, where));
+        return row ? { ...row } : null;
+      },
+      create: async ({
+        data,
+      }: {
+        data: Pick<
+          LoginChallengeRow,
+          'id' | 'userId' | 'codeHash' | 'expiresAt'
+        > &
+          Partial<LoginChallengeRow>;
+      }) => {
+        const now = new Date();
+        const row: LoginChallengeRow = {
+          attempts: 0,
+          sendCount: 1,
+          lastSentAt: now,
+          usedAt: null,
+          createdAt: now,
+          ...data,
+        };
+        loginChallenges.push(row);
+        return { ...row };
+      },
+      updateMany: async ({
+        where,
+        data,
+      }: {
+        where: Where;
+        data: Partial<LoginChallengeRow>;
+      }) => {
+        const rows = loginChallenges.filter((c) => plain(c, where));
+        rows.forEach((r) => assignDefined(r, data));
+        return { count: rows.length };
+      },
+      deleteMany: async ({ where }: { where: Where }) => {
+        const before = loginChallenges.length;
+        for (let i = loginChallenges.length - 1; i >= 0; i--) {
+          if (plain(loginChallenges[i], where)) loginChallenges.splice(i, 1);
+        }
+        return { count: before - loginChallenges.length };
+      },
+    },
+
+    trustedDevice: {
+      findUnique: async ({ where }: { where: Where }) => {
+        const row = trustedDevices.find((d) => plain(d, where));
+        return row ? { ...row } : null;
+      },
+      create: async ({
+        data,
+      }: {
+        data: Pick<TrustedDeviceRow, 'userId' | 'tokenHash' | 'expiresAt'> &
+          Partial<TrustedDeviceRow>;
+      }) => {
+        const row: TrustedDeviceRow = {
+          id: randomUUID(),
+          userAgent: null,
+          lastUsedAt: null,
+          createdAt: new Date(),
+          ...data,
+        };
+        trustedDevices.push(row);
+        return { ...row };
+      },
+      update: async ({
+        where,
+        data,
+      }: {
+        where: Where;
+        data: Partial<TrustedDeviceRow>;
+      }) => {
+        const row = trustedDevices.find((d) => plain(d, where));
+        if (!row) throw new Error('not found');
+        assignDefined(row, data);
+        return { ...row };
+      },
+      deleteMany: async ({ where }: { where: Where }) => {
+        const before = trustedDevices.length;
+        for (let i = trustedDevices.length - 1; i >= 0; i--) {
+          if (plain(trustedDevices[i], where)) trustedDevices.splice(i, 1);
+        }
+        return { count: before - trustedDevices.length };
       },
     },
 

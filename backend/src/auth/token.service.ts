@@ -161,6 +161,8 @@ export class TokenService {
       },
       data: { revokedAt: new Date() },
     });
+    // Remembered devices go too: the next sign-in on any device needs a code again.
+    await this.prisma.trustedDevice.deleteMany({ where: { userId } });
   }
 
   private async revokeFamily(familyId: string): Promise<void> {

@@ -9,6 +9,7 @@ import {
   IsIn,
   IsNotEmpty,
   IsOptional,
+  ValidateIf,
   IsString,
   IsUUID,
   MaxLength,
@@ -66,8 +67,13 @@ export class CreateUserDto {
 }
 
 export class UpdateUserDto {
-  @ApiPropertyOptional({ type: String })
-  @IsOptional()
+  @ApiPropertyOptional({
+    type: String,
+    description:
+      'Clinic accounts must keep an email (it gets the sign-in code).',
+  })
+  // Not IsOptional: null must fail, so the email can't be cleared.
+  @ValidateIf((o: UpdateUserDto) => o.email !== undefined)
   @Transform(lowerTrim)
   @IsEmail({}, { message: 'Enter a valid email address.' })
   @MaxLength(254)

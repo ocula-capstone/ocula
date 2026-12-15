@@ -27,19 +27,26 @@ import {
   AuthResult,
   AuthUser,
   BranchRef,
+  CodeStep,
+  LoginResult,
   toUserView,
   TokenPair,
   UserView,
   UserViewRow,
   userViewSelect,
+  VerifiedLogin,
 } from './auth.types.js';
 import {
   ChangePasswordDto,
   ForgotPasswordDto,
   LoginDto,
+  LoginPortal,
   RegisterDto,
   ResetPasswordDto,
+  ResendLoginCodeDto,
+  VerifyLoginDto,
 } from './dto/auth.dto.js';
+import { LoginCodeService } from './login-code.service.js';
 import { hashToken, TokenService } from './token.service.js';
 
 const RESET_TOKEN_MINUTES = 30;
@@ -58,6 +65,25 @@ const invalidCredentials = () =>
     error: {
       code: 'invalid_credentials',
       message: 'Incorrect email, mobile number or password.',
+    },
+  });
+
+const wrongPortal = (portal: LoginPortal) =>
+  new ForbiddenException({
+    error: {
+      code: 'wrong_portal',
+      message:
+        portal === 'patient'
+          ? 'This is the patient sign-in. Clinic staff sign in on the clinic page.'
+          : 'This is the clinic sign-in. Patients sign in on the patient page.',
+    },
+  });
+
+const accountDisabled = () =>
+  new ForbiddenException({
+    error: {
+      code: 'account_disabled',
+      message: 'This account has been disabled. Please contact the clinic.',
     },
   });
 
@@ -99,13 +125,18 @@ export class AuthService {
     private readonly audit: AuditService,
     private readonly limits: RateLimitService,
     private readonly companies: CompaniesService,
+    private readonly codes: LoginCodeService,
   ) {}
 
+  /**
+   * Patients get tokens right away. Clinic accounts (staff, optometrist, admin) get
+   * { step: 'code' } and an emailed code, unless deviceToken is a remembered device (never admin).
+   */
   async login(
     dto: LoginDto,
     ip: string,
     userAgent?: string,
-  ): Promise<AuthResult> {
+  ): Promise<LoginResult> {
     const where = parseIdentifier(dto.identifier ?? dto.email ?? '');
     if (!where) {
       throw fieldError(
@@ -135,17 +166,79 @@ export class AuthService {
       await this.limits.hit(ipKey, LIMITS.loginIp);
       throw invalidCredentials();
     }
-    // Only someone who knows the password learns the account is disabled.
-    if (!user.isActive) {
+    // Only someone who knows the password learns the account is disabled or which page to use.
+    if (!user.isActive) throw accountDisabled();
+    const clinic = user.role !== 'patient';
+    if (dto.portal && (dto.portal === 'clinic') !== clinic) {
+      await this.limits.hit(accountKey, LIMITS.loginAccount);
+      await this.limits.hit(ipKey, LIMITS.loginIp);
+      throw wrongPortal(dto.portal);
+    }
+    await this.limits.clear(accountKey);
+
+    if (!clinic) return this.finishLogin(user, userAgent);
+    if (
+      user.role !== 'admin' &&
+      (await this.codes.isTrustedDevice(user.id, dto.deviceToken))
+    ) {
+      return this.finishLogin(user, userAgent, 'remembered_device');
+    }
+    return this.startCode(user);
+  }
+
+  /** Second step for clinic accounts: the emailed code → tokens. */
+  async verifyLogin(
+    dto: VerifyLoginDto,
+    ip: string,
+    userAgent?: string,
+  ): Promise<VerifiedLogin> {
+    const userId = await this.codes.verify(dto.challengeId, dto.code, ip);
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId },
+      select: loginSelect,
+    });
+    if (!user || user.role === 'patient') throw invalidCredentials();
+    if (!user.isActive) throw accountDisabled();
+
+    const result: VerifiedLogin = await this.finishLogin(
+      user,
+      userAgent,
+      'code',
+    );
+    if (dto.rememberDevice && user.role !== 'admin') {
+      const device = await this.codes.rememberDevice(user.id, userAgent);
+      result.deviceToken = device.token;
+      result.deviceTokenExpiresAt = device.expiresAt.toISOString();
+    }
+    return result;
+  }
+
+  resendLoginCode(dto: ResendLoginCodeDto, ip: string): Promise<CodeStep> {
+    return this.codes.resend(dto.challengeId, ip);
+  }
+
+  private async startCode(user: {
+    id: string;
+    email: string | null;
+    fullName: string;
+  }): Promise<CodeStep> {
+    if (!user.email) {
       throw new ForbiddenException({
         error: {
-          code: 'account_disabled',
-          message: 'This account has been disabled. Please contact the clinic.',
+          code: 'email_required',
+          message:
+            'Your account needs an email address for the sign-in code. Please ask the admin to add one.',
         },
       });
     }
+    return this.codes.start({ ...user, email: user.email });
+  }
 
-    await this.limits.clear(accountKey);
+  private async finishLogin(
+    user: UserViewRow,
+    userAgent: string | undefined,
+    via?: 'code' | 'remembered_device',
+  ): Promise<AuthResult> {
     await this.prisma.user.update({
       where: { id: user.id },
       data: { lastLoginAt: new Date() },
@@ -157,6 +250,7 @@ export class AuthService {
         action: 'auth.login',
         entity: 'user',
         entityId: user.id,
+        ...(via ? { data: { via } } : {}),
       });
     }
     return { ...pair, user: await this.view(user) };
