@@ -68,3 +68,7 @@ export const unpaidSummary = (bills: Bill[], now: Date = new Date()) => ({
   total: sumCentavos(bills.map((b) => b.balance)) / 100,
   oldest: Math.max(0, ...bills.map((b) => daysAgo(b.day, now))),
 });
+
+// A stat card's number: "…" while it loads, "—" when it could not be loaded.
+export const cardValue = (q: { isLoading: boolean; error: unknown }, value: () => string) =>
+  q.error ? '—' : q.isLoading ? '…' : value();

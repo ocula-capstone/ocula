@@ -101,6 +101,8 @@ function BranchResults({ results }: { results: { branch: string; text: string }[
   );
 }
 
+const BOTH = 'both';
+
 // Who is in on the day picked, for the whole clinic: both doctors, or one of them (read from the
 // day's saved changes). Picking a doctor asks first; "Both doctors" puts the visits back, and says
 // per branch if one could not be put back.
@@ -108,7 +110,7 @@ function DoctorsInDay({ setDay, on }: { setDay: (day: string) => void; on: Docto
   const doctors = useDoctors();
   const set = useSetDoctorsIn();
   const [asking, setAsking] = useState<Doctor | null>(null);
-  const value = on.changes[0]?.optometrist.fullName ?? 'Both doctors';
+  const value = on.changes[0]?.optometrist.id ?? BOTH;
   return (
     <div className="space-y-3 rounded-2xl border border-line bg-surface p-4">
       <div className="flex flex-wrap items-end gap-4">
@@ -134,14 +136,14 @@ function DoctorsInDay({ setDay, on }: { setDay: (day: string) => void; on: Docto
               onChange={(e) => {
                 const picked = e.target.value;
                 if (picked === value) return;
-                if (picked === 'Both doctors')
-                  set.mutate({ on, inDoctor: null, away: null, reason: '' });
-                else setAsking(doctors.find((d) => d.fullName === picked) ?? null);
+                if (picked === BOTH) set.mutate({ on, inDoctor: null, away: null, reason: '' });
+                else setAsking(doctors.find((d) => d.id === picked) ?? null);
               }}
             >
-              {['Both doctors', ...doctors.map((d) => d.fullName)].map((o) => (
-                <option key={o} value={o}>
-                  {o}
+              <option value={BOTH}>Both doctors</option>
+              {doctors.map((d) => (
+                <option key={d.id} value={d.id}>
+                  {d.fullName}
                 </option>
               ))}
             </FormSelect>
@@ -154,6 +156,7 @@ function DoctorsInDay({ setDay, on }: { setDay: (day: string) => void; on: Docto
         <OneDoctorInDialog
           on={on}
           inDoctor={asking}
+          // The clinic has two doctors: the one not picked is away.
           away={doctors.find((d) => d.id !== asking.id) ?? null}
           onClose={() => setAsking(null)}
         />

@@ -1,8 +1,8 @@
 # 15 Dec 2026: dashboards, admin, OCR, two-step exams, and all admin tasks
 
-**Next step:** ~~sign-in code~~ (built, not committed: code step on `/login`, remember device,
-resend; fake server code `123456`; split pages: `/login` patients, `/clinic/login` staff,
-doctors and admin, `portal` sent, `wrong_portal` shown; landing footer link; committed `6e154ad`),
+**Next step:** ~~sign-in code~~ (`6e154ad`: split pages, `/login` patients and `/clinic/login`
+staff, doctors and admin, where clinic accounts get the emailed code; remember device, resend; fake
+server code `123456`; `portal` sent, `wrong_portal` shown; landing footer link),
 ~~Companies page~~ (`/admin/companies`: list, add, rename, merge, remove; click a row for its
 patients; `940e501`), ~~Patient records Walk-in / Company tabs~~ (opens on Walk-in, Company column +
 filter, search covers both; staff, doctor, admin; 575 tests), then run the check (mattpocock `code-review`) on `chore/admin-check` and open **one PR**

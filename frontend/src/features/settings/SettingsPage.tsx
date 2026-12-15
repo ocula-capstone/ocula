@@ -4,7 +4,7 @@ import { ROLE_LABEL } from '@/app/nav';
 import { outlineButton } from '@/components/buttons';
 import { PageHeader } from '@/components/PageHeader';
 import { Panel } from '@/components/Panel';
-import { ROLE_HOME, useAuth } from '@/features/auth/authContext';
+import { changePasswordPath, useAuth } from '@/features/auth/authContext';
 import { useBranch } from '@/features/branches/branchContext';
 import { ClinicSettingsPanel } from '@/features/settings/ClinicSettingsPanel';
 import { cn } from '@/lib/utils';
@@ -75,7 +75,7 @@ export function SettingsPage() {
               Choose a new password. You stay signed in on this device.
             </p>
             <Link
-              to={`${ROLE_HOME[user.role]}/change-password`}
+              to={changePasswordPath(user.role)}
               className={cn(outlineButton, 'mt-3 w-full sm:w-auto')}
             >
               Change password

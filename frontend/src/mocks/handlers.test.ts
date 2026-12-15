@@ -1,6 +1,6 @@
 import { setupServer } from 'msw/node';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import { authedUser, handlers, MOCK_CODE } from '@/mocks/handlers';
+import { authedUser, handlers, MOCK_CODE, resetMockVisits } from '@/mocks/handlers';
 
 // Two patient rows for GET /patients; the demo data is off in tests.
 vi.mock('@/mocks/samples', () => ({
@@ -316,6 +316,31 @@ describe('authedUser', () => {
   it('rejects an unknown token and a missing header', () => {
     expect(authedUser(requestWith('Bearer access-nobody'))).toBeUndefined();
     expect(authedUser(requestWith())).toBeUndefined();
+  });
+});
+
+describe('POST /appointments/mark-no-shows (fake server)', () => {
+  const mark = async () =>
+    (
+      await fetch('http://localhost/api/appointments/mark-no-shows', {
+        method: 'POST',
+        headers: { Authorization: 'Bearer access-u-admin' },
+      })
+    ).json();
+  afterEach(() => {
+    vi.useRealTimers();
+    resetMockVisits();
+  });
+
+  it("marks today's visits once their branch has closed, as the server does", async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    // 26 Nov, 10:00 in Manila: Pasay (closes 18:30) is still open.
+    vi.setSystemTime(new Date('2026-11-26T10:00:00+08:00'));
+    expect((await mark()).marked).toBe(0);
+    vi.setSystemTime(new Date('2026-11-26T19:00:00+08:00'));
+    const after = await mark();
+    expect(after.marked).toBe(1);
+    expect(after.branches).toContainEqual({ code: 'PASAY', marked: 1 });
   });
 });
 

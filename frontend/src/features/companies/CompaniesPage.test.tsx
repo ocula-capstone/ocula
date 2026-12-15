@@ -6,11 +6,11 @@ import { CompaniesPage } from '@/features/companies/CompaniesPage';
 import { startFakeServer } from '@/test/fakeServer';
 import { fakeUser, renderWithProviders } from '@/test/render';
 
-// The fake server's companies: Acme Corporation (the first 12 of these 14 patients), ACME Corp (the
+// The fake server's companies: Acme Corporation (the first 4 of these 8 patients), ACME Corp (the
 // next 2, a duplicate) and Blue Harbor Logistics (none).
 vi.mock('@/mocks/samples', async (original) => ({
   ...(await original<typeof import('@/mocks/samples')>()),
-  patients: Array.from({ length: 14 }, (_, i) => ({
+  patients: Array.from({ length: 8 }, (_, i) => ({
     id: `p-${i + 1}`,
     code: `P-${1000 + i}`,
     name: `Patient ${String(i + 1).padStart(2, '0')}`,
@@ -40,14 +40,14 @@ const more = async (name: string, item: string) => {
 it('adds, refuses a duplicate, merges, and removes only an unused company', async () => {
   renderPage();
   expect(await within(list()).findByText('Acme Corporation')).toBeInTheDocument();
-  expect(row('Acme Corporation')).toHaveTextContent('12 patients');
+  expect(row('Acme Corporation')).toHaveTextContent('4 patients');
 
   // Patients: the company's own records, each opening the patient's file.
   await userEvent.click(within(row('ACME Corp')).getByText('2 patients', { exact: false }));
   const dialog = await screen.findByRole('dialog');
-  expect(await within(dialog).findByRole('link', { name: 'Patient 13' })).toHaveAttribute(
+  expect(await within(dialog).findByRole('link', { name: 'Patient 05' })).toHaveAttribute(
     'href',
-    '/admin/patients/p-13',
+    '/admin/patients/p-5',
   );
   expect(within(dialog).getAllByRole('link')).toHaveLength(2);
   await userEvent.keyboard('{Escape}');
@@ -69,7 +69,7 @@ it('adds, refuses a duplicate, merges, and removes only an unused company', asyn
   await userEvent.selectOptions(screen.getByLabelText('Keep'), 'Acme Corporation');
   await userEvent.click(screen.getByRole('button', { name: 'Merge' }));
   await waitFor(() => expect(within(list()).queryByText('ACME Corp')).toBeNull());
-  expect(row('Acme Corporation')).toHaveTextContent('14 patients');
+  expect(row('Acme Corporation')).toHaveTextContent('6 patients');
 
   await userEvent.click(screen.getByRole('button', { name: 'Rename Blue Harbor Logistics' }));
   const name = screen.getByLabelText('Company name');

@@ -1,6 +1,13 @@
 import { delay, HttpResponse, http } from 'msw';
 import { users, addRegisteredUser, saveUsers, toApiUser, type MockUser } from '@/mocks/users';
-import { addDays, formatManilaTime, isBirthDate, manilaDayKey, manilaToday } from '@/lib/dates';
+import {
+  addDays,
+  formatManilaTime,
+  isBirthDate,
+  manilaDayKey,
+  manilaMinutes,
+  manilaToday,
+} from '@/lib/dates';
 import { toCentavos } from '@/lib/money';
 import { randomId } from '@/lib/randomId';
 import { matchesSearch } from '@/lib/search';
@@ -10,8 +17,9 @@ import { formatDocNo } from '@/lib/format';
 import { formatPhone, normalizePhone } from '@/lib/phone';
 import { readSavedList, readSavedListOr, writeSavedList } from '@/mocks/storage';
 import { branches } from '@/mocks/branches';
-import { from24, to24 } from '@/features/appointments/days';
+import { from24, minutesOf, to24 } from '@/features/appointments/days';
 import { REPAIR_SHOP } from '@/api/jobOrders';
+import { SLOT_LENGTHS } from '@/features/schedules/format';
 import { DISCOUNT, LENS_OPTION } from '@/features/orders/format';
 import {
   agenda,
@@ -621,8 +629,14 @@ const toolHandlers = [
     if (!user) return unauthorized();
     if (user.role !== 'admin') return error(403, 'forbidden', 'Admins only.');
     const today = manilaToday();
+    // Earlier days, and today at a branch whose closing time has passed.
+    const closed = (code: string) =>
+      manilaMinutes() >=
+      minutesOf(from24(branches.find((b) => b.code === code)?.closingTime ?? '23:59'));
     const stale = visits.filter(
-      (v) => v.day < today && (v.status === 'Pending' || v.status === 'Booked'),
+      (v) =>
+        (v.day < today || (v.day === today && closed(v.branch))) &&
+        (v.status === 'Pending' || v.status === 'Booked'),
     );
     const ids = stale.map((v) => v.id);
     visits = visits.map((v) => (ids.includes(v.id) ? { ...v, status: 'No-show' } : v));
@@ -679,7 +693,7 @@ const branchHandlers = [
 
 // The company list, checked as the server does: anyone at the clinic lists and adds, the admin
 // renames, merges and removes. Names differing only in case, spaces or punctuation are the same.
-// The first 12 patients work at Acme Corporation, the next 2 at its duplicate ACME Corp.
+// The first 4 patients work at Acme Corporation, the next 2 at its duplicate ACME Corp.
 // shortcut: nothing is kept on reload.
 const companyKey = (name: string) =>
   name
@@ -706,9 +720,9 @@ const companies: Omit<Company, 'patientCount'>[] = [
     createdAt: '2026-12-12T10:30:00+08:00',
   },
 ];
-// patient id -> company id
+// patient id -> company id. The rest of the demo patients are walk-ins.
 const patientCompany = new Map<string, string>(
-  patients.slice(0, 14).map((p, i) => [p.id, i < 12 ? 'co-acme' : 'co-acme-2']),
+  patients.slice(0, 6).map((p, i) => [p.id, i < 4 ? 'co-acme' : 'co-acme-2']),
 );
 const withCount = (c: (typeof companies)[number]): Company => ({
   ...c,
@@ -1032,8 +1046,7 @@ async function saveHours(request: Request, id?: string) {
     endTime:
       (!CLOCK.test(next.to) && 'Use 24-hour time like 17:00.') ||
       (next.to <= next.from && 'End after the start.'),
-    slotMinutes:
-      ![15, 20, 30, 45, 60].includes(next.slot) && 'Choose 15, 20, 30, 45 or 60 minutes.',
+    slotMinutes: !SLOT_LENGTHS.includes(next.slot) && 'Choose 15, 20, 30, 45 or 60 minutes.',
   });
   if (invalid) return invalid;
   const clash = allHours().find(
@@ -2260,6 +2273,11 @@ export function saveMockData() {
 // Another tab saved newer data: load it on the next request instead of overwriting it.
 export function forgetMockData() {
   orderList = jobList = productList = undefined;
+}
+
+// Tests only: puts the visits back to the samples after a test changed them.
+export function resetMockVisits() {
+  visits = [...agenda];
 }
 
 const subtotalOf = (o: MockOrder) => o.items.reduce((s, i) => s + i.unitPrice * i.quantity, 0);

@@ -89,3 +89,26 @@ export function groupRows(rows: PatientSummary[], g: Groups): PatientSummary[] {
 // Who looks after patient files and their app logins: staff, and the admin (who looks after every
 // account). Doctors read files only.
 export const managesPatients = (role: Role | undefined) => role === 'staff' || role === 'admin';
+
+interface Choice<K extends string = string> {
+  value: K;
+  label: string;
+}
+
+// A filter menu with an "all"/"any" choice first: ticking it clears the specific picks, ticking a
+// specific one drops it, and it or nothing ticked means no limit. Unknown values are ignored.
+export function allOrSome<K extends string>(all: Choice, choices: Choice<K>[], ticked: string[]) {
+  // In the order they were ticked.
+  const picked = ticked.flatMap((v) => choices.filter((c) => c.value === v));
+  return {
+    picked: picked.map((c) => c.value),
+    active: picked.length > 0,
+    summary: ticked.includes(all.value) ? all.label : picked.map((c) => c.label).join(', ') || null,
+    options: [all, ...choices],
+    selected: ticked,
+    next: (chosen: string[]) =>
+      chosen.includes(all.value) && !ticked.includes(all.value)
+        ? [all.value]
+        : chosen.filter((v) => v !== all.value),
+  };
+}

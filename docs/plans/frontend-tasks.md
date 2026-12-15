@@ -64,9 +64,11 @@ doctors may list saved days; #41) and the public `GET /catalog/optometrists` (th
 - [x] **4. Patient search waits until typing pauses** (about 300 ms).
 - [x] **5. Patients list finished** on the real API: search, filters (including Overdue recall and Due
       today), sorts, paging; Last visit and Sort by take several picks, rows grouped by the picks.
-- [x] **6. Corporate clients: decided.** A companies table, a company search field, two register
-      pages, Patients tabs All / Walk-in / Company, and a Field work tab on Appointments. Design in
-      `frontend-roadmap.md` ("Company field work"). ⏳ Building it waits on Renz's companies endpoints.
+- [ ] **6. Corporate clients.** Decided: a companies table, a company search field, two register
+      pages, Patients tabs Walk-in / Company, and a Field work tab on Appointments. Design in
+      `frontend-roadmap.md` ("Company field work"). Done 16 Dec: admin Companies page (list, add,
+      rename, merge, remove, each company's patients) and the Walk-in / Company tabs. Still to do:
+      the Field work tab on Appointments and `/register/company` (endpoints ready on `develop`).
 - [x] **15. "Book" on the patient list books that patient** (9 Dec): the table's and cards' Book
       button opens the booking window with the patient filled in, as on the patient record.
 - [x] **20. New patient form** (9 Dec): "New patient" on Patients (staff) opens the form (the same
@@ -103,8 +105,7 @@ doctors may list saved days; #41) and the public `GET /catalog/optometrists` (th
       Also the "Doctor today" picker once Renz adds per-date changes.
       15 Dec: **Doctor in** on the admin Branches page (one-day changes, `/schedule-changes`): each
       scheduled doctor's hours that day and a Doctor in menu; picking the other doctor asks, moves the
-      booked visits (409 `covering_doctor_busy` shows the clash times), Undo puts them back. The
-      weekly-hours screen itself is still to do.
+      booked visits (409 `covering_doctor_busy` shows the clash times), Undo puts them back.
 - [x] **36. Branch menu in the booking window for staff and admin** (done 15 Dec: shown to anyone working at both branches, starting on the current one) (patients already have one):
       decide whether staff book only at the branch they are working in.
 - Appointment reminders ("Appointment tomorrow") are part of CRM: see #31 and #75.

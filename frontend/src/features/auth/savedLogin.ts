@@ -1,3 +1,4 @@
+import { LOGIN_PATH } from '@/features/auth/authContext';
 import { normalizePhone } from '@/lib/phone';
 import { readSaved, writeSaved } from '@/lib/storage';
 
@@ -103,6 +104,12 @@ export const readDeviceToken = (identifier: string): string | undefined =>
 export function saveDeviceToken(identifier: string, token: string) {
   writeSaved(DEVICES, JSON.stringify({ ...readDevices(), [deviceKey(identifier)]: token }));
 }
+
+// The sign-in page a reset link was asked from, so the emailed link's "Go to sign in" returns there.
+// shortcut: kept on this device only; a link opened elsewhere goes to the patient sign-in.
+const RESET_FROM = 'ocula.resetFrom';
+export const rememberResetFrom = (path: string) => void writeSaved(RESET_FROM, path);
+export const resetFrom = () => readSaved(RESET_FROM) ?? LOGIN_PATH.patient;
 
 // Did another tab just end this tab's login? (The browser tells every tab but the one that changed
 // it.)

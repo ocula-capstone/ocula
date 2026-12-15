@@ -1,7 +1,14 @@
 import { useNavigate } from 'react-router';
-import { changePassword, forgotPassword, resendLoginCode, resetPassword } from '@/api/auth';
+import {
+  changePassword,
+  forgotPassword,
+  isCodeStep,
+  resendLoginCode,
+  resetPassword,
+} from '@/api/auth';
 import { ApiError, errorMessage } from '@/api/client';
 import { landingFor, ROLE_HOME, useAuth, useFromState } from '@/features/auth/authContext';
+import { rememberResetFrom } from '@/features/auth/savedLogin';
 import { useEffect, useState, type ChangeEvent } from 'react';
 import type { CodeStep, LoginPortal } from '@/types/auth';
 import { useForm } from 'react-hook-form';
@@ -32,7 +39,7 @@ export function useLoginForm(portal: LoginPortal) {
     setFormError('');
     try {
       const res = await login({ ...values, portal });
-      if ('step' in res) setCodeStep(res);
+      if (isCodeStep(res)) setCodeStep(res);
       else navigate(landingFor(res.role, from), { replace: true });
     } catch (err) {
       handleSubmitError(err, {
@@ -56,15 +63,22 @@ export function useLoginForm(portal: LoginPortal) {
 export type LoginForm = ReturnType<typeof useLoginForm>;
 
 // Seconds between code emails, as the server requires.
-export const RESEND_WAIT = 30;
+const RESEND_WAIT = 30;
 
 // The second sign-in step for clinic accounts: the emailed 6-digit code, "remember this device"
-// and Resend. Only shown while `login.codeStep` is set.
-export function useLoginCodeForm(login: LoginForm) {
+// and Resend. `onRestart` goes back to the password with the reason; `onResent` takes the new step.
+export function useLoginCodeForm({
+  step,
+  onRestart,
+  onResent,
+}: {
+  step: CodeStep;
+  onRestart: (message: string) => void;
+  onResent: (step: CodeStep) => void;
+}) {
   const { verifyLogin } = useAuth();
   const navigate = useNavigate();
   const from = useFromState();
-  const step = login.codeStep!;
   const [formError, setFormError] = useState('');
   const [notice, setNotice] = useState('');
   const [wait, setWait] = useState(RESEND_WAIT);
@@ -89,18 +103,18 @@ export function useLoginCodeForm(login: LoginForm) {
     setFormError('');
     setNotice('');
     try {
-      const identifier = login.getValues('identifier');
-      const user = await verifyLogin(identifier, {
-        challengeId: step.challengeId,
-        code,
-        rememberDevice,
-      });
+      const user = await verifyLogin({ challengeId: step.challengeId, code, rememberDevice });
       navigate(landingFor(user.role, from), { replace: true });
     } catch (err) {
-      if (isClosed(err)) login.backToPassword((err as ApiError).message);
-      else if (err instanceof ApiError && err.code === 'code_invalid')
-        form.setError('code', { message: err.message }, { shouldFocus: true });
-      else handleSubmitError(err, { setError: form.setError, setFormError, fields: ['code'] });
+      if (isClosed(err)) onRestart((err as ApiError).message);
+      // "That code is not right. 4 tries left." under the box.
+      else
+        handleSubmitError(err, {
+          setError: form.setError,
+          setFormError,
+          fields: ['code'],
+          byCode: { code_invalid: ['code'] },
+        });
     }
   });
 
@@ -109,11 +123,11 @@ export function useLoginCodeForm(login: LoginForm) {
     setNotice('');
     setResending(true);
     try {
-      login.setCodeStep(await resendLoginCode(step.challengeId));
+      onResent(await resendLoginCode(step.challengeId));
       setWait(RESEND_WAIT);
       setNotice('A new code was sent. Only the newest code works.');
     } catch (err) {
-      if (isClosed(err)) login.backToPassword((err as ApiError).message);
+      if (isClosed(err)) onRestart((err as ApiError).message);
       else if (err instanceof ApiError && err.retryAfter) setWait(err.retryAfter);
       else setFormError(errorMessage(err));
     } finally {
@@ -123,8 +137,6 @@ export function useLoginCodeForm(login: LoginForm) {
 
   return { ...form, step, formError, notice, onSubmit, resend, resending, wait };
 }
-
-export type LoginCodeForm = ReturnType<typeof useLoginCodeForm>;
 
 const REGISTER_FIELDS = [
   'fullName',
@@ -195,8 +207,9 @@ export function useRegisterForm() {
 
 export type RegisterForm = ReturnType<typeof useRegisterForm>;
 
-// Asks for a reset link. `sentMessage` holds the server's answer once sent.
-export function useForgotPasswordForm() {
+// Asks for a reset link, remembering the sign-in page it was asked from for the emailed link.
+// `sentMessage` holds the server's answer once sent.
+export function useForgotPasswordForm(signIn: string) {
   const [formError, setFormError] = useState('');
   const [sentMessage, setSentMessage] = useState('');
   const form = useForm<ForgotPasswordValues>({ resolver: zodResolver(forgotPasswordSchema) });
@@ -205,6 +218,7 @@ export function useForgotPasswordForm() {
     setFormError('');
     try {
       setSentMessage((await forgotPassword(email)).message);
+      rememberResetFrom(signIn);
     } catch (err) {
       handleSubmitError(err, { setError: form.setError, setFormError, fields: ['email'] });
     }
@@ -286,7 +300,7 @@ export const loginSchema = z.object({
 });
 
 // Spaces are dropped, as the server does: codes are often pasted as "123 456".
-export const loginCodeSchema = z.object({
+const loginCodeSchema = z.object({
   code: z
     .string()
     .transform((v) => v.replace(/\s/g, ''))

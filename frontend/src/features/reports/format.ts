@@ -1,3 +1,4 @@
+import { formatManilaTime, formatShortDate, manilaDayKey } from '@/lib/dates';
 import { formatPesoShort } from '@/lib/money';
 import type { DiscountType, ProductCategory } from '@/types/clinic';
 
@@ -22,3 +23,9 @@ export const quantityWords = (category: ProductCategory | null, quantity: number
 // A change over the day, signed: "+₱4,200", "−₱1,500".
 export const changeWords = (amount: number): string =>
   `${amount < 0 ? '−' : '+'}${formatPesoShort(Math.abs(amount))}`;
+
+// "Checked by Sam Staff, Dec 14, 9:05 PM", or "Not checked yet".
+export const checkedWords = (by: { fullName: string } | null | undefined, at?: string | null) =>
+  by && at
+    ? `Checked by ${by.fullName}, ${formatShortDate(manilaDayKey(at))}, ${formatManilaTime(at)}`
+    : 'Not checked yet';

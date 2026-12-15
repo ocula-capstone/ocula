@@ -17,6 +17,9 @@ const post = { method: 'POST' } as const;
 export const login = (body: LoginRequest) =>
   api<AuthResponse | CodeStep>('/auth/login', { ...post, body, auth: false });
 
+// Clinic accounts answer the password with the code step instead of tokens.
+export const isCodeStep = (res: object): res is CodeStep => 'step' in res;
+
 export const verifyLogin = (body: VerifyLoginRequest) =>
   api<VerifiedLogin>('/auth/login/verify', { ...post, body, auth: false });
 

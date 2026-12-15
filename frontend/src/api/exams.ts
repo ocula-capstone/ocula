@@ -125,24 +125,20 @@ export const countFinalExams = (optometristId: string, from: string, to: string)
     `/exams?${new URLSearchParams({ optometristId, status: 'final', from, to, pageSize: '1' })}`,
   ).then((res) => res.total);
 
-export interface NewExam {
+interface NewExam {
   patientId: string;
   branchId: string;
   appointmentId: string;
   optometristId: string;
 }
 
-// An empty draft exam for a checked-in visit; the server moves the visit to In exam at once, and the
-// readings come after (saveExamReadings, or the slip photo). 409 appointment_has_exam or
-// invalid_status.
-export const createExam = (input: NewExam) =>
-  api<ApiExam>('/exams', { method: 'POST', body: input }).then(toScan);
-
-// Starts the visit's exam; when it already has one (two people pressed Start exam at once, or a
-// screen not yet refreshed), that visit's draft comes back instead of the refusal.
+// Starts the visit's exam: an empty draft, and the server moves the visit to In exam at once; the
+// readings come after (saveExamReadings, or the slip photo). When it already has one (two people
+// pressed Start exam at once, or a screen not yet refreshed), that visit's draft comes back instead
+// of the refusal (409 appointment_has_exam); 409 invalid_status otherwise.
 export async function startExam(input: NewExam) {
   try {
-    return await createExam(input);
+    return toScan(await api<ApiExam>('/exams', { method: 'POST', body: input }));
   } catch (e) {
     if (!(e instanceof ApiError) || e.code !== 'appointment_has_exam') throw e;
     const drafts = await api<{ items: ApiExam[] }>(

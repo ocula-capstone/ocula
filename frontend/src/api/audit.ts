@@ -1,4 +1,5 @@
 import { api } from '@/api/client';
+import type { Role } from '@/types/auth';
 
 // The audit log (GET /audit-logs, admin only): who changed what, newest first, as the server sends
 // it. `user` is null for the nightly jobs.
@@ -9,7 +10,7 @@ export interface AuditEntry {
   entity: string;
   entityId: string | null;
   createdAt: string;
-  user: { id: string; fullName: string; email: string; role: string } | null;
+  user: { id: string; fullName: string; email: string; role: Role } | null;
 }
 
 export interface AuditQuery {

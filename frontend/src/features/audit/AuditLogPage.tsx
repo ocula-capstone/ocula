@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link } from 'react-router';
-import { AUDIT_PAGE_SIZE } from '@/api/audit';
+import { AUDIT_PAGE_SIZE, type AuditEntry } from '@/api/audit';
 import { ROLE_LABEL } from '@/app/nav';
 import { outlineButton, rowAction } from '@/components/buttons';
 import { ErrorState } from '@/components/EmptyState';
@@ -11,11 +11,8 @@ import { ACTION_FILTERS, actionWords, entryLink } from '@/features/audit/format'
 import { useAuditLog } from '@/features/audit/useAuditLog';
 import { useUsers } from '@/features/users/useUsers';
 import { formatManilaTime, formatShortDate, manilaDayKey } from '@/lib/dates';
-import type { Role } from '@/types/auth';
 
-// The admin's audit log: who did what and when (sign-ins, accounts, patient files, visits, exams,
-// orders and payments, stock, doctor changes, settings, password resets), newest first. Filter by
-// what, by who and by days; pages of 50.
+// The admin's audit log, newest first: filter by what, who and days; pages of 50.
 export function AuditLogPage() {
   const [action, setAction] = useState('');
   const [userId, setUserId] = useState('');
@@ -94,30 +91,7 @@ export function AuditLogPage() {
           {!isLoading && entries.length === 0 && <PanelEmpty>Nothing matches.</PanelEmpty>}
           <ul className="divide-y divide-line">
             {entries.map((e) => (
-              <li key={e.id} className="flex flex-wrap items-baseline gap-x-4 gap-y-1 px-2 py-3">
-                <span className="w-36 shrink-0 text-[13px] text-subtle tabular-nums">
-                  {formatShortDate(manilaDayKey(e.createdAt))}, {formatManilaTime(e.createdAt)}
-                </span>
-                <span className="min-w-0 flex-1 text-sm text-ink">
-                  <span className="font-medium">{e.user?.fullName ?? 'System'}</span>
-                  {e.user && (
-                    <span className="text-subtle">
-                      {' '}
-                      · {ROLE_LABEL[e.user.role as Role] ?? e.user.role}
-                    </span>
-                  )}
-                  <span className="block text-[13px] text-subtle">{actionWords(e.action)}</span>
-                </span>
-                {entryLink(e) && (
-                  <Link
-                    to={entryLink(e)!}
-                    aria-label={`Open: ${actionWords(e.action)}`}
-                    className={rowAction}
-                  >
-                    Open
-                  </Link>
-                )}
-              </li>
+              <EntryRow key={e.id} entry={e} />
             ))}
           </ul>
           {pages > 1 && (
@@ -146,5 +120,27 @@ export function AuditLogPage() {
         </Panel>
       )}
     </>
+  );
+}
+
+// One entry: when, who and their role, what they did, and Open when it has a page.
+function EntryRow({ entry: e }: { entry: AuditEntry }) {
+  const link = entryLink(e);
+  return (
+    <li className="flex flex-wrap items-baseline gap-x-4 gap-y-1 px-2 py-3">
+      <span className="w-36 shrink-0 text-[13px] text-subtle tabular-nums">
+        {formatShortDate(manilaDayKey(e.createdAt))}, {formatManilaTime(e.createdAt)}
+      </span>
+      <span className="min-w-0 flex-1 text-sm text-ink">
+        <span className="font-medium">{e.user?.fullName ?? 'System'}</span>
+        {e.user && <span className="text-subtle"> · {ROLE_LABEL[e.user.role]}</span>}
+        <span className="block text-[13px] text-subtle">{actionWords(e.action)}</span>
+      </span>
+      {link && (
+        <Link to={link} aria-label={`Open: ${actionWords(e.action)}`} className={rowAction}>
+          Open
+        </Link>
+      )}
+    </li>
   );
 }

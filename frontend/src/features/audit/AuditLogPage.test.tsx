@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { configureClient } from '@/api/client';
 import { AuditLogPage } from '@/features/audit/AuditLogPage';
+import { ACTION_FILTERS, actionWords } from '@/features/audit/format';
 import { startFakeServer } from '@/test/fakeServer';
 import { fakeUser, renderWithProviders } from '@/test/render';
 
@@ -39,5 +40,24 @@ describe('AuditLogPage', () => {
     await userEvent.selectOptions(screen.getByLabelText('What'), 'Staff password resets');
     await within(list).findByText("Reset a staff member's password");
     expect(within(list).queryByText('Changed the clinic settings')).toBeNull();
+  });
+});
+
+describe('audit wording', () => {
+  // Actions the backend writes under a computed name (users, branches and recalls services).
+  it('puts every action the server writes into words, with a "What" choice for each area', () => {
+    for (const action of [
+      'user.enable',
+      'user.disable',
+      'branch.update',
+      'branch.booking_toggle',
+      'recall.contacted',
+      'recall.booked',
+      'recall.dismissed',
+    ])
+      expect(actionWords(action)).not.toBe(action);
+    expect(ACTION_FILTERS.map((f) => f.value)).toEqual(
+      expect.arrayContaining(['branch.', 'recall.', 'company.']),
+    );
   });
 });

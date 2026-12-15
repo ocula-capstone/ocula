@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { groupRows, thenBy, widestVisit } from '@/features/patients/rules';
+import { allOrSome, groupRows, thenBy, widestVisit } from '@/features/patients/rules';
 import type { PatientSummary } from '@/types/clinic';
 
 const p = (name: string, balance: number, lastVisit: string | null = null): PatientSummary => ({
@@ -70,5 +70,33 @@ describe('groupRows', () => {
   it('leaves the rows alone with one pick or none', () => {
     const rows = [at('A', 'Taguig'), at('B', 'Pasay')];
     expect(groupRows(rows, { ...none, branches: ['Pasay'] })).toEqual(rows);
+  });
+});
+
+describe('allOrSome', () => {
+  const ANY = { value: 'any', label: 'Any status' };
+  const CHOICES = [
+    { value: 'has_balance', label: 'Has balance' },
+    { value: 'due_today', label: 'Due today' },
+  ];
+
+  it('nothing ticked, or only the "any" choice, is no limit', () => {
+    expect(allOrSome(ANY, CHOICES, [])).toMatchObject({ picked: [], active: false, summary: null });
+    expect(allOrSome(ANY, CHOICES, ['any'])).toMatchObject({
+      picked: [],
+      active: false,
+      summary: 'Any status',
+    });
+  });
+
+  it('lists the specific picks in words and ignores values it does not know', () => {
+    const f = allOrSome(ANY, CHOICES, ['due_today', 'has_balance', 'stale']);
+    expect(f.picked).toEqual(['due_today', 'has_balance']);
+    expect(f).toMatchObject({ active: true, summary: 'Due today, Has balance' });
+  });
+
+  it('ticking "any" clears the picks; ticking a choice drops "any"', () => {
+    expect(allOrSome(ANY, CHOICES, ['due_today']).next(['due_today', 'any'])).toEqual(['any']);
+    expect(allOrSome(ANY, CHOICES, ['any']).next(['any', 'due_today'])).toEqual(['due_today']);
   });
 });

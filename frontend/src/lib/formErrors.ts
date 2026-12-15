@@ -16,8 +16,8 @@ interface SubmitErrorOptions<T extends FieldValues> {
   // This form's own field names. A server error for any other field is shown at the top instead.
   fields: readonly Path<T>[];
   // This form's known error codes: a string is shown as the form message; [field, message] is
-  // shown under that field.
-  byCode?: Record<string, string | readonly [Path<T>, string]>;
+  // shown under that field; [field] shows the server's own message under it.
+  byCode?: Record<string, string | readonly [Path<T>, string?]>;
 }
 
 // What every form does when its submit fails.
@@ -61,6 +61,6 @@ export function handleSubmitError<T extends FieldValues>(
 
   const known = Object.hasOwn(byCode, err.code) ? byCode[err.code] : undefined;
   if (typeof known === 'string') setFormError(known);
-  else if (known) setError(known[0], { message: known[1] }, { shouldFocus: true });
+  else if (known) setError(known[0], { message: known[1] ?? err.message }, { shouldFocus: true });
   else setFormError(errorMessage(err));
 }

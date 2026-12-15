@@ -26,8 +26,14 @@ const REGISTER_TEXT =
   'Create a patient account to access your records and stay connected with MRB Optical Clinic.';
 
 // Stays fixed to the screen height while the form scrolls: logo top, content middle, copyright
-// bottom.
-export function BrandPanel({ description = REGISTER_TEXT }: { description?: string }) {
+// bottom. The patient features are left out on the clinic sign-in.
+export function BrandPanel({
+  description = REGISTER_TEXT,
+  forPatients = true,
+}: {
+  description?: string;
+  forPatients?: boolean;
+}) {
   return (
     <aside className="relative hidden w-[48%] shrink-0 flex-col justify-between self-start overflow-hidden bg-navy-900 px-[38px] py-10 lg:sticky lg:top-0 lg:flex lg:h-screen">
       <div
@@ -57,7 +63,7 @@ export function BrandPanel({ description = REGISTER_TEXT }: { description?: stri
           {description}
         </p>
         <ul className="mt-7 flex flex-col gap-[22px]">
-          {features.map(({ icon: Icon, title, text }) => (
+          {(forPatients ? features : []).map(({ icon: Icon, title, text }) => (
             <li key={title} className="flex items-center gap-[14px]">
               <span className="grid size-[38px] shrink-0 place-items-center rounded-[10px] bg-white/10">
                 <Icon className="size-5 text-white" strokeWidth={1.6} aria-hidden />

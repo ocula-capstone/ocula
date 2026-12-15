@@ -8,7 +8,8 @@ import { useAuth, type AuthContextValue } from '@/features/auth/authContext';
 import { fakeUser } from '@/test/render';
 
 // The real API is replaced so the test never touches the network.
-vi.mock('@/api/auth', () => ({
+vi.mock('@/api/auth', async (original) => ({
+  isCodeStep: (await original<typeof import('@/api/auth')>()).isCodeStep,
   me: vi.fn(),
   login: vi.fn(),
   register: vi.fn(),

@@ -10,7 +10,7 @@ import { StatCard } from '@/components/StatCard';
 import { useTodayVisits } from '@/features/appointments/useVisits';
 import { useAuth } from '@/features/auth/authContext';
 import { useBranch, useTodayLine } from '@/features/branches/branchContext';
-import { greetingFor, unpaidSummary } from '@/features/dashboard/format';
+import { cardValue, greetingFor, unpaidSummary } from '@/features/dashboard/format';
 import { useMarkNoShows, useRunRecalls } from '@/features/dashboard/useAdminTools';
 import { stockLevel } from '@/features/inventory/rules';
 import { useStock } from '@/features/inventory/useInventory';
@@ -38,11 +38,13 @@ const TOOLS = {
 export function AdminDashboard() {
   const { user } = useAuth();
   const todayLine = useTodayLine();
-  const { visits } = useTodayVisits();
-  const overdue = useOverdueCount() ?? 0;
-  const { rows: stock } = useStock();
-  const low = stock.filter((s) => stockLevel(s.quantity, s.low) !== 'In stock').length;
-  const { bills: owed } = useBills('Unpaid', '');
+  const today = useTodayVisits();
+  const { visits } = today;
+  const overdue = useOverdueCount();
+  const stockList = useStock();
+  const low = stockList.rows.filter((s) => stockLevel(s.quantity, s.low) !== 'In stock').length;
+  const unpaid = useBills('Unpaid', '');
+  const owed = unpaid.bills;
   const { total: owedTotal } = unpaidSummary(owed);
   const done = visits.filter((v) => v.status === 'Completed').length;
   // Today's money at the branch picked, from the revenue report (the admin may see money).
@@ -77,20 +79,20 @@ export function AdminDashboard() {
         <StatCard
           label="Today's visits"
           icon={CalendarDays}
-          value={String(visits.length)}
+          value={cardValue(today, () => String(visits.length))}
           inlineNote={`${done} done`}
         />
         <StatCard
-          warm={overdue > 0}
+          warm={!!overdue}
           label="Overdue recalls"
           icon={PhoneCall}
-          value={String(overdue)}
+          value={overdue === undefined ? '…' : String(overdue)}
         />
         <StatCard
           warm={low > 0}
           label="Low stock"
           icon={Boxes}
-          value={String(low)}
+          value={cardValue(stockList, () => String(low))}
           inlineNote={low === 1 ? 'item' : 'items'}
           footer={
             <Link to="/admin/inventory" className={statLink}>
@@ -101,7 +103,7 @@ export function AdminDashboard() {
         <StatCard
           label="Unpaid balances"
           icon={Wallet}
-          value={formatPesoShort(owedTotal)}
+          value={cardValue(unpaid, () => formatPesoShort(owedTotal))}
           footer={<span className="text-subtle">{plural(owed.length, 'order')}</span>}
         />
       </div>

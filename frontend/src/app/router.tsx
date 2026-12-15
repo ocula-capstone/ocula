@@ -10,6 +10,7 @@ import { MyOrdersPage } from '@/features/orders/MyOrdersPage';
 import { RequireRole } from '@/features/auth/RequireRole';
 import { ChangePasswordPage } from '@/features/auth/ChangePasswordPage';
 import { ForgotPasswordPage } from '@/features/auth/ForgotPasswordPage';
+import { LOGIN_PATH } from '@/features/auth/authContext';
 import { LoginPage } from '@/features/auth/LoginPage';
 import { RegisterPage } from '@/features/auth/RegisterPage';
 import { ResetPasswordPage } from '@/features/auth/ResetPasswordPage';
@@ -55,8 +56,8 @@ export const router = createBrowserRouter([
       // is a placeholder until it arrives (#26).
       { path: '/privacy', element: <Placeholder title="Data Privacy Notice" /> },
       { path: '/book', element: <BookRedirect /> },
-      { path: '/login', element: <LoginPage portal="patient" /> },
-      { path: '/clinic/login', element: <LoginPage portal="clinic" /> },
+      { path: LOGIN_PATH.patient, element: <LoginPage portal="patient" /> },
+      { path: LOGIN_PATH.clinic, element: <LoginPage portal="clinic" /> },
       { path: '/register', element: <RegisterPage /> },
       { path: '/forgot-password', element: <ForgotPasswordPage /> },
       { path: '/reset-password', element: <ResetPasswordPage /> },

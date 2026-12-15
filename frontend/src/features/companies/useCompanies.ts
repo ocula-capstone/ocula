@@ -6,8 +6,7 @@ import { useDebounced } from '@/lib/useDebounced';
 import { useRefresh } from '@/lib/useRefresh';
 import type { Company } from '@/types/clinic';
 
-// The company list, kept under 'companies'; merging and removing one. Both change which company
-// patients show, so 'patients' reloads too.
+// The company list, kept under 'companies'; merging (which also moves patients) and removing one.
 
 export function useCompanies(query: string) {
   const search = useDebounced(query.trim(), 300);

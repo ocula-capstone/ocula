@@ -7,18 +7,12 @@ import { PageHeader } from '@/components/PageHeader';
 import { Panel, PanelEmpty } from '@/components/Panel';
 import { useBranch } from '@/features/branches/branchContext';
 import { CheckedBar } from '@/features/reports/CheckedBar';
+import { checkedWords } from '@/features/reports/format';
 import { RevenueReport } from '@/features/reports/RevenueReport';
 import { useSavedDays } from '@/features/reports/useDayCheck';
 import { useRevenueReport } from '@/features/reports/useRevenueReport';
 import { branchPlace } from '@/lib/branchName';
-import {
-  addDays,
-  formatManilaTime,
-  formatShortDate,
-  formatWeekday,
-  manilaDayKey,
-  manilaToday,
-} from '@/lib/dates';
+import { addDays, formatWeekday, manilaToday } from '@/lib/dates';
 import { cn } from '@/lib/utils';
 
 // Reports (admin, staff and doctors): a branch's end-of-day revenue report for any day up to today,
@@ -110,9 +104,7 @@ export function RevenueReportPage() {
                       d.checkedBy ? 'text-subtle' : 'text-warning-ink',
                     )}
                   >
-                    {d.checkedBy && d.checkedAt
-                      ? `Checked by ${d.checkedBy.fullName}, ${formatShortDate(manilaDayKey(d.checkedAt))}, ${formatManilaTime(d.checkedAt)}`
-                      : 'Not checked yet'}
+                    {checkedWords(d.checkedBy, d.checkedAt)}
                   </span>
                 </button>
               </li>

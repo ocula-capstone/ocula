@@ -1,11 +1,9 @@
 import { useEffect } from 'react';
 import { useNavigate } from 'react-router';
-import { CLINIC_LOGIN, useAuth } from '@/features/auth/authContext';
+import { loginPathFor, useAuth } from '@/features/auth/authContext';
 import { readSaved, writeSaved } from '@/lib/storage';
 
-// Signs clinic staff, doctors and the admin out after 30 minutes without a click, key, scroll or
-// touch (shared clinic computers); patients never. The last activity is kept in storage, so working
-// in one tab keeps the others signed in. The login page then says why.
+// Signs clinic accounts out after 30 idle minutes (shared computers); activity in any tab counts.
 export const IDLE_MS = 30 * 60_000;
 const KEY = 'ocula.lastActivity';
 const EVENTS = ['pointerdown', 'keydown', 'wheel', 'touchstart'] as const;
@@ -30,7 +28,7 @@ export function useIdleLogout() {
       if (Date.now() - last < IDLE_MS) return;
       clearInterval(check);
       void logout();
-      navigate(CLINIC_LOGIN, { replace: true, state: { idle: true } });
+      navigate(loginPathFor(user.role), { replace: true, state: { idle: true } });
     }, 30_000);
     return () => {
       EVENTS.forEach((e) => window.removeEventListener(e, touch));

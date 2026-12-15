@@ -1,14 +1,18 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import { useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod';
-import { updateSettings, type ClinicSettings } from '@/api/settings';
+import { getSettings, updateSettings, type ClinicSettings } from '@/api/settings';
 import { handleSubmitError } from '@/lib/formErrors';
 import { showUndo } from '@/lib/undoToast';
+import { useRefresh } from '@/lib/useRefresh';
 
 // The clinic settings form (admin): its checks, with the server's limits and wording, and its
 // submit. The panel in ClinicSettingsPanel only lays it out.
+
+// The clinic settings, kept under 'settings' (the form below writes the saved ones back there).
+export const useClinicSettings = () => useQuery({ queryKey: ['settings'], queryFn: getSettings });
 
 // A whole number typed in a box, within the server's range.
 const whole = (min: number, max: number) =>
@@ -30,9 +34,11 @@ const settingsSchema = z.object({
 type SettingsInput = z.input<typeof settingsSchema>;
 const FIELDS = Object.keys(settingsSchema.shape) as (keyof SettingsInput)[];
 
-// Saves the settings (PATCH /settings) and refreshes them everywhere.
+// Saves the settings (PATCH /settings) and refreshes them everywhere, with what the server works out
+// from them: open slots (travel time), stock counts (low stock) and recall lists (call window).
 export function useSettingsForm(settings: ClinicSettings) {
   const queryClient = useQueryClient();
+  const refresh = useRefresh('slots', 'appointments', 'inventory', 'recalls');
   const [formError, setFormError] = useState('');
   const form = useForm<SettingsInput, unknown, ClinicSettings>({
     resolver: zodResolver(settingsSchema),
@@ -45,6 +51,7 @@ export function useSettingsForm(settings: ClinicSettings) {
     try {
       const saved = await updateSettings(values);
       queryClient.setQueryData(['settings'], saved);
+      void refresh();
       form.reset(saved);
       showUndo('Clinic settings saved');
     } catch (err) {

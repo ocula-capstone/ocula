@@ -1,13 +1,12 @@
 import { useLoginCodeForm, useLoginForm, type LoginForm } from '@/features/auth/forms';
 import { Navigate, Link, useLocation } from 'react-router';
-import { signedOutIdle } from '@/features/auth/useIdleLogout';
-import { landingFor, useAuth, useFromState } from '@/features/auth/authContext';
+import { IDLE_MS, signedOutIdle } from '@/features/auth/useIdleLogout';
+import { landingFor, LOGIN_PATH, useAuth, useFromState } from '@/features/auth/authContext';
 import { cn } from '@/lib/utils';
 import type { LoginPortal } from '@/types/auth';
 import { useIsDesktop } from '@/lib/useMediaQuery';
-import { useState } from 'react';
-import { KeyRound, LoaderCircle, Lock, Mail } from 'lucide-react';
-import { Button } from '@/components/ui/button';
+import { useState, type ReactNode } from 'react';
+import { KeyRound, Lock, Mail } from 'lucide-react';
 import { BrandPanel, AuthMobileShell } from '@/features/auth/AuthLayout';
 import {
   IconField,
@@ -38,11 +37,137 @@ export function LoginPage({ portal }: { portal: LoginPortal }) {
   const { user, isLoading } = useAuth();
   const from = useFromState();
   const form = useLoginForm(portal);
-  const isDesktop = useIsDesktop();
+  const desktop = useIsDesktop();
   if (isLoading) return null; // no flash of the form while the session is restored
   if (user) return <Navigate to={landingFor(user.role, from)} replace />;
-  if (form.codeStep) return <LoginCodeStep login={form} desktop={isDesktop} />;
-  return isDesktop ? <LoginDesktop form={form} /> : <LoginMobile form={form} />;
+  return form.codeStep ? (
+    <LoginCodeStep login={form} desktop={desktop} />
+  ) : (
+    <PasswordStep form={form} desktop={desktop} />
+  );
+}
+
+// The page around a step: the brand panel and a card on wide screens, the navy shell on phones.
+function Frame({
+  desktop,
+  forPatients,
+  brand,
+  lead,
+  title,
+  subtitle,
+  children,
+}: {
+  desktop: boolean;
+  forPatients: boolean;
+  brand: string;
+  lead: string;
+  title: string;
+  subtitle: string;
+  children: ReactNode;
+}) {
+  if (!desktop)
+    return (
+      <AuthMobileShell lead={lead} title={title} subtitle={subtitle}>
+        {children}
+      </AuthMobileShell>
+    );
+  return (
+    <div className="flex min-h-screen font-sans">
+      <BrandPanel description={brand} forPatients={forPatients} />
+      <main className="flex flex-1 flex-col justify-center bg-page px-10 py-8">
+        <div className="mx-auto w-full max-w-[480px] rounded-2xl border border-line bg-surface p-8 shadow-auth-card">
+          <header className="mb-6">
+            <h1 className="text-[28px] leading-[1.2] font-bold text-balance text-ink">{title}</h1>
+            <p className="mt-1 text-sm text-subtle">{subtitle}</p>
+          </header>
+          {children}
+        </div>
+      </main>
+    </div>
+  );
+}
+
+// The error, or else a notice, above a form.
+function Messages({ error, notice }: { error: string; notice?: string | false }) {
+  if (error)
+    return (
+      <p
+        role="alert"
+        className="rounded-xl border border-danger-line bg-danger-soft p-3.5 text-sm text-danger-ink"
+      >
+        {error}
+      </p>
+    );
+  return notice ? (
+    <p role="status" className="rounded-xl border border-line bg-page p-3.5 text-sm text-ink">
+      {notice}
+    </p>
+  ) : null;
+}
+
+const LINK =
+  'inline-flex min-h-11 items-center rounded-lg px-1 text-sm font-semibold text-brand-link hover:underline focus-visible:ring-2 focus-visible:ring-brand-link focus-visible:outline-none disabled:cursor-not-allowed disabled:text-subtle disabled:no-underline';
+
+// Email or mobile number and password.
+function PasswordStep({ form, desktop }: { form: LoginForm; desktop: boolean }) {
+  const { state } = useLocation();
+  const {
+    register,
+    formState: { errors, isSubmitting },
+    formError,
+    onSubmit,
+    portal,
+  } = form;
+  const [shown, setShown] = useState(false);
+  const Field = desktop ? IconField : MobileField;
+  const toggle = { shown, onToggle: () => setShown((v) => !v) };
+  return (
+    <Frame desktop={desktop} forPatients={portal === 'patient'} {...TEXT[portal]}>
+      <form onSubmit={onSubmit} noValidate className="flex flex-col gap-3">
+        <Messages
+          error={formError}
+          notice={
+            signedOutIdle(state) &&
+            `You were signed out after ${IDLE_MS / 60_000} minutes without activity.`
+          }
+        />
+        <Field
+          label="Email or Mobile Number"
+          icon={Mail}
+          type="text"
+          autoComplete="username"
+          placeholder="Enter your email or mobile number"
+          error={errors.identifier?.message}
+          {...register('identifier')}
+        />
+        <Field
+          label="Password"
+          icon={Lock}
+          type={shown ? 'text' : 'password'}
+          autoComplete="current-password"
+          placeholder="Enter your password"
+          error={errors.password?.message}
+          trailing={
+            desktop ? (
+              <ShowToggle label="password" {...toggle} />
+            ) : (
+              <MobileShowToggle noun="password" {...toggle} />
+            )
+          }
+          {...register('password')}
+        />
+        <Link
+          to="/forgot-password"
+          state={{ signIn: LOGIN_PATH[portal] }}
+          className={cn(LINK, '-mt-3 self-end')}
+        >
+          Forgot your password?
+        </Link>
+        <MobileSubmitButton pending={isSubmitting} label="Sign In" pendingLabel="Signing in…" />
+      </form>
+      <LoginFooter portal={portal} />
+    </Frame>
+  );
 }
 
 // Clinic accounts, after the password: the code emailed to them, in the same frame as the login.
@@ -57,287 +182,74 @@ function LoginCodeStep({ login, desktop }: { login: LoginForm; desktop: boolean 
     resend,
     resending,
     wait,
-  } = useLoginCodeForm(login);
+  } = useLoginCodeForm({
+    step: login.codeStep!,
+    onRestart: login.backToPassword,
+    onResent: login.setCodeStep,
+  });
   const Field = desktop ? IconField : MobileField;
-  const title = 'Check your email';
-  const subtitle = `We sent a 6-digit code to ${step.sentTo}. It works for ${Math.round(step.expiresIn / 60)} minutes.`;
-  const linkClass =
-    'inline-flex min-h-11 items-center rounded-lg px-1 text-sm font-semibold text-brand-link hover:underline focus-visible:ring-2 focus-visible:ring-brand-link focus-visible:outline-none disabled:cursor-not-allowed disabled:text-subtle disabled:no-underline';
-
-  const body = (
-    <form onSubmit={onSubmit} noValidate className="flex flex-col gap-3">
-      {notice && !formError && (
-        <p role="status" className="rounded-xl border border-line bg-page p-3.5 text-sm text-ink">
-          {notice}
-        </p>
-      )}
-      {formError && (
-        <div
-          role="alert"
-          className="rounded-xl border border-danger-line bg-danger-soft p-3.5 text-sm text-danger-ink"
-        >
-          {formError}
-        </div>
-      )}
-      <Field
-        label="Sign-in code"
-        icon={KeyRound}
-        type="text"
-        inputMode="numeric"
-        autoComplete="one-time-code"
-        maxLength={7}
-        autoFocus
-        placeholder="6-digit code"
-        error={errors.code?.message}
-        {...register('code')}
-      />
-      <label className="flex min-h-11 items-center gap-3 text-sm text-ink">
-        <input
-          type="checkbox"
-          className="size-5 shrink-0 accent-brand"
-          {...register('rememberDevice')}
-        />
-        Don’t ask for a code on this device for 30 days (not for admin accounts)
-      </label>
-      <MobileSubmitButton pending={isSubmitting} label="Verify" pendingLabel="Verifying…" />
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <button
-          type="button"
-          onClick={resend}
-          disabled={wait > 0 || resending}
-          className={linkClass}
-        >
-          {wait > 0 ? `Resend code in ${wait} s` : resending ? 'Sending…' : 'Resend code'}
-        </button>
-        <button type="button" onClick={() => login.backToPassword()} className={linkClass}>
-          Use another account
-        </button>
-      </div>
-    </form>
-  );
-
-  if (!desktop)
-    return (
-      <AuthMobileShell lead="One more step to sign in." title={title} subtitle={subtitle}>
-        {body}
-      </AuthMobileShell>
-    );
   return (
-    <div className="flex min-h-screen font-sans">
-      <BrandPanel description="Clinic accounts confirm each sign-in with a code sent by email." />
-      <main className="flex flex-1 flex-col justify-center bg-page px-10 py-8">
-        <div className="mx-auto w-full max-w-[480px] rounded-2xl border border-line bg-surface p-8 shadow-auth-card">
-          <header className="mb-6">
-            <h1 className="text-[28px] leading-[1.2] font-bold text-balance text-ink">{title}</h1>
-            <p className="mt-1 text-sm text-subtle">{subtitle}</p>
-          </header>
-          {body}
-        </div>
-      </main>
-    </div>
-  );
-}
-
-// Web view (1024px and wider): same brand panel as register, sign-in card on the right.
-function LoginDesktop({ form }: { form: LoginForm }) {
-  const { state } = useLocation();
-  const {
-    register,
-    formState: { errors, isSubmitting },
-    formError,
-    onSubmit,
-  } = form;
-  const [showPassword, setShowPassword] = useState(false);
-  const text = TEXT[form.portal];
-
-  return (
-    <div className="flex min-h-screen font-sans">
-      <BrandPanel description={text.brand} />
-      <main className="flex flex-1 flex-col justify-center bg-page px-10 py-8">
-        <div className="mx-auto w-full max-w-[480px] rounded-2xl border border-line bg-surface p-8 shadow-auth-card">
-          <header className="mb-6">
-            <h1 className="text-[28px] leading-[1.2] font-bold text-balance text-ink">
-              {text.title}
-            </h1>
-            <p className="mt-1 text-sm text-subtle">{text.subtitle}</p>
-          </header>
-          <form onSubmit={onSubmit} noValidate className="flex flex-col gap-3">
-            {signedOutIdle(state) && !formError && (
-              <p
-                role="status"
-                className="rounded-xl border border-line bg-page p-3.5 text-[13px] text-ink"
-              >
-                You were signed out after 30 minutes without activity.
-              </p>
-            )}
-            {formError && (
-              <div
-                role="alert"
-                className="rounded-xl border border-danger-line bg-danger-soft p-3.5 text-[13px] text-danger-ink"
-              >
-                {formError}
-              </div>
-            )}
-            <IconField
-              label="Email or Mobile Number"
-              icon={Mail}
-              type="text"
-              autoComplete="username"
-              placeholder="Enter your email or mobile number"
-              error={errors.identifier?.message}
-              {...register('identifier')}
-            />
-            <IconField
-              label="Password"
-              icon={Lock}
-              type={showPassword ? 'text' : 'password'}
-              autoComplete="current-password"
-              placeholder="Enter your password"
-              error={errors.password?.message}
-              trailing={
-                <ShowToggle
-                  shown={showPassword}
-                  label="password"
-                  onToggle={() => setShowPassword((v) => !v)}
-                />
-              }
-              {...register('password')}
-            />
-            <div className="-mt-3 text-right">
-              <Link
-                to="/forgot-password"
-                className="-my-1.5 inline-block rounded-md px-1 py-1.5 text-[13px] font-semibold text-brand-link hover:underline focus-visible:ring-2 focus-visible:ring-brand-link focus-visible:outline-none"
-              >
-                Forgot your password?
-              </Link>
-            </div>
-            <Button
-              type="submit"
-              disabled={isSubmitting}
-              className="mt-3 h-12 w-full rounded-xl bg-action text-base font-semibold text-white shadow-[0_2px_8px_-2px_color-mix(in_oklab,var(--color-action)_35%,transparent)] hover:bg-action-hover"
-            >
-              {isSubmitting && <LoaderCircle className="size-4 animate-spin" aria-hidden />}
-              {isSubmitting ? 'Signing in…' : 'Sign In'}
-            </Button>
-          </form>
-          <LoginFooter
-            portal={form.portal}
-            className="mt-3 text-sm"
-            linkClass="inline-block rounded-md px-1 py-1.5"
-          />
-        </div>
-      </main>
-    </div>
-  );
-}
-
-// Phone-width view: same navy header and white sheet as the mobile register page.
-function LoginMobile({ form }: { form: LoginForm }) {
-  const { state } = useLocation();
-  const {
-    register,
-    formState: { errors, isSubmitting },
-    formError,
-    onSubmit,
-  } = form;
-  const [showPw, setShowPw] = useState(false);
-  const text = TEXT[form.portal];
-
-  return (
-    <AuthMobileShell lead={text.lead} title={text.title} subtitle={text.subtitle}>
-      {signedOutIdle(state) && !formError && (
-        <p
-          role="status"
-          className="rounded-xl border border-line bg-page px-4 py-3 text-sm text-ink"
-        >
-          You were signed out after 30 minutes without activity.
-        </p>
-      )}
-      {formError && (
-        <div
-          role="alert"
-          className="rounded-xl border border-danger-line bg-danger-soft px-4 py-3 text-sm font-medium text-danger-ink"
-        >
-          {formError}
-        </div>
-      )}
-
+    <Frame
+      desktop={desktop}
+      forPatients={false}
+      brand="Clinic accounts confirm each sign-in with a code sent by email."
+      lead="One more step to sign in."
+      title="Check your email"
+      subtitle={`We sent a 6-digit code to ${step.sentTo}. It works for ${Math.round(step.expiresIn / 60)} minutes.`}
+    >
       <form onSubmit={onSubmit} noValidate className="flex flex-col gap-3">
-        <MobileField
-          label="Email or Mobile Number"
-          icon={Mail}
+        <Messages error={formError} notice={notice} />
+        <Field
+          label="Sign-in code"
+          icon={KeyRound}
           type="text"
-          autoComplete="username"
-          placeholder="Enter your email or mobile number"
-          error={errors.identifier?.message}
-          {...register('identifier')}
+          inputMode="numeric"
+          autoComplete="one-time-code"
+          maxLength={7}
+          autoFocus
+          placeholder="6-digit code"
+          error={errors.code?.message}
+          {...register('code')}
         />
-        <MobileField
-          label="Password"
-          icon={Lock}
-          type={showPw ? 'text' : 'password'}
-          autoComplete="current-password"
-          placeholder="Enter your password"
-          error={errors.password?.message}
-          trailing={
-            <MobileShowToggle
-              shown={showPw}
-              noun="password"
-              onToggle={() => setShowPw((s) => !s)}
-            />
-          }
-          {...register('password')}
-        />
-        <Link
-          to="/forgot-password"
-          className="-mt-3 inline-flex min-h-11 items-center self-end rounded-lg px-1 text-sm font-semibold text-brand-link hover:underline focus-visible:ring-2 focus-visible:ring-brand-link focus-visible:outline-none"
-        >
-          Forgot your password?
-        </Link>
-        <MobileSubmitButton pending={isSubmitting} label="Sign In" pendingLabel="Signing in…" />
+        <label className="flex min-h-11 items-center gap-3 text-sm text-ink">
+          <input
+            type="checkbox"
+            className="size-5 shrink-0 accent-brand"
+            {...register('rememberDevice')}
+          />
+          Don’t ask for a code on this device for 30 days (not for admin accounts)
+        </label>
+        <MobileSubmitButton pending={isSubmitting} label="Verify" pendingLabel="Verifying…" />
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <button type="button" onClick={resend} disabled={wait > 0 || resending} className={LINK}>
+            {wait > 0 ? `Resend code in ${wait} s` : resending ? 'Sending…' : 'Resend code'}
+          </button>
+          <button type="button" onClick={() => login.backToPassword()} className={LINK}>
+            Use another account
+          </button>
+        </div>
       </form>
-
-      <LoginFooter
-        portal={form.portal}
-        className="text-[15px]"
-        linkClass="inline-flex min-h-11 items-center rounded-lg px-1"
-      />
-    </AuthMobileShell>
+    </Frame>
   );
 }
 
 // Under the form: patients can sign up; clinic accounts get a way back to /login. The patient page
-// never links to the clinic one: staff reach it from a bookmark or from /staff, /doctor, /admin.
-function LoginFooter({
-  portal,
-  className,
-  linkClass,
-}: {
-  portal: LoginPortal;
-  className: string;
-  linkClass: string;
-}) {
+// never links to the clinic one: staff reach it from the landing page or from /staff, /doctor, /admin.
+function LoginFooter({ portal }: { portal: LoginPortal }) {
   // "Create an account" keeps the page that sent the visitor here, so they return to it after.
   const { state } = useLocation();
-  const link = cn(
-    'font-semibold text-brand-link hover:underline focus-visible:ring-2 focus-visible:ring-brand-link focus-visible:outline-none',
-    linkClass,
-  );
-  if (portal === 'clinic')
-    return (
-      <p className={cn('text-center text-subtle', className)}>
-        Patient?{' '}
-        <Link to="/login" className={link}>
+  return (
+    <p className="mt-3 text-center text-sm text-subtle">
+      {portal === 'clinic' ? 'Patient? ' : 'New patient? '}
+      {portal === 'clinic' ? (
+        <Link to={LOGIN_PATH.patient} className={LINK}>
           Use the patient sign-in
         </Link>
-      </p>
-    );
-  return (
-    <p className={cn('text-center text-subtle', className)}>
-      New patient?{' '}
-      <Link to="/register" state={state} className={link}>
-        Create an account
-      </Link>
+      ) : (
+        <Link to="/register" state={state} className={LINK}>
+          Create an account
+        </Link>
+      )}
     </p>
   );
 }

@@ -36,9 +36,8 @@ type UserFormInput = z.input<typeof userSchema>;
 type UserValues = z.output<typeof userSchema>;
 const FIELDS = Object.keys(userSchema.shape) as (keyof UserFormInput)[];
 
-// Saves a new account (POST /users: `created` then holds its one-time password, shown once, and whether it must be
-// changed) or
-// the changes to one (PATCH /users/:id, then `onSaved`). Either refreshes the list.
+// Saves a new account (then `created` holds its one-time password and whether it must be changed)
+// or the changes to one (then `onSaved`). Either refreshes the list.
 export function useUserForm(editing: StaffAccount | undefined, onSaved: () => void) {
   const queryClient = useQueryClient();
   const [formError, setFormError] = useState('');

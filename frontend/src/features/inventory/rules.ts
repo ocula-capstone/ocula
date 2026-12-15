@@ -1,3 +1,4 @@
+import type { Role } from '@/types/auth';
 import { isAmount } from '@/lib/money';
 import type { ProductCategory } from '@/types/clinic';
 
@@ -51,3 +52,6 @@ export const itemReady = (t: { sku: string; name: string; price: string; stock: 
   t.name.trim().length >= 2 &&
   isAmount(t.price) &&
   (t.stock.trim() === '' || wholeOf(t.stock) !== null);
+
+// The admin and doctors see what an item cost the clinic; staff and patients do not.
+export const seesCost = (role: Role | undefined) => role === 'admin' || role === 'optometrist';

@@ -459,9 +459,10 @@ app code yet).
 - **Registering on site:** Register patient on the Field work tab, with a company chosen, creates the
   patient with the company link, marks the visit as a field visit, and adds them to the queue.
   Patients are saved to the records immediately.
-- **Patients page:** tabs All / Walk-in / Company (see Phase 1). Company shows company cards with
-  counts, then the filtered patient list. Walk-in and company patients are not mixed. Field work is
-  not on the Patients page.
+- **Patients page:** two tabs, Walk-in (no company: front desk and online sign-ups) and Company,
+  opening on Walk-in (16 Dec). The Company tab adds a Company column and a one-company filter; a
+  typed search looks through both tabs. Each company's patients also open from the admin Companies
+  page. Field work is not on the Patients page.
 - **Self-registered employees** (`/register/company`) appear in the queue as "Registered, not checked
   in" until staff check them in.
 - **Check-in** creates a same-day appointment with source `field_visit`, the company as the visit

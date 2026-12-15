@@ -2,7 +2,6 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod';
-import { ApiError } from '@/api/client';
 import { createCompany, renameCompany } from '@/api/companies';
 import { handleSubmitError } from '@/lib/formErrors';
 import { showUndo } from '@/lib/undoToast';
@@ -32,9 +31,12 @@ export function useCompanyNameForm(editing: Company | undefined, onSaved: () => 
       onSaved();
     } catch (err) {
       // "Acme Corp is already on the list.": the server names the one to use instead.
-      if (err instanceof ApiError && err.code === 'company_exists')
-        form.setError('name', { message: err.message }, { shouldFocus: true });
-      else handleSubmitError(err, { setError: form.setError, setFormError, fields: ['name'] });
+      handleSubmitError(err, {
+        setError: form.setError,
+        setFormError,
+        fields: ['name'],
+        byCode: { company_exists: ['name'] },
+      });
     }
   });
 

@@ -18,6 +18,9 @@ export const ACTION_FILTERS: { value: string; label: string }[] = [
   { value: 'inventory.', label: 'Stock' },
   { value: 'product.', label: 'Items' },
   { value: 'schedule_change.', label: 'Doctors in' },
+  { value: 'branch.', label: 'Branches' },
+  { value: 'recall.', label: 'Recalls' },
+  { value: 'company.', label: 'Companies' },
   { value: 'settings.', label: 'Clinic settings' },
 ];
 
@@ -25,6 +28,13 @@ const WORDS: Record<string, string> = {
   'auth.login': 'Signed in',
   'user.create': 'Created a staff account',
   'user.update': 'Changed a staff account',
+  'user.enable': 'Enabled a staff account',
+  'user.disable': 'Disabled a staff account',
+  'branch.update': 'Changed a branch',
+  'branch.booking_toggle': 'Turned online booking on or off',
+  'recall.contacted': 'Contacted a patient for a recall',
+  'recall.booked': 'Booked a recall visit',
+  'recall.dismissed': 'Dismissed a recall',
   'user.reset_password': "Reset a staff member's password",
   'patient.create': 'Opened a patient file',
   'patient.update': 'Edited a patient file',

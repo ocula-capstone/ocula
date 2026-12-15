@@ -7,13 +7,12 @@ import {
 } from '@/api/scheduleChanges';
 import { listSchedules, type Doctor } from '@/api/schedules';
 import { allDoctors, branchesOf } from '@/features/branches/rules';
+import { useDoctorHours } from '@/features/schedules/useDoctorHours';
 import { dayToDate } from '@/lib/dates';
 import { plural } from '@/lib/format';
 import { useRefresh } from '@/lib/useRefresh';
 
-// Who is in on a day: the weekly hours (kept under 'schedules') and that day's one-day changes
-// (under 'schedule-changes') at every branch; and setting who is in. A change moves visits and free
-// times, so the visit lists and the booking slots refresh too.
+// Who is in on a day (weekly hours plus that day's changes), and setting it; a change moves visits.
 
 // The day's weekly hours and changes at every branch.
 export function useDoctorsOn(day: string) {
@@ -38,12 +37,7 @@ export function useDoctorsOn(day: string) {
 export type DoctorsOn = ReturnType<typeof useDoctorsOn>;
 
 // Every doctor who can be in (anyone with weekly hours).
-export const useDoctors = () =>
-  useQuery({
-    queryKey: ['schedules', 'all'],
-    queryFn: () => listSchedules(),
-    select: allDoctors,
-  }).data ?? [];
+export const useDoctors = () => allDoctors(useDoctorHours().hours);
 
 // What happened at one branch: its result line, and whether it went wrong.
 type BranchResult = { branch: string; text: string; failed?: boolean };

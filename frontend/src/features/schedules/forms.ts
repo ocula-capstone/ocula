@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod';
 import { createSchedule, updateSchedule, type DoctorHours, type HoursInput } from '@/api/schedules';
+import { SLOT_LENGTHS } from '@/features/schedules/format';
 import { useHoursRefresh } from '@/features/schedules/useDoctorHours';
 import { handleSubmitError } from '@/lib/formErrors';
 import { showUndo } from '@/lib/undoToast';
@@ -20,7 +21,7 @@ const hoursSchema = z
     endTime: clock('Use a time like 17:00.'),
     slotMinutes: z.coerce
       .number()
-      .refine((n) => [15, 20, 30, 45, 60].includes(n), 'Choose 15, 20, 30, 45 or 60 minutes.'),
+      .refine((n) => SLOT_LENGTHS.includes(n), 'Choose 15, 20, 30, 45 or 60 minutes.'),
   })
   .refine((h) => h.endTime > h.startTime, { path: ['endTime'], message: 'End after the start.' });
 type HoursFormInput = z.input<typeof hoursSchema>;

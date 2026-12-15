@@ -7,7 +7,7 @@ import { FormError, FormField, FormSelect } from '@/components/FormField';
 import { Modal, ModalFooter } from '@/components/Modal';
 import { useAuth } from '@/features/auth/authContext';
 import { useBranch } from '@/features/branches/branchContext';
-import { itemReady, keepsStock } from '@/features/inventory/rules';
+import { itemReady, keepsStock, seesCost } from '@/features/inventory/rules';
 import { useProductDetails, useRemoveItem, useSaveItem } from '@/features/inventory/useInventory';
 import { CATEGORY_LABEL } from '@/lib/format';
 import type { ProductCategory } from '@/types/clinic';
@@ -57,7 +57,7 @@ export function EditItemModal({ productId, onClose }: { productId: string; onClo
 export function ItemModal({ editing, onClose }: { editing?: ProductDetails; onClose: () => void }) {
   const { user } = useAuth();
   const { current } = useBranch();
-  const seesCost = user?.role === 'admin' || user?.role === 'optometrist';
+  const showCost = seesCost(user?.role);
   const [category, setCategory] = useState<ProductCategory>(editing?.category ?? 'frame');
   const [typed, setTyped] = useState<Typed>({
     sku: editing?.sku ?? '',
@@ -110,7 +110,7 @@ export function ItemModal({ editing, onClose }: { editing?: ProductDetails; onCl
             category,
             brand: text(typed.brand),
             price: Number(typed.price),
-            cost: seesCost && typed.cost.trim() ? Number(typed.cost) : null,
+            cost: showCost && typed.cost.trim() ? Number(typed.cost) : null,
             frameModel: framed ? text(typed.frameModel) : null,
             frameColor: framed ? text(typed.frameColor) : null,
             frameSize: framed ? text(typed.frameSize) : null,
@@ -157,7 +157,7 @@ export function ItemModal({ editing, onClose }: { editing?: ProductDetails; onCl
             error={fields.price}
             {...field('price')}
           />
-          {seesCost && (
+          {showCost && (
             <FormField
               label="Cost (₱, optional)"
               inputMode="decimal"

@@ -1,3 +1,4 @@
+import { QueryClient } from '@tanstack/react-query';
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
@@ -37,6 +38,7 @@ describe('SettingsPage', () => {
   });
 
   it('the admin changes the clinic settings; out-of-range values say the range', async () => {
+    const reload = vi.spyOn(QueryClient.prototype, 'invalidateQueries');
     const admin = fakeUser({ id: 'u-admin', role: 'admin' });
     configureClient({ getAccessToken: () => `access-${admin.id}`, refresh: async () => null });
     renderWithProviders(<SettingsPage />, { user: admin });
@@ -60,6 +62,12 @@ describe('SettingsPage', () => {
     // Saved: the form takes the server's values and Save turns off again.
     await vi.waitFor(() => expect(save).toBeDisabled());
     expect(low).toHaveValue(5);
+    // What the server works out from the settings is reloaded: slots, stock and recall lists.
+    const reloaded = reload.mock.calls.map(([filters]) => filters?.queryKey?.[0]);
+    expect(reloaded).toEqual(
+      expect.arrayContaining(['slots', 'appointments', 'inventory', 'recalls']),
+    );
+    reload.mockRestore();
   });
 
   it('staff do not see the clinic settings', () => {

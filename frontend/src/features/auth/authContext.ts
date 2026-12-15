@@ -3,6 +3,7 @@ import { useLocation, useNavigate } from 'react-router';
 import type {
   AuthUser,
   CodeStep,
+  LoginPortal,
   LoginRequest,
   RegisterRequest,
   Role,
@@ -23,9 +24,15 @@ export function landingFor(role: Role, from: unknown) {
 }
 
 // Patients sign in on /login, clinic accounts on /clinic/login: the server refuses the other page.
-export const CLINIC_LOGIN = '/clinic/login';
+export const LOGIN_PATH: Record<LoginPortal, string> = {
+  patient: '/login',
+  clinic: '/clinic/login',
+};
 export const loginPathFor = (role: Role | undefined) =>
-  role && role !== 'patient' ? CLINIC_LOGIN : '/login';
+  LOGIN_PATH[role && role !== 'patient' ? 'clinic' : 'patient'];
+
+// Where a signed-in user changes their password (a temporary one must be changed first).
+export const changePasswordPath = (role: Role) => `${ROLE_HOME[role]}/change-password`;
 
 // The page RequireRole remembered when it sent a signed-out visitor to login or register.
 export const useFromState = () => (useLocation().state as { from?: string } | null)?.from;
@@ -40,8 +47,8 @@ export interface AuthContextValue {
   retry: () => void;
   // Clinic accounts get a CodeStep (a code was emailed) unless this device is remembered.
   login: (data: LoginRequest) => Promise<AuthUser | CodeStep>;
-  // Finishes a clinic sign-in with the emailed code; `identifier` is what was typed at login.
-  verifyLogin: (identifier: string, data: VerifyLoginRequest) => Promise<AuthUser>;
+  // Finishes a clinic sign-in with the emailed code.
+  verifyLogin: (data: VerifyLoginRequest) => Promise<AuthUser>;
   register: (data: RegisterRequest) => Promise<AuthUser>;
   logout: () => Promise<void>;
   // Signs out of this tab only, so another account can sign in here; other tabs stay signed in.

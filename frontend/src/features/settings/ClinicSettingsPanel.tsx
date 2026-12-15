@@ -1,16 +1,15 @@
-import { useQuery } from '@tanstack/react-query';
-import { getSettings, type ClinicSettings } from '@/api/settings';
+import type { ClinicSettings } from '@/api/settings';
 import { primaryButton } from '@/components/buttons';
 import { ErrorState } from '@/components/EmptyState';
 import { FormCheck, FormError, FormField, FormSelect } from '@/components/FormField';
 import { Panel, PanelEmpty } from '@/components/Panel';
-import { useSettingsForm } from '@/features/settings/forms';
+import { useClinicSettings, useSettingsForm } from '@/features/settings/forms';
 
 // The clinic-wide settings, for the admin: when patients are due for a checkup and how far ahead
 // the call list looks, the default low-stock level, whether a one-time password must be changed,
 // and the doctors' travel time between the branches.
 export function ClinicSettingsPanel() {
-  const { data, error, refetch } = useQuery({ queryKey: ['settings'], queryFn: getSettings });
+  const { data, error, refetch } = useClinicSettings();
   return (
     <Panel title="Clinic settings" className="lg:col-span-5">
       {error ? (

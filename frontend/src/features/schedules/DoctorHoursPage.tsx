@@ -17,12 +17,12 @@ import {
   useRemoveHours,
 } from '@/features/schedules/useDoctorHours';
 
-// The doctors' regular weekly hours at each branch (admin and staff): they decide the free times patients and staff
-// can book. Add, edit or remove; hours may not overlap the same doctor's at that branch that day.
-// A one-day change of who is in is on Branches (Doctors in).
+// Each doctor's weekly hours per branch (admin and staff), which set the bookable times; one-day
+// changes are Doctors in on Branches.
 export function DoctorHoursPage() {
   const { hours, isLoading, error, retry } = useDoctorHours();
-  const branches = useBranches().data ?? [];
+  const branchList = useBranches();
+  const branches = branchList.data ?? [];
   const remove = useRemoveHours();
   const [open, setOpen] = useState<{ editing?: DoctorHours } | null>(null);
   const [removing, setRemoving] = useState<DoctorHours | null>(null);
@@ -42,8 +42,16 @@ export function DoctorHoursPage() {
           </button>
         }
       />
-      {error ? (
-        <ErrorState error={error} onRetry={retry} />
+      {error || branchList.error ? (
+        <ErrorState
+          error={error ?? branchList.error}
+          onRetry={() => {
+            retry();
+            void branchList.refetch();
+          }}
+        />
+      ) : branchList.isPending ? (
+        <p className="text-sm text-subtle">Loading the branches…</p>
       ) : (
         <div className="grid items-start gap-4 lg:grid-cols-2">
           {branches.map((b) => {

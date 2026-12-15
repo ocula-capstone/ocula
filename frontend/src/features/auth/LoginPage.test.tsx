@@ -2,7 +2,9 @@ import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Route, Routes, useLocation } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { ForgotPasswordPage } from '@/features/auth/ForgotPasswordPage';
 import { LoginPage } from '@/features/auth/LoginPage';
+import { ResetPasswordPage } from '@/features/auth/ResetPasswordPage';
 import * as authApi from '@/api/auth';
 import { MOCK_CODE } from '@/mocks/handlers';
 import type { LoginRequest, VerifyLoginRequest } from '@/types/auth';
@@ -23,6 +25,8 @@ const routes = (
     <Route path="/clinic/login" element={<LoginPage portal="clinic" />} />
     <Route path="/register" element={<Landing name="register" />} />
     <Route path="/staff" element={<Landing name="staff home" />} />
+    <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+    <Route path="/reset-password" element={<ResetPasswordPage />} />
   </Routes>
 );
 const fromRecords = { pathname: '/login', state: { from: '/me/records' } };
@@ -31,10 +35,9 @@ const fromRecords = { pathname: '/login', state: { from: '/me/records' } };
 const auth = {
   login: async (data: LoginRequest) => {
     const res = await authApi.login(data);
-    return 'step' in res ? res : res.user;
+    return authApi.isCodeStep(res) ? res : res.user;
   },
-  verifyLogin: async (_: string, data: VerifyLoginRequest) =>
-    (await authApi.verifyLogin(data)).user,
+  verifyLogin: async (data: VerifyLoginRequest) => (await authApi.verifyLogin(data)).user,
 };
 
 async function signIn(page: string, identifier: string) {
@@ -51,6 +54,14 @@ describe('Login', () => {
     renderWithProviders(routes, { route: fromRecords });
     await userEvent.click(screen.getByRole('link', { name: 'Create an account' }));
     expect(screen.getByText('register /me/records')).toBeInTheDocument();
+  });
+
+  it('only the patient sign-in lists what patients can do', () => {
+    const { unmount } = renderWithProviders(routes, { route: '/login' });
+    expect(screen.getByText('Access Your Records')).toBeInTheDocument();
+    unmount();
+    renderWithProviders(routes, { route: '/clinic/login' });
+    expect(screen.queryByText('Access Your Records')).toBeNull();
   });
 
   it('keeps patients and clinic accounts on their own sign-in page', async () => {
@@ -97,5 +108,28 @@ describe('Login', () => {
     renderWithProviders(routes, { route: fromRecords });
     await userEvent.click(screen.getByRole('link', { name: 'Create an account' }));
     expect(screen.getByText('register /me/records')).toBeInTheDocument();
+  });
+
+  it('a password reset asked from the clinic page leads back to the clinic page', async () => {
+    const { unmount } = renderWithProviders(routes, { route: '/clinic/login' });
+    await userEvent.click(screen.getByRole('link', { name: 'Forgot your password?' }));
+    expect(screen.getByRole('link', { name: 'Back to sign in' })).toHaveAttribute(
+      'href',
+      '/clinic/login',
+    );
+    await userEvent.type(screen.getByLabelText('Email'), 'staff@ocula.test');
+    await userEvent.click(screen.getByRole('button', { name: 'Send reset link' }));
+    await screen.findByRole('status');
+    unmount();
+
+    // The emailed link, opened on the same device.
+    renderWithProviders(routes, { route: '/reset-password?token=valid-token' });
+    await userEvent.type(screen.getByLabelText('New password'), 'new-pass-123');
+    await userEvent.type(screen.getByLabelText('Confirm new password'), 'new-pass-123');
+    await userEvent.click(screen.getByRole('button', { name: 'Reset password' }));
+    expect(await screen.findByRole('link', { name: 'Go to sign in' })).toHaveAttribute(
+      'href',
+      '/clinic/login',
+    );
   });
 });

@@ -1,6 +1,6 @@
 import { useRegisterForm, type RegisterForm } from '@/features/auth/forms';
 import { Navigate, Link, useLocation } from 'react-router';
-import { landingFor, useAuth, useFromState } from '@/features/auth/authContext';
+import { landingFor, LOGIN_PATH, useAuth, useFromState } from '@/features/auth/authContext';
 import { useIsDesktop } from '@/lib/useMediaQuery';
 import { useState } from 'react';
 import { CalendarDays, Check, LoaderCircle, Lock, Mail, Phone, User } from 'lucide-react';
@@ -165,7 +165,7 @@ function RegisterDesktop({ form }: { form: RegisterForm }) {
           <p className="mt-3 text-center text-sm text-subtle">
             Already have an account?{' '}
             <Link
-              to="/login"
+              to={LOGIN_PATH.patient}
               state={state}
               className="inline-block rounded-md px-1 py-1.5 font-semibold text-brand-link hover:underline focus-visible:ring-2 focus-visible:ring-brand-link focus-visible:outline-none"
             >
@@ -292,7 +292,7 @@ export function RegisterMobile({ form }: { form: RegisterForm }) {
       <p className="text-center text-[15px] text-subtle">
         Already have an account?{' '}
         <Link
-          to="/login"
+          to={LOGIN_PATH.patient}
           state={state}
           className="inline-flex min-h-11 items-center rounded-lg px-1 font-semibold text-brand-link hover:underline focus-visible:ring-2 focus-visible:ring-brand-link focus-visible:outline-none"
         >

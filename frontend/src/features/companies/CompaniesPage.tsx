@@ -18,8 +18,7 @@ import { plural } from '@/lib/format';
 import { rowClick } from '@/lib/rowClick';
 import type { Company } from '@/types/clinic';
 
-// The admin's company list for field work: how many patients each has (click its row to see them),
-// and who added it. A
+// The admin's company list: patients per company (click a row to see them) and who added it. A
 // company entered twice is merged into the one to keep; an unused one can be removed.
 export function CompaniesPage() {
   const [query, setQuery] = useState('');
@@ -52,6 +51,7 @@ export function CompaniesPage() {
         <ErrorState error={error} onRetry={retry} />
       ) : (
         <Panel title="Companies" count={companies.length}>
+          {isLoading && <PanelEmpty>Loading companies…</PanelEmpty>}
           {!isLoading && companies.length === 0 && (
             <PanelEmpty>{query ? 'No companies match.' : 'No companies yet.'}</PanelEmpty>
           )}
