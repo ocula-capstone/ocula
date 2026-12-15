@@ -1,3 +1,4 @@
+import { Camera } from 'lucide-react';
 import { useState } from 'react';
 import { PHOTO_TYPES } from '@/api/exams';
 import { outlineButton } from '@/components/buttons';
@@ -125,6 +126,7 @@ function PhotoButton({ scan }: { scan: Scan }) {
         attach.isPending && 'pointer-events-none opacity-50',
       )}
     >
+      <Camera aria-hidden className="size-4" />
       {attach.isPending ? 'Saving photo…' : label}
       <span className="sr-only"> for {scan.patient}</span>
       <input

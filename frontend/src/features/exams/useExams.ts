@@ -5,6 +5,7 @@ import {
   countFinalExams,
   createExam,
   listExams,
+  readSlip,
   saveFinalPrescription,
   slipPhotoUrl,
   type NewExam,
@@ -108,6 +109,19 @@ export function useSlipPhoto(scan: Scan) {
     // The link lasts 5 minutes; a fresh one is asked after 4.
     staleTime: 4 * 60 * 1000,
   }).data;
+}
+
+// Google is busy (or the request ran out of time): the same advice either way.
+const SLIP_BUSY = 'Google is busy. Try again later, or type the numbers.';
+export const slipError = (e: unknown) =>
+  e instanceof ApiError && (e.code === 'ocr_busy' || e.status === 504)
+    ? SLIP_BUSY
+    : errorMessage(e);
+
+// Reads the exam's slip photo; the exams list then shows the filled numbers.
+export function useReadSlip() {
+  const refresh = useExamRefresh();
+  return useMutation({ mutationFn: readSlip, onSettled: refresh });
 }
 
 export function useFinishExam() {

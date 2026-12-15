@@ -9,17 +9,20 @@ const field =
   'h-11 w-full rounded-xl border border-field-border bg-surface px-3 text-sm text-ink tabular-nums outline-none focus-visible:ring-2 focus-visible:ring-brand-link';
 
 // One number box. With a `machine` value, a box the doctor changed gets a "Changed" mark, so the
-// difference from the machine can be seen.
+// difference from the machine can be seen; a box filled by reading the slip says "From slip", for
+// staff to check against the photo.
 function Box({
   label,
   name,
   value,
   machine,
   error,
+  fromSlip,
   format,
   onChange,
 }: {
   label: string;
+  fromSlip?: boolean;
   name: string;
   value: string;
   machine?: string;
@@ -33,10 +36,16 @@ function Box({
     <label className="flex flex-col gap-1 text-[13px] text-subtle">
       <span className="flex items-center justify-between">
         {name}
-        {machine !== undefined && value !== machine && (
+        {machine !== undefined && value !== machine ? (
           <span className="rounded-full bg-warning-soft px-1.5 text-[11px] font-semibold text-warning-ink">
             Changed
           </span>
+        ) : (
+          fromSlip && (
+            <span className="rounded-full bg-action/10 px-1.5 text-[11px] font-semibold text-action-text">
+              From slip
+            </span>
+          )
         )}
       </span>
       <input
@@ -58,10 +67,13 @@ export function ReadingFields({
   value,
   machine,
   errors,
+  filled = [],
   onChange,
 }: {
   value: Readings;
   machine?: Readings;
+  // The boxes the slip reading filled, by the server's field name.
+  filled?: string[];
   // The server's reasons, by its field name (odSphere, osAdd, pd, …).
   errors: Record<string, string>;
   onChange: (next: Readings) => void;
@@ -84,6 +96,7 @@ export function ReadingFields({
                 value={value[eye][i]}
                 machine={machine?.[eye][i]}
                 error={errors[`${eye}${name}`]}
+                fromSlip={filled.includes(`${eye}${name}`)}
                 format={
                   name === 'Axis'
                     ? undefined
@@ -103,6 +116,7 @@ export function ReadingFields({
               value={value.add[at]}
               machine={machine?.add[at]}
               error={errors[`${eye}Add`]}
+              fromSlip={filled.includes(`${eye}Add`)}
               format={(t) => formatPower(t, MAX_POWER.add)}
               onChange={(v) => {
                 const add = [...value.add] as AddPair;
@@ -120,6 +134,7 @@ export function ReadingFields({
           value={value.pd}
           machine={machine?.pd}
           error={errors.pd}
+          fromSlip={filled.includes('pd')}
           onChange={(pd) => onChange({ ...value, pd })}
         />
       </div>

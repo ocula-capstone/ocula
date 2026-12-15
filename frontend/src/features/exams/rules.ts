@@ -1,5 +1,5 @@
 import { PHOTO_MAX_BYTES, PHOTO_TYPES, type Readings } from '@/api/exams';
-import type { Reading } from '@/types/clinic';
+import type { AddPair, Reading, Scan } from '@/types/clinic';
 
 // The prescription-writing rules, as pure functions: no state, no I/O.
 
@@ -67,3 +67,45 @@ export const photoProblem = (file: File): string | null =>
   PHOTO_TYPES.includes(file.type) && file.size <= PHOTO_MAX_BYTES
     ? null
     : 'Use a JPEG, PNG or WebP photo of at most 10 MB.';
+
+// An exam's numbers as the boxes hold them.
+export const readingsOf = (s: Scan): Readings => ({
+  od: s.od,
+  os: s.os,
+  add: s.add ?? ['', ''],
+  pd: s.pd ?? '',
+});
+
+// Where each server field sits in the boxes.
+const SLOT: Record<string, (r: Readings) => [string[], number]> = {
+  odSphere: (r) => [r.od, 0],
+  odCylinder: (r) => [r.od, 1],
+  odAxis: (r) => [r.od, 2],
+  osSphere: (r) => [r.os, 0],
+  osCylinder: (r) => [r.os, 1],
+  osAxis: (r) => [r.os, 2],
+  odAdd: (r) => [r.add, 0],
+  osAdd: (r) => [r.add, 1],
+};
+
+// The boxes once the slip is read: each box the server `filled` takes the exam's new number, unless
+// something was typed in it here meanwhile (that stays, as the server never overwrites either).
+export function fillFromSlip(boxes: Readings, exam: Readings, filled: string[]): Readings {
+  const next: Readings = {
+    od: [...boxes.od] as Reading,
+    os: [...boxes.os] as Reading,
+    add: [...boxes.add] as AddPair,
+    pd: boxes.pd,
+  };
+  for (const key of filled) {
+    if (key === 'pd') {
+      if (next.pd.trim() === '') next.pd = exam.pd;
+      continue;
+    }
+    const slot = SLOT[key];
+    if (!slot) continue;
+    const [box, i] = slot(next);
+    if (box[i].trim() === '') box[i] = slot(exam)[0][i];
+  }
+  return next;
+}
