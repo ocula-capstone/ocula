@@ -97,9 +97,13 @@ doctors may list saved days; #41) and the public `GET /catalog/optometrists` (th
       `/me/appointments`, Pending pill, "The clinic will confirm your visit", server errors
       `slot_taken`, `patient_busy`, `booking_disabled`, `too_many_upcoming`.
 - [ ] **27. Patient cancel toast wording:** "Your visit was cancelled" for patients.
-- [ ] **35. Optometrist schedules** (admin and staff, new screen): each doctor's weekly hours per
+- [x] **35. Optometrist schedules** (done 15 Dec: admin Doctor hours page, `/admin/doctor-hours`, add, edit and remove each doctor's weekly hours per branch; plus Doctors in on Branches) (admin and staff, new screen): each doctor's weekly hours per
       branch and slot length (`/schedules`, `409 schedule_overlap`). Free booking times come from these.
       Also the "Doctor today" picker once Renz adds per-date changes.
+      15 Dec: **Doctor in** on the admin Branches page (one-day changes, `/schedule-changes`): each
+      scheduled doctor's hours that day and a Doctor in menu; picking the other doctor asks, moves the
+      booked visits (409 `covering_doctor_busy` shows the clash times), Undo puts them back. The
+      weekly-hours screen itself is still to do.
 - [ ] **36. Branch menu in the booking window for staff and admin** (patients already have one):
       decide whether staff book only at the branch they are working in.
 - Appointment reminders ("Appointment tomorrow") are part of CRM: see #31 and #75.

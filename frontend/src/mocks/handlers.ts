@@ -241,6 +241,163 @@ const authHandlers = [
   }),
 ];
 
+// The weekly hours and the one-day changes, as GET /schedules and /schedule-changes answer them.
+const branchRef = (code: string) => {
+  const b = branches.find((x) => x.code === code) ?? branches[0];
+  return { id: b.id, code: b.code, name: b.name };
+};
+const doctorRef = (name: string) => ({ id: name, fullName: name });
+const toApiChange = (c: MockChange) => ({
+  id: c.id,
+  date: c.date,
+  branch: branchRef(c.branch),
+  optometrist: doctorRef(c.doctor),
+  replaces: doctorRef(c.replaces),
+  reason: c.reason,
+  movedAppointments: c.moved.length,
+});
+// The doctor's booked visits (pending or confirmed) at the branch that day.
+const bookedOf = (doctor: string, branch: string, day: string) =>
+  visits.filter(
+    (v) =>
+      v.doctor === doctor &&
+      v.branch === branch &&
+      v.day === day &&
+      (v.status === 'Pending' || v.status === 'Booked'),
+  );
+const scheduleHandlers = [
+  http.get('*/api/schedules', async ({ request }) => {
+    await wait();
+    if (!authedUser(request)) return unauthorized();
+    const q = new URL(request.url).searchParams;
+    const code = branches.find((b) => b.id === q.get('branchId'))?.code;
+    const dow = q.get('dayOfWeek');
+    const rows = allHours()
+      .filter((h) => (!code || h.branch === code) && (dow === null || h.day === Number(dow)))
+      .map(toApiHours);
+    return HttpResponse.json(rows);
+  }),
+  // Add, change or remove a doctor's hours (admin, staff), checked as the server does: the times,
+  // the visit length, and no overlap with the same doctor's hours at that branch that day.
+  http.post('*/api/schedules', async ({ request }) => saveHours(request)),
+  http.patch('*/api/schedules/:id', async ({ request, params }) =>
+    saveHours(request, String(params.id)),
+  ),
+  http.delete('*/api/schedules/:id', async ({ request, params }) => {
+    await wait();
+    const user = authedUser(request);
+    if (!user) return unauthorized();
+    if (user.role !== 'admin' && user.role !== 'staff')
+      return error(403, 'forbidden', 'Admins and staff only.');
+    if (!allHours().some((h) => h.id === params.id))
+      return error(404, 'not_found', 'Schedule not found.');
+    hoursList = allHours().filter((h) => h.id !== params.id);
+    return new HttpResponse(null, { status: 204 });
+  }),
+  http.get('*/api/schedule-changes', async ({ request }) => {
+    await wait();
+    if (!authedUser(request)) return unauthorized();
+    const q = new URL(request.url).searchParams;
+    const code = branches.find((b) => b.id === q.get('branchId'))?.code;
+    const date = q.get('date');
+    return HttpResponse.json(
+      changeList
+        .filter((c) => (!code || c.branch === code) && (!date || c.date === date))
+        .map(toApiChange),
+    );
+  }),
+  // The covering doctor takes the away doctor's booked visits that day at that branch, unless they
+  // already have visits at those times (409 covering_doctor_busy, nothing moves).
+  http.post('*/api/schedule-changes', async ({ request }) => {
+    await wait();
+    const user = authedUser(request);
+    if (!user) return unauthorized();
+    if (user.role !== 'admin' && user.role !== 'staff')
+      return error(403, 'forbidden', 'Admins and staff only.');
+    const b = await body(request);
+    const branch = branches.find((x) => x.id === b.branchId);
+    const date = str(b.date);
+    const doctor = str(b.optometristId);
+    const replaces = str(b.replacesId);
+    const invalid = validate({
+      date: date < manilaToday() && 'Choose today or a later date.',
+      branchId: !branch && 'This branch does not exist.',
+      optometristId: doctor === replaces && 'Choose a different doctor.',
+    });
+    if (invalid) return invalid;
+    if (!branch) return error(422, 'validation_failed', 'This branch does not exist.');
+    if (
+      changeList.some((c) => c.branch === branch.code && c.date === date && c.replaces === replaces)
+    )
+      return error(
+        409,
+        'schedule_change_exists',
+        `${replaces} is already covered at ${branch.name} on that day. Undo that change first.`,
+      );
+    const moving = bookedOf(replaces, branch.code, date);
+    // shortcut: a clash is the same day and time; the server also counts overlapping visits and
+    // travel time between branches. Match it if a test needs those.
+    const clashes = moving
+      .filter((m) =>
+        visits.some((v) => v.doctor === doctor && v.day === date && v.time === m.time && active(v)),
+      )
+      .map((m) => m.time);
+    if (clashes.length)
+      return error(
+        409,
+        'covering_doctor_busy',
+        `${doctor} is not free at ${clashes.join(', ')}. Move those visits first.`,
+      );
+    const ids = moving.map((v) => v.id);
+    visits = visits.map((v) => (ids.includes(v.id) ? { ...v, doctor, doctorId: doctor } : v));
+    const change: MockChange = {
+      id: `sc-${randomId()}`,
+      date,
+      branch: branch.code,
+      doctor,
+      replaces,
+      reason: str(b.reason) || null,
+      moved: ids,
+    };
+    changeList = [...changeList, change];
+    return HttpResponse.json(toApiChange(change), { status: 201 });
+  }),
+  // Undo: the moved visits go back to the scheduled doctor.
+  http.delete('*/api/schedule-changes/:id', async ({ request, params }) => {
+    await wait();
+    const user = authedUser(request);
+    if (!user) return unauthorized();
+    if (user.role !== 'admin' && user.role !== 'staff')
+      return error(403, 'forbidden', 'Admins and staff only.');
+    const change = changeList.find((c) => c.id === params.id);
+    if (!change) return error(404, 'not_found', 'Schedule change not found.');
+    if (change.date < manilaToday())
+      return error(409, 'invalid_status', 'A change for a past day cannot be undone.');
+    // The scheduled doctor must be free again at the moved visits' times.
+    const back = visits.filter((v) => change.moved.includes(v.id));
+    const busy = back
+      .filter((m) =>
+        visits.some(
+          (v) => v.doctor === change.replaces && v.day === m.day && v.time === m.time && active(v),
+        ),
+      )
+      .map((m) => m.time);
+    if (busy.length)
+      return error(
+        409,
+        'replaced_doctor_busy',
+        `${change.replaces} is not free at ${busy.join(', ')}. Move those visits first.`,
+      );
+    visits = visits.map((v) =>
+      change.moved.includes(v.id)
+        ? { ...v, doctor: change.replaces, doctorId: change.replaces }
+        : v,
+    );
+    changeList = changeList.filter((c) => c.id !== change.id);
+    return new HttpResponse(null, { status: 204 });
+  }),
+];
+
 const branchHandlers = [
   // Any signed-in user may list the branches, as on the real server.
   http.get('*/api/branches', async ({ request }) => {
@@ -418,6 +575,22 @@ const toApiAppointment = (v: Appointment) => ({
 // for both, and Dr. Jun's Pasay morning when someone books it. doctors[0] is Dr. Jun, doctors[1]
 // Dr. Daisie; the doctor's id is the name. Times are "HH:MM", 30-minute slots.
 const WEEKDAYS = [1, 2, 3, 4, 5];
+// One-day doctor changes (this visit only): on `date` at `branch` (a code), `doctor` is in instead of
+// `replaces`, whose visits `moved` went to them.
+interface MockChange {
+  id: string;
+  date: string;
+  branch: string;
+  doctor: string;
+  replaces: string;
+  reason: string | null;
+  moved: string[];
+}
+let changeList: MockChange[] = [];
+const doctorInFor = (branch: string, day: string, doctor: string) =>
+  changeList.find((c) => c.branch === branch && c.date === day && c.replaces === doctor)?.doctor ??
+  doctor;
+
 // Built when asked, not on load: tests replace the doctors list with their own.
 function schedule() {
   const [jun, daisie] = doctors;
@@ -431,6 +604,93 @@ function schedule() {
     { branch: 'PASAY', doctor: daisie, days: WEEKDAYS, from: '17:00', to: '18:30' },
   ].filter((s) => s.doctor);
 }
+// The weekly hours as the admin edits them (this visit only): one row per doctor, branch and day,
+// starting from the clinic's hours above.
+interface MockHours {
+  id: string;
+  branch: string;
+  doctor: string;
+  day: number;
+  from: string;
+  to: string;
+  slot: number;
+}
+let hoursList: MockHours[] | undefined;
+const allHours = () =>
+  (hoursList ??= schedule().flatMap((s) =>
+    s.days.map((day) => ({
+      id: `${s.branch}-${s.doctor}-${day}-${s.from}`,
+      branch: s.branch,
+      doctor: s.doctor,
+      day,
+      from: s.from,
+      to: s.to,
+      slot: 30,
+    })),
+  ));
+const CLOCK = /^([01]\d|2[0-3]):[0-5]\d$/;
+async function saveHours(request: Request, id?: string) {
+  await wait();
+  const user = authedUser(request);
+  if (!user) return unauthorized();
+  if (user.role !== 'admin' && user.role !== 'staff')
+    return error(403, 'forbidden', 'Admins and staff only.');
+  const old = id ? allHours().find((h) => h.id === id) : undefined;
+  if (id && !old) return error(404, 'not_found', 'Schedule not found.');
+  const b = await body(request);
+  const branch = branches.find((x) => x.id === b.branchId)?.code ?? old?.branch;
+  const next: MockHours = {
+    id: old?.id ?? `sch-${randomId()}`,
+    branch: branch ?? '',
+    doctor: typeof b.optometristId === 'string' ? b.optometristId : (old?.doctor ?? ''),
+    day: typeof b.dayOfWeek === 'number' ? b.dayOfWeek : (old?.day ?? -1),
+    from: typeof b.startTime === 'string' ? b.startTime : (old?.from ?? ''),
+    to: typeof b.endTime === 'string' ? b.endTime : (old?.to ?? ''),
+    slot: typeof b.slotMinutes === 'number' ? b.slotMinutes : (old?.slot ?? 30),
+  };
+  const invalid = validate({
+    optometristId: !next.doctor && 'Choose the optometrist.',
+    branchId: !branch && 'Choose a branch.',
+    dayOfWeek: !(next.day >= 0 && next.day <= 6) && 'Choose a day.',
+    startTime: !CLOCK.test(next.from) && 'Use 24-hour time like 09:00.',
+    endTime:
+      (!CLOCK.test(next.to) && 'Use 24-hour time like 17:00.') ||
+      (next.to <= next.from && 'End after the start.'),
+    slotMinutes:
+      ![15, 20, 30, 45, 60].includes(next.slot) && 'Choose 15, 20, 30, 45 or 60 minutes.',
+  });
+  if (invalid) return invalid;
+  const clash = allHours().find(
+    (h) =>
+      h.id !== next.id &&
+      h.doctor === next.doctor &&
+      h.branch === next.branch &&
+      h.day === next.day &&
+      h.from < next.to &&
+      next.from < h.to,
+  );
+  if (clash)
+    return error(
+      409,
+      'schedule_overlap',
+      `This overlaps ${clash.from}–${clash.to} at ${toApiHours(clash).branch.name}.`,
+    );
+  hoursList = old ? allHours().map((h) => (h.id === next.id ? next : h)) : [...allHours(), next];
+  return HttpResponse.json(toApiHours(next), { status: old ? 200 : 201 });
+}
+const toApiHours = (h: MockHours) => ({
+  id: h.id,
+  optometrist: { id: h.doctor, fullName: h.doctor },
+  branch: (() => {
+    const b = branches.find((x) => x.code === h.branch) ?? branches[0];
+    return { id: b.id, code: b.code, name: b.name };
+  })(),
+  dayOfWeek: h.day,
+  startTime: h.from,
+  endTime: h.to,
+  slotMinutes: h.slot,
+  isActive: true,
+});
 // Travel: a doctor seen at one branch before 10:00 cannot be at the other branch before 10:00.
 const morning = (time: string) => to24(time) < '10:00';
 const active = (v: Appointment) => v.status !== 'Cancelled' && v.status !== 'No-show';
@@ -476,12 +736,13 @@ const instant = (day: string, time: string) => `${day}T${to24(time)}:00+08:00`;
 function slotsOn(branch: string, day: string) {
   const weekday = new Date(`${day}T12:00:00+08:00`).getUTCDay();
   const now = Date.now();
-  return schedule()
-    .filter((s) => s.branch === branch && s.days.includes(weekday))
+  return allHours()
+    .filter((s) => s.branch === branch && s.day === weekday)
+    .map((s) => ({ ...s, doctor: doctorInFor(branch, day, s.doctor) }))
     .flatMap((s) => {
       const [from, to] = [s.from, s.to].map((t) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3)));
       const out = [];
-      for (let m = from; m < to; m += 30) {
+      for (let m = from; m < to; m += s.slot) {
         const hh = String(Math.floor(m / 60)).padStart(2, '0');
         const time = from24(`${hh}:${String(m % 60).padStart(2, '0')}`);
         out.push({
@@ -2525,6 +2786,7 @@ const userHandlers = [
 ];
 
 export const handlers = [
+  ...scheduleHandlers,
   ...userHandlers,
   ...authHandlers,
   ...branchHandlers,
