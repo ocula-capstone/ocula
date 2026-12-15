@@ -7,6 +7,7 @@ import { createPatient, givePortalAccess, updatePatient } from '@/api/patients';
 import { useBranch } from '@/features/branches/branchContext';
 import { isBirthDate } from '@/lib/dates';
 import { ACCOUNT_TAKEN, handleSubmitError } from '@/lib/formErrors';
+import { optionalText } from '@/lib/formFields';
 import { formatPhone, normalizePhone } from '@/lib/phone';
 import { showUndo } from '@/lib/undoToast';
 import type { PatientDetails } from '@/types/clinic';
@@ -15,13 +16,6 @@ import type { PatientDetails } from '@/types/clinic';
 // limits and wording, and their submit. The dialogs in PatientDialogs only lay them out.
 
 const PHONE_MESSAGE = 'Enter a valid mobile number, e.g. 0917 123 4567';
-// An empty box clears the field (null); anything typed is trimmed and kept to the server's limit.
-const optionalText = (max: number) =>
-  z
-    .string()
-    .trim()
-    .max(max, `Use ${max} characters or fewer`)
-    .transform((v) => v || null);
 
 export const detailsSchema = z.object({
   fullName: z

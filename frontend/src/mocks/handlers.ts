@@ -247,6 +247,39 @@ const branchHandlers = [
     await wait();
     return authedUser(request) ? HttpResponse.json(branches) : unauthorized();
   }),
+  // The admin changes a branch (this visit only), checked as the server does.
+  http.patch('*/api/branches/:id', async ({ request, params }) => {
+    await wait();
+    const user = authedUser(request);
+    if (!user) return unauthorized();
+    if (user.role !== 'admin') return error(403, 'forbidden', 'Admins only.');
+    const branch = branches.find((b) => b.id === params.id);
+    if (!branch) return error(404, 'not_found', 'Branch not found.');
+    const b = await body(request);
+    // The server's limits: name 120, address 300, phone 40 characters.
+    const tooLong = (key: string, max: number) =>
+      key in b && str(b[key]).length > max && `Use ${max} characters or fewer`;
+    const invalid = validate({
+      name: ('name' in b && !str(b.name) && 'Enter the branch name.') || tooLong('name', 120),
+      address: tooLong('address', 300),
+      phone: tooLong('phone', 40),
+      closingTime:
+        'closingTime' in b &&
+        !/^([01]\d|2[0-3]):[0-5]\d$/.test(str(b.closingTime)) &&
+        'Use a time like 17:00.',
+    });
+    if (invalid) return invalid;
+    Object.assign(branch, {
+      ...('name' in b && { name: str(b.name) }),
+      ...('address' in b && { address: str(b.address) || null }),
+      ...('phone' in b && { phone: str(b.phone) || null }),
+      ...(typeof b.onlineBookingEnabled === 'boolean' && {
+        onlineBookingEnabled: b.onlineBookingEnabled,
+      }),
+      ...('closingTime' in b && { closingTime: str(b.closingTime) }),
+    });
+    return HttpResponse.json(branch);
+  }),
 ];
 
 // GET /patients as the real server answers it: search, home branch, last visit, any of several
@@ -796,8 +829,7 @@ const examHandlers = [
       doctor: String(sent.optometristId),
     };
     examList = [exam, ...allExams()];
-    // Starting the exam moves the visit to In exam at once, readings or not (question 31 for the
-    // server, which today waits for the first reading).
+    // Starting the exam moves the visit to In exam at once, readings or not, as on the server.
     moveVisit(visit.id, ['Waiting'], 'In exam');
     return HttpResponse.json(toApiExam(exam), { status: 201 });
   }),
@@ -1349,11 +1381,17 @@ const jobOrderHandlers = [
     if (!authedUser(request)) return unauthorized();
     const q = new URL(request.url).searchParams;
     const status = q.get('status');
+    const from = q.get('releasedFrom');
     const branch = branches.find((b) => b.id === q.get('branchId'));
     const items = allJobs()
       .filter((j) => !status || API_JOB[j.stage] === status)
       .filter((j) => !branch || (jobOrderOf(j)?.branch ?? jobPatient(j)?.branch) === branch.name)
-      .map(toApiJob);
+      .map(toApiJob)
+      // releasedFrom: picked up on or after that Manila day; sort=releasedAt: last picked up first.
+      .filter((j) => !from || (j.releasedAt !== null && manilaDayKey(j.releasedAt) >= from))
+      .sort((a, b) =>
+        q.get('sort') === 'releasedAt' ? (b.releasedAt ?? '').localeCompare(a.releasedAt ?? '') : 0,
+      );
     return HttpResponse.json({ items, total: items.length, page: 1, pageSize: 100 });
   }),
   http.post('*/api/job-orders/:id/contacted', async ({ request, params }) => {

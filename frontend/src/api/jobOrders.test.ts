@@ -54,4 +54,13 @@ describe('job orders', () => {
       '/job-orders?status=ready&pageSize=100&branchId=b-pasay',
     );
   });
+
+  it('asks the server for the pickups since a day, last picked up first', async () => {
+    const fetch = vi.fn(async () => Response.json({ items: [] }));
+    vi.stubGlobal('fetch', fetch);
+    await listJobOrders('released', 'b-pasay', '2026-11-20');
+    expect(String((fetch.mock.calls[0] as unknown[])[0])).toContain(
+      '/job-orders?status=released&pageSize=100&branchId=b-pasay&releasedFrom=2026-11-20&sort=releasedAt',
+    );
+  });
 });

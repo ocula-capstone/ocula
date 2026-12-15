@@ -61,9 +61,14 @@ const toJobOrder = (j: ApiJobOrder): JobOrder => ({
 });
 
 // shortcut: the first 100 job orders; page through them if a branch ever has more at one stage.
-export const listJobOrders = (status: ApiJobStatus, branchId?: string) => {
+// `releasedFrom` (a Manila day) keeps the ones picked up since then, last picked up first.
+export const listJobOrders = (status: ApiJobStatus, branchId?: string, releasedFrom?: string) => {
   const params = new URLSearchParams({ status, pageSize: '100' });
   if (branchId) params.set('branchId', branchId);
+  if (releasedFrom) {
+    params.set('releasedFrom', releasedFrom);
+    params.set('sort', 'releasedAt');
+  }
   return api<{ items: ApiJobOrder[] }>(`/job-orders?${params}`).then((res) =>
     res.items.map(toJobOrder),
   );

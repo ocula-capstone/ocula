@@ -16,7 +16,7 @@ export const DISCOUNT_LINE: Record<DiscountType, string> = {
 export const formatPercent = (n: number): string => (n === 100 ? '100%' : `${n.toFixed(1)}%`);
 
 // "4 pairs" for lenses (sold in pairs), a plain count for the rest.
-export const quantityWords = (category: ProductCategory, quantity: number): string =>
+export const quantityWords = (category: ProductCategory | null, quantity: number): string =>
   category === 'lens' ? `${quantity} pairs` : String(quantity);
 
 // A change over the day, signed: "+₱4,200", "−₱1,500".

@@ -36,6 +36,23 @@ describe('revenue report rules', () => {
     expect(totals[0].items.map((i) => i.name)).toEqual(['Acetate', 'Titan']);
   });
 
+  it('puts the lines typed in Others (no product, no category) in their own group', () => {
+    const typed = {
+      productId: null,
+      name: 'Frame repair: broken temple',
+      category: null,
+      quantity: 1,
+      unitPrice: 350,
+      amount: 350,
+    };
+    const totals = categoryTotals([item('Exam', 'service', 1, 200), typed], 550);
+    expect(totals.map((t) => [t.label, t.amount])).toEqual([
+      ['Others', 350],
+      ['Services', 200],
+    ]);
+    expect(quantityWords(null, 1)).toBe('1');
+  });
+
   it('works percentages in centavos, to one decimal, and 0 when there is nothing to divide', () => {
     expect(percent(5400, 13000)).toBe(41.5);
     expect(percent(0.1 + 0.2, 0.3)).toBe(100);

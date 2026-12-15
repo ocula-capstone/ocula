@@ -8,7 +8,8 @@ import type { ProductCategory, RevenueReport } from '@/types/clinic';
 type Item = RevenueReport['items'][number];
 
 interface CategoryTotal {
-  category: ProductCategory;
+  // null: the lines typed in Others (no product).
+  category: ProductCategory | null;
   label: string;
   quantity: number;
   amount: number;
@@ -25,14 +26,14 @@ export function percent(part: number, whole: number): number {
 
 // The day's items grouped by category, biggest amount first, each with its share of gross sales.
 export function categoryTotals(items: Item[], gross: number): CategoryTotal[] {
-  const groups = new Map<ProductCategory, Item[]>();
+  const groups = new Map<ProductCategory | null, Item[]>();
   for (const item of items) groups.set(item.category, [...(groups.get(item.category) ?? []), item]);
   return [...groups]
     .map(([category, rows]) => {
       const amount = sumCentavos(rows.map((r) => r.amount)) / 100;
       return {
         category,
-        label: CATEGORY_LABEL[category],
+        label: category ? CATEGORY_LABEL[category] : 'Others',
         quantity: rows.reduce((n, r) => n + r.quantity, 0),
         amount,
         share: percent(amount, gross),
