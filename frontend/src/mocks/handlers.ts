@@ -3061,12 +3061,14 @@ const reportHandlers = [
     const branch = branches.find((x) => x.id === b.branchId);
     if (!branch) return validation({ branchId: 'Choose a branch.' });
     const date = str(b.date) || manilaToday();
+    // A re-save (the 9 PM job included) keeps the day's check, as on the server.
+    const before = allSavedDays().find((d) => d.branch.id === branch.id && d.date === date);
     const day: MockSavedDay = {
       id: `eod-${branch.code}-${date}`,
       date,
       branch: { id: branch.id, code: branch.code, name: branch.name },
-      checkedBy: null,
-      checkedAt: null,
+      checkedBy: before?.checkedBy ?? null,
+      checkedAt: before?.checkedAt ?? null,
     };
     savedDayList = [
       ...allSavedDays().filter((d) => !(d.branch.id === branch.id && d.date === date)),

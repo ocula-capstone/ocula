@@ -1,5 +1,6 @@
 import { setupServer } from 'msw/node';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { branches } from '@/mocks/branches';
 import { authedUser, handlers, MOCK_CODE, resetMockVisits } from '@/mocks/handlers';
 
 // Two patient rows for GET /patients; the demo data is off in tests.
@@ -341,6 +342,25 @@ describe('POST /appointments/mark-no-shows (fake server)', () => {
     const after = await mark();
     expect(after.marked).toBe(1);
     expect(after.branches).toContainEqual({ code: 'PASAY', marked: 1 });
+  });
+});
+
+describe('POST /reports/eod (fake server)', () => {
+  const post = async (path: string, body?: unknown) =>
+    (
+      await fetch(`http://localhost/api/reports/eod${path}`, {
+        method: 'POST',
+        headers: { Authorization: 'Bearer access-u-staff', 'Content-Type': 'application/json' },
+        body: body === undefined ? undefined : JSON.stringify(body),
+      })
+    ).json();
+
+  it('saving a checked day again keeps its check, as the server does', async () => {
+    const day = { branchId: branches[0].id, date: '2026-12-01' };
+    const saved = await post('', day);
+    await post(`/${saved.id}/check`);
+    const again = await post('', day);
+    expect(again.checkedBy?.fullName).toBe('Sam Staff');
   });
 });
 
