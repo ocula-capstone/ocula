@@ -72,3 +72,19 @@ const WORDS: Record<string, string> = {
 
 // "Reset a patient's password"; an action with no words yet shows as the server names it.
 export const actionWords = (action: string) => WORDS[action] ?? action;
+
+// Where an entry's subject can be seen by the admin: the patient's record, or the page it was
+// changed on. Orders, job orders and exams have no admin page, so they have no link.
+export function entryLink(e: { entity: string; entityId: string | null }): string | null {
+  if (e.entity === 'patient')
+    return e.entityId ? `/admin/patients/${e.entityId}` : '/admin/patients';
+  const pages: Record<string, string> = {
+    user: '/admin/users',
+    product: '/admin/inventory',
+    appointment: '/admin/appointments',
+    schedule_change: '/admin/branches',
+    branch: '/admin/branches',
+    settings: '/admin/settings',
+  };
+  return pages[e.entity] ?? null;
+}

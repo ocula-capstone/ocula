@@ -26,6 +26,10 @@ describe('AuditLogPage', () => {
     );
     const rows = within(list).getAllByRole('listitem');
     expect(rows[0]).toHaveTextContent('Changed the clinic settings');
+    // Each entry opens where its subject is; the nightly no-shows open Appointments.
+    expect(
+      within(rows[0]).getByRole('link', { name: 'Open: Changed the clinic settings' }),
+    ).toHaveAttribute('href', '/admin/settings');
   });
 
   it('filters by what was done', async () => {

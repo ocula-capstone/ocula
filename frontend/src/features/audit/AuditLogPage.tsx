@@ -1,12 +1,13 @@
 import { useState } from 'react';
+import { Link } from 'react-router';
 import { AUDIT_PAGE_SIZE } from '@/api/audit';
 import { ROLE_LABEL } from '@/app/nav';
-import { outlineButton } from '@/components/buttons';
+import { outlineButton, rowAction } from '@/components/buttons';
 import { ErrorState } from '@/components/EmptyState';
 import { FormField, FormSelect } from '@/components/FormField';
 import { PageHeader } from '@/components/PageHeader';
 import { Panel, PanelEmpty } from '@/components/Panel';
-import { ACTION_FILTERS, actionWords } from '@/features/audit/format';
+import { ACTION_FILTERS, actionWords, entryLink } from '@/features/audit/format';
 import { useAuditLog } from '@/features/audit/useAuditLog';
 import { useUsers } from '@/features/users/useUsers';
 import { formatManilaTime, formatShortDate, manilaDayKey } from '@/lib/dates';
@@ -107,6 +108,15 @@ export function AuditLogPage() {
                   )}
                   <span className="block text-[13px] text-subtle">{actionWords(e.action)}</span>
                 </span>
+                {entryLink(e) && (
+                  <Link
+                    to={entryLink(e)!}
+                    aria-label={`Open: ${actionWords(e.action)}`}
+                    className={rowAction}
+                  >
+                    Open
+                  </Link>
+                )}
               </li>
             ))}
           </ul>
