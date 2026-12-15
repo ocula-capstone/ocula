@@ -70,6 +70,8 @@ export function PatientProfilePage() {
   const today = manilaToday();
   const isStaff = user?.role === 'staff';
   const isDoctor = user?.role === 'optometrist';
+  // The file's details and its login: staff, and the admin (who looks after every account).
+  const managesFile = isStaff || user?.role === 'admin';
   const book = (start: BookingStart) => setOpen({ kind: 'book', start });
 
   return (
@@ -118,7 +120,7 @@ export function PatientProfilePage() {
             profile={data}
             today={today}
             actions={
-              isStaff
+              managesFile
                 ? {
                     onEdit: () => setOpen({ kind: 'edit' }),
                     onGiveLogin: () => setOpen({ kind: 'login' }),

@@ -52,6 +52,7 @@ export const NAV: Record<Role, NavItem[]> = {
   admin: [
     { to: '/admin', label: 'Dashboard', icon: LayoutDashboard, end: true },
     { to: '/admin/users', label: 'Users', icon: UserCog },
+    { to: '/admin/patients', label: 'Patients', icon: Users },
     { to: '/admin/branches', label: 'Branches', icon: Building2 },
     { to: '/admin/inventory', label: 'Inventory', icon: Boxes },
     { to: '/admin/reports', label: 'Reports', icon: ChartColumn },
