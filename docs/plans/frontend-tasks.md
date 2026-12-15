@@ -360,7 +360,7 @@ scope). A patient with no login gets no message, so staff phone them (#75).
 - [ ] **44. Admin Settings:** recall interval and window (#30), low-stock threshold (#34)
       (`/settings`).
 - [ ] **45. Admin Audit log:** filter by user, entity and date; password resets listed.
-- [ ] **46. Admin tools:** "Update recalls now" (`POST /recalls/run`) and "Mark no-shows now"
+- [x] **46. Admin tools:** (done 15 Dec on the admin dashboard, each asks first and says what it did) "Update recalls now" (`POST /recalls/run`) and "Mark no-shows now"
       (`POST /appointments/mark-no-shows`), for the evaluation and for a missed nightly run.
 
 ## 9. Quality and launch
@@ -394,7 +394,8 @@ The system's design is still being worked on, so everything that is only looks o
 until the functionality above is done.
 
 - [x] Shared design pieces: status badges, toasts, page header, calendars, menus and icons (PR #63).
-- [ ] **47. Admin dashboard** (placeholder now).
+- [x] **47. Admin dashboard:** done 15 Dec: today's visits, overdue recalls, low stock, unpaid
+      balances at the branch picked; links to every admin page; the Tools (#46).
 - [ ] **49. Public site** (Phase 12): Home, Services, Frames (`/catalog/products`), Branches, Doctors,
       Book (steps, then register or log in), FAQs, Privacy Policy link (#26). Content from the team.
       ⏳ The Doctors page needs a public optometrists list (no endpoint yet; ask Renz).

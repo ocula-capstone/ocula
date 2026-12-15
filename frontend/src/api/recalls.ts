@@ -65,3 +65,10 @@ export const dismissRecall = (id: string, reason: string) =>
     method: 'POST',
     body: reason ? { reason } : {},
   }).then(toRecall);
+
+// Admin: run the nightly recall job now (it also runs every night): checkups created from the latest
+// exams, and due patients with a login notified.
+export const runRecalls = () =>
+  api<{ created: number; replaced: number; booked: number; notified: number }>('/recalls/run', {
+    method: 'POST',
+  });
