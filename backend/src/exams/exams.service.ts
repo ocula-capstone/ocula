@@ -352,7 +352,7 @@ export class ExamsService {
       },
       select: examDetailSelect,
     })) as ExamRow;
-    if (hasReading(row)) await markInExam(this.prisma, row.appointmentId);
+    await markInExam(this.prisma, row.appointmentId);
     await this.audit.log({
       userId: user.id,
       action: 'exam.create',
@@ -377,14 +377,7 @@ export class ExamsService {
         appointmentId: 'This visit is not for this patient at this branch.',
       });
     }
-    if (!EXAMINABLE.includes(appt.status)) {
-      throw new ConflictException({
-        error: {
-          code: 'invalid_status',
-          message: 'Check the patient in before starting the exam.',
-        },
-      });
-    }
+    // Checked first: starting the exam moves the visit to in_exam.
     const existing = await this.prisma.eyeExam.findUnique({
       where: { appointmentId: appt.id },
       select: { id: true },
@@ -394,6 +387,14 @@ export class ExamsService {
         error: {
           code: 'appointment_has_exam',
           message: 'This visit already has an exam.',
+        },
+      });
+    }
+    if (!EXAMINABLE.includes(appt.status)) {
+      throw new ConflictException({
+        error: {
+          code: 'invalid_status',
+          message: 'Check the patient in before starting the exam.',
         },
       });
     }
