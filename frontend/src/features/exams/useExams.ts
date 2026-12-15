@@ -4,11 +4,11 @@ import {
   attachSlipPhoto,
   countFinalExams,
   createExam,
+  saveExamReadings,
   listExams,
   readSlip,
   saveFinalPrescription,
   slipPhotoUrl,
-  type NewExam,
   type Readings,
 } from '@/api/exams';
 import { ApiError, errorMessage } from '@/api/client';
@@ -74,27 +74,19 @@ export function useExamsThisWeek(optometristId: string) {
   });
 }
 
-// Starts the exam, then attaches the slip photo when one was taken. A photo that fails to save does
-// not undo the exam: the toast says so, and the numbers typed are kept.
+// Starts an empty exam for a checked-in visit; the window then takes its readings.
 export function useStartExam() {
   const refresh = useExamRefresh();
+  return useMutation({ mutationFn: createExam, onSettled: refresh });
+}
+
+// Saves the numbers typed (or read from the slip) to the draft exam.
+export function useSaveReadings() {
+  const refresh = useExamRefresh();
   return useMutation({
-    mutationFn: async ({ photo, ...input }: NewExam & { patient: string; photo: File | null }) => {
-      const exam = await createExam(input);
-      if (!photo) return null;
-      try {
-        await attachSlipPhoto(exam.id, photo);
-        return null;
-      } catch (e) {
-        return examError(e);
-      }
-    },
-    onSuccess: (photoError, { patient }) =>
-      showUndo(
-        photoError
-          ? `Exam started for ${patient}, but the photo was not saved: ${photoError}`
-          : `Exam started for ${patient}`,
-      ),
+    mutationFn: ({ scan, readings }: { scan: Scan; readings: Readings }) =>
+      saveExamReadings(scan.id, readings),
+    onSuccess: (_, { scan }) => showUndo(`Readings saved for ${scan.patient}`),
     onSettled: refresh,
   });
 }

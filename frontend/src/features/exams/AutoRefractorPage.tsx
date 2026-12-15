@@ -1,6 +1,5 @@
 import { Camera } from 'lucide-react';
 import { useState } from 'react';
-import { PHOTO_TYPES } from '@/api/exams';
 import { outlineButton } from '@/components/buttons';
 import { EmptyState, ErrorState } from '@/components/EmptyState';
 import { AddAndPd, EyeReading } from '@/components/EyeReading';
@@ -9,20 +8,24 @@ import { PageHeader, PrimaryAction } from '@/components/PageHeader';
 import { StatusBadge } from '@/components/Status';
 import { statusTone } from '@/components/statusTone';
 import { useVisits } from '@/features/appointments/useVisits';
-import { FinalPrescriptionModal, StartExamModal, type Doctor } from '@/features/exams/ExamModals';
-import { photoProblem } from '@/features/exams/rules';
-import { useAttachPhoto, useExams } from '@/features/exams/useExams';
+import {
+  ExamReadingsModal,
+  FinalPrescriptionModal,
+  StartExamModal,
+  type Doctor,
+} from '@/features/exams/ExamModals';
+import { useExams } from '@/features/exams/useExams';
 import { useBranch } from '@/features/branches/branchContext';
 import { formatWeekday, manilaToday } from '@/lib/dates';
 import { cn } from '@/lib/utils';
-import { showUndo } from '@/lib/undoToast';
 import type { Scan } from '@/types/clinic';
 
 const TABS = ['All', 'Needs review', 'Exam done'];
 
 // Today's exams at this branch, and any still under review from an earlier day, one card each.
-// Start exam takes the readings for a checked-in visit (it becomes In exam); the final prescription
-// finishes the exam (Exam done).
+// Start exam opens an exam for a checked-in visit and takes its readings (it becomes In exam);
+// Readings on a card adds the slip photo or numbers later; the final prescription finishes the exam
+// (Exam done).
 export function AutoRefractorPage() {
   const { current } = useBranch();
   const today = manilaToday();
@@ -31,6 +34,8 @@ export function AutoRefractorPage() {
   const [tab, setTab] = useState('All');
   const [starting, setStarting] = useState(false);
   const [finishing, setFinishing] = useState<Scan | null>(null);
+  // The draft whose readings are open: its slip photo and numbers.
+  const [readingsOf, setReadingsOf] = useState<Scan | null>(null);
   const shown = exams.filter((scan) => tab === 'All' || scan.status === tab);
 
   const waiting = visits.filter((v) => v.status === 'Waiting' && v.day === today);
@@ -94,7 +99,15 @@ export function AutoRefractorPage() {
                   Save final prescription
                   <span className="sr-only"> for {scan.patient}</span>
                 </button>
-                <PhotoButton scan={scan} />
+                <button
+                  type="button"
+                  onClick={() => setReadingsOf(scan)}
+                  className={cn(outlineButton, 'w-full gap-2 sm:w-auto')}
+                >
+                  <Camera aria-hidden className="size-4" />
+                  Readings
+                  <span className="sr-only"> for {scan.patient}</span>
+                </button>
               </div>
             )}
           </li>
@@ -103,6 +116,7 @@ export function AutoRefractorPage() {
       {starting && (
         <StartExamModal waiting={waiting} doctors={doctors} onClose={() => setStarting(false)} />
       )}
+      {readingsOf && <ExamReadingsModal scan={readingsOf} onClose={() => setReadingsOf(null)} />}
       {finishing && (
         <FinalPrescriptionModal
           scan={finishing}
@@ -111,38 +125,5 @@ export function AutoRefractorPage() {
         />
       )}
     </>
-  );
-}
-
-// Adds the slip photo to an exam under review, or replaces it. capture opens the camera on a phone.
-function PhotoButton({ scan }: { scan: Scan }) {
-  const attach = useAttachPhoto();
-  const label = scan.hasPhoto ? 'Replace slip photo' : 'Add slip photo';
-  return (
-    <label
-      className={cn(
-        outlineButton,
-        'w-full cursor-pointer sm:w-auto',
-        attach.isPending && 'pointer-events-none opacity-50',
-      )}
-    >
-      <Camera aria-hidden className="size-4" />
-      {attach.isPending ? 'Saving photo…' : label}
-      <span className="sr-only"> for {scan.patient}</span>
-      <input
-        type="file"
-        accept={PHOTO_TYPES.join(',')}
-        capture="environment"
-        className="sr-only"
-        onChange={(e) => {
-          const photo = e.target.files?.[0];
-          e.target.value = '';
-          if (!photo) return;
-          const problem = photoProblem(photo);
-          if (problem) showUndo(problem);
-          else attach.mutate({ scan, photo });
-        }}
-      />
-    </label>
   );
 }
