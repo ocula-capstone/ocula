@@ -724,6 +724,17 @@ const companies: Omit<Company, 'patientCount'>[] = [
 const patientCompany = new Map<string, string>(
   patients.slice(0, 6).map((p, i) => [p.id, i < 4 ? 'co-acme' : 'co-acme-2']),
 );
+// Field visit id -> the company it was checked in at.
+const fieldVisits = new Map<string, string>();
+const QUEUE_ORDER = ['in_exam', 'waiting', 'registered', 'done'] as const;
+const queueStatusOf = (status: VisitStatus | undefined): (typeof QUEUE_ORDER)[number] =>
+  status === 'Waiting'
+    ? 'waiting'
+    : status === 'In exam'
+      ? 'in_exam'
+      : status === 'Exam done' || status === 'Completed'
+        ? 'done'
+        : 'registered';
 const withCount = (c: (typeof companies)[number]): Company => ({
   ...c,
   patientCount: [...patientCompany.values()].filter((id) => id === c.id).length,
@@ -817,6 +828,91 @@ const companyHandlers = [
       );
     companies.splice(companies.indexOf(company), 1);
     return new HttpResponse(null, { status: 204 });
+  }),
+  // Field work, as the server answers it: a company's queue for today, and checking a patient in.
+  http.get('*/api/field-work/queue', async ({ request }) => {
+    await wait();
+    const user = authedUser(request);
+    if (!user) return unauthorized();
+    if (user.role === 'patient') return error(403, 'forbidden', 'Clinic accounts only.');
+    const companyId = new URL(request.url).searchParams.get('companyId');
+    const company = companies.find((c) => c.id === companyId);
+    if (!company) return validation({ companyId: 'Choose a company from the list.' });
+    const today = manilaToday();
+    const visitOf = (id: string) =>
+      visits.find(
+        (v) => v.patientId === id && v.day === today && fieldVisits.get(v.id) === company.id,
+      );
+    const items = patients
+      .filter((p) => patientCompany.get(p.id) === company.id || visitOf(p.id))
+      .map((p) => {
+        const visit = visitOf(p.id);
+        return {
+          patient: { id: p.id, code: p.code, fullName: p.name, phone: p.phone },
+          queueStatus: queueStatusOf(visit?.status),
+          appointment: visit ? { startsAt: instant(visit.day, visit.time) } : null,
+        };
+      })
+      .sort(
+        (a, b) =>
+          QUEUE_ORDER.indexOf(a.queueStatus) - QUEUE_ORDER.indexOf(b.queueStatus) ||
+          a.patient.fullName.localeCompare(b.patient.fullName),
+      );
+    const counts = Object.fromEntries(
+      QUEUE_ORDER.map((s) => [s, items.filter((i) => i.queueStatus === s).length]),
+    );
+    return HttpResponse.json({
+      company: { id: company.id, name: company.name },
+      date: today,
+      counts: { ...counts, total: items.length },
+      items,
+    });
+  }),
+  http.post('*/api/field-work/check-in', async ({ request }) => {
+    await wait();
+    const user = authedUser(request);
+    if (!user) return unauthorized();
+    if (user.role !== 'admin' && user.role !== 'staff')
+      return error(403, 'forbidden', 'Admins and staff only.');
+    const b = await body(request);
+    const company = companies.find((c) => c.id === b.companyId);
+    const patient = patients.find((p) => p.id === b.patientId);
+    const branch = branches.find((x) => x.id === b.branchId);
+    const invalid = validate({
+      companyId: !company && 'Choose a company from the list.',
+      patientId: !patient && 'This patient does not exist.',
+      branchId: !branch && 'This branch does not exist.',
+    });
+    if (invalid) return invalid;
+    if (!company || !patient || !branch)
+      return error(422, 'validation_failed', 'Validation failed');
+    const linked = patientCompany.get(patient.id);
+    if (linked && linked !== company.id)
+      return error(
+        409,
+        'other_company',
+        `This patient is listed under ${companies.find((c) => c.id === linked)?.name ?? 'another company'}. Change the company on the patient file first.`,
+      );
+    const today = manilaToday();
+    if (visits.some((v) => v.patientId === patient.id && v.day === today && fieldVisits.has(v.id)))
+      return error(409, 'already_checked_in', 'This patient is already checked in today.');
+    // A walk-in employee without a company yet gets linked to the site.
+    patientCompany.set(patient.id, company.id);
+    const now = new Date().toISOString();
+    const visit: Appointment = {
+      id: `a-field-${Date.now()}-${visits.length}`,
+      patient: patient.name,
+      patientId: patient.id,
+      branch: branch.code,
+      day: today,
+      time: formatManilaTime(now),
+      service: 'Eye exam',
+      doctor: null,
+      status: 'Waiting',
+    };
+    visits = [...visits, visit];
+    fieldVisits.set(visit.id, company.id);
+    return HttpResponse.json(toApiAppointment(visit), { status: 201 });
   }),
 ];
 
