@@ -164,7 +164,11 @@ describe('AuthProvider with two tabs open', () => {
     expect(patientTab.auth?.user).toBeNull();
     expect(staffTab.auth?.user?.fullName).toBe('Sam Staff');
     await act(async () => {
-      await patientTab.auth!.login({ identifier: 'pat@ocula.test', password: 'password123' });
+      await patientTab.auth!.login({
+        identifier: 'pat@ocula.test',
+        password: 'password123',
+        portal: 'patient',
+      });
     });
     expect(patientTab.auth?.user?.fullName).toBe('Pat Patient');
 

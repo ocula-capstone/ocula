@@ -3,6 +3,10 @@ import userEvent from '@testing-library/user-event';
 import { Route, Routes, useLocation } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { LoginPage } from '@/features/auth/LoginPage';
+import * as authApi from '@/api/auth';
+import { MOCK_CODE } from '@/mocks/handlers';
+import type { LoginRequest, VerifyLoginRequest } from '@/types/auth';
+import { startFakeServer } from '@/test/fakeServer';
 import { renderWithProviders } from '@/test/render';
 
 // Shows where the visitor ended up, and the return page that came with them.
@@ -11,13 +15,34 @@ function Landing({ name }: { name: string }) {
   return <p>{`${name} ${from ?? ''}`.trim()}</p>;
 }
 
+startFakeServer();
+
 const routes = (
   <Routes>
-    <Route path="/login" element={<LoginPage />} />
+    <Route path="/login" element={<LoginPage portal="patient" />} />
+    <Route path="/clinic/login" element={<LoginPage portal="clinic" />} />
     <Route path="/register" element={<Landing name="register" />} />
+    <Route path="/staff" element={<Landing name="staff home" />} />
   </Routes>
 );
 const fromRecords = { pathname: '/login', state: { from: '/me/records' } };
+
+// The real API calls against the fake server; AuthProvider's own part is tested on its own.
+const auth = {
+  login: async (data: LoginRequest) => {
+    const res = await authApi.login(data);
+    return 'step' in res ? res : res.user;
+  },
+  verifyLogin: async (_: string, data: VerifyLoginRequest) =>
+    (await authApi.verifyLogin(data)).user,
+};
+
+async function signIn(page: string, identifier: string) {
+  renderWithProviders(routes, { route: page, auth });
+  await userEvent.type(screen.getByLabelText('Email or Mobile Number'), identifier);
+  await userEvent.type(screen.getByLabelText('Password'), 'password123');
+  await userEvent.click(screen.getByRole('button', { name: 'Sign In' }));
+}
 
 describe('Login', () => {
   afterEach(() => vi.unstubAllGlobals());
@@ -26,6 +51,40 @@ describe('Login', () => {
     renderWithProviders(routes, { route: fromRecords });
     await userEvent.click(screen.getByRole('link', { name: 'Create an account' }));
     expect(screen.getByText('register /me/records')).toBeInTheDocument();
+  });
+
+  it('keeps patients and clinic accounts on their own sign-in page', async () => {
+    await signIn('/login', 'staff@ocula.test');
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'This is the patient sign-in. Clinic staff sign in on the clinic page.',
+    );
+    // The patient page never shows the way to the clinic one.
+    expect(screen.queryByRole('link', { name: /clinic/i })).toBeNull();
+  });
+
+  it('refuses a patient on the clinic page', async () => {
+    await signIn('/clinic/login', 'patient@ocula.test');
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'This is the clinic sign-in. Patients sign in on the patient page.',
+    );
+  });
+
+  it('signs clinic staff in with the emailed code', async () => {
+    await signIn('/clinic/login', 'staff@ocula.test');
+
+    expect(
+      await screen.findByText(/We sent a 6-digit code to s•••@ocula.test/),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Resend code in \d+ s/ })).toBeDisabled();
+    const code = screen.getByLabelText('Sign-in code');
+    await userEvent.type(code, '000000');
+    await userEvent.click(screen.getByRole('button', { name: 'Verify' }));
+    expect(await screen.findByText(/That code is not right. 4 tries left./)).toBeInTheDocument();
+
+    await userEvent.clear(code);
+    await userEvent.type(code, MOCK_CODE);
+    await userEvent.click(screen.getByRole('button', { name: 'Verify' }));
+    expect(await screen.findByText('staff home')).toBeInTheDocument();
   });
 
   it('keeps the return page on a phone too', async () => {

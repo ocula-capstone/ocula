@@ -1,7 +1,8 @@
 # 15 Dec 2026: dashboards, admin, OCR, two-step exams, and all admin tasks
 
-**Next step:** build the **sign-in code** for clinic accounts (urgent, below), then the **Companies**
-page, then run the check (mattpocock `code-review`) on `chore/admin-check` and open **one PR**
+**Next step:** ~~sign-in code~~ (built, not committed: code step on `/login`, remember device,
+resend; fake server code `123456`; split pages: `/login` patients, `/clinic/login` staff,
+doctors and admin, `portal` sent, `wrong_portal` shown; 572 tests), then the **Companies** page, then run the check (mattpocock `code-review`) on `chore/admin-check` and open **one PR**
 into `develop`. Merge only when the user says so.
 
 ## Merged into `develop` today

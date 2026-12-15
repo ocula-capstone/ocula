@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 import { useNavigate } from 'react-router';
-import { useAuth } from '@/features/auth/authContext';
+import { CLINIC_LOGIN, useAuth } from '@/features/auth/authContext';
 import { readSaved, writeSaved } from '@/lib/storage';
 
 // Signs clinic staff, doctors and the admin out after 30 minutes without a click, key, scroll or
@@ -30,7 +30,7 @@ export function useIdleLogout() {
       if (Date.now() - last < IDLE_MS) return;
       clearInterval(check);
       void logout();
-      navigate('/login', { replace: true, state: { idle: true } });
+      navigate(CLINIC_LOGIN, { replace: true, state: { idle: true } });
     }, 30_000);
     return () => {
       EVENTS.forEach((e) => window.removeEventListener(e, touch));

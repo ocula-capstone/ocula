@@ -21,6 +21,7 @@ function renderShell(user: AuthUser, route: string, auth?: Partial<AuthContextVa
         </Route>
       ))}
       <Route path="/login" element={<p>Login page</p>} />
+      <Route path="/clinic/login" element={<p>Clinic login page</p>} />
     </Routes>,
     { user, route, auth },
   );
@@ -278,14 +279,14 @@ describe('AppShell account', () => {
     expect(within(card).getByText('staff@ocula.test')).toBeInTheDocument();
   });
 
-  it('the account menu Sign Out logs out and goes to the login page', async () => {
+  it('the account menu Sign Out logs out and goes to the clinic sign-in page', async () => {
     const logout = vi.fn(async () => undefined);
     renderShell(fakeUser({ role: 'staff', branches: [PASAY] }), '/staff', { logout });
     const user = userEvent.setup();
     await user.click(screen.getByRole('button', { name: 'Account menu' }));
     await user.click(await screen.findByRole('menuitem', { name: 'Sign out' }));
     expect(logout).toHaveBeenCalledOnce();
-    expect(await screen.findByText('Login page')).toBeInTheDocument();
+    expect(await screen.findByText('Clinic login page')).toBeInTheDocument();
   });
 });
 

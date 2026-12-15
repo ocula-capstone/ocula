@@ -1,7 +1,9 @@
 import { useNavigate } from 'react-router';
-import { changePassword, forgotPassword, resetPassword } from '@/api/auth';
+import { changePassword, forgotPassword, resendLoginCode, resetPassword } from '@/api/auth';
+import { ApiError, errorMessage } from '@/api/client';
 import { landingFor, ROLE_HOME, useAuth, useFromState } from '@/features/auth/authContext';
-import { useState, type ChangeEvent } from 'react';
+import { useEffect, useState, type ChangeEvent } from 'react';
+import type { CodeStep, LoginPortal } from '@/types/auth';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { formatDateInput, isBirthDate, toIsoDate } from '@/lib/dates';
@@ -15,11 +17,13 @@ import { normalizePhone } from '@/lib/phone';
 const LOGIN_FIELDS = ['identifier', 'password'] as const;
 
 // Form state and submit logic shared by the mobile and desktop login layouts.
-export function useLoginForm() {
+export function useLoginForm(portal: LoginPortal) {
   const { login } = useAuth();
   const navigate = useNavigate();
   const from = useFromState();
   const [formError, setFormError] = useState('');
+  // Clinic accounts: the password was right and a code was emailed; the page shows the code step.
+  const [codeStep, setCodeStep] = useState<CodeStep | null>(null);
   // onTouched: validate when the user leaves a field, same as the register form.
   const form = useForm<LoginValues>({ resolver: zodResolver(loginSchema), mode: 'onTouched' });
   const { setError } = form;
@@ -27,8 +31,9 @@ export function useLoginForm() {
   const onSubmit = form.handleSubmit(async (values) => {
     setFormError('');
     try {
-      const user = await login(values);
-      navigate(landingFor(user.role, from), { replace: true });
+      const res = await login({ ...values, portal });
+      if ('step' in res) setCodeStep(res);
+      else navigate(landingFor(res.role, from), { replace: true });
     } catch (err) {
       handleSubmitError(err, {
         setError,
@@ -39,10 +44,87 @@ export function useLoginForm() {
     }
   });
 
-  return { ...form, formError, onSubmit };
+  // The code can no longer be used (expired, too many tries): back to the password, saying why.
+  const backToPassword = (message = '') => {
+    setCodeStep(null);
+    setFormError(message);
+  };
+
+  return { ...form, portal, formError, onSubmit, codeStep, setCodeStep, backToPassword };
 }
 
 export type LoginForm = ReturnType<typeof useLoginForm>;
+
+// Seconds between code emails, as the server requires.
+export const RESEND_WAIT = 30;
+
+// The second sign-in step for clinic accounts: the emailed 6-digit code, "remember this device"
+// and Resend. Only shown while `login.codeStep` is set.
+export function useLoginCodeForm(login: LoginForm) {
+  const { verifyLogin } = useAuth();
+  const navigate = useNavigate();
+  const from = useFromState();
+  const step = login.codeStep!;
+  const [formError, setFormError] = useState('');
+  const [notice, setNotice] = useState('');
+  const [wait, setWait] = useState(RESEND_WAIT);
+  const [resending, setResending] = useState(false);
+  const form = useForm<LoginCodeValues>({
+    resolver: zodResolver(loginCodeSchema),
+    defaultValues: { code: '', rememberDevice: false },
+  });
+
+  useEffect(() => {
+    if (wait <= 0) return;
+    const t = setTimeout(() => setWait((s) => s - 1), 1000);
+    return () => clearTimeout(t);
+  }, [wait]);
+
+  // Both mean the challenge is over (a too_many_attempts with no wait closed it): sign in again.
+  const isClosed = (err: unknown) =>
+    err instanceof ApiError &&
+    (err.code === 'code_expired' || (err.code === 'too_many_attempts' && !err.retryAfter));
+
+  const onSubmit = form.handleSubmit(async ({ code, rememberDevice }) => {
+    setFormError('');
+    setNotice('');
+    try {
+      const identifier = login.getValues('identifier');
+      const user = await verifyLogin(identifier, {
+        challengeId: step.challengeId,
+        code,
+        rememberDevice,
+      });
+      navigate(landingFor(user.role, from), { replace: true });
+    } catch (err) {
+      if (isClosed(err)) login.backToPassword((err as ApiError).message);
+      else if (err instanceof ApiError && err.code === 'code_invalid')
+        form.setError('code', { message: err.message }, { shouldFocus: true });
+      else handleSubmitError(err, { setError: form.setError, setFormError, fields: ['code'] });
+    }
+  });
+
+  const resend = async () => {
+    setFormError('');
+    setNotice('');
+    setResending(true);
+    try {
+      login.setCodeStep(await resendLoginCode(step.challengeId));
+      setWait(RESEND_WAIT);
+      setNotice('A new code was sent. Only the newest code works.');
+    } catch (err) {
+      if (isClosed(err)) login.backToPassword((err as ApiError).message);
+      else if (err instanceof ApiError && err.retryAfter) setWait(err.retryAfter);
+      else setFormError(errorMessage(err));
+    } finally {
+      setResending(false);
+    }
+  };
+
+  return { ...form, step, formError, notice, onSubmit, resend, resending, wait };
+}
+
+export type LoginCodeForm = ReturnType<typeof useLoginCodeForm>;
 
 const REGISTER_FIELDS = [
   'fullName',
@@ -203,6 +285,15 @@ export const loginSchema = z.object({
   password: z.string().min(1, 'Password is required'),
 });
 
+// Spaces are dropped, as the server does: codes are often pasted as "123 456".
+export const loginCodeSchema = z.object({
+  code: z
+    .string()
+    .transform((v) => v.replace(/\s/g, ''))
+    .pipe(z.string().regex(/^\d{6}$/, 'Enter the 6-digit code.')),
+  rememberDevice: z.boolean(),
+});
+
 const confirmPassword = z.string().min(1, 'Confirm your password');
 
 export const registerSchema = z
@@ -254,6 +345,7 @@ export const changePasswordSchema = z
   });
 
 type LoginValues = z.infer<typeof loginSchema>;
+type LoginCodeValues = z.output<typeof loginCodeSchema>;
 type RegisterInput = z.input<typeof registerSchema>;
 type RegisterValues = z.output<typeof registerSchema>;
 type ForgotPasswordValues = z.infer<typeof forgotPasswordSchema>;

@@ -7,7 +7,9 @@ import {
   endsThisLogin,
   forgetLogin,
   leaveLogin,
+  readDeviceToken,
   readLogin,
+  saveDeviceToken,
   saveLogin,
   withLoginLock,
 } from '@/features/auth/savedLogin';
@@ -126,7 +128,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setIsLoading(true);
         setAttempt((n) => n + 1);
       },
-      login: async (data) => start(await authApi.login(data)),
+      login: async (data) => {
+        const res = await authApi.login({ ...data, deviceToken: readDeviceToken(data.identifier) });
+        return 'step' in res ? res : start(res);
+      },
+      verifyLogin: async (identifier, data) => {
+        const res = await authApi.verifyLogin(data);
+        if (res.deviceToken) saveDeviceToken(identifier, res.deviceToken);
+        return start(res);
+      },
       register: async (data) => start(await authApi.register(data)),
       logout: async () => {
         const stored = readLogin();

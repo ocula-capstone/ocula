@@ -93,6 +93,25 @@ function issueTokens(user: MockUser, tokens = loadTokens()) {
 // What login and register return: fresh tokens plus the user.
 const authResponse = (user: MockUser) => ({ ...issueTokens(user), user: toApiUser(user) });
 
+function signIn(user: MockUser, extra: { deviceToken?: string } = {}) {
+  user.lastLoginAt = new Date().toISOString();
+  allAudit().unshift(auditEntry('auth.login', user, user.lastLoginAt));
+  return HttpResponse.json({ ...authResponse(user), ...extra });
+}
+
+// Clinic sign-in codes. The fake server never emails: the code is always this one.
+export const MOCK_CODE = '123456';
+const challenges = new Map<
+  string,
+  { userId: string; attempts: number; sentAt: number; sends: number }
+>();
+const codeStep = (challengeId: string, email: string) => ({
+  step: 'code',
+  challengeId,
+  expiresIn: 300,
+  sentTo: `${email[0]}•••@${email.split('@')[1]}`,
+});
+
 const authHandlers = [
   http.post('*/api/auth/login', async ({ request }) => {
     await wait();
@@ -119,9 +138,77 @@ const authHandlers = [
         'account_disabled',
         'This account has been disabled. Please contact the clinic.',
       );
-    user.lastLoginAt = new Date().toISOString();
-    allAudit().unshift(auditEntry('auth.login', user, user.lastLoginAt));
-    return HttpResponse.json(authResponse(user));
+    // Right password, wrong sign-in page (left out: no check, as the server does for old clients).
+    const portal = str(b.portal);
+    if (portal && (portal === 'clinic') !== (user.role !== 'patient'))
+      return error(
+        403,
+        'wrong_portal',
+        portal === 'patient'
+          ? 'This is the patient sign-in. Clinic staff sign in on the clinic page.'
+          : 'This is the clinic sign-in. Patients sign in on the patient page.',
+      );
+    // Clinic accounts confirm with an emailed code, unless this device is remembered (never admin).
+    if (
+      user.role !== 'patient' &&
+      !(user.role !== 'admin' && b.deviceToken === `device-${user.id}`)
+    ) {
+      if (!user.email)
+        return error(
+          403,
+          'email_required',
+          'Your account needs an email address for the sign-in code. Please ask the admin to add one.',
+        );
+      const challengeId = randomId();
+      challenges.set(challengeId, { userId: user.id, attempts: 0, sentAt: Date.now(), sends: 1 });
+      return HttpResponse.json(codeStep(challengeId, user.email));
+    }
+    return signIn(user);
+  }),
+
+  http.post('*/api/auth/login/verify', async ({ request }) => {
+    await wait();
+    const b = await body(request);
+    const ch = challenges.get(str(b.challengeId));
+    const user = users.find((u) => u.id === ch?.userId);
+    if (!ch || !user)
+      return error(400, 'code_expired', 'This code has expired. Please sign in again.');
+    if (str(b.code).replace(/\s/g, '') !== MOCK_CODE) {
+      ch.attempts += 1;
+      const left = 5 - ch.attempts;
+      if (left <= 0) {
+        challenges.delete(str(b.challengeId));
+        return error(429, 'too_many_attempts', 'Too many wrong codes. Please sign in again.');
+      }
+      const message = `That code is not right. ${left} ${left === 1 ? 'try' : 'tries'} left.`;
+      return error(400, 'code_invalid', message, { code: message });
+    }
+    challenges.delete(str(b.challengeId));
+    const remember = b.rememberDevice === true && user.role !== 'admin';
+    return signIn(user, remember ? { deviceToken: `device-${user.id}` } : {});
+  }),
+
+  http.post('*/api/auth/login/resend', async ({ request }) => {
+    await wait();
+    const id = str((await body(request)).challengeId);
+    const ch = challenges.get(id);
+    const user = users.find((u) => u.id === ch?.userId);
+    if (!ch || !user?.email)
+      return error(400, 'code_expired', 'This code has expired. Please sign in again.');
+    const left = Math.ceil((ch.sentAt + 30_000 - Date.now()) / 1000);
+    if (left > 0)
+      return HttpResponse.json(
+        { error: { code: 'too_many_attempts', message: 'Too many attempts.' } },
+        { status: 429, headers: { 'Retry-After': String(left) } },
+      );
+    if (ch.sends >= 4)
+      return error(
+        429,
+        'too_many_attempts',
+        'We already sent several codes. Please sign in again.',
+      );
+    Object.assign(ch, { sentAt: Date.now(), sends: ch.sends + 1 });
+    return HttpResponse.json(codeStep(id, user.email));
   }),
 
   http.post('*/api/auth/refresh', async ({ request }) => {

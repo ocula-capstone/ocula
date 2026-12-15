@@ -70,7 +70,9 @@ describe('AuthProvider passwordChanged', () => {
       </QueryClientProvider>,
     );
     await waitFor(() => expect(auth.isLoading).toBe(false));
-    await act(() => auth.login({ identifier: 'staff@ocula.test', password: 'password123' }));
+    await act(() =>
+      auth.login({ identifier: 'staff@ocula.test', password: 'password123', portal: 'clinic' }),
+    );
     expect(auth.user?.mustChangePassword).toBe(true);
 
     act(() => auth.passwordChanged());

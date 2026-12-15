@@ -1,6 +1,6 @@
 import { setupServer } from 'msw/node';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import { authedUser, handlers } from '@/mocks/handlers';
+import { authedUser, handlers, MOCK_CODE } from '@/mocks/handlers';
 
 // Two patient rows for GET /patients; the demo data is off in tests.
 vi.mock('@/mocks/samples', () => ({
@@ -81,8 +81,12 @@ async function call(path: string, { body, token, method = 'POST' }: CallOptions 
   return { status: res.status, json: text ? JSON.parse(text) : undefined };
 }
 
-const loginAs = (identifier: string, password = 'password123') =>
-  call('login', { body: { identifier, password } });
+// Clinic accounts finish with the emailed code, as the real sign-in does.
+async function loginAs(identifier: string, password = 'password123') {
+  const res = await call('login', { body: { identifier, password } });
+  if (res.json?.step !== 'code') return res;
+  return call('login/verify', { body: { challengeId: res.json.challengeId, code: MOCK_CODE } });
+}
 
 const changePassword = (token: string, currentPassword: string, newPassword: string) =>
   call('change-password', { body: { currentPassword, newPassword }, token });
@@ -123,6 +127,39 @@ describe('login', () => {
       expect(res.status).toBe(401);
       expect(res.json.error.code).toBe('invalid_credentials');
     }
+  });
+
+  it('asks clinic accounts for the emailed code, and a remembered device skips it', async () => {
+    const first = await call('login', {
+      body: { identifier: 'staff@ocula.test', password: 'password123' },
+    });
+    expect(first.json).toMatchObject({ step: 'code', sentTo: 's•••@ocula.test' });
+    const { challengeId } = first.json;
+
+    const wrong = await call('login/verify', { body: { challengeId, code: '000000' } });
+    expect(wrong.json.error).toMatchObject({
+      code: 'code_invalid',
+      message: expect.stringMatching(/4 tries left/),
+    });
+    expect((await call('login/resend', { body: { challengeId } })).status).toBe(429); // 30 s wait
+
+    const ok = await call('login/verify', {
+      body: { challengeId, code: MOCK_CODE, rememberDevice: true },
+    });
+    expect(ok.json.accessToken).toBeTruthy();
+    // The code works once.
+    expect(
+      (await call('login/verify', { body: { challengeId, code: MOCK_CODE } })).json.error.code,
+    ).toBe('code_expired');
+
+    const again = await call('login', {
+      body: {
+        identifier: 'staff@ocula.test',
+        password: 'password123',
+        deviceToken: ok.json.deviceToken,
+      },
+    });
+    expect(again.json.accessToken).toBeTruthy();
   });
 
   it('asks for both boxes', async () => {

@@ -4,6 +4,7 @@ import { AppShell } from '@/app/AppShell';
 import { AppointmentsPage } from '@/features/appointments/AppointmentsPage';
 import { DoctorSchedulePage } from '@/features/appointments/DoctorSchedulePage';
 import { BookRedirect } from '@/features/appointments/BookRedirect';
+import { HomePage } from '@/features/home/HomePage';
 import { MyAppointmentsPage } from '@/features/appointments/MyAppointmentsPage';
 import { MyOrdersPage } from '@/features/orders/MyOrdersPage';
 import { RequireRole } from '@/features/auth/RequireRole';
@@ -44,7 +45,7 @@ const shared = [
 export const router = createBrowserRouter([
   {
     children: [
-      { path: '/', element: <Placeholder title="Home" /> },
+      { path: '/', element: <HomePage /> },
       { path: '/services', element: <Placeholder title="Services" /> },
       { path: '/frames', element: <Placeholder title="Frames" /> },
       { path: '/branches', element: <Placeholder title="Branches" /> },
@@ -53,7 +54,8 @@ export const router = createBrowserRouter([
       // is a placeholder until it arrives (#26).
       { path: '/privacy', element: <Placeholder title="Data Privacy Notice" /> },
       { path: '/book', element: <BookRedirect /> },
-      { path: '/login', element: <LoginPage /> },
+      { path: '/login', element: <LoginPage portal="patient" /> },
+      { path: '/clinic/login', element: <LoginPage portal="clinic" /> },
       { path: '/register', element: <RegisterPage /> },
       { path: '/forgot-password', element: <ForgotPasswordPage /> },
       { path: '/reset-password', element: <ResetPasswordPage /> },
