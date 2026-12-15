@@ -13,6 +13,8 @@ export interface LimitRule {
 export const LIMITS = {
   /** Per account: 5 wrong passwords in 15 minutes locks that login for 15 minutes. */
   loginAccount: { max: 5, windowMinutes: 15, lockMinutes: 15 },
+  /** Per account: wrong sign-in codes across all its challenges (each challenge also stops at 5). */
+  loginCode: { max: 10, windowMinutes: 15, lockMinutes: 15 },
   /** Per network address: stops one device guessing many accounts. */
   loginIp: { max: 30, windowMinutes: 15, lockMinutes: 15 },
   /** Forgot-password and reset-password requests per network address. */

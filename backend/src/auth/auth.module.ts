@@ -7,6 +7,7 @@ import { AuthController } from './auth.controller.js';
 import { AuthService } from './auth.service.js';
 import { JwtAuthGuard } from './guards/jwt-auth.guard.js';
 import { RolesGuard } from './guards/roles.guard.js';
+import { LoginCodeService } from './login-code.service.js';
 import { TokenService } from './token.service.js';
 
 @Module({
@@ -23,6 +24,7 @@ import { TokenService } from './token.service.js';
   controllers: [AuthController],
   providers: [
     AuthService,
+    LoginCodeService,
     TokenService,
     // Every route needs a valid access token unless marked @Public(); then @Roles() is checked.
     { provide: APP_GUARD, useClass: JwtAuthGuard },

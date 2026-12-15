@@ -4,17 +4,16 @@ import { hashToken } from './../src/auth/token.service.js';
 import { hashPassword } from './../src/common/password.js';
 import type { MailMessage } from './../src/mail/mail.service.js';
 import { createFakePrisma, FakePrisma } from './fake-prisma.js';
-import { createTestApp } from './test-app.js';
+import { createTestApp, lastLoginCode, signIn } from './test-app.js';
 
 describe('Auth (e2e)', () => {
   let app: INestApplication;
   let db: FakePrisma;
   let sent: MailMessage[];
 
+  /** Both steps for clinic accounts (the code comes from the sent mail). */
   const login = (identifier: string, password: string) =>
-    request(app.getHttpServer())
-      .post('/api/auth/login')
-      .send({ identifier, password });
+    signIn(app, { identifier, password });
 
   beforeEach(async () => {
     db = createFakePrisma();
@@ -323,6 +322,7 @@ describe('Auth (e2e)', () => {
 
     it('emails a one-time link that resets the password and logs out everywhere', async () => {
       const { body: session } = await login('staff@mrb.test', 'staff-password');
+      sent.length = 0; // drop the sign-in code email
 
       await request(app.getHttpServer())
         .post('/api/auth/forgot-password')
@@ -493,6 +493,392 @@ describe('Auth (e2e)', () => {
         .set('Authorization', `Bearer ${body.accessToken}`)
         .expect(200);
       expect(me.body).toMatchObject({ phone: '+639171234567', branches: [] });
+    });
+  });
+
+  describe('clinic sign-in: portals and the emailed code', () => {
+    const PATIENT = '00000000-0000-4000-8000-0000000000a1';
+    const ADMIN = '00000000-0000-4000-8000-0000000000a2';
+    const http = () => request(app.getHttpServer());
+    const raw = (body: object) => http().post('/api/auth/login').send(body);
+    const verify = (body: object) =>
+      http().post('/api/auth/login/verify').send(body);
+    const resend = (challengeId: string) =>
+      http().post('/api/auth/login/resend').send({ challengeId });
+    const challenge = (id: string) =>
+      db.loginChallenges.find((c) => c.id === id)!;
+
+    beforeEach(async () => {
+      db.addUser({
+        id: PATIENT,
+        email: 'juan@gmail.com',
+        phone: '+639180000001',
+        passwordHash: await hashPassword('patient-pass'),
+        role: 'patient',
+      });
+      db.addUser({
+        id: ADMIN,
+        email: 'admin@mrb.test',
+        phone: '+639180000002',
+        passwordHash: await hashPassword('admin-password'),
+        role: 'admin',
+      });
+    });
+
+    it('clinic accounts get { step: code } and an email, then tokens from /verify', async () => {
+      const res = await raw({
+        identifier: 'staff@mrb.test',
+        password: 'staff-password',
+        portal: 'clinic',
+      }).expect(200);
+      expect(res.body).toEqual({
+        step: 'code',
+        challengeId: expect.any(String),
+        expiresIn: 300,
+        sentTo: 's•••@mrb.test',
+      });
+      expect(res.body.accessToken).toBeUndefined();
+      expect(sent).toHaveLength(1);
+      expect(sent[0].to).toBe('staff@mrb.test');
+      const code = lastLoginCode(sent);
+      expect(sent[0].text).toContain(code);
+      // Only a hash is stored.
+      expect(JSON.stringify(db.loginChallenges)).not.toContain(`"${code}"`);
+      expect(db.users[0].lastLoginAt).toBeNull();
+
+      const ok = await verify({
+        challengeId: res.body.challengeId,
+        code: ` ${code.slice(0, 3)} ${code.slice(3)} `,
+      }).expect(200);
+      expect(ok.body).toMatchObject({
+        accessToken: expect.any(String),
+        refreshToken: expect.any(String),
+        user: { email: 'staff@mrb.test', role: 'staff' },
+      });
+      expect(ok.body.deviceToken).toBeUndefined();
+      expect(db.users[0].lastLoginAt).not.toBeNull();
+      expect(db.auditLogs.at(-1)).toMatchObject({
+        action: 'auth.login',
+        data: { via: 'code' },
+      });
+
+      // A code works once.
+      const again = await verify({
+        challengeId: res.body.challengeId,
+        code,
+      }).expect(400);
+      expect(again.body.error.code).toBe('code_expired');
+    });
+
+    it('patients sign in as before, with or without portal', async () => {
+      for (const portal of [undefined, 'patient']) {
+        const res = await raw({
+          identifier: '09180000001',
+          password: 'patient-pass',
+          portal,
+        }).expect(200);
+        expect(res.body.accessToken).toEqual(expect.any(String));
+      }
+      expect(sent).toHaveLength(0);
+    });
+
+    it('wrong_portal only after the right password, and it counts toward the lockout', async () => {
+      const staffOnPatient = await raw({
+        identifier: 'staff@mrb.test',
+        password: 'staff-password',
+        portal: 'patient',
+      }).expect(403);
+      expect(staffOnPatient.body.error.code).toBe('wrong_portal');
+      const patientOnClinic = await raw({
+        identifier: 'juan@gmail.com',
+        password: 'patient-pass',
+        portal: 'clinic',
+      }).expect(403);
+      expect(patientOnClinic.body.error.code).toBe('wrong_portal');
+      expect(sent).toHaveLength(0);
+
+      // A wrong password never tells which kind of account it is.
+      const guess = await raw({
+        identifier: 'staff@mrb.test',
+        password: 'nope',
+        portal: 'patient',
+      }).expect(401);
+      expect(guess.body.error.code).toBe('invalid_credentials');
+
+      for (let i = 0; i < 3; i++) {
+        await raw({
+          identifier: 'staff@mrb.test',
+          password: 'staff-password',
+          portal: 'patient',
+        }).expect(403);
+      }
+      const locked = await raw({
+        identifier: 'staff@mrb.test',
+        password: 'staff-password',
+        portal: 'clinic',
+      }).expect(429);
+      expect(locked.body.error.code).toBe('too_many_attempts');
+    });
+
+    it('validates portal and the code', async () => {
+      const portal = await raw({
+        identifier: 'staff@mrb.test',
+        password: 'staff-password',
+        portal: 'staff',
+      }).expect(422);
+      expect(portal.body.error.fields.portal).toBeDefined();
+      const bad = await verify({ challengeId: 'x', code: '12ab' }).expect(422);
+      expect(Object.keys(bad.body.error.fields).sort()).toEqual([
+        'challengeId',
+        'code',
+      ]);
+    });
+
+    it('wrong codes: code_invalid with tries left, then too_many_attempts closes the challenge', async () => {
+      const { body } = await raw({
+        identifier: 'staff@mrb.test',
+        password: 'staff-password',
+      }).expect(200);
+      const code = lastLoginCode(sent);
+      const wrong = code === '000000' ? '111111' : '000000';
+
+      const first = await verify({
+        challengeId: body.challengeId,
+        code: wrong,
+      }).expect(400);
+      expect(first.body.error).toMatchObject({
+        code: 'code_invalid',
+        message: 'That code is not right. 4 tries left.',
+        fields: { code: expect.any(String) },
+      });
+      for (let i = 0; i < 3; i++)
+        await verify({ challengeId: body.challengeId, code: wrong }).expect(
+          400,
+        );
+      const fifth = await verify({
+        challengeId: body.challengeId,
+        code: wrong,
+      }).expect(429);
+      expect(fifth.body.error.code).toBe('too_many_attempts');
+
+      const late = await verify({ challengeId: body.challengeId, code }).expect(
+        400,
+      );
+      expect(late.body.error.code).toBe('code_expired');
+    });
+
+    it('locks the account after 10 wrong codes across sign-ins', async () => {
+      for (let round = 0; round < 2; round++) {
+        const { body } = await raw({
+          identifier: 'staff@mrb.test',
+          password: 'staff-password',
+        }).expect(200);
+        const wrong = lastLoginCode(sent) === '000000' ? '111111' : '000000';
+        for (let i = 0; i < 5; i++)
+          await verify({ challengeId: body.challengeId, code: wrong });
+      }
+      const locked = await raw({
+        identifier: 'staff@mrb.test',
+        password: 'staff-password',
+      }).expect(429);
+      expect(locked.body.error.code).toBe('too_many_attempts');
+      expect(Number(locked.headers['retry-after'])).toBeGreaterThan(0);
+    });
+
+    it('code_expired after 5 minutes, and a new sign-in replaces the old challenge', async () => {
+      const { body: first } = await raw({
+        identifier: 'staff@mrb.test',
+        password: 'staff-password',
+      }).expect(200);
+      const firstCode = lastLoginCode(sent);
+      challenge(first.challengeId).expiresAt = new Date(Date.now() - 1000);
+      const expired = await verify({
+        challengeId: first.challengeId,
+        code: firstCode,
+      }).expect(400);
+      expect(expired.body.error.code).toBe('code_expired');
+
+      const { body: second } = await raw({
+        identifier: 'staff@mrb.test',
+        password: 'staff-password',
+      }).expect(200);
+      expect(db.loginChallenges).toHaveLength(1);
+      const gone = await verify({
+        challengeId: first.challengeId,
+        code: firstCode,
+      }).expect(400);
+      expect(gone.body.error.code).toBe('code_expired');
+      await verify({
+        challengeId: second.challengeId,
+        code: lastLoginCode(sent),
+      }).expect(200);
+    });
+
+    it('resend: 30 s apart, a new code replaces the old, at most 3 resends', async () => {
+      const { body } = await raw({
+        identifier: 'staff@mrb.test',
+        password: 'staff-password',
+      }).expect(200);
+      const oldCode = lastLoginCode(sent);
+
+      const tooSoon = await resend(body.challengeId).expect(429);
+      expect(tooSoon.body.error.code).toBe('too_many_attempts');
+      expect(Number(tooSoon.headers['retry-after'])).toBeGreaterThan(0);
+
+      const back = () => {
+        challenge(body.challengeId).lastSentAt = new Date(Date.now() - 31_000);
+      };
+      back();
+      const again = await resend(body.challengeId).expect(200);
+      expect(again.body).toEqual({
+        step: 'code',
+        challengeId: body.challengeId,
+        expiresIn: 300,
+        sentTo: 's•••@mrb.test',
+      });
+      expect(sent).toHaveLength(2);
+      const newCode = lastLoginCode(sent);
+      if (newCode !== oldCode) {
+        const old = await verify({
+          challengeId: body.challengeId,
+          code: oldCode,
+        }).expect(400);
+        expect(old.body.error.code).toBe('code_invalid');
+      }
+
+      back();
+      await resend(body.challengeId).expect(200);
+      back();
+      await resend(body.challengeId).expect(200);
+      back();
+      const cap = await resend(body.challengeId).expect(429);
+      expect(cap.body.error.code).toBe('too_many_attempts');
+
+      await verify({
+        challengeId: body.challengeId,
+        code: lastLoginCode(sent),
+      }).expect(200);
+      const used = await resend(body.challengeId).expect(400);
+      expect(used.body.error.code).toBe('code_expired');
+    });
+
+    it('remember this device skips the code for 30 days; a password change forgets it', async () => {
+      const { body } = await raw({
+        identifier: 'staff@mrb.test',
+        password: 'staff-password',
+      }).expect(200);
+      const ok = await verify({
+        challengeId: body.challengeId,
+        code: lastLoginCode(sent),
+        rememberDevice: true,
+      }).expect(200);
+      expect(ok.body.deviceToken).toEqual(expect.any(String));
+      const days =
+        (new Date(ok.body.deviceTokenExpiresAt).getTime() - Date.now()) /
+        86_400_000;
+      expect(Math.round(days)).toBe(30);
+      expect(JSON.stringify(db.trustedDevices)).not.toContain(
+        ok.body.deviceToken,
+      );
+
+      const mails = sent.length;
+      const skip = await raw({
+        identifier: 'staff@mrb.test',
+        password: 'staff-password',
+        portal: 'clinic',
+        deviceToken: ok.body.deviceToken,
+      }).expect(200);
+      expect(skip.body.accessToken).toEqual(expect.any(String));
+      expect(sent).toHaveLength(mails);
+      expect(db.auditLogs.at(-1)).toMatchObject({
+        data: { via: 'remembered_device' },
+      });
+
+      // A wrong or unknown device token just means the code.
+      const other = await raw({
+        identifier: 'staff@mrb.test',
+        password: 'staff-password',
+        deviceToken: 'not-a-real-token',
+      }).expect(200);
+      expect(other.body.step).toBe('code');
+
+      await http()
+        .post('/api/auth/change-password')
+        .set('Authorization', `Bearer ${skip.body.accessToken}`)
+        .send({
+          currentPassword: 'staff-password',
+          newPassword: 'new-password-1',
+        })
+        .expect(204);
+      expect(db.trustedDevices).toHaveLength(0);
+      const after = await raw({
+        identifier: 'staff@mrb.test',
+        password: 'new-password-1',
+        deviceToken: ok.body.deviceToken,
+      }).expect(200);
+      expect(after.body.step).toBe('code');
+    });
+
+    it('admin always gets a code: no device token, and none is honoured', async () => {
+      const { body } = await raw({
+        identifier: 'admin@mrb.test',
+        password: 'admin-password',
+        portal: 'clinic',
+      }).expect(200);
+      expect(body.step).toBe('code');
+      const ok = await verify({
+        challengeId: body.challengeId,
+        code: lastLoginCode(sent, 'admin@mrb.test'),
+        rememberDevice: true,
+      }).expect(200);
+      expect(ok.body.user.role).toBe('admin');
+      expect(ok.body.deviceToken).toBeUndefined();
+      expect(db.trustedDevices).toHaveLength(0);
+
+      // Even a valid staff device token does nothing for the admin.
+      const staff = await raw({
+        identifier: 'staff@mrb.test',
+        password: 'staff-password',
+      }).expect(200);
+      const staffOk = await verify({
+        challengeId: staff.body.challengeId,
+        code: lastLoginCode(sent, 'staff@mrb.test'),
+        rememberDevice: true,
+      }).expect(200);
+      const again = await raw({
+        identifier: 'admin@mrb.test',
+        password: 'admin-password',
+        deviceToken: staffOk.body.deviceToken,
+      }).expect(200);
+      expect(again.body.step).toBe('code');
+    });
+
+    it('a clinic account without an email gets email_required (only with the right password)', async () => {
+      db.users[0].email = null;
+      const right = await raw({
+        identifier: '09171234567',
+        password: 'staff-password',
+      }).expect(403);
+      expect(right.body.error.code).toBe('email_required');
+      const wrong = await raw({
+        identifier: '09171234567',
+        password: 'nope',
+      }).expect(401);
+      expect(wrong.body.error.code).toBe('invalid_credentials');
+      expect(sent).toHaveLength(0);
+    });
+
+    it('a disabled account cannot finish the code step', async () => {
+      const { body } = await raw({
+        identifier: 'staff@mrb.test',
+        password: 'staff-password',
+      }).expect(200);
+      db.users[0].isActive = false;
+      const res = await verify({
+        challengeId: body.challengeId,
+        code: lastLoginCode(sent),
+      }).expect(403);
+      expect(res.body.error.code).toBe('account_disabled');
     });
   });
 

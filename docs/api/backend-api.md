@@ -25,12 +25,14 @@ This page is the overview: who can call what, the status flows and the error cod
 
 | Method | Path | Who | Notes |
 |---|---|---|---|
-| POST | `/auth/login` 🌐 | anyone | `{ identifier (email or phone), password }` → `{ accessToken, refreshToken, user }`. 401 `invalid_credentials`, 403 `account_disabled`, 429 after 5 fails/15 min per account. |
+| POST | `/auth/login` 🌐 | anyone | `{ identifier (email or phone), password, portal?: "patient" \| "clinic", deviceToken? }`. **Patients** → `{ accessToken, refreshToken, user }`. **Clinic accounts** (staff, optometrist, admin) → `{ step: "code", challengeId, expiresIn: 300, sentTo: "m•••@gmail.com" }` and a 6-digit code by email, unless `deviceToken` is a remembered device (then tokens; never for admin). 401 `invalid_credentials` (wrong password, any portal), 403 `account_disabled`, 403 `wrong_portal` (right password, wrong sign-in page; counts toward the lockout), 403 `email_required` (clinic account with no email), 429 `too_many_attempts` after 5 fails/15 min per account or 10 wrong codes/15 min, 503 `mail_unavailable`. Send `portal` from each sign-in page; leaving it out skips the portal check (old clients). |
+| POST | `/auth/login/verify` 🌐 | anyone | `{ challengeId, code, rememberDevice? }` → `{ accessToken, refreshToken, user }`, plus `deviceToken` and `deviceTokenExpiresAt` (30 days) with `rememberDevice` (ignored for admin). Store `deviceToken` on the device and send it with later logins. The code works once and lasts 5 min. 400 `code_invalid` (`fields.code`, message says tries left), 400 `code_expired` (expired, used, or replaced by a newer sign-in: sign in again), 429 `too_many_attempts` (5 wrong codes close the challenge: sign in again), 403 `account_disabled`. |
+| POST | `/auth/login/resend` 🌐 | anyone | `{ challengeId }` → a new code (the old one stops working; wrong tries still count), same answer shape as the code step. 30 s between sends (429 `too_many_attempts` + Retry-After), at most 3 resends (then 429: sign in again). 400 `code_expired` once the challenge is used, closed or older than 30 min. |
 | POST | `/auth/register` 🌐 | anyone | New **patient** `{ fullName, phone, email?, password, birthDate, sex?, privacyConsent: true, companyId? }` → logged in + patient file. **`/register/company`** sends `companyId` from `GET /catalog/companies` (422 `fields.companyId` if it isn't a listed company); walk-ins leave it out. **`privacyConsent` must be `true`** (422 `fields.privacyConsent` otherwise): the Data Privacy Notice checkbox. 409 `phone_taken` / `email_taken`. 429 after 10 sign-ups/hour per network. |
 | POST | `/auth/refresh` 🌐 | anyone | `{ refreshToken }` → new `{ accessToken, refreshToken, expiresIn }`; the old refresh token stops working. **30 s grace:** a token rotated less than 30 s ago may be sent again (lost response, two tabs at once) and gets another new pair in the **same session**; nothing is logged out. Reusing it **after 30 s**, or after logout/password change, → 401 `invalid_refresh_token` and that whole session is logged out. Always store the newest refresh token you receive. |
 | POST | `/auth/logout` 🌐 | anyone | `{ refreshToken }`. |
 | GET | `/auth/me` | logged in | `{ id, email, phone, fullName, role, mustChangePassword, branches }`. Show a banner when `mustChangePassword` (no forced redirect). |
-| POST | `/auth/change-password` | logged in | `{ currentPassword, newPassword }`. Ends your other sessions. |
+| POST | `/auth/change-password` | logged in | `{ currentPassword, newPassword }`. Ends your other sessions and forgets remembered devices (password reset, disabling an account and a role change do too). |
 | POST | `/auth/forgot-password` 🌐 | anyone | `{ email }` → always 202. Phone-only patients ask staff instead. |
 | POST | `/auth/reset-password` 🌐 | anyone | `{ token, newPassword }` from the email link. |
 
@@ -39,7 +41,7 @@ This page is the overview: who can call what, the status flows and the error cod
 | Method | Path | Who | Notes |
 |---|---|---|---|
 | GET/POST | `/users` | admin | Staff and optometrists. Create returns a one-time `temporaryPassword`. |
-| GET/PATCH | `/users/:id` | admin | Edit name, email, phone, role, branches, `isActive`. |
+| GET/PATCH | `/users/:id` | admin | Edit name, email, phone, role, branches, `isActive`. Email can be changed but not cleared (422 `fields.email`): it gets the sign-in code. |
 | POST | `/users/:id/reset-password` | admin | New temporary password. |
 | GET | `/branches` | logged in | Includes `onlineBookingEnabled`, `closingTime`. |
 | PATCH | `/branches/:id` | admin | Name, address, phone, `onlineBookingEnabled`, `closingTime` (`"17:00"`). |
@@ -236,4 +238,4 @@ Additional feature: **frame recommendation**.
 
 ## Test accounts (staging)
 
-`demo.staff@ocula.test` (Pasay), `demo.staff.taguig@ocula.test` (Taguig), `demo.doctor@ocula.test` (both; Mon–Sat 9–5 at Pasay), `demo.patient@ocula.test`. Phones `09170000001`–`04`. The password is shared privately; never commit it.
+Demo staff (Pasay) `09170000001`, demo staff (Taguig) `09170000002`, demo doctor `09170000003` (both branches; Mon–Sat 9–5 at Pasay), demo patient `09170000004`; sign in with the phone. Their emails are plus addresses on the team's demo inbox (`DEMO_INBOX`, e.g. `team+demo.staff@gmail.com`), so the sign-in codes for staff and doctors arrive there. The password is shared privately; never commit it.
