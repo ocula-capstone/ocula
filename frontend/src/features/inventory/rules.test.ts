@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { itemReady, stockChange, stockLevel } from '@/features/inventory/rules';
+import { itemReady, seesCost, stockChange, stockLevel } from '@/features/inventory/rules';
 
 describe('stock levels', () => {
   it('is out at zero, low at or below the reorder level, in stock above it', () => {
@@ -39,4 +39,9 @@ describe('item form', () => {
     expect(itemReady({ ...item, stock: '2.5' })).toBe(false);
     expect(itemReady({ ...item, sku: ' ' })).toBe(false);
   });
+});
+
+it('the admin and doctors see what an item cost; staff do not', () => {
+  const roles = ['admin', 'optometrist', 'staff', 'patient'] as const;
+  expect(roles.map(seesCost)).toEqual([true, true, false, false]);
 });

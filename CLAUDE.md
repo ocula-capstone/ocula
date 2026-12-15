@@ -32,7 +32,7 @@ TanStack Query, React Router, zod, react-hook-form and vite-plugin-pwa are not i
 
 ## Roles and routes
 
-Four roles only: admin, staff, optometrist, patient. Routes: `/admin/*`, `/staff/*`, `/doctor/*`, `/me/*` (patient), public `/`, `/services`, `/frames`, `/branches`, `/doctors`, `/book`, `/login`, `/register`, `/forgot-password`, `/reset-password`. Role guards live in `src/app/router.tsx`.
+Four roles only: admin, staff, optometrist, patient. Routes: `/admin/*`, `/staff/*`, `/doctor/*`, `/me/*` (patient), public `/`, `/services`, `/frames`, `/branches`, `/doctors`, `/book`, `/login` (patients), `/clinic/login` (staff, optometrist, admin), `/register`, `/forgot-password`, `/reset-password`. Role guards live in `src/app/router.tsx`.
 
 ## Design
 

@@ -47,6 +47,7 @@ export function renderWithProviders(
           unavailable: false,
           retry: () => undefined,
           login: notInTests,
+          verifyLogin: notInTests,
           register: notInTests,
           logout: notInTests,
           switchAccount: () => undefined,

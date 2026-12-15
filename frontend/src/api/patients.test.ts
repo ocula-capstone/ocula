@@ -16,6 +16,7 @@ const page = {
       visitCount: 4,
       balance: 1250.5,
       nextRecall: null,
+      company: { id: 'co-acme', name: 'Acme Corporation' },
     },
     {
       id: 'uuid-2',
@@ -27,6 +28,7 @@ const page = {
       visitCount: 0,
       balance: 0,
       nextRecall: null,
+      company: null,
     },
   ],
   total: 2,
@@ -44,6 +46,8 @@ describe('listPatients', () => {
       lastVisit: '7d',
       status: ['overdue_recall', 'has_balance'],
       sort: 'next_recall',
+      hasCompany: true,
+      companyId: 'co-acme',
       page: 2,
       pageSize: 25,
     });
@@ -57,6 +61,8 @@ describe('listPatients', () => {
       lastVisit: '7d',
       status: 'overdue_recall,has_balance',
       sort: 'next_recall',
+      hasCompany: 'true',
+      companyId: 'co-acme',
     });
     await listPatients({ page: 1, pageSize: 50 });
     const bare = new URL(String((fetch.mock.calls[1] as unknown[])[0]), 'http://x');
@@ -80,7 +86,14 @@ describe('listPatients', () => {
       branch: 'MRB Optical Clinic Pasay',
       balance: 1250.5,
       visits: 4,
+      company: 'Acme Corporation',
     });
-    expect(items[1]).toMatchObject({ phone: null, lastVisit: null, branch: null, visits: 0 });
+    expect(items[1]).toMatchObject({
+      phone: null,
+      lastVisit: null,
+      branch: null,
+      visits: 0,
+      company: null,
+    });
   });
 });

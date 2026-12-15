@@ -27,11 +27,16 @@ export const listUsers = (filter: { role?: StaffAccount['role']; search?: string
     })}`,
   ).then((res) => res.items);
 
-// Returns the one-time password, shown once.
+// The one-time password, shown once, and whether it must be changed at first sign-in (the clinic
+// settings decide this for new accounts).
 export const createUser = (input: UserInput) =>
-  api<{ temporaryPassword: string }>('/users', { method: 'POST', body: input }).then(
-    (res) => res.temporaryPassword,
-  );
+  api<{ temporaryPassword: string; user: { mustChangePassword: boolean } }>('/users', {
+    method: 'POST',
+    body: input,
+  }).then((res) => ({
+    password: res.temporaryPassword,
+    mustChange: res.user.mustChangePassword,
+  }));
 
 export const updateUser = (id: string, changes: Partial<UserInput> & { isActive?: boolean }) =>
   api<StaffAccount>(`/users/${id}`, { method: 'PATCH', body: changes });

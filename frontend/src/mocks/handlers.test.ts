@@ -1,6 +1,7 @@
 import { setupServer } from 'msw/node';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import { authedUser, handlers } from '@/mocks/handlers';
+import { branches } from '@/mocks/branches';
+import { authedUser, handlers, MOCK_CODE, resetMockVisits } from '@/mocks/handlers';
 
 // Two patient rows for GET /patients; the demo data is off in tests.
 vi.mock('@/mocks/samples', () => ({
@@ -81,8 +82,12 @@ async function call(path: string, { body, token, method = 'POST' }: CallOptions 
   return { status: res.status, json: text ? JSON.parse(text) : undefined };
 }
 
-const loginAs = (identifier: string, password = 'password123') =>
-  call('login', { body: { identifier, password } });
+// Clinic accounts finish with the emailed code, as the real sign-in does.
+async function loginAs(identifier: string, password = 'password123') {
+  const res = await call('login', { body: { identifier, password } });
+  if (res.json?.step !== 'code') return res;
+  return call('login/verify', { body: { challengeId: res.json.challengeId, code: MOCK_CODE } });
+}
 
 const changePassword = (token: string, currentPassword: string, newPassword: string) =>
   call('change-password', { body: { currentPassword, newPassword }, token });
@@ -123,6 +128,39 @@ describe('login', () => {
       expect(res.status).toBe(401);
       expect(res.json.error.code).toBe('invalid_credentials');
     }
+  });
+
+  it('asks clinic accounts for the emailed code, and a remembered device skips it', async () => {
+    const first = await call('login', {
+      body: { identifier: 'staff@ocula.test', password: 'password123' },
+    });
+    expect(first.json).toMatchObject({ step: 'code', sentTo: 's•••@ocula.test' });
+    const { challengeId } = first.json;
+
+    const wrong = await call('login/verify', { body: { challengeId, code: '000000' } });
+    expect(wrong.json.error).toMatchObject({
+      code: 'code_invalid',
+      message: expect.stringMatching(/4 tries left/),
+    });
+    expect((await call('login/resend', { body: { challengeId } })).status).toBe(429); // 30 s wait
+
+    const ok = await call('login/verify', {
+      body: { challengeId, code: MOCK_CODE, rememberDevice: true },
+    });
+    expect(ok.json.accessToken).toBeTruthy();
+    // The code works once.
+    expect(
+      (await call('login/verify', { body: { challengeId, code: MOCK_CODE } })).json.error.code,
+    ).toBe('code_expired');
+
+    const again = await call('login', {
+      body: {
+        identifier: 'staff@ocula.test',
+        password: 'password123',
+        deviceToken: ok.json.deviceToken,
+      },
+    });
+    expect(again.json.accessToken).toBeTruthy();
   });
 
   it('asks for both boxes', async () => {
@@ -279,6 +317,50 @@ describe('authedUser', () => {
   it('rejects an unknown token and a missing header', () => {
     expect(authedUser(requestWith('Bearer access-nobody'))).toBeUndefined();
     expect(authedUser(requestWith())).toBeUndefined();
+  });
+});
+
+describe('POST /appointments/mark-no-shows (fake server)', () => {
+  const mark = async () =>
+    (
+      await fetch('http://localhost/api/appointments/mark-no-shows', {
+        method: 'POST',
+        headers: { Authorization: 'Bearer access-u-admin' },
+      })
+    ).json();
+  afterEach(() => {
+    vi.useRealTimers();
+    resetMockVisits();
+  });
+
+  it("marks today's visits once their branch has closed, as the server does", async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    // 26 Nov, 10:00 in Manila: Pasay (closes 18:30) is still open.
+    vi.setSystemTime(new Date('2026-11-26T10:00:00+08:00'));
+    expect((await mark()).marked).toBe(0);
+    vi.setSystemTime(new Date('2026-11-26T19:00:00+08:00'));
+    const after = await mark();
+    expect(after.marked).toBe(1);
+    expect(after.branches).toContainEqual({ code: 'PASAY', marked: 1 });
+  });
+});
+
+describe('POST /reports/eod (fake server)', () => {
+  const post = async (path: string, body?: unknown) =>
+    (
+      await fetch(`http://localhost/api/reports/eod${path}`, {
+        method: 'POST',
+        headers: { Authorization: 'Bearer access-u-staff', 'Content-Type': 'application/json' },
+        body: body === undefined ? undefined : JSON.stringify(body),
+      })
+    ).json();
+
+  it('saving a checked day again keeps its check, as the server does', async () => {
+    const day = { branchId: branches[0].id, date: '2026-12-01' };
+    const saved = await post('', day);
+    await post(`/${saved.id}/check`);
+    const again = await post('', day);
+    expect(again.checkedBy?.fullName).toBe('Sam Staff');
   });
 });
 

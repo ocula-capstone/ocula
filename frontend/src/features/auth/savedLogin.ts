@@ -1,3 +1,5 @@
+import { LOGIN_PATH } from '@/features/auth/authContext';
+import { normalizePhone } from '@/lib/phone';
 import { readSaved, writeSaved } from '@/lib/storage';
 
 // Where each account's refresh token is kept, so tabs signed in to the same account share one
@@ -81,6 +83,33 @@ export function leaveLogin() {
 // a localStorage-based lock if those browsers must be supported.
 export const withLoginLock = <T>(task: () => Promise<T>): Promise<T> =>
   navigator.locks ? navigator.locks.request(loginKey(tabAccount() ?? 'none'), task) : task();
+
+// "Remember this device" tokens, one per sign-in name (a shared desk computer has several staff).
+// The account is unknown until signed in, so they are kept by what was typed: email or phone.
+const DEVICES = 'ocula.devices';
+const deviceKey = (identifier: string) =>
+  normalizePhone(identifier) ?? identifier.trim().toLowerCase();
+
+function readDevices(): Record<string, string> {
+  try {
+    return JSON.parse(readSaved(DEVICES) ?? '{}') as Record<string, string>;
+  } catch {
+    return {};
+  }
+}
+
+export const readDeviceToken = (identifier: string): string | undefined =>
+  readDevices()[deviceKey(identifier)];
+
+export function saveDeviceToken(identifier: string, token: string) {
+  writeSaved(DEVICES, JSON.stringify({ ...readDevices(), [deviceKey(identifier)]: token }));
+}
+
+// The sign-in page a reset link was asked from, so the emailed link's "Go to sign in" returns there.
+// shortcut: kept on this device only; a link opened elsewhere goes to the patient sign-in.
+const RESET_FROM = 'ocula.resetFrom';
+export const rememberResetFrom = (path: string) => void writeSaved(RESET_FROM, path);
+export const resetFrom = () => readSaved(RESET_FROM) ?? LOGIN_PATH.patient;
 
 // Did another tab just end this tab's login? (The browser tells every tab but the one that changed
 // it.)

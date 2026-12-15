@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { changeWords, formatPercent, quantityWords } from '@/features/reports/format';
-import { categoryTotals, discountRate, percent } from '@/features/reports/rules';
+import { changeWords, checkedWords, formatPercent, quantityWords } from '@/features/reports/format';
+import { categoryTotals, discountRate, percent, savesDayCheck } from '@/features/reports/rules';
 
 const item = (
   name: string,
@@ -82,4 +82,20 @@ describe('revenue report rules', () => {
     expect(changeWords(2700)).toBe('+₱2,700');
     expect(changeWords(-1500)).toBe('−₱1,500');
   });
+});
+
+describe('checkedWords', () => {
+  it('says who checked the day and when, Manila time, or that nobody has', () => {
+    expect(checkedWords({ fullName: 'Sam Staff' }, '2026-12-14T13:05:00Z')).toBe(
+      'Checked by Sam Staff, Dec 14, 9:05 PM',
+    );
+    expect(checkedWords(null, null)).toBe('Not checked yet');
+  });
+});
+
+it('the admin and staff can save a day to check it; doctors only check a saved one', () => {
+  expect(savesDayCheck('admin')).toBe(true);
+  expect(savesDayCheck('staff')).toBe(true);
+  expect(savesDayCheck('optometrist')).toBe(false);
+  expect(savesDayCheck(undefined)).toBe(false);
 });

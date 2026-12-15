@@ -3,6 +3,7 @@ import { Button } from '@/components/ui/button';
 import { FormError, FormField } from '@/components/FormField';
 import { AuthCard } from '@/features/auth/AuthCard';
 import { useResetPasswordForm } from '@/features/auth/forms';
+import { resetFrom } from '@/features/auth/savedLogin';
 
 export function ResetPasswordPage() {
   const token = useSearchParams()[0].get('token');
@@ -15,7 +16,7 @@ export function ResetPasswordPage() {
   } = useResetPasswordForm(token ?? '');
 
   const footer = (
-    <Link to={done ? '/login' : '/forgot-password'} className="underline">
+    <Link to={done ? resetFrom() : '/forgot-password'} className="underline">
       {done ? 'Go to sign in' : 'Request a new reset link'}
     </Link>
   );

@@ -7,7 +7,9 @@ import {
   endsThisLogin,
   forgetLogin,
   leaveLogin,
+  readDeviceToken,
   readLogin,
+  saveDeviceToken,
   saveLogin,
   withLoginLock,
 } from '@/features/auth/savedLogin';
@@ -25,6 +27,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   // Bumped on every sign-in and sign-out, so a refresh that answers afterwards is ignored instead
   // of bringing back a session the user just ended (or ending one they just started).
   const session = useRef(0);
+  // What was typed at sign-in while the emailed code is asked, to keep "remember this device" by it.
+  const pendingLogin = useRef('');
 
   // `account` is known at sign-in; a refresh keeps the tab's own account.
   const saveTokens = useCallback((t: AuthTokens, account?: string) => {
@@ -126,7 +130,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setIsLoading(true);
         setAttempt((n) => n + 1);
       },
-      login: async (data) => start(await authApi.login(data)),
+      login: async (data) => {
+        const res = await authApi.login({ ...data, deviceToken: readDeviceToken(data.identifier) });
+        if (!authApi.isCodeStep(res)) return start(res);
+        pendingLogin.current = data.identifier;
+        return res;
+      },
+      verifyLogin: async (data) => {
+        const res = await authApi.verifyLogin(data);
+        if (res.deviceToken) saveDeviceToken(pendingLogin.current, res.deviceToken);
+        return start(res);
+      },
       register: async (data) => start(await authApi.register(data)),
       logout: async () => {
         const stored = readLogin();

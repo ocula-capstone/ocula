@@ -1,3 +1,4 @@
+import type { Role } from '@/types/auth';
 import { sumCentavos, toCentavos } from '@/lib/money';
 import { CATEGORY_LABEL } from '@/lib/format';
 import type { ProductCategory, RevenueReport } from '@/types/clinic';
@@ -46,3 +47,6 @@ export function categoryTotals(items: Item[], gross: number): CategoryTotal[] {
 // Discounts as a percentage of gross sales.
 export const discountRate = (sales: RevenueReport['sales']): number =>
   percent(sales.discounts, sales.gross);
+
+// The admin and staff can save a day to check it; a doctor only checks a day already saved.
+export const savesDayCheck = (role: Role | undefined) => role === 'admin' || role === 'staff';

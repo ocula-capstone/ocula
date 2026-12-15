@@ -19,15 +19,20 @@ export function UserDialog({ editing, onClose }: { editing?: StaffAccount; onClo
     setValue,
     onSubmit,
     formError,
-    password,
+    created,
     formState: { errors, isSubmitting },
   } = useUserForm(editing, onClose);
   const branches = useBranches().data ?? [];
   const picked = watch('branchIds');
-  if (password)
+  if (created)
     return (
       <Modal title="Account created" onClose={onClose}>
-        <TemporaryPassword name={watch('fullName')} password={password} onClose={onClose} />
+        <TemporaryPassword
+          name={watch('fullName')}
+          password={created.password}
+          mustChange={created.mustChange}
+          onClose={onClose}
+        />
       </Modal>
     );
   return (

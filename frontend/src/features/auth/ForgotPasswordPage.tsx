@@ -1,24 +1,27 @@
-import { Link } from 'react-router';
+import { Link, useLocation } from 'react-router';
+import { LOGIN_PATH } from '@/features/auth/authContext';
 import { Button } from '@/components/ui/button';
 import { FormError, FormField } from '@/components/FormField';
 import { AuthCard } from '@/features/auth/AuthCard';
 import { useForgotPasswordForm } from '@/features/auth/forms';
 
+// "Back to sign in" returns to the page that sent them here (patient or clinic sign-in).
 export function ForgotPasswordPage() {
+  const signIn = (useLocation().state as { signIn?: string } | null)?.signIn ?? LOGIN_PATH.patient;
   const {
     register,
     onSubmit,
     formError,
     sentMessage,
     formState: { errors, isSubmitting },
-  } = useForgotPasswordForm();
+  } = useForgotPasswordForm(signIn);
 
   return (
     <AuthCard
       title="Forgot password"
       description="Enter your email and we'll send you a reset link."
       footer={
-        <Link to="/login" className="underline">
+        <Link to={signIn} className="underline">
           Back to sign in
         </Link>
       }

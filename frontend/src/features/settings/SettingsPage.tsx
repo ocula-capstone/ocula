@@ -4,8 +4,9 @@ import { ROLE_LABEL } from '@/app/nav';
 import { outlineButton } from '@/components/buttons';
 import { PageHeader } from '@/components/PageHeader';
 import { Panel } from '@/components/Panel';
-import { ROLE_HOME, useAuth } from '@/features/auth/authContext';
+import { changePasswordPath, useAuth } from '@/features/auth/authContext';
 import { useBranch } from '@/features/branches/branchContext';
+import { ClinicSettingsPanel } from '@/features/settings/ClinicSettingsPanel';
 import { cn } from '@/lib/utils';
 import type { Role } from '@/types/auth';
 
@@ -30,7 +31,7 @@ const ALERTS: Record<Role, { id: string; label: string; hint: string }[]> = {
   ],
 };
 
-// Who you are, your password, and what we notify you about.
+// Who you are, your password, and what we notify you about; for the admin, the clinic settings.
 export function SettingsPage() {
   const { user } = useAuth();
   const { branches } = useBranch();
@@ -74,7 +75,7 @@ export function SettingsPage() {
               Choose a new password. You stay signed in on this device.
             </p>
             <Link
-              to={`${ROLE_HOME[user.role]}/change-password`}
+              to={changePasswordPath(user.role)}
               className={cn(outlineButton, 'mt-3 w-full sm:w-auto')}
             >
               Change password
@@ -107,6 +108,7 @@ export function SettingsPage() {
             </ul>
           </Panel>
         </div>
+        {user.role === 'admin' && <ClinicSettingsPanel />}
       </div>
     </>
   );

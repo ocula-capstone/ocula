@@ -1,0 +1,158 @@
+import { Banknote, Boxes, CalendarDays, PhoneCall, Wallet } from 'lucide-react';
+import { useState } from 'react';
+import { Link } from 'react-router';
+import { NAV } from '@/app/nav';
+import { outlineButton, statLink } from '@/components/buttons';
+import { ConfirmDialog } from '@/components/Modal';
+import { PageHeader } from '@/components/PageHeader';
+import { Panel } from '@/components/Panel';
+import { StatCard } from '@/components/StatCard';
+import { useTodayVisits } from '@/features/appointments/useVisits';
+import { useAuth } from '@/features/auth/authContext';
+import { useBranch, useTodayLine } from '@/features/branches/branchContext';
+import { cardValue, greetingFor, unpaidSummary } from '@/features/dashboard/format';
+import { useMarkNoShows, useRunRecalls } from '@/features/dashboard/useAdminTools';
+import { stockLevel } from '@/features/inventory/rules';
+import { useStock } from '@/features/inventory/useInventory';
+import { useBills } from '@/features/orders/useBilling';
+import { useOverdueCount } from '@/features/recalls/useRecalls';
+import { useRevenueReport } from '@/features/reports/useRevenueReport';
+import { manilaToday } from '@/lib/dates';
+import { plural } from '@/lib/format';
+import { formatPesoShort } from '@/lib/money';
+
+// The two jobs that also run every night, with what each does, for the confirm.
+const TOOLS = {
+  recalls: {
+    label: 'Update recalls now',
+    ask: 'Checkups are worked out from the latest exams, and patients due with a login are notified.',
+  },
+  noShows: {
+    label: 'Mark no-shows now',
+    ask: 'Pending and booked visits not checked in after their branch closed become no-shows.',
+  },
+} as const;
+
+// The admin's day at the branch picked in the branch menu: money collected, visits, overdue
+// recalls, low stock and what is owed; the admin pages; and the nightly jobs, run now when a night was missed.
+export function AdminDashboard() {
+  const { user } = useAuth();
+  const todayLine = useTodayLine();
+  const today = useTodayVisits();
+  const { visits } = today;
+  const overdue = useOverdueCount();
+  const stockList = useStock();
+  const low = stockList.rows.filter((s) => stockLevel(s.quantity, s.low) !== 'In stock').length;
+  const unpaid = useBills('Unpaid', '');
+  const owed = unpaid.bills;
+  const { total: owedTotal } = unpaidSummary(owed);
+  const done = visits.filter((v) => v.status === 'Completed').length;
+  // Today's money at the branch picked, from the revenue report (the admin may see money).
+  const { current } = useBranch();
+  const revenue = useRevenueReport(current?.id, manilaToday());
+  const recalls = useRunRecalls();
+  const noShows = useMarkNoShows();
+  const [asking, setAsking] = useState<keyof typeof TOOLS | null>(null);
+  const run = { recalls, noShows };
+
+  return (
+    <>
+      <PageHeader title={greetingFor(user?.fullName ?? '')} description={todayLine} />
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-5 lg:gap-4">
+        <StatCard
+          label="Collected today"
+          icon={Banknote}
+          value={
+            revenue.error
+              ? '—'
+              : revenue.report
+                ? formatPesoShort(revenue.report.collections.total)
+                : '…'
+          }
+          inlineNote={revenue.report && `${formatPesoShort(revenue.report.sales.net)} sales`}
+          footer={
+            <Link to="/admin/reports" className={statLink}>
+              Open report
+            </Link>
+          }
+        />
+        <StatCard
+          label="Today's visits"
+          icon={CalendarDays}
+          value={cardValue(today, () => String(visits.length))}
+          inlineNote={`${done} done`}
+        />
+        <StatCard
+          warm={!!overdue}
+          label="Overdue recalls"
+          icon={PhoneCall}
+          value={overdue === undefined ? '…' : String(overdue)}
+        />
+        <StatCard
+          warm={low > 0}
+          label="Low stock"
+          icon={Boxes}
+          value={cardValue(stockList, () => String(low))}
+          inlineNote={low === 1 ? 'item' : 'items'}
+          footer={
+            <Link to="/admin/inventory" className={statLink}>
+              Open inventory
+            </Link>
+          }
+        />
+        <StatCard
+          label="Unpaid balances"
+          icon={Wallet}
+          value={cardValue(unpaid, () => formatPesoShort(owedTotal))}
+          footer={<span className="text-subtle">{plural(owed.length, 'order')}</span>}
+        />
+      </div>
+      <div className="grid items-start gap-4 lg:grid-cols-2">
+        <Panel title="Admin pages">
+          <ul className="grid gap-2 px-2 py-1 sm:grid-cols-2">
+            {NAV.admin
+              .filter((item) => !item.end)
+              .map((item) => (
+                <li key={item.to}>
+                  <Link to={item.to} className={`${outlineButton} w-full justify-start gap-2`}>
+                    <item.icon aria-hidden className="size-4" />
+                    {item.label}
+                  </Link>
+                </li>
+              ))}
+          </ul>
+        </Panel>
+        <Panel title="Tools">
+          <p className="px-2 text-[13px] text-subtle">
+            These run by themselves every night. Run one now if a night was missed.
+          </p>
+          <div className="flex flex-wrap gap-2 px-2 py-3">
+            {(Object.keys(TOOLS) as (keyof typeof TOOLS)[]).map((key) => (
+              <button
+                key={key}
+                type="button"
+                disabled={run[key].isPending}
+                onClick={() => setAsking(key)}
+                className={outlineButton}
+              >
+                {run[key].isPending ? 'Running…' : TOOLS[key].label}
+              </button>
+            ))}
+          </div>
+        </Panel>
+      </div>
+      {asking && (
+        <ConfirmDialog
+          title={`${TOOLS[asking].label}?`}
+          description={TOOLS[asking].ask}
+          confirmLabel="Run now"
+          onConfirm={() => {
+            run[asking].mutate();
+            setAsking(null);
+          }}
+          onClose={() => setAsking(null)}
+        />
+      )}
+    </>
+  );
+}

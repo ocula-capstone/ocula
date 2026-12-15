@@ -1,6 +1,13 @@
 import { delay, HttpResponse, http } from 'msw';
 import { users, addRegisteredUser, saveUsers, toApiUser, type MockUser } from '@/mocks/users';
-import { addDays, formatManilaTime, isBirthDate, manilaDayKey, manilaToday } from '@/lib/dates';
+import {
+  addDays,
+  formatManilaTime,
+  isBirthDate,
+  manilaDayKey,
+  manilaMinutes,
+  manilaToday,
+} from '@/lib/dates';
 import { toCentavos } from '@/lib/money';
 import { randomId } from '@/lib/randomId';
 import { matchesSearch } from '@/lib/search';
@@ -10,8 +17,9 @@ import { formatDocNo } from '@/lib/format';
 import { formatPhone, normalizePhone } from '@/lib/phone';
 import { readSavedList, readSavedListOr, writeSavedList } from '@/mocks/storage';
 import { branches } from '@/mocks/branches';
-import { from24, to24 } from '@/features/appointments/days';
+import { from24, minutesOf, to24 } from '@/features/appointments/days';
 import { REPAIR_SHOP } from '@/api/jobOrders';
+import { SLOT_LENGTHS } from '@/features/schedules/format';
 import { DISCOUNT, LENS_OPTION } from '@/features/orders/format';
 import {
   agenda,
@@ -24,6 +32,7 @@ import {
 } from '@/mocks/samples';
 import type {
   Appointment,
+  Company,
   JobOrder,
   Reading,
   Recall,
@@ -93,6 +102,25 @@ function issueTokens(user: MockUser, tokens = loadTokens()) {
 // What login and register return: fresh tokens plus the user.
 const authResponse = (user: MockUser) => ({ ...issueTokens(user), user: toApiUser(user) });
 
+function signIn(user: MockUser, extra: { deviceToken?: string } = {}) {
+  user.lastLoginAt = new Date().toISOString();
+  allAudit().unshift(auditEntry('auth.login', user, user.lastLoginAt));
+  return HttpResponse.json({ ...authResponse(user), ...extra });
+}
+
+// Clinic sign-in codes. The fake server never emails: the code is always this one.
+export const MOCK_CODE = '123456';
+const challenges = new Map<
+  string,
+  { userId: string; attempts: number; sentAt: number; sends: number }
+>();
+const codeStep = (challengeId: string, email: string) => ({
+  step: 'code',
+  challengeId,
+  expiresIn: 300,
+  sentTo: `${email[0]}•••@${email.split('@')[1]}`,
+});
+
 const authHandlers = [
   http.post('*/api/auth/login', async ({ request }) => {
     await wait();
@@ -119,8 +147,77 @@ const authHandlers = [
         'account_disabled',
         'This account has been disabled. Please contact the clinic.',
       );
-    user.lastLoginAt = new Date().toISOString();
-    return HttpResponse.json(authResponse(user));
+    // Right password, wrong sign-in page (left out: no check, as the server does for old clients).
+    const portal = str(b.portal);
+    if (portal && (portal === 'clinic') !== (user.role !== 'patient'))
+      return error(
+        403,
+        'wrong_portal',
+        portal === 'patient'
+          ? 'This is the patient sign-in. Clinic staff sign in on the clinic page.'
+          : 'This is the clinic sign-in. Patients sign in on the patient page.',
+      );
+    // Clinic accounts confirm with an emailed code, unless this device is remembered (never admin).
+    if (
+      user.role !== 'patient' &&
+      !(user.role !== 'admin' && b.deviceToken === `device-${user.id}`)
+    ) {
+      if (!user.email)
+        return error(
+          403,
+          'email_required',
+          'Your account needs an email address for the sign-in code. Please ask the admin to add one.',
+        );
+      const challengeId = randomId();
+      challenges.set(challengeId, { userId: user.id, attempts: 0, sentAt: Date.now(), sends: 1 });
+      return HttpResponse.json(codeStep(challengeId, user.email));
+    }
+    return signIn(user);
+  }),
+
+  http.post('*/api/auth/login/verify', async ({ request }) => {
+    await wait();
+    const b = await body(request);
+    const ch = challenges.get(str(b.challengeId));
+    const user = users.find((u) => u.id === ch?.userId);
+    if (!ch || !user)
+      return error(400, 'code_expired', 'This code has expired. Please sign in again.');
+    if (str(b.code).replace(/\s/g, '') !== MOCK_CODE) {
+      ch.attempts += 1;
+      const left = 5 - ch.attempts;
+      if (left <= 0) {
+        challenges.delete(str(b.challengeId));
+        return error(429, 'too_many_attempts', 'Too many wrong codes. Please sign in again.');
+      }
+      const message = `That code is not right. ${left} ${left === 1 ? 'try' : 'tries'} left.`;
+      return error(400, 'code_invalid', message, { code: message });
+    }
+    challenges.delete(str(b.challengeId));
+    const remember = b.rememberDevice === true && user.role !== 'admin';
+    return signIn(user, remember ? { deviceToken: `device-${user.id}` } : {});
+  }),
+
+  http.post('*/api/auth/login/resend', async ({ request }) => {
+    await wait();
+    const id = str((await body(request)).challengeId);
+    const ch = challenges.get(id);
+    const user = users.find((u) => u.id === ch?.userId);
+    if (!ch || !user?.email)
+      return error(400, 'code_expired', 'This code has expired. Please sign in again.');
+    const left = Math.ceil((ch.sentAt + 30_000 - Date.now()) / 1000);
+    if (left > 0)
+      return HttpResponse.json(
+        { error: { code: 'too_many_attempts', message: 'Too many attempts.' } },
+        { status: 429, headers: { 'Retry-After': String(left) } },
+      );
+    if (ch.sends >= 4)
+      return error(
+        429,
+        'too_many_attempts',
+        'We already sent several codes. Please sign in again.',
+      );
+    Object.assign(ch, { sentAt: Date.now(), sends: ch.sends + 1 });
+    return HttpResponse.json(codeStep(id, user.email));
   }),
 
   http.post('*/api/auth/refresh', async ({ request }) => {
@@ -241,6 +338,318 @@ const authHandlers = [
   }),
 ];
 
+// The weekly hours and the one-day changes, as GET /schedules and /schedule-changes answer them.
+const branchRef = (code: string) => {
+  const b = branches.find((x) => x.code === code) ?? branches[0];
+  return { id: b.id, code: b.code, name: b.name };
+};
+const doctorRef = (name: string) => ({ id: name, fullName: name });
+const toApiChange = (c: MockChange) => ({
+  id: c.id,
+  date: c.date,
+  branch: branchRef(c.branch),
+  optometrist: doctorRef(c.doctor),
+  replaces: doctorRef(c.replaces),
+  reason: c.reason,
+  movedAppointments: c.moved.length,
+});
+// The doctor's booked visits (pending or confirmed) at the branch that day.
+const bookedOf = (doctor: string, branch: string, day: string) =>
+  visits.filter(
+    (v) =>
+      v.doctor === doctor &&
+      v.branch === branch &&
+      v.day === day &&
+      (v.status === 'Pending' || v.status === 'Booked'),
+  );
+const scheduleHandlers = [
+  // The public doctors list: each doctor with hours, and the branches they work at.
+  http.get('*/api/catalog/optometrists', async () => {
+    await wait();
+    const names = [...new Set(allHours().map((h) => h.doctor))];
+    return HttpResponse.json(
+      names.map((name) => ({
+        ...doctorRef(name),
+        branches: [
+          ...new Set(
+            allHours()
+              .filter((h) => h.doctor === name)
+              .map((h) => h.branch),
+          ),
+        ].map(branchRef),
+      })),
+    );
+  }),
+  http.get('*/api/schedules', async ({ request }) => {
+    await wait();
+    if (!authedUser(request)) return unauthorized();
+    const q = new URL(request.url).searchParams;
+    const code = branches.find((b) => b.id === q.get('branchId'))?.code;
+    const dow = q.get('dayOfWeek');
+    const rows = allHours()
+      .filter((h) => (!code || h.branch === code) && (dow === null || h.day === Number(dow)))
+      .map(toApiHours);
+    return HttpResponse.json(rows);
+  }),
+  // Add, change or remove a doctor's hours (admin, staff), checked as the server does: the times,
+  // the visit length, and no overlap with the same doctor's hours at that branch that day.
+  http.post('*/api/schedules', async ({ request }) => saveHours(request)),
+  http.patch('*/api/schedules/:id', async ({ request, params }) =>
+    saveHours(request, String(params.id)),
+  ),
+  http.delete('*/api/schedules/:id', async ({ request, params }) => {
+    await wait();
+    const user = authedUser(request);
+    if (!user) return unauthorized();
+    if (user.role !== 'admin' && user.role !== 'staff')
+      return error(403, 'forbidden', 'Admins and staff only.');
+    if (!allHours().some((h) => h.id === params.id))
+      return error(404, 'not_found', 'Schedule not found.');
+    hoursList = allHours().filter((h) => h.id !== params.id);
+    return new HttpResponse(null, { status: 204 });
+  }),
+  http.get('*/api/schedule-changes', async ({ request }) => {
+    await wait();
+    if (!authedUser(request)) return unauthorized();
+    const q = new URL(request.url).searchParams;
+    const code = branches.find((b) => b.id === q.get('branchId'))?.code;
+    const date = q.get('date');
+    return HttpResponse.json(
+      changeList
+        .filter((c) => (!code || c.branch === code) && (!date || c.date === date))
+        .map(toApiChange),
+    );
+  }),
+  // The covering doctor takes the away doctor's booked visits that day at that branch, unless they
+  // already have visits at those times (409 covering_doctor_busy, nothing moves).
+  http.post('*/api/schedule-changes', async ({ request }) => {
+    await wait();
+    const user = authedUser(request);
+    if (!user) return unauthorized();
+    if (user.role !== 'admin' && user.role !== 'staff')
+      return error(403, 'forbidden', 'Admins and staff only.');
+    const b = await body(request);
+    const branch = branches.find((x) => x.id === b.branchId);
+    const date = str(b.date);
+    const doctor = str(b.optometristId);
+    const replaces = str(b.replacesId);
+    const invalid = validate({
+      date: date < manilaToday() && 'Choose today or a later date.',
+      branchId: !branch && 'This branch does not exist.',
+      optometristId: doctor === replaces && 'Choose a different doctor.',
+    });
+    if (invalid) return invalid;
+    if (!branch) return error(422, 'validation_failed', 'This branch does not exist.');
+    if (
+      changeList.some((c) => c.branch === branch.code && c.date === date && c.replaces === replaces)
+    )
+      return error(
+        409,
+        'schedule_change_exists',
+        `${replaces} is already covered at ${branch.name} on that day. Undo that change first.`,
+      );
+    const moving = bookedOf(replaces, branch.code, date);
+    // shortcut: a clash is the same day and time; the server also counts overlapping visits and
+    // travel time between branches. Match it if a test needs those.
+    const clashes = moving
+      .filter((m) =>
+        visits.some((v) => v.doctor === doctor && v.day === date && v.time === m.time && active(v)),
+      )
+      .map((m) => m.time);
+    if (clashes.length)
+      return error(
+        409,
+        'covering_doctor_busy',
+        `${doctor} is not free at ${clashes.join(', ')}. Move those visits first.`,
+      );
+    const ids = moving.map((v) => v.id);
+    visits = visits.map((v) => (ids.includes(v.id) ? { ...v, doctor, doctorId: doctor } : v));
+    const change: MockChange = {
+      id: `sc-${randomId()}`,
+      date,
+      branch: branch.code,
+      doctor,
+      replaces,
+      reason: str(b.reason) || null,
+      moved: ids,
+    };
+    changeList = [...changeList, change];
+    return HttpResponse.json(toApiChange(change), { status: 201 });
+  }),
+  // Undo: the moved visits go back to the scheduled doctor.
+  http.delete('*/api/schedule-changes/:id', async ({ request, params }) => {
+    await wait();
+    const user = authedUser(request);
+    if (!user) return unauthorized();
+    if (user.role !== 'admin' && user.role !== 'staff')
+      return error(403, 'forbidden', 'Admins and staff only.');
+    const change = changeList.find((c) => c.id === params.id);
+    if (!change) return error(404, 'not_found', 'Schedule change not found.');
+    if (change.date < manilaToday())
+      return error(409, 'invalid_status', 'A change for a past day cannot be undone.');
+    // The scheduled doctor must be free again at the moved visits' times.
+    const back = visits.filter((v) => change.moved.includes(v.id));
+    const busy = back
+      .filter((m) =>
+        visits.some(
+          (v) => v.doctor === change.replaces && v.day === m.day && v.time === m.time && active(v),
+        ),
+      )
+      .map((m) => m.time);
+    if (busy.length)
+      return error(
+        409,
+        'replaced_doctor_busy',
+        `${change.replaces} is not free at ${busy.join(', ')}. Move those visits first.`,
+      );
+    visits = visits.map((v) =>
+      change.moved.includes(v.id)
+        ? { ...v, doctor: change.replaces, doctorId: change.replaces }
+        : v,
+    );
+    changeList = changeList.filter((c) => c.id !== change.id);
+    return new HttpResponse(null, { status: 204 });
+  }),
+];
+
+// The clinic settings (this visit only), with the server's defaults and checks.
+let clinicSettings = {
+  recallIntervalMonths: 12,
+  recallWindowDays: 30,
+  lowStockThreshold: 3,
+  forcePasswordChange: true,
+  travelMinutes: 30,
+};
+const settingsHandlers = [
+  http.get('*/api/settings', async ({ request }) => {
+    await wait();
+    return authedUser(request) ? HttpResponse.json(clinicSettings) : unauthorized();
+  }),
+  http.patch('*/api/settings', async ({ request }) => {
+    await wait();
+    const user = authedUser(request);
+    if (!user) return unauthorized();
+    if (user.role !== 'admin') return error(403, 'forbidden', 'Admins only.');
+    const b = await body(request);
+    const inRange = (key: string, min: number, max: number) =>
+      key in b &&
+      (!Number.isInteger(b[key]) || (b[key] as number) < min || (b[key] as number) > max) &&
+      `Use ${min} to ${max}.`;
+    const invalid = validate({
+      recallIntervalMonths:
+        'recallIntervalMonths' in b &&
+        ![6, 12, 24].includes(b.recallIntervalMonths as number) &&
+        'Choose 6, 12 or 24 months.',
+      recallWindowDays: inRange('recallWindowDays', 1, 90),
+      lowStockThreshold: inRange('lowStockThreshold', 0, 100),
+      travelMinutes: inRange('travelMinutes', 0, 180),
+    });
+    if (invalid) return invalid;
+    clinicSettings = { ...clinicSettings, ...b };
+    return HttpResponse.json(clinicSettings);
+  }),
+];
+
+// The audit log (this visit only): a few demo entries, then every sign-in here.
+const auditEntry = (action: string, who: MockUser | undefined, at: string) => ({
+  id: `al-${randomId()}`,
+  action,
+  entity: action.split('.')[0],
+  entityId: null,
+  createdAt: at,
+  user: who ? { id: who.id, fullName: who.fullName, email: who.email ?? '', role: who.role } : null,
+});
+let auditList: ReturnType<typeof auditEntry>[] | undefined;
+const allAudit = () =>
+  (auditList ??= [
+    auditEntry(
+      'settings.update',
+      users.find((u) => u.role === 'admin'),
+      hoursAgo(3),
+    ),
+    auditEntry(
+      'user.reset_password',
+      users.find((u) => u.role === 'admin'),
+      hoursAgo(5),
+    ),
+    auditEntry(
+      'order.confirm',
+      users.find((u) => u.role === 'staff'),
+      hoursAgo(26),
+    ),
+    auditEntry('appointment.no_show_auto', undefined, hoursAgo(30)),
+  ]);
+const auditHandlers = [
+  http.get('*/api/audit-logs', async ({ request }) => {
+    await wait();
+    const user = authedUser(request);
+    if (!user) return unauthorized();
+    if (user.role !== 'admin') return error(403, 'forbidden', 'Admins only.');
+    const q = new URL(request.url).searchParams;
+    const page = Number(q.get('page') ?? 1);
+    const size = Number(q.get('pageSize') ?? 20);
+    const action = q.get('action');
+    const userId = q.get('userId');
+    const from = q.get('from');
+    const to = q.get('to');
+    const rows = allAudit()
+      .filter((e) => !action || e.action.startsWith(action))
+      .filter((e) => !userId || e.user?.id === userId)
+      .filter((e) => !from || Date.parse(e.createdAt) >= Date.parse(from))
+      .filter((e) => !to || Date.parse(e.createdAt) <= Date.parse(to))
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+    return HttpResponse.json({
+      items: rows.slice((page - 1) * size, page * size),
+      total: rows.length,
+      page,
+      pageSize: size,
+    });
+  }),
+];
+
+// The admin's tools: the nightly jobs run now. Recalls here come from the demo data, so the run
+// finds nothing new; the no-show job marks earlier days' pending and booked visits.
+const toolHandlers = [
+  http.post('*/api/recalls/run', async ({ request }) => {
+    await wait();
+    const user = authedUser(request);
+    if (!user) return unauthorized();
+    if (user.role !== 'admin') return error(403, 'forbidden', 'Admins only.');
+    return HttpResponse.json({
+      created: 0,
+      replaced: 0,
+      booked: 0,
+      notified: 0,
+      staffSummaries: 0,
+    });
+  }),
+  http.post('*/api/appointments/mark-no-shows', async ({ request }) => {
+    await wait();
+    const user = authedUser(request);
+    if (!user) return unauthorized();
+    if (user.role !== 'admin') return error(403, 'forbidden', 'Admins only.');
+    const today = manilaToday();
+    // Earlier days, and today at a branch whose closing time has passed.
+    const closed = (code: string) =>
+      manilaMinutes() >=
+      minutesOf(from24(branches.find((b) => b.code === code)?.closingTime ?? '23:59'));
+    const stale = visits.filter(
+      (v) =>
+        (v.day < today || (v.day === today && closed(v.branch))) &&
+        (v.status === 'Pending' || v.status === 'Booked'),
+    );
+    const ids = stale.map((v) => v.id);
+    visits = visits.map((v) => (ids.includes(v.id) ? { ...v, status: 'No-show' } : v));
+    return HttpResponse.json({
+      marked: stale.length,
+      branches: branches.map((b) => ({
+        code: b.code,
+        marked: stale.filter((v) => v.branch === b.code).length,
+      })),
+    });
+  }),
+];
+
 const branchHandlers = [
   // Any signed-in user may list the branches, as on the real server.
   http.get('*/api/branches', async ({ request }) => {
@@ -279,6 +688,135 @@ const branchHandlers = [
       ...('closingTime' in b && { closingTime: str(b.closingTime) }),
     });
     return HttpResponse.json(branch);
+  }),
+];
+
+// The company list, checked as the server does: anyone at the clinic lists and adds, the admin
+// renames, merges and removes. Names differing only in case, spaces or punctuation are the same.
+// The first 4 patients work at Acme Corporation, the next 2 at its duplicate ACME Corp.
+// shortcut: nothing is kept on reload.
+const companyKey = (name: string) =>
+  name
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]+/gu, ' ')
+    .trim();
+const companies: Omit<Company, 'patientCount'>[] = [
+  {
+    id: 'co-acme',
+    name: 'Acme Corporation',
+    createdBy: null,
+    createdAt: '2026-11-20T09:00:00+08:00',
+  },
+  {
+    id: 'co-acme-2',
+    name: 'ACME Corp',
+    createdBy: null,
+    createdAt: '2026-12-10T14:00:00+08:00',
+  },
+  {
+    id: 'co-blue',
+    name: 'Blue Harbor Logistics',
+    createdBy: null,
+    createdAt: '2026-12-12T10:30:00+08:00',
+  },
+];
+// patient id -> company id. The rest of the demo patients are walk-ins.
+const patientCompany = new Map<string, string>(
+  patients.slice(0, 6).map((p, i) => [p.id, i < 4 ? 'co-acme' : 'co-acme-2']),
+);
+const withCount = (c: (typeof companies)[number]): Company => ({
+  ...c,
+  patientCount: [...patientCompany.values()].filter((id) => id === c.id).length,
+});
+
+// The name in the body, or the 422 / 409 the server gives for it. `self` is the one being renamed.
+function companyName(b: Record<string, unknown>, self?: string) {
+  const name = str(b.name).replace(/\s+/g, ' ');
+  const invalid = validate({
+    name:
+      (!name && 'Enter the company name.') || (name.length > 120 && 'Use 120 characters or fewer'),
+  });
+  if (invalid) return { refused: invalid };
+  const taken = companies.find((c) => c.id !== self && companyKey(c.name) === companyKey(name));
+  if (taken) {
+    const message = `${taken.name} is already on the list.`;
+    return { refused: error(409, 'company_exists', message, { name: message }) };
+  }
+  return { name };
+}
+
+const companyHandlers = [
+  http.get('*/api/companies', async ({ request }) => {
+    await wait();
+    const user = authedUser(request);
+    if (!user) return unauthorized();
+    if (user.role === 'patient') return error(403, 'forbidden', 'Clinic accounts only.');
+    const search = (new URL(request.url).searchParams.get('search') ?? '').toLowerCase();
+    const items = companies
+      .filter((c) => c.name.toLowerCase().includes(search))
+      .sort((a, b) => a.name.localeCompare(b.name))
+      .map(withCount);
+    return HttpResponse.json({ items, total: items.length, page: 1, pageSize: 100 });
+  }),
+  http.post('*/api/companies', async ({ request }) => {
+    await wait();
+    const user = authedUser(request);
+    if (!user) return unauthorized();
+    if (user.role !== 'admin' && user.role !== 'staff')
+      return error(403, 'forbidden', 'Admins and staff only.');
+    const { name, refused } = companyName(await body(request));
+    if (refused) return refused;
+    const company = {
+      id: `co-${randomId()}`,
+      name,
+      createdBy: { id: user.id, fullName: user.fullName },
+      createdAt: new Date().toISOString(),
+    };
+    companies.push(company);
+    return HttpResponse.json(withCount(company), { status: 201 });
+  }),
+  http.patch('*/api/companies/:id', async ({ request, params }) => {
+    await wait();
+    const user = authedUser(request);
+    if (!user) return unauthorized();
+    if (user.role !== 'admin') return error(403, 'forbidden', 'Admins only.');
+    const company = companies.find((c) => c.id === params.id);
+    if (!company) return error(404, 'not_found', 'Company not found.');
+    const { name, refused } = companyName(await body(request), company.id);
+    if (refused) return refused;
+    company.name = name;
+    return HttpResponse.json(withCount(company));
+  }),
+  http.post('*/api/companies/:id/merge', async ({ request, params }) => {
+    await wait();
+    const user = authedUser(request);
+    if (!user) return unauthorized();
+    if (user.role !== 'admin') return error(403, 'forbidden', 'Admins only.');
+    const from = companies.find((c) => c.id === params.id);
+    if (!from) return error(404, 'not_found', 'Company not found.');
+    const intoId = str((await body(request)).intoId);
+    if (intoId === from.id) return validation({ intoId: 'Choose a different company to keep.' });
+    const into = companies.find((c) => c.id === intoId);
+    if (!into) return validation({ intoId: 'This company does not exist.' });
+    patientCompany.forEach((id, patient) => id === from.id && patientCompany.set(patient, into.id));
+    companies.splice(companies.indexOf(from), 1);
+    return HttpResponse.json(withCount(into));
+  }),
+  http.delete('*/api/companies/:id', async ({ request, params }) => {
+    await wait();
+    const user = authedUser(request);
+    if (!user) return unauthorized();
+    if (user.role !== 'admin') return error(403, 'forbidden', 'Admins only.');
+    const company = companies.find((c) => c.id === params.id);
+    if (!company) return error(404, 'not_found', 'Company not found.');
+    if (withCount(company).patientCount > 0)
+      return error(
+        409,
+        'company_in_use',
+        'This company has patients or field visits. Merge it into another company instead.',
+      );
+    companies.splice(companies.indexOf(company), 1);
+    return new HttpResponse(null, { status: 204 });
   }),
 ];
 
@@ -321,20 +859,29 @@ const patientHandlers = [
           ),
         )
       : patients;
-    let rows = found.map((p) => {
-      const home = branches.find((b) => p.branch && b.name.endsWith(p.branch));
-      return {
-        id: p.id,
-        code: p.code,
-        fullName: p.name,
-        phone: p.phone ? normalizePhone(p.phone) : null,
-        homeBranch: home ? { id: home.id, code: home.code, name: home.name } : null,
-        lastVisit: p.lastVisit ? `${p.lastVisit}T09:00:00+08:00` : null,
-        visitCount: p.visits,
-        balance: p.balance,
-        nextRecall: p.nextRecall,
-      };
-    });
+    const companyId = q.get('companyId');
+    const hasCompany = q.get('hasCompany');
+    let rows = found
+      .filter((p) => !companyId || patientCompany.get(p.id) === companyId)
+      .filter((p) => hasCompany === null || patientCompany.has(p.id) === (hasCompany === 'true'))
+      .map((p) => {
+        const home = branches.find((b) => p.branch && b.name.endsWith(p.branch));
+        return {
+          id: p.id,
+          code: p.code,
+          fullName: p.name,
+          phone: p.phone ? normalizePhone(p.phone) : null,
+          homeBranch: home ? { id: home.id, code: home.code, name: home.name } : null,
+          lastVisit: p.lastVisit ? `${p.lastVisit}T09:00:00+08:00` : null,
+          visitCount: p.visits,
+          balance: p.balance,
+          nextRecall: p.nextRecall,
+          company:
+            companies
+              .filter((c) => c.id === patientCompany.get(p.id))
+              .map(({ id, name }) => ({ id, name }))[0] ?? null,
+        };
+      });
     const homeBranchId = q.get('homeBranchId');
     if (homeBranchId) rows = rows.filter((r) => r.homeBranch?.id === homeBranchId);
     if (lastVisit !== null) {
@@ -418,6 +965,22 @@ const toApiAppointment = (v: Appointment) => ({
 // for both, and Dr. Jun's Pasay morning when someone books it. doctors[0] is Dr. Jun, doctors[1]
 // Dr. Daisie; the doctor's id is the name. Times are "HH:MM", 30-minute slots.
 const WEEKDAYS = [1, 2, 3, 4, 5];
+// One-day doctor changes (this visit only): on `date` at `branch` (a code), `doctor` is in instead of
+// `replaces`, whose visits `moved` went to them.
+interface MockChange {
+  id: string;
+  date: string;
+  branch: string;
+  doctor: string;
+  replaces: string;
+  reason: string | null;
+  moved: string[];
+}
+let changeList: MockChange[] = [];
+const doctorInFor = (branch: string, day: string, doctor: string) =>
+  changeList.find((c) => c.branch === branch && c.date === day && c.replaces === doctor)?.doctor ??
+  doctor;
+
 // Built when asked, not on load: tests replace the doctors list with their own.
 function schedule() {
   const [jun, daisie] = doctors;
@@ -431,6 +994,92 @@ function schedule() {
     { branch: 'PASAY', doctor: daisie, days: WEEKDAYS, from: '17:00', to: '18:30' },
   ].filter((s) => s.doctor);
 }
+// The weekly hours as the admin edits them (this visit only): one row per doctor, branch and day,
+// starting from the clinic's hours above.
+interface MockHours {
+  id: string;
+  branch: string;
+  doctor: string;
+  day: number;
+  from: string;
+  to: string;
+  slot: number;
+}
+let hoursList: MockHours[] | undefined;
+const allHours = () =>
+  (hoursList ??= schedule().flatMap((s) =>
+    s.days.map((day) => ({
+      id: `${s.branch}-${s.doctor}-${day}-${s.from}`,
+      branch: s.branch,
+      doctor: s.doctor,
+      day,
+      from: s.from,
+      to: s.to,
+      slot: 30,
+    })),
+  ));
+const CLOCK = /^([01]\d|2[0-3]):[0-5]\d$/;
+async function saveHours(request: Request, id?: string) {
+  await wait();
+  const user = authedUser(request);
+  if (!user) return unauthorized();
+  if (user.role !== 'admin' && user.role !== 'staff')
+    return error(403, 'forbidden', 'Admins and staff only.');
+  const old = id ? allHours().find((h) => h.id === id) : undefined;
+  if (id && !old) return error(404, 'not_found', 'Schedule not found.');
+  const b = await body(request);
+  const branch = branches.find((x) => x.id === b.branchId)?.code ?? old?.branch;
+  const next: MockHours = {
+    id: old?.id ?? `sch-${randomId()}`,
+    branch: branch ?? '',
+    doctor: typeof b.optometristId === 'string' ? b.optometristId : (old?.doctor ?? ''),
+    day: typeof b.dayOfWeek === 'number' ? b.dayOfWeek : (old?.day ?? -1),
+    from: typeof b.startTime === 'string' ? b.startTime : (old?.from ?? ''),
+    to: typeof b.endTime === 'string' ? b.endTime : (old?.to ?? ''),
+    slot: typeof b.slotMinutes === 'number' ? b.slotMinutes : (old?.slot ?? 30),
+  };
+  const invalid = validate({
+    optometristId: !next.doctor && 'Choose the optometrist.',
+    branchId: !branch && 'Choose a branch.',
+    dayOfWeek: !(next.day >= 0 && next.day <= 6) && 'Choose a day.',
+    startTime: !CLOCK.test(next.from) && 'Use 24-hour time like 09:00.',
+    endTime:
+      (!CLOCK.test(next.to) && 'Use 24-hour time like 17:00.') ||
+      (next.to <= next.from && 'End after the start.'),
+    slotMinutes: !SLOT_LENGTHS.includes(next.slot) && 'Choose 15, 20, 30, 45 or 60 minutes.',
+  });
+  if (invalid) return invalid;
+  const clash = allHours().find(
+    (h) =>
+      h.id !== next.id &&
+      h.doctor === next.doctor &&
+      h.branch === next.branch &&
+      h.day === next.day &&
+      h.from < next.to &&
+      next.from < h.to,
+  );
+  if (clash)
+    return error(
+      409,
+      'schedule_overlap',
+      `This overlaps ${clash.from}–${clash.to} at ${toApiHours(clash).branch.name}.`,
+    );
+  hoursList = old ? allHours().map((h) => (h.id === next.id ? next : h)) : [...allHours(), next];
+  return HttpResponse.json(toApiHours(next), { status: old ? 200 : 201 });
+}
+const toApiHours = (h: MockHours) => ({
+  id: h.id,
+  optometrist: { id: h.doctor, fullName: h.doctor },
+  branch: (() => {
+    const b = branches.find((x) => x.code === h.branch) ?? branches[0];
+    return { id: b.id, code: b.code, name: b.name };
+  })(),
+  dayOfWeek: h.day,
+  startTime: h.from,
+  endTime: h.to,
+  slotMinutes: h.slot,
+  isActive: true,
+});
 // Travel: a doctor seen at one branch before 10:00 cannot be at the other branch before 10:00.
 const morning = (time: string) => to24(time) < '10:00';
 const active = (v: Appointment) => v.status !== 'Cancelled' && v.status !== 'No-show';
@@ -476,12 +1125,13 @@ const instant = (day: string, time: string) => `${day}T${to24(time)}:00+08:00`;
 function slotsOn(branch: string, day: string) {
   const weekday = new Date(`${day}T12:00:00+08:00`).getUTCDay();
   const now = Date.now();
-  return schedule()
-    .filter((s) => s.branch === branch && s.days.includes(weekday))
+  return allHours()
+    .filter((s) => s.branch === branch && s.day === weekday)
+    .map((s) => ({ ...s, doctor: doctorInFor(branch, day, s.doctor) }))
     .flatMap((s) => {
       const [from, to] = [s.from, s.to].map((t) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3)));
       const out = [];
-      for (let m = from; m < to; m += 30) {
+      for (let m = from; m < to; m += s.slot) {
         const hh = String(Math.floor(m / 60)).padStart(2, '0');
         const time = from24(`${hh}:${String(m % 60).padStart(2, '0')}`);
         out.push({
@@ -1625,6 +2275,11 @@ export function forgetMockData() {
   orderList = jobList = productList = undefined;
 }
 
+// Tests only: puts the visits back to the samples after a test changed them.
+export function resetMockVisits() {
+  visits = [...agenda];
+}
+
 const subtotalOf = (o: MockOrder) => o.items.reduce((s, i) => s + i.unitPrice * i.quantity, 0);
 const totalOf = (o: MockOrder) => Math.max(0, subtotalOf(o) - o.discount);
 const refundedOf = (o: MockOrder) => o.refunds.reduce((sum, r) => sum + r.amount, 0);
@@ -2357,7 +3012,83 @@ const DEMO_DAY: Omit<
   },
 };
 
+// Saved days (this visit only): the last three days at each branch, as the nightly job saves them,
+// the day before yesterday already checked. Saving again clears the check, as on the server.
+interface MockSavedDay {
+  id: string;
+  date: string;
+  branch: { id: string; code: string; name: string };
+  checkedBy: { id: string; fullName: string } | null;
+  checkedAt: string | null;
+}
+let savedDayList: MockSavedDay[] | undefined;
+const allSavedDays = () =>
+  (savedDayList ??= branches.flatMap((b) =>
+    [1, 2, 3].map((ago) => ({
+      id: `eod-${b.code}-${ago}`,
+      date: addDays(manilaToday(), -ago),
+      branch: { id: b.id, code: b.code, name: b.name },
+      checkedBy: ago === 2 ? { id: 'u-staff', fullName: 'Sam Staff' } : null,
+      checkedAt: ago === 2 ? `${addDays(manilaToday(), -2)}T18:10:00+08:00` : null,
+    })),
+  ));
+
 const reportHandlers = [
+  http.get('*/api/reports/eod', async ({ request }) => {
+    await wait();
+    if (!authedUser(request)) return unauthorized();
+    const q = new URL(request.url).searchParams;
+    const from = q.get('from') ?? '0000-00-00';
+    const to = q.get('to') ?? '9999-99-99';
+    return HttpResponse.json(
+      allSavedDays()
+        .filter(
+          (d) =>
+            (!q.get('branchId') || d.branch.id === q.get('branchId')) &&
+            d.date >= from &&
+            d.date <= to,
+        )
+        .sort((a, b) => b.date.localeCompare(a.date)),
+    );
+  }),
+  http.post('*/api/reports/eod', async ({ request }) => {
+    await wait();
+    const user = authedUser(request);
+    if (!user) return unauthorized();
+    if (user.role !== 'admin' && user.role !== 'staff')
+      return error(403, 'forbidden', 'Admins and staff only.');
+    const b = await body(request);
+    const branch = branches.find((x) => x.id === b.branchId);
+    if (!branch) return validation({ branchId: 'Choose a branch.' });
+    const date = str(b.date) || manilaToday();
+    // A re-save (the 9 PM job included) keeps the day's check, as on the server.
+    const before = allSavedDays().find((d) => d.branch.id === branch.id && d.date === date);
+    const day: MockSavedDay = {
+      id: `eod-${branch.code}-${date}`,
+      date,
+      branch: { id: branch.id, code: branch.code, name: branch.name },
+      checkedBy: before?.checkedBy ?? null,
+      checkedAt: before?.checkedAt ?? null,
+    };
+    savedDayList = [
+      ...allSavedDays().filter((d) => !(d.branch.id === branch.id && d.date === date)),
+      day,
+    ];
+    return HttpResponse.json(day, { status: 201 });
+  }),
+  http.post('*/api/reports/eod/:id/check', async ({ request, params }) => {
+    await wait();
+    const user = authedUser(request);
+    if (!user) return unauthorized();
+    if (user.role === 'patient') return error(403, 'forbidden', 'Clinic only.');
+    const day = allSavedDays().find((d) => d.id === params.id);
+    if (!day) return error(404, 'not_found', 'Report not found.');
+    Object.assign(day, {
+      checkedBy: { id: user.id, fullName: user.fullName },
+      checkedAt: new Date().toISOString(),
+    });
+    return HttpResponse.json(day);
+  }),
   http.get('*/api/reports/revenue', async ({ request }) => {
     await wait();
     const user = authedUser(request);
@@ -2470,7 +3201,8 @@ const userHandlers = [
       password,
       fullName: str(b.fullName),
       role: b.role as MockUser['role'],
-      mustChangePassword: true,
+      // As on the server: the clinic settings decide it for a new account.
+      mustChangePassword: clinicSettings.forcePasswordChange,
       branchIds: b.branchIds as string[],
     };
     addRegisteredUser(user);
@@ -2525,9 +3257,14 @@ const userHandlers = [
 ];
 
 export const handlers = [
+  ...toolHandlers,
+  ...auditHandlers,
+  ...scheduleHandlers,
+  ...settingsHandlers,
   ...userHandlers,
   ...authHandlers,
   ...branchHandlers,
+  ...companyHandlers,
   ...patientHandlers,
   ...appointmentHandlers,
   ...examHandlers,

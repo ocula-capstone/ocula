@@ -102,6 +102,8 @@ export interface PatientSummary {
   balance: number;
   // Total visits to the clinic so far.
   visits: number;
+  // The employer's name for a company patient (field work); missing or null for everyone else.
+  company?: string | null;
 }
 
 // One patient's whole file, both branches, newest first (GET /patients/:id/history). Doctors get
@@ -139,6 +141,15 @@ export interface PatientDetails {
   branch: string | null;
   // The portal login, or null when the patient has none.
   account: { email: string | null; phone: string | null; isActive: boolean } | null;
+}
+
+// An employer the clinic visits for field work. Times are ISO.
+export interface Company {
+  id: string;
+  name: string;
+  patientCount: number;
+  createdBy: { id: string; fullName: string } | null;
+  createdAt: string;
 }
 
 export interface Prescription {

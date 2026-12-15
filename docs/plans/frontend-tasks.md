@@ -54,7 +54,8 @@ doctors may list saved days; #41) and the public `GET /catalog/optometrists` (th
       the clinic; never written by us. Then: a page with the text, and its version.
 - [ ] **29. Patients edit their own details** (address, occupation, email) in Settings
       (`PATCH /me/patient`). Settings now says to ask the clinic admin.
-- [ ] **64. 30-minute idle logout** for admin, staff and doctors (not patients).
+- [x] **64. 30-minute idle logout** for admin, staff and doctors (not patients). Done 15 Dec: no
+      click, key, scroll or touch for 30 minutes (shared across tabs) signs out; the login page says why.
 - [ ] **69. Google sign-in and recovery-code reset** (Phase 14). ⏳ Needs Renz's endpoints and the
       Google client ID.
 
@@ -63,9 +64,11 @@ doctors may list saved days; #41) and the public `GET /catalog/optometrists` (th
 - [x] **4. Patient search waits until typing pauses** (about 300 ms).
 - [x] **5. Patients list finished** on the real API: search, filters (including Overdue recall and Due
       today), sorts, paging; Last visit and Sort by take several picks, rows grouped by the picks.
-- [x] **6. Corporate clients: decided.** A companies table, a company search field, two register
-      pages, Patients tabs All / Walk-in / Company, and a Field work tab on Appointments. Design in
-      `frontend-roadmap.md` ("Company field work"). ⏳ Building it waits on Renz's companies endpoints.
+- [ ] **6. Corporate clients.** Decided: a companies table, a company search field, two register
+      pages, Patients tabs Walk-in / Company, and a Field work tab on Appointments. Design in
+      `frontend-roadmap.md` ("Company field work"). Done 16 Dec: admin Companies page (list, add,
+      rename, merge, remove, each company's patients) and the Walk-in / Company tabs. Still to do:
+      the Field work tab on Appointments and `/register/company` (endpoints ready on `develop`).
 - [x] **15. "Book" on the patient list books that patient** (9 Dec): the table's and cards' Book
       button opens the booking window with the patient filled in, as on the patient record.
 - [x] **20. New patient form** (9 Dec): "New patient" on Patients (staff) opens the form (the same
@@ -97,10 +100,13 @@ doctors may list saved days; #41) and the public `GET /catalog/optometrists` (th
       `/me/appointments`, Pending pill, "The clinic will confirm your visit", server errors
       `slot_taken`, `patient_busy`, `booking_disabled`, `too_many_upcoming`.
 - [ ] **27. Patient cancel toast wording:** "Your visit was cancelled" for patients.
-- [ ] **35. Optometrist schedules** (admin and staff, new screen): each doctor's weekly hours per
+- [x] **35. Optometrist schedules** (done 15 Dec: admin Doctor hours page, `/admin/doctor-hours`, add, edit and remove each doctor's weekly hours per branch; plus Doctors in on Branches) (admin and staff, new screen): each doctor's weekly hours per
       branch and slot length (`/schedules`, `409 schedule_overlap`). Free booking times come from these.
       Also the "Doctor today" picker once Renz adds per-date changes.
-- [ ] **36. Branch menu in the booking window for staff and admin** (patients already have one):
+      15 Dec: **Doctor in** on the admin Branches page (one-day changes, `/schedule-changes`): each
+      scheduled doctor's hours that day and a Doctor in menu; picking the other doctor asks, moves the
+      booked visits (409 `covering_doctor_busy` shows the clash times), Undo puts them back.
+- [x] **36. Branch menu in the booking window for staff and admin** (done 15 Dec: shown to anyone working at both branches, starting on the current one) (patients already have one):
       decide whether staff book only at the branch they are working in.
 - Appointment reminders ("Appointment tomorrow") are part of CRM: see #31 and #75.
 
@@ -333,16 +339,16 @@ scope). A patient with no login gets no message, so staff phone them (#75).
       5. No money block when `money` is null. Date picker blocks future days.
       6. Fake server: the four routes, `money: null` for staff and doctor. Tests: no money for staff,
          no Save for doctors, unfinished list, future day refused.
-- [ ] **78. "Checked" approval on the EOD report** (new, 9 Dec): the person who checks the day presses
+- [x] **78. "Checked" approval on the EOD report** (done 15 Dec: Checked bar on the EOD report window and Reports, per branch and day; staff do not print the sheet, so this is the check. ⏳ Renz: the 9 PM save must keep an existing check, question 32) (new, 9 Dec): the person who checks the day presses
       **Checked**; the server saves who and when, so every sheet printed or saved after that, by anyone,
       shows "Checked by: Dr. Jun, 6:12 PM" instead of the blank signature line. ⏳ Question 17 for Renz.
-- [ ] **79. EOD reports archive** (new, 9 Dec): the "EOD reports" menu item comes back as the list of
+- [x] **79. EOD reports archive** (done 15 Dec: one Reports page for staff, doctors and the admin: branch and day, the Checked bar and the sheet, and Recent days, the last 30 with who checked each) (new, 9 Dec): the "EOD reports" menu item comes back as the list of
       saved reports (`GET /reports/eod?branchId&from&to`, the nightly 9 PM save and manual saves),
       newest first, each marked "Checked by … " or "Not checked yet", with **Print** (that day's sheet,
       `GET /reports/eod/:id`; its patients from that day's appointments) and **Check** (#78). The
       dashboard button still prints today straight away. Staff and doctors both see it and may check
       (user, 9 Dec); today the list is admin and staff only (403 for doctors): question 18 for Renz.
-- [ ] **48. Admin Reports overview** (9 Dec: the admin's Reports page is now the revenue report, #41) across both branches: the EOD reports with `money` (sales,
+- [x] ~~**48. Admin Reports overview**~~ (dropped 15 Dec by the user: the Reports page already shows each branch's revenue report) (9 Dec: the admin's Reports page is now the revenue report, #41) across both branches: the EOD reports with `money` (sales,
       discounts, payments by cash, GCash and card), admin only (#41 endpoints).
 
 ## 8. Admin
@@ -357,10 +363,14 @@ scope). A patient with no login gets no message, so staff phone them (#75).
 - [x] **43. Admin Branches:** name, address, phone, online booking on or off, closing time.
       Done 15 Dec on `/admin/branches`: each branch's details, booking and closing time; Edit saves
       them (`PATCH /branches/:id`).
-- [ ] **44. Admin Settings:** recall interval and window (#30), low-stock threshold (#34)
-      (`/settings`).
-- [ ] **45. Admin Audit log:** filter by user, entity and date; password resets listed.
-- [ ] **46. Admin tools:** "Update recalls now" (`POST /recalls/run`) and "Mark no-shows now"
+- [x] **44. Admin Settings:** recall interval and window (#30), low-stock threshold (#34)
+      (`/settings`). Done 15 Dec: a Clinic settings panel on Settings, admin only: checkup reminder
+      (6/12/24 months), call-list window (days), default low-stock level, one-time password change,
+      travel time between branches.
+- [x] **45. Admin Audit log:** filter by user, entity and date; password resets listed. Done 15 Dec
+      on `/admin/audit-log` (`GET /audit-logs`): what (action groups, both password resets), who, days;
+      each entry in words, System for nightly jobs; pages of 50.
+- [x] **46. Admin tools:** (done 15 Dec on the admin dashboard, each asks first and says what it did) "Update recalls now" (`POST /recalls/run`) and "Mark no-shows now"
       (`POST /appointments/mark-no-shows`), for the evaluation and for a missed nightly run.
 
 ## 9. Quality and launch
@@ -394,7 +404,8 @@ The system's design is still being worked on, so everything that is only looks o
 until the functionality above is done.
 
 - [x] Shared design pieces: status badges, toasts, page header, calendars, menus and icons (PR #63).
-- [ ] **47. Admin dashboard** (placeholder now).
+- [x] **47. Admin dashboard:** done 15 Dec: today's visits, overdue recalls, low stock, unpaid
+      balances at the branch picked; links to every admin page; the Tools (#46).
 - [ ] **49. Public site** (Phase 12): Home, Services, Frames (`/catalog/products`), Branches, Doctors,
       Book (steps, then register or log in), FAQs, Privacy Policy link (#26). Content from the team.
       ⏳ The Doctors page needs a public optometrists list (no endpoint yet; ask Renz).
@@ -535,4 +546,8 @@ Still open:
     15 Dec) Side effect until then: a visit whose exam was started and closed empty still offers
     Start exam (My schedule); the app now reopens that visit's draft when POST /exams answers 409
     `appointment_has_exam`.
+32. **Keep the EOD check on the nightly save:** staff do not print the sheet, so Checked
+    (`POST /reports/eod/:id/check`) is the day's check. `save` sets `checkedById`/`checkedAt` to null,
+    and the 9 PM job re-saves every branch, so a day checked at closing is wiped that night. Could a
+    re-save keep an existing check? (to send 15 Dec)
 

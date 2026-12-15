@@ -10,6 +10,7 @@ import { tableAction, tableActionQuiet, tableActionSolid } from '@/components/bu
 import { MoreMenu, MoreMenuItem, MoreMenuSeparator } from '@/components/MoreMenu';
 import { useVisitActions } from '@/features/appointments/useVisits';
 import { ROW } from '@/features/appointments/grid';
+import { ROLE_HOME, useAuth } from '@/features/auth/authContext';
 
 // One visit as a row of the table: time, patient, doctor, status, the main action and the menu.
 export function VisitRow({
@@ -103,11 +104,15 @@ function VisitStatusPill({ status }: { status: VisitStatus }) {
   );
 }
 
-// The patient's record; for a visit not tied to a saved patient, the list searched by their name.
-const recordsLink = (v: Appointment): string =>
-  v.patientId
-    ? `/staff/patients/${v.patientId}`
-    : `/staff/patients?q=${encodeURIComponent(v.patient)}`;
+// The patient's record in the signed-in person's own area (staff or admin); for a visit not tied
+// to a saved patient, the list searched by their name.
+function useRecordsLink() {
+  const base = ROLE_HOME[useAuth().user?.role ?? 'staff'];
+  return (v: Appointment): string =>
+    v.patientId
+      ? `${base}/patients/${v.patientId}`
+      : `${base}/patients?q=${encodeURIComponent(v.patient)}`;
+}
 
 // The main action of a row: one button, in the same column on every row.
 function MainAction({
@@ -118,6 +123,7 @@ function MainAction({
   onRebook: (v: Appointment) => void;
 }) {
   const { confirm, checkIn, complete } = useVisitActions();
+  const recordsLink = useRecordsLink();
   const hidden = <span className="sr-only"> for {v.patient}</span>;
   switch (v.status) {
     case 'Pending':
@@ -171,6 +177,7 @@ function VisitMenu({
   onCancel: (v: Appointment) => void;
   onNoShow: (v: Appointment) => void;
 }) {
+  const recordsLink = useRecordsLink();
   const record = (
     <MoreMenuItem key="record" render={<Link to={recordsLink(v)} />}>
       Open patient record

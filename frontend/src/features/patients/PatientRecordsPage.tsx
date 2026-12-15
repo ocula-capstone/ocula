@@ -13,13 +13,24 @@ import { useAuth } from '@/features/auth/authContext';
 import { managesPatients } from '@/features/patients/rules';
 import { PatientCards, PatientTable } from '@/features/patients/PatientList';
 import { NewPatientDialog } from '@/features/patients/PatientDialogs';
-import { PAGE_SIZES, usePatientCount, usePatientList } from '@/features/patients/usePatientList';
+import {
+  PAGE_SIZES,
+  PATIENT_KINDS,
+  usePatientCount,
+  usePatientList,
+} from '@/features/patients/usePatientList';
 import { useIsTablet } from '@/lib/useMediaQuery';
 import { manilaToday } from '@/lib/dates';
 import { plural } from '@/lib/format';
 import type { PatientSummary } from '@/types/clinic';
 
 const VIEWS = ['Table', 'Cards'];
+// Wide-screen filter columns, by how many filters show (written out so Tailwind keeps the classes).
+const FILTER_COLUMNS: Record<number, string> = {
+  4: 'lg:grid-cols-4',
+  5: 'lg:grid-cols-5',
+  6: 'lg:grid-cols-6',
+};
 
 // Everyone registered, newest visit first. One card holds the search (name, ID or phone), the four
 // filters and the count; the list below it is a table or cards. A link with ?q= opens it already
@@ -59,6 +70,7 @@ export function PatientRecordsPage() {
   const list = usePatientList(q);
   const count = usePatientCount().data;
   const filtering = list.filtering || q !== '';
+  const byCompany = list.kind === 'Company';
 
   const footer = list.total > 0 && (
     <Pagination
@@ -93,6 +105,13 @@ export function PatientRecordsPage() {
         actions={isStaff && <PrimaryAction label="New patient" onClick={() => setCreating(true)} />}
       />
 
+      <FilterTabs
+        label="Patient type"
+        options={PATIENT_KINDS}
+        value={list.kind}
+        onChange={list.setKind}
+      />
+
       <section
         data-filter-bar
         aria-label="Find patients"
@@ -110,8 +129,13 @@ export function PatientRecordsPage() {
         </div>
 
         <div
-          className={`mt-4 grid grid-cols-2 gap-x-3 gap-y-4 lg:gap-x-4 ${managesLogins ? 'lg:grid-cols-5' : 'lg:grid-cols-4'}`}
+          className={`mt-4 grid grid-cols-2 gap-x-3 gap-y-4 lg:gap-x-4 ${FILTER_COLUMNS[4 + Number(managesLogins) + Number(byCompany)]}`}
         >
+          {byCompany && (
+            <FilterField label="Company">
+              <OptionMenu field label="Company" {...list.company} />
+            </FilterField>
+          )}
           <FilterField label="Branch">
             <OptionMenu field multi label="Branch" {...list.branch} />
           </FilterField>
@@ -176,6 +200,8 @@ export function PatientRecordsPage() {
           footer={footer}
           emptyTitle={emptyTitle}
           emptyDescription={emptyDescription}
+          // A search looks through both tabs, so it shows who works where too.
+          showCompany={byCompany || q !== ''}
         />
       )}
       {booking && <StaffBookingModal start={booking} onClose={() => setBooking(null)} />}

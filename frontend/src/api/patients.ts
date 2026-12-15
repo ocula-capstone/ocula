@@ -22,6 +22,10 @@ export interface PatientQuery {
   sort?: PatientSort;
   // true: has an app login; false: the file only.
   hasAccount?: boolean;
+  // Only this company's patients (field work).
+  companyId?: string;
+  // true: company patients; false: walk-ins (no company).
+  hasCompany?: boolean;
   // From 1.
   page: number;
   // At most 100.
@@ -45,6 +49,7 @@ interface ApiPatient {
   visitCount: number;
   balance: number;
   nextRecall: string | null;
+  company: { id: string; name: string } | null;
 }
 
 const toPatientSummary = (p: ApiPatient): PatientSummary => ({
@@ -55,6 +60,7 @@ const toPatientSummary = (p: ApiPatient): PatientSummary => ({
   lastVisit: p.lastVisit ? manilaDayKey(p.lastVisit) : null,
   nextRecall: p.nextRecall,
   branch: p.homeBranch?.name ?? null,
+  company: p.company?.name ?? null,
   balance: p.balance,
   visits: p.visitCount,
 });
@@ -70,6 +76,8 @@ export async function listPatients(query: PatientQuery): Promise<PatientPage> {
   if (query.status?.length) params.set('status', query.status.join(','));
   if (query.sort) params.set('sort', query.sort);
   if (query.hasAccount !== undefined) params.set('hasAccount', String(query.hasAccount));
+  if (query.companyId) params.set('companyId', query.companyId);
+  if (query.hasCompany !== undefined) params.set('hasCompany', String(query.hasCompany));
   const page = await api<{ items: ApiPatient[]; total: number }>(`/patients?${params}`);
   return { items: page.items.map(toPatientSummary), total: page.total };
 }

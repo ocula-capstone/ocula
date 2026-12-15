@@ -39,6 +39,11 @@ vi.mock('@/api/patients', async (importOriginal) => ({
     return 'uuid-new';
   },
 }));
+vi.mock('@/api/companies', () => ({
+  listCompanies: async () => [
+    { id: 'co-acme', name: 'Acme Corporation', patientCount: 1, createdBy: null, createdAt: '' },
+  ],
+}));
 vi.mock('@/api/branches', () => ({
   listBranches: async () => [
     { id: 'b-pasay', code: 'PASAY', name: 'MRB Optical Clinic Pasay' },
@@ -134,7 +139,7 @@ describe('Patient records', () => {
     expect(within(row).getAllByText('—').length).toBeGreaterThanOrEqual(2);
   });
 
-  it('opens on page 1 of 50, newest visit first, with nothing filtered', async () => {
+  it('opens on Walk-in, page 1 of 50, newest visit first, with nothing filtered', async () => {
     render();
     await screen.findByText('Ana Reyes');
     expect(last()).toEqual({
@@ -143,6 +148,7 @@ describe('Patient records', () => {
       lastVisit: undefined,
       status: undefined,
       sort: 'recent',
+      hasCompany: false,
       page: 1,
       pageSize: 50,
     });
@@ -211,6 +217,31 @@ describe('Patient records', () => {
     await waitFor(() => expect(last().hasAccount).toBe(true));
     await pick(/^App login\s*Has app login/, /^Any$/);
     await waitFor(() => expect(last().hasAccount).toBeUndefined());
+  });
+
+  it('Walk-in and Company switch the list; Company shows each employer and filters by one', async () => {
+    server.answer = { items: [{ ...ANA, company: 'Acme Corporation' }], total: 1 };
+    render();
+    await screen.findByText('Ana Reyes');
+    expect(last().hasCompany).toBe(false);
+    expect(screen.queryByRole('columnheader', { name: 'Company' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'All' })).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: 'Company' }));
+    await waitFor(() => expect(last().hasCompany).toBe(true));
+    expect(screen.getByRole('columnheader', { name: 'Company' })).toBeInTheDocument();
+    expect(screen.getByRole('cell', { name: 'Acme Corporation' })).toBeInTheDocument();
+    await pick(/^Company\s*Select/, /Acme Corporation/, 'menuitemradio');
+    await waitFor(() => expect(last().companyId).toBe('co-acme'));
+    await userEvent.click(screen.getByRole('button', { name: 'Walk-in' }));
+    await waitFor(() => expect(last().hasCompany).toBe(false));
+    // The company pick belongs to the Company tab only.
+    expect(last().companyId).toBeUndefined();
+
+    // A search looks through both tabs, and shows each patient's company.
+    await userEvent.type(screen.getByRole('searchbox', { name: 'Search patients' }), 'ana');
+    await waitFor(() => expect(last().search).toBe('ana'));
+    expect(last().hasCompany).toBeUndefined();
+    expect(screen.getByRole('columnheader', { name: 'Company' })).toBeInTheDocument();
   });
 
   it('Sort by takes several picks: the first goes to the server, the next break its ties', async () => {

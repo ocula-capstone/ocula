@@ -22,10 +22,12 @@ import { cn } from '@/lib/utils';
 const NAME_LINK =
   'block rounded text-sm font-semibold text-ink underline-offset-4 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-brand-link';
 
-// The columns of the patient table. Staff also get a button at the end of each row.
+// The columns of the patient table. Staff also get a button at the end of each row; the Company tab
+// adds each patient's employer.
 function patientColumns(
   today: string,
   onBook?: (p: PatientSummary) => void,
+  showCompany?: boolean,
 ): Column<PatientSummary>[] {
   const columns: Column<PatientSummary>[] = [
     {
@@ -72,6 +74,8 @@ function patientColumns(
         ),
     },
   ];
+  if (showCompany)
+    columns.splice(1, 0, { key: 'company', header: 'Company', cell: (p) => p.company ?? '—' });
   if (onBook) {
     columns.push({
       key: 'book',
@@ -149,6 +153,7 @@ export function PatientCards({
               <StatusBadge tone={badge.tone}>{badge.text}</StatusBadge>
             </div>
             <div className="grid grid-cols-1 gap-x-4 gap-y-2 min-[360px]:grid-cols-2">
+              {p.company && <Detail label="Company">{p.company}</Detail>}
               <Detail label="Branch">{p.branch ? branchPlace(p.branch) : '—'}</Detail>
               <Detail label="Phone">
                 <span className="tabular-nums">{p.phone ? formatPhone(p.phone) : '—'}</span>
@@ -195,10 +200,12 @@ export function PatientTable({
   footer,
   emptyTitle,
   emptyDescription,
+  showCompany,
 }: {
   patients: PatientSummary[];
   today: string;
   onBook?: (p: PatientSummary) => void;
+  showCompany?: boolean;
   isLoading: boolean;
   error: unknown;
   onRetry: () => void;
@@ -209,7 +216,7 @@ export function PatientTable({
   const navigate = useNavigate();
   return (
     <DataTable
-      columns={patientColumns(today, onBook)}
+      columns={patientColumns(today, onBook, showCompany)}
       rows={patients}
       getRowId={(p) => p.id}
       isLoading={isLoading}

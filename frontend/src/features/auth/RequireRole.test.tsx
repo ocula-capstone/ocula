@@ -50,11 +50,11 @@ describe('RequireRole when the saved session could not be restored', () => {
       <Route element={<RequireRole role="staff" />}>
         <Route path="/staff" element={<p>staff home</p>} />
       </Route>
-      <Route path="/login" element={<p>login page</p>} />
+      <Route path="/clinic/login" element={<p>login page</p>} />
     </Routes>
   );
 
-  it('sends a signed-out visitor to the login page', () => {
+  it('sends a signed-out visitor to the clinic sign-in page', () => {
     renderWithProviders(guarded, { route: '/staff' });
     expect(screen.getByText('login page')).toBeTruthy();
   });

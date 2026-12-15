@@ -81,7 +81,7 @@ describe('AuthProvider when the server cannot be reached', () => {
           ),
       ),
     );
-    await act(() => auth().login({ identifier: 'sam', password: 'pw' }));
+    await act(() => auth().login({ identifier: 'sam', password: 'pw', portal: 'clinic' }));
 
     expect(auth().unavailable).toBe(false);
   });
