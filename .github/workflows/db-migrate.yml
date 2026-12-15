@@ -1,20 +1,23 @@
-name: Apply database migrations (staging)
+name: Apply database migrations
 
-# After a merge into develop that adds or changes a migration, apply it to the
-# staging Supabase database with `prisma migrate deploy`. Only new migrations
-# run; never resets or deletes data. Can also be started by hand (Run workflow).
+# After a merge that adds or changes a migration, apply it with
+# `prisma migrate deploy`: develop -> staging (STAGING_DIRECT_URL),
+# main -> production (PRODUCTION_DIRECT_URL). Only new migrations run; never
+# resets or deletes data. Can also be started by hand (Run workflow) on either
+# branch. Each job reads only its own secret, so production never falls back to
+# staging or the other way round.
 on:
   push:
-    branches: [develop]
+    branches: [develop, main]
     paths:
       - 'backend/prisma/migrations/**'
       - 'backend/prisma/schema.prisma'
       - '.github/workflows/db-migrate.yml'
   workflow_dispatch:
 
-# One at a time, and never cancel a migration halfway.
+# One at a time per database, and never cancel a migration halfway.
 concurrency:
-  group: db-migrate-staging
+  group: db-migrate-${{ github.ref_name }}
   cancel-in-progress: false
 
 permissions:
@@ -22,6 +25,8 @@ permissions:
 
 jobs:
   migrate:
+    name: Migrate staging
+    if: github.ref_name == 'develop'
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -55,4 +60,42 @@ jobs:
       - name: Apply migrations
         env:
           DIRECT_URL: ${{ secrets.STAGING_DIRECT_URL }}
+        run: npx prisma migrate deploy
+
+  migrate-production:
+    name: Migrate production
+    if: github.ref_name == 'main'
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: backend/.nvmrc
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+
+      - run: npm ci
+
+      - name: Check the secret is set
+        env:
+          DIRECT_URL: ${{ secrets.PRODUCTION_DIRECT_URL }}
+        run: |
+          if [ -z "$DIRECT_URL" ]; then
+            echo "::error::Add the PRODUCTION_DIRECT_URL secret (Settings → Secrets and variables → Actions)."
+            exit 1
+          fi
+
+      - name: Pending migrations
+        env:
+          DIRECT_URL: ${{ secrets.PRODUCTION_DIRECT_URL }}
+        # Exits non-zero when migrations are pending; that's expected here.
+        run: npx prisma migrate status || true
+
+      - name: Apply migrations
+        env:
+          DIRECT_URL: ${{ secrets.PRODUCTION_DIRECT_URL }}
         run: npx prisma migrate deploy
