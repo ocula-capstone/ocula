@@ -57,17 +57,21 @@ vi.setSystemTime(new Date('2026-11-26T07:00:00Z'));
 
 const server = startFakeServer();
 
+// Step 1 of Start exam (the patient, the doctor), then Start exam: the same window takes the readings.
 const startExam = async (name: string) => {
   await userEvent.click(screen.getByRole('button', { name: 'Start exam' }));
   const dialog = await screen.findByRole('dialog');
   await userEvent.click(within(dialog).getByRole('button', { name: /^Checked-in patient:/ }));
   await userEvent.click(await screen.findByRole('menuitemradio', { name: new RegExp(name) }));
-  return dialog;
+  await userEvent.click(within(dialog).getByRole('button', { name: 'Start exam' }));
+  return screen.findByRole('dialog', { name: 'Exam readings' });
 };
 const type = async (dialog: HTMLElement, box: string, value: string) => {
   await userEvent.clear(within(dialog).getByLabelText(box));
   await userEvent.type(within(dialog).getByLabelText(box), value);
 };
+const cardOf = async (name: string) =>
+  (await screen.findByRole('heading', { name })).closest('li') as HTMLElement;
 
 describe('Auto-refractor', () => {
   it("lists only this branch's exams", async () => {
@@ -76,27 +80,30 @@ describe('Auto-refractor', () => {
     expect(screen.queryByRole('heading', { name: 'Taguig Scan' })).toBeNull();
   });
 
-  it('offers only the checked-in visits, and needs a reading to start', async () => {
+  it('offers only the checked-in visits, and starts with just the patient and doctor', async () => {
     renderPage();
     await userEvent.click(screen.getByRole('button', { name: 'Start exam' }));
     const dialog = await screen.findByRole('dialog');
+    // No boxes yet: they come once the exam is started.
+    expect(within(dialog).queryByLabelText('Right eye (OD) Sphere')).toBeNull();
     await userEvent.click(within(dialog).getByRole('button', { name: /^Checked-in patient:/ }));
     expect(await screen.findByRole('menuitemradio', { name: /Waiting One/ })).toBeInTheDocument();
     expect(screen.queryByRole('menuitemradio', { name: /Booked One/ })).toBeNull();
     expect(screen.queryByRole('menuitemradio', { name: /Done One/ })).toBeNull();
     await userEvent.click(screen.getByRole('menuitemradio', { name: /Waiting One/ }));
-    // The visit's own doctor is filled in; the save waits for a number.
+    // The visit's own doctor is filled in, and that is all Start exam needs.
     expect(
       within(dialog).getByRole('button', { name: /^Doctor: Dr. Jun Bueza/ }),
     ).toBeInTheDocument();
-    expect(within(dialog).getByRole('button', { name: 'Start exam' })).toBeDisabled();
+    expect(within(dialog).getByRole('button', { name: 'Start exam' })).toBeEnabled();
   });
 
   it('shows the server’s reason for a number out of range', async () => {
     renderPage();
     const dialog = await startExam('Waiting Two');
+    expect(within(dialog).getByRole('button', { name: 'Save readings' })).toBeDisabled();
     await type(dialog, 'Right eye (OD) Cylinder', '+1.00');
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Start exam' }));
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Save readings' }));
     // The reason sits under the refused box, and the line above the buttons points there.
     expect(await within(dialog).findByRole('alert')).toHaveTextContent(
       'Check the boxes marked in red.',
@@ -106,45 +113,40 @@ describe('Auto-refractor', () => {
     expect(box.parentElement).toHaveTextContent(/-10.00 to 0.00/);
   });
 
-  it('a slip photo alone starts the exam, and shows beside the final numbers', async () => {
+  it('the slip photo is read at once and fills the empty boxes; a number typed stays', async () => {
     renderPage();
-    const dialog = await startExam('Waiting Two');
-    await userEvent.clear(within(dialog).getByLabelText('Right eye (OD) Cylinder'));
+    // Waiting Two's exam was started above with nothing saved: Readings opens it again.
+    const card = await cardOf('Waiting Two');
+    await userEvent.click(within(card).getByRole('button', { name: /^Readings/ }));
+    const dialog = await screen.findByRole('dialog', { name: 'Exam readings' });
+    await type(dialog, 'Both eyes PD (mm)', '64');
     const photo = new File(['slip'], 'slip.jpg', { type: 'image/jpeg' });
-    await userEvent.upload(within(dialog).getByLabelText('Slip photo (optional)'), photo);
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Start exam' }));
-    await vi.waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-
-    const card = (await screen.findByRole('heading', { name: 'Waiting Two' })).closest(
-      'li',
-    ) as HTMLElement;
-    expect(within(card).getByText(/Slip photo/)).toBeInTheDocument();
-    await userEvent.click(within(card).getByRole('button', { name: /Save final prescription/ }));
-    expect(
-      await screen.findByRole('img', { name: 'Machine slip for Waiting Two' }),
-    ).toBeInTheDocument();
-
-    // Reading the slip fills the empty boxes and marks them; a number typed meanwhile stays.
-    const final = screen.getByRole('dialog');
-    await type(final, 'Both eyes PD (mm)', '64');
-    await userEvent.click(within(final).getByRole('button', { name: 'Read the slip' }));
-    const box = (name: string) => within(final).getByLabelText(name);
+    await userEvent.upload(within(dialog).getByLabelText('Slip photo'), photo);
+    const box = (name: string) => within(dialog).getByLabelText(name);
     await vi.waitFor(() => expect(box('Right eye (OD) Cylinder')).toHaveValue('-0.50'));
     expect(box('Right eye (OD) Axis')).toHaveValue('180');
     expect(box('Right eye (OD) Cylinder').parentElement).toHaveTextContent('From slip');
     expect(box('Both eyes PD (mm)')).toHaveValue('64');
-    expect(within(final).getByText(/Check the boxes marked "From slip"/)).toBeInTheDocument();
+    expect(within(dialog).getByText(/Check the boxes marked "From slip"/)).toBeInTheDocument();
     // Changing every filled box afterwards (so none is marked any more) does not turn the note
     // into "Nothing new to fill".
-    const slipBoxes = within(final)
+    const slipBoxes = within(dialog)
       .getAllByText('From slip')
       .map((mark) => mark.closest('label')?.querySelector('input') as HTMLInputElement);
     for (const input of slipBoxes) {
       await userEvent.clear(input);
       await userEvent.type(input, '1');
     }
-    expect(within(final).queryByText('From slip')).toBeNull();
-    expect(within(final).getByText(/Check the boxes marked "From slip"/)).toBeInTheDocument();
+    expect(within(dialog).queryByText('From slip')).toBeNull();
+    expect(within(dialog).getByText(/Check the boxes marked "From slip"/)).toBeInTheDocument();
+
+    // The photo shows beside the final numbers.
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    expect(within(card).getByText(/Slip photo/)).toBeInTheDocument();
+    await userEvent.click(within(card).getByRole('button', { name: /Save final prescription/ }));
+    expect(
+      await screen.findByRole('img', { name: 'Machine slip for Waiting Two' }),
+    ).toBeInTheDocument();
   });
 
   it('says to try again later when Google is busy reading the slip', async () => {
@@ -154,9 +156,7 @@ describe('Auto-refractor', () => {
       ),
     );
     renderPage();
-    const card = (await screen.findByRole('heading', { name: 'Waiting Two' })).closest(
-      'li',
-    ) as HTMLElement;
+    const card = await cardOf('Waiting Two');
     await userEvent.click(within(card).getByRole('button', { name: /Save final prescription/ }));
     const final = await screen.findByRole('dialog');
     await userEvent.click(within(final).getByRole('button', { name: 'Read the slip' }));
@@ -165,7 +165,32 @@ describe('Auto-refractor', () => {
     );
   });
 
-  it("starting an exam lists it to review, and the final prescription saves the doctor's numbers", async () => {
+  it('a failed slip read says the photo is saved, and Read the slip tries again', async () => {
+    server.use(
+      http.post('*/api/exams/:id/ocr', () =>
+        HttpResponse.json({ error: { code: 'ocr_busy', message: 'Busy.' } }, { status: 503 }),
+      ),
+    );
+    renderPage();
+    const card = await cardOf('Waiting Two');
+    await userEvent.click(within(card).getByRole('button', { name: /^Readings/ }));
+    const dialog = await screen.findByRole('dialog', { name: 'Exam readings' });
+    await userEvent.upload(
+      within(dialog).getByLabelText('Slip photo'),
+      new File(['slip'], 'slip.jpg', { type: 'image/jpeg' }),
+    );
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent(
+      'Google is busy. Try again later, or type the numbers. The photo is saved.',
+    );
+    // Google answers the second time: no new photo needed.
+    server.resetHandlers();
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Read the slip' }));
+    // The retry reads it: the error gives way to the reading's note (the boxes were already full).
+    expect(await within(dialog).findByText(/Nothing new to fill/)).toBeInTheDocument();
+    expect(within(dialog).queryByRole('alert')).toBeNull();
+  });
+
+  it("the readings typed are saved, and the final prescription saves the doctor's numbers", async () => {
     renderPage();
     const dialog = await startExam('Waiting One');
     await type(dialog, 'Right eye (OD) Sphere', '-1.75');
@@ -175,21 +200,14 @@ describe('Auto-refractor', () => {
     await userEvent.tab();
     expect(within(dialog).getByLabelText('Right eye (OD) Add')).toHaveValue('+1.50');
     await type(dialog, 'Both eyes PD (mm)', '62');
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Start exam' }));
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Save readings' }));
     await vi.waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
 
-    const card = (await screen.findByRole('heading', { name: 'Waiting One' })).closest(
-      'li',
-    ) as HTMLElement;
+    const card = await cardOf('Waiting One');
     expect(within(card).getByText('Needs review')).toBeInTheDocument();
-    expect(within(card).getByText('Add +1.50 (OD) · — (OS) · PD 62 mm')).toBeInTheDocument();
-    // A photo can still be added while the exam is under review.
-    await userEvent.upload(
-      within(card).getByLabelText(/Add slip photo/),
-      new File(['slip'], 'slip.png', { type: 'image/png' }),
+    await vi.waitFor(() =>
+      expect(within(card).getByText('Add +1.50 (OD) · — (OS) · PD 62 mm')).toBeInTheDocument(),
     );
-    expect(await within(card).findByText(/Slip photo/)).toBeInTheDocument();
-    expect(await within(card).findByLabelText(/Replace slip photo/)).toBeInTheDocument();
     await userEvent.click(within(card).getByRole('button', { name: /Save final prescription/ }));
 
     const final = await screen.findByRole('dialog');
@@ -208,12 +226,10 @@ describe('Auto-refractor', () => {
   });
 
   it('the next day, an exam still under review stays listed with its day', async () => {
-    // Waiting Two's exam (photo test above) was never finished.
+    // Waiting Two's exam (started above) was never finished.
     vi.setSystemTime(new Date('2026-11-27T01:00:00Z'));
     renderPage();
-    const card = (await screen.findByRole('heading', { name: 'Waiting Two' })).closest(
-      'li',
-    ) as HTMLElement;
+    const card = await cardOf('Waiting Two');
     expect(within(card).getByText(/Thu, Nov 26/)).toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: 'Waiting One' })).toBeNull();
     vi.setSystemTime(new Date('2026-11-26T07:00:00Z'));

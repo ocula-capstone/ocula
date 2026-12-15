@@ -3,12 +3,12 @@ import {
   addOutsidePrescription,
   attachSlipPhoto,
   countFinalExams,
-  createExam,
+  startExam,
+  saveExamReadings,
   listExams,
   readSlip,
   saveFinalPrescription,
   slipPhotoUrl,
-  type NewExam,
   type Readings,
 } from '@/api/exams';
 import { ApiError, errorMessage } from '@/api/client';
@@ -18,9 +18,9 @@ import { showUndo } from '@/lib/undoToast';
 import { useRefresh } from '@/lib/useRefresh';
 import type { Scan } from '@/types/clinic';
 
-// The exams at the branch being worked in (GET /exams), and the two saves that move a visit on:
-// starting the exam with its readings (the visit becomes In exam) and the final prescription (Exam
-// done). Both refresh the exams and the visit lists.
+// The exams at the branch being worked in (GET /exams), and the changes that move a visit on:
+// starting the exam, saving its readings (the slip photo or the numbers) and the final prescription
+// (Exam done). Each refreshes the exams and the visit lists.
 
 // Today's exams, plus any exam still under review from an earlier day (one left unfinished at
 // closing), so its visit can still reach Exam done. Newest first.
@@ -74,27 +74,20 @@ export function useExamsThisWeek(optometristId: string) {
   });
 }
 
-// Starts the exam, then attaches the slip photo when one was taken. A photo that fails to save does
-// not undo the exam: the toast says so, and the numbers typed are kept.
+// Starts an empty exam for a checked-in visit (or reopens its draft); the window then takes its
+// readings.
 export function useStartExam() {
   const refresh = useExamRefresh();
+  return useMutation({ mutationFn: startExam, onSettled: refresh });
+}
+
+// Saves the numbers typed (or read from the slip) to the draft exam.
+export function useSaveReadings() {
+  const refresh = useExamRefresh();
   return useMutation({
-    mutationFn: async ({ photo, ...input }: NewExam & { patient: string; photo: File | null }) => {
-      const exam = await createExam(input);
-      if (!photo) return null;
-      try {
-        await attachSlipPhoto(exam.id, photo);
-        return null;
-      } catch (e) {
-        return examError(e);
-      }
-    },
-    onSuccess: (photoError, { patient }) =>
-      showUndo(
-        photoError
-          ? `Exam started for ${patient}, but the photo was not saved: ${photoError}`
-          : `Exam started for ${patient}`,
-      ),
+    mutationFn: ({ scan, readings }: { scan: Scan; readings: Readings }) =>
+      saveExamReadings(scan.id, readings),
+    onSuccess: (_, { scan }) => showUndo(`Readings saved for ${scan.patient}`),
     onSettled: refresh,
   });
 }

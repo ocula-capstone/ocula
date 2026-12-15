@@ -130,15 +130,34 @@ export interface NewExam {
   branchId: string;
   appointmentId: string;
   optometristId: string;
-  readings: Readings;
 }
 
-// A draft exam for a checked-in visit, with the readings taken. The server moves the visit to In
-// exam once the exam has a reading. 409 appointment_has_exam or invalid_status.
-export const createExam = ({ readings, ...rest }: NewExam) =>
-  api<ApiExam>('/exams', { method: 'POST', body: { ...rest, ...toNumbers(readings) } }).then(
-    toScan,
-  );
+// An empty draft exam for a checked-in visit; its readings come after (saveExamReadings, or the slip
+// photo). The visit should become In exam at once: asked of the server (question 31), which today
+// waits for the first reading. 409 appointment_has_exam or invalid_status.
+export const createExam = (input: NewExam) =>
+  api<ApiExam>('/exams', { method: 'POST', body: input }).then(toScan);
+
+// Starts the visit's exam; when it already has one (a draft left open: until question 31 the
+// server keeps such a visit checked in, so Start exam is offered again), that draft comes back.
+export async function startExam(input: NewExam) {
+  try {
+    return await createExam(input);
+  } catch (e) {
+    if (!(e instanceof ApiError) || e.code !== 'appointment_has_exam') throw e;
+    const drafts = await api<{ items: ApiExam[] }>(
+      `/exams?${new URLSearchParams({ patientId: input.patientId, status: 'draft', pageSize: '100' })}`,
+    );
+    const draft = drafts.items.find((x) => x.appointmentId === input.appointmentId);
+    if (!draft) throw e;
+    return toScan(draft);
+  }
+}
+
+// A draft exam's numbers as the boxes hold them (an empty box clears one). The first reading moves
+// the visit to In exam. 409 exam_final; 422 for a number out of range, under its box.
+export const saveExamReadings = (examId: string, readings: Readings) =>
+  api<ApiExam>(`/exams/${examId}`, { method: 'PATCH', body: toNumbers(readings) }).then(toScan);
 
 // The final prescription for an exam, with the numbers the doctor settled on. It finalizes the
 // exam, and the server moves the visit to Exam done.

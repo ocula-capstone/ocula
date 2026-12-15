@@ -747,6 +747,7 @@ const examHandlers = [
     const code = branches.find((b) => b.id === q.get('branchId'))?.code;
     const status = q.get('status');
     const doctor = q.get('optometristId');
+    const patientId = q.get('patientId');
     const items = allExams()
       .filter(
         (e) =>
@@ -754,7 +755,8 @@ const examHandlers = [
           e.day <= to &&
           (!code || e.branch === code) &&
           (!status || e.status === status) &&
-          (!doctor || e.doctor === doctor),
+          (!doctor || e.doctor === doctor) &&
+          (!patientId || e.patientId === patientId),
       )
       .map(toApiExam);
     return HttpResponse.json({ items, total: items.length, page: 1, pageSize: 100 });
@@ -794,8 +796,26 @@ const examHandlers = [
       doctor: String(sent.optometristId),
     };
     examList = [exam, ...allExams()];
-    if (RX.some((k) => exam[k] !== null)) moveVisit(visit.id, ['Waiting'], 'In exam');
+    // Starting the exam moves the visit to In exam at once, readings or not (question 31 for the
+    // server, which today waits for the first reading).
+    moveVisit(visit.id, ['Waiting'], 'In exam');
     return HttpResponse.json(toApiExam(exam), { status: 201 });
+  }),
+  // A draft's numbers changed (an empty box sent as null clears one). The first reading moves the
+  // visit to In exam, as on the server.
+  http.patch('*/api/exams/:id', async ({ request, params }) => {
+    await wait();
+    if (!authedUser(request)) return unauthorized();
+    const exam = allExams().find((e) => e.id === params.id);
+    if (!exam) return error(404, 'not_found', 'Exam not found.');
+    if (exam.status === 'final') return error(409, 'exam_final', 'This exam is already final.');
+    const { fields, out } = rxFrom(await body(request));
+    if (Object.keys(fields).length)
+      return error(422, 'validation_failed', 'Please check the highlighted fields.', fields);
+    const next = { ...exam, ...out };
+    examList = allExams().map((e) => (e.id === exam.id ? next : e));
+    if (RX.some((k) => next[k] !== null)) moveVisit(exam.appointmentId, ['Waiting'], 'In exam');
+    return HttpResponse.json(toApiExam(next));
   }),
   // Slip photo, step 1: a link to send the photo to (the fake storage below).
   http.post('*/api/exams/:id/image/upload-url', async ({ request, params }) => {

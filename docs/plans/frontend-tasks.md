@@ -526,4 +526,11 @@ Still open:
     `hasAccount`) for staff and the admin. To also show "Not signed in yet" (a login given but never
     used), could `account` on `GET /patients` and the record carry `lastLoginAt` and
     `mustChangePassword`, with a filter such as `hasAccount=true&signedIn=false`? (to send 15 Dec)
+31. **Start exam sets In exam at once:** the app now starts an empty exam first (patient and
+    doctor), then takes the photo or numbers. `POST /exams` moves the visit to `in_exam` only when
+    the exam has a reading (`if (hasReading(row)) await markInExam(...)`), so the visit stays
+    `checked_in` until the first photo or number. Could `create` call `markInExam` always? (to send
+    15 Dec) Side effect until then: a visit whose exam was started and closed empty still offers
+    Start exam (My schedule); the app now reopens that visit's draft when POST /exams answers 409
+    `appointment_has_exam`.
 
