@@ -26,7 +26,7 @@ const roleOf = (tab: string) => ROLES.find((r) => ROLE_LABEL[r] === tab);
 // The admin's list of clinic accounts: who they are, their role and branches, and when they last
 // signed in. New user makes a staff member or optometrist and shows their one-time password once;
 // each one can be edited, given a new password, or disabled (Undo in the toast). The admin account
-// itself has no actions here: the server lets only its name, email and phone change.
+// only has Edit, for its name, email and phone: the server refuses anything else.
 export function UsersPage() {
   const [tab, setTab] = useState('All');
   const [query, setQuery] = useState('');
@@ -124,16 +124,16 @@ function UserRow({
             : lastLoginWords(user)}
         </p>
       </div>
-      {user.role !== 'admin' && (
-        <div className="flex items-center gap-1">
-          <button
-            type="button"
-            aria-label={`Edit ${user.fullName}`}
-            onClick={onEdit}
-            className={rowAction}
-          >
-            Edit
-          </button>
+      <div className="flex items-center gap-1">
+        <button
+          type="button"
+          aria-label={`Edit ${user.fullName}`}
+          onClick={onEdit}
+          className={rowAction}
+        >
+          Edit
+        </button>
+        {user.role !== 'admin' && (
           <MoreMenu label={`More for ${user.fullName}`}>
             <MoreMenuItem onClick={onReset}>Reset password</MoreMenuItem>
             {user.id !== me?.id && (
@@ -146,8 +146,8 @@ function UserRow({
               </MoreMenuItem>
             )}
           </MoreMenu>
-        </div>
-      )}
+        )}
+      </div>
     </li>
   );
 }
