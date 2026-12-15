@@ -901,6 +901,7 @@ const toApiRecall = (r: Recall) => ({
   reason: r.reason,
   status: r.state,
   lastContactedAt: r.lastContactedOn && `${r.lastContactedOn}T09:00:00+08:00`,
+  contactedBy: r.contactedBy ? { id: r.contactedBy, fullName: r.contactedBy } : null,
 });
 const setRecall = (id: string, change: Partial<Recall>) => {
   recallList = allRecalls().map((r) => (r.id === id ? { ...r, ...change } : r));
@@ -937,14 +938,19 @@ const recallHandlers = [
   }),
   http.post('*/api/recalls/:id/:action', async ({ request, params }) => {
     await wait();
-    if (!authedUser(request)) return unauthorized();
+    const user = authedUser(request);
+    if (!user) return unauthorized();
     const r = allRecalls().find((x) => x.id === params.id);
     if (!r) return error(404, 'not_found', 'Recall not found.');
     if (r.state === 'booked' || r.state === 'dismissed')
       return error(409, 'invalid_status', 'This recall is already closed.');
     const next =
       params.action === 'contacted'
-        ? setRecall(r.id, { state: 'notified', lastContactedOn: manilaToday() })
+        ? setRecall(r.id, {
+            state: 'notified',
+            lastContactedOn: manilaToday(),
+            contactedBy: user.fullName,
+          })
         : params.action === 'booked'
           ? setRecall(r.id, { state: 'booked' })
           : params.action === 'dismiss'

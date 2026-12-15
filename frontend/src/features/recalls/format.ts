@@ -18,13 +18,13 @@ export function dueWords(r: Recall): string {
   return `${daysOrWeeks(late)} overdue`;
 }
 
-// "Called Mon, Dec 7 by Rica Santos" (recalls do not say who yet: question 11 for Renz).
+// "Called Mon, Dec 7 by Rica Santos".
 const calledWords = (day: string, by?: string) =>
   `Called ${formatWeekday(day)}${by ? ` by ${by}` : ''}`;
 
 // Whether the patient was reached yet: called by staff (with the day), or told by the app.
 export function reachedWords(r: Recall): string | undefined {
-  if (r.lastContactedOn) return calledWords(r.lastContactedOn);
+  if (r.lastContactedOn) return calledWords(r.lastContactedOn, r.contactedBy);
   if (r.state === 'notified' && r.hasAccount) return 'Notified in the app';
   return undefined;
 }

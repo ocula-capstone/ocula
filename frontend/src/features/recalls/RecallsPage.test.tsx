@@ -117,12 +117,12 @@ describe('Recalls call list', () => {
     );
   });
 
-  it('Mark called saves today as the day they were called', async () => {
+  it('Mark called saves today as the day they were called, and who called', async () => {
     renderPage();
     await userEvent.click(
       await screen.findByRole('button', { name: 'Mark called, Miguel Santos' }),
     );
-    expect(await screen.findByText('Called Thu, Nov 26')).toBeInTheDocument();
+    expect(await screen.findByText('Called Thu, Nov 26 by Sam Staff')).toBeInTheDocument();
   });
 
   it('Dismiss asks first, with an optional reason, and takes them off the list', async () => {

@@ -78,8 +78,9 @@ export interface Recall {
   dueDate: string;
   daysOverdue: number;
   state: RecallState;
-  // The Manila day staff last called or messaged them.
+  // The Manila day staff last called or messaged them, and who.
   lastContactedOn: string | null;
+  contactedBy?: string;
 }
 
 // One patient as the patient list shows it (built from GET /patients).

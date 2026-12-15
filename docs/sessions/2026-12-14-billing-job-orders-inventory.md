@@ -138,7 +138,7 @@ Then pick the next task from [[frontend-tasks]].
 - Other options: #39, #40, #23, #24 (dashboards and records on real data), #78 and #79 (EOD check
   and archive), #52 OCR, #75 recall "Called by", #25, #64, admin pages.
 
-## Message for Renz (14 Dec, send as is)
+## Message for Renz (sent 15 Dec, with the older asks: releasedFrom, refresh grace, OCR maxDuration)
 
 > Hi Renz! A few backend changes for Billing and Inventory, please:
 >

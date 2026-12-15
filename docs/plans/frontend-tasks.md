@@ -204,7 +204,8 @@ scope). A patient with no login gets no message, so staff phone them (#75).
       15 Dec (backend #91): staff get **New online booking** (opens Appointments), **Low stock**
       (Inventory; admins their own) and **Recalls to call** (Recalls); patients' **Your glasses are
       ready** opens My orders.
-- [ ] **75. "To call" list for patients with no login** (new): the patients the server cannot message.
+- [x] **75. "To call" list for patients with no login** (done in PR #85; the recalls tab names who
+      called since 15 Dec): the patients the server cannot message.
       The Recalls page becomes the staff's one call list, with three tabs: **Checkups due** (#30),
       **Tomorrow's visits** (`GET /appointments` for tomorrow) and **Glasses ready**
       (`GET /job-orders?status=ready`). Each row: name, phone (tap to call), what it is about, and
@@ -226,7 +227,6 @@ scope). A patient with no login gets no message, so staff phone them (#75).
          `api/orders.ts`; fake server `GET /job-orders` and its `/contacted`. Call link added 14 Dec
          (`patient.phone`, #88).
       4. Tests: the conversion (hasAccount, contactedBy), the 409, the "Notified in the app" row.
-      The recalls tab says "Called Mon" without a name until Renz adds `contactedBy` (question 11).
 - [x] **37. Staff dashboard "Send pickup texts"** (done 9 Dec, now "View ready orders"): no texting (SMS is out of scope). Rename it to
       "View ready orders", opening the Glasses ready tab (#75).
 - [x] **76. Fake server hours match staging** (9 Dec): added Dr. Jun at Taguig Tue/Thu 3:30–5:00 PM (Renz's
@@ -451,7 +451,7 @@ Still open:
    booking from the Recalls list for now; bookings made elsewhere wait for the night.
 10. Job orders (and orders) send no patient `phone`, so the Glasses ready tab (#75) has no call link.
     Could they send it, like appointments and recalls? (to send 8 Dec)
-11. Recalls: `contactedBy { id, fullName }` like appointments and job orders (needs a
+11. ~~Recalls `contactedBy`~~ (done, backend #88): `contactedBy { id, fullName }` like appointments and job orders (needs a
     `lastContactedById` column on `Recall`). (to send 8 Dec)
 12. ~~OCR timing~~ (Renz, 9 Dec, PR #83): Flash-Lite first, most reads take 1–5 s (tested on
     staging: all 6 readings in ~2 s). When Google is busy it still retries and falls back (3 calls ×
