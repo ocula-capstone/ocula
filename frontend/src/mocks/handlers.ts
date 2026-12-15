@@ -1380,7 +1380,16 @@ const jobOrderHandlers = [
     const items = allJobs()
       .filter((j) => !status || API_JOB[j.stage] === status)
       .filter((j) => !branch || (jobOrderOf(j)?.branch ?? jobPatient(j)?.branch) === branch.name)
-      .map(toApiJob);
+      .map(toApiJob)
+      // releasedFrom: picked up on or after that Manila day; sort=releasedAt: last picked up first.
+      .filter(
+        (j) =>
+          !q.get('releasedFrom') ||
+          (j.releasedAt && manilaDayKey(j.releasedAt) >= q.get('releasedFrom')!),
+      )
+      .sort((a, b) =>
+        q.get('sort') === 'releasedAt' ? (b.releasedAt ?? '').localeCompare(a.releasedAt ?? '') : 0,
+      );
     return HttpResponse.json({ items, total: items.length, page: 1, pageSize: 100 });
   }),
   http.post('*/api/job-orders/:id/contacted', async ({ request, params }) => {

@@ -348,10 +348,11 @@ export interface RevenueReport {
     refunds: { count: number; amount: number };
   };
   // One row per product and price (before discounts); the screen groups them by category.
+  // A line typed in Others has no product: productId and category are null, name is what was done.
   items: {
-    productId: string;
+    productId: string | null;
     name: string;
-    category: ProductCategory;
+    category: ProductCategory | null;
     quantity: number;
     unitPrice: number;
     amount: number;

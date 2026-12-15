@@ -17,22 +17,20 @@ import type { JobOrder } from '@/types/clinic';
 // Job orders at the branch being worked in (GET /job-orders), kept under 'job-orders', one list per
 // status.
 
-// Every column of the board; Picked up keeps the last 7 days (older ones are in the patient's
-// record). shortcut: each column fetches its newest 100; page through them if a branch ever has
-// more at one stage, or more pickups in 7 days than that.
+// Every column of the board; Picked up keeps the last 7 days, asked of the server (older ones are in
+// the patient's record). shortcut: each column fetches its newest 100; page through them if a branch
+// ever has more at one stage, or more pickups in 7 days than that.
 export function useJobBoard() {
   const { current } = useBranch();
   const since = addDays(manilaToday(), -6);
   const results = useQueries({
     queries: BOARD_STATUSES.map((status) => ({
-      queryKey: ['job-orders', current?.id ?? 'all', status],
-      queryFn: () => listJobOrders(status, current?.id),
+      queryKey: ['job-orders', current?.id ?? 'all', status, status === 'released' ? since : ''],
+      queryFn: () => listJobOrders(status, current?.id, status === 'released' ? since : undefined),
     })),
   });
   return {
-    jobOrders: results
-      .flatMap((r) => r.data ?? [])
-      .filter((j) => j.stage !== 'Picked up' || (j.pickedUpOn ?? since) >= since),
+    jobOrders: results.flatMap((r) => r.data ?? []),
     isLoading: results.some((r) => r.isPending),
     error: results.find((r) => r.error)?.error ?? null,
     retry: () => results.forEach((r) => void r.refetch()),

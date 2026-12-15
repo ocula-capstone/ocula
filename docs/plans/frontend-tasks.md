@@ -521,7 +521,7 @@ Still open:
     token just rotated stay usable for ~30 s (answering with the same new pair)? (to send 14 Dec)
 28. ~~**Shades category:**~~ (done, backend #91; frames named shades still count until moved) shades are `frame` products, so New order tells them apart by name
     ("shades"/"sunglasses"). Could `ProductCategory` add `shades`? (to send 14 Dec)
-29. **Orders and job orders filters:** (`paid` done 14 Dec; the job-order one still open) `GET /orders?paid=true` (fully paid, confirmed or completed)
+29. ~~**Orders and job orders filters:**~~ (`paid` done 14 Dec; `releasedFrom` + `sort=releasedAt` done, backend `4eeed70`, used by the board 15 Dec) `GET /orders?paid=true` (fully paid, confirmed or completed)
     for Billing's Paid tab, and `GET /job-orders?releasedFrom=` (or sort by `releasedAt`) for the
     board's Picked up column (last 7 days). (to send 14 Dec)
 30. **Patients' last sign-in:** the Patients list has an App login filter (has / no login, on
