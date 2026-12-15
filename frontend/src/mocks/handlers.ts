@@ -267,6 +267,23 @@ const bookedOf = (doctor: string, branch: string, day: string) =>
       (v.status === 'Pending' || v.status === 'Booked'),
   );
 const scheduleHandlers = [
+  // The public doctors list: each doctor with hours, and the branches they work at.
+  http.get('*/api/catalog/optometrists', async () => {
+    await wait();
+    const names = [...new Set(allHours().map((h) => h.doctor))];
+    return HttpResponse.json(
+      names.map((name) => ({
+        ...doctorRef(name),
+        branches: [
+          ...new Set(
+            allHours()
+              .filter((h) => h.doctor === name)
+              .map((h) => h.branch),
+          ),
+        ].map(branchRef),
+      })),
+    );
+  }),
   http.get('*/api/schedules', async ({ request }) => {
     await wait();
     if (!authedUser(request)) return unauthorized();

@@ -38,6 +38,7 @@ export const NAV: Record<Role, NavItem[]> = {
     { to: '/staff/appointments', label: 'Appointments', icon: CalendarDays, group: 'Clinic' },
     { to: '/staff/auto-refractor', label: 'Eye exams', icon: ScanEye, group: 'Clinic' },
     { to: '/staff/recalls', label: 'Recalls', icon: PhoneCall, group: 'Clinic' },
+    { to: '/staff/doctor-hours', label: 'Doctor hours', icon: Clock, group: 'Clinic' },
     { to: '/staff/billing', label: 'Billing', icon: ReceiptText, group: 'Operations' },
     { to: '/staff/job-orders', label: 'Job orders', icon: ClipboardList, group: 'Operations' },
     { to: '/staff/inventory', label: 'Inventory', icon: Boxes, group: 'Operations' },

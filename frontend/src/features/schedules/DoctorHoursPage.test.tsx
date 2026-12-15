@@ -62,4 +62,15 @@ describe('DoctorHoursPage', () => {
       await within(panel('Taguig')).findByText('Saturday · Dr. Daisie Bueza'),
     ).toBeInTheDocument();
   });
+
+  it("staff can use it too, picking from the clinic's doctors", async () => {
+    const staff = fakeUser({ id: 'u-staff', role: 'staff' });
+    configureClient({ getAccessToken: () => `access-${staff.id}`, refresh: async () => null });
+    renderWithProviders(<DoctorHoursPage />, { user: staff, route: '/staff/doctor-hours' });
+    await userEvent.click(await screen.findByRole('button', { name: 'Add hours' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Add hours' });
+    expect(
+      await within(dialog).findByRole('option', { name: 'Dr. Daisie Bueza' }),
+    ).toBeInTheDocument();
+  });
 });

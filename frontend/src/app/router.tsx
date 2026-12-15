@@ -74,6 +74,7 @@ export const router = createBrowserRouter([
           { path: 'job-orders', element: <JobOrdersPage /> },
           { path: 'auto-refractor', element: <AutoRefractorPage /> },
           { path: 'recalls', element: <RecallsPage /> },
+          { path: 'doctor-hours', element: <DoctorHoursPage /> },
           { path: 'reports', element: <RevenueReportPage /> },
           { path: 'inventory', element: <InventoryPage /> },
           { path: 'frame-finder', element: <FrameFinderPage /> },

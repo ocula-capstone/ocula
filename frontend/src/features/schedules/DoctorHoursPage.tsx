@@ -11,10 +11,13 @@ import { from24 } from '@/features/appointments/days';
 import { useBranches } from '@/features/branches/branchContext';
 import { DAY_NAMES, SLOT_LENGTHS } from '@/features/schedules/format';
 import { useHoursForm } from '@/features/schedules/forms';
-import { useDoctorHours, useRemoveHours } from '@/features/schedules/useDoctorHours';
-import { useUsers } from '@/features/users/useUsers';
+import {
+  useDoctorChoices,
+  useDoctorHours,
+  useRemoveHours,
+} from '@/features/schedules/useDoctorHours';
 
-// The doctors' regular weekly hours at each branch: they decide the free times patients and staff
+// The doctors' regular weekly hours at each branch (admin and staff): they decide the free times patients and staff
 // can book. Add, edit or remove; hours may not overlap the same doctor's at that branch that day.
 // A one-day change of who is in is on Branches (Doctors in).
 export function DoctorHoursPage() {
@@ -111,14 +114,7 @@ function HoursDialog({ editing, onClose }: { editing?: DoctorHours; onClose: () 
     formError,
     formState: { errors, isSubmitting },
   } = useHoursForm(editing, onClose);
-  // Active optometrist accounts, and anyone who already has hours (so an edit always shows them).
-  const accounts = useUsers('optometrist', '').users.filter((u) => u.isActive);
-  const { hours } = useDoctorHours();
-  const doctors = [
-    ...new Map(
-      [...accounts, ...hours.map((h) => h.optometrist)].map((d) => [d.id, d] as const),
-    ).values(),
-  ];
+  const doctors = useDoctorChoices();
   const branches = useBranches().data ?? [];
   return (
     <Modal title={editing ? 'Edit hours' : 'Add hours'} onClose={onClose}>
