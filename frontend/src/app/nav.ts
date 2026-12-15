@@ -3,7 +3,6 @@ import {
   Building2,
   CalendarDays,
   ChartColumn,
-  ClipboardCheck,
   ClipboardList,
   Clock,
   FileText,
@@ -42,7 +41,7 @@ export const NAV: Record<Role, NavItem[]> = {
     { to: '/staff/billing', label: 'Billing', icon: ReceiptText, group: 'Operations' },
     { to: '/staff/job-orders', label: 'Job orders', icon: ClipboardList, group: 'Operations' },
     { to: '/staff/inventory', label: 'Inventory', icon: Boxes, group: 'Operations' },
-    { to: '/staff/eod-reports', label: 'EOD reports', icon: ClipboardCheck, group: 'Operations' },
+    { to: '/staff/reports', label: 'Reports', icon: ChartColumn, group: 'Operations' },
     { to: '/staff/frame-finder', label: 'Frame finder', icon: Glasses, group: 'Tools' },
   ],
   optometrist: [
@@ -51,7 +50,7 @@ export const NAV: Record<Role, NavItem[]> = {
     { to: '/doctor/patients', label: 'Patient records', icon: Users, group: 'Clinic' },
     { to: '/doctor/auto-refractor', label: 'Eye exams', icon: ScanEye, group: 'Clinic' },
     { to: '/doctor/inventory', label: 'Inventory', icon: Boxes, group: 'Operations' },
-    { to: '/doctor/eod-reports', label: 'EOD reports', icon: ClipboardCheck, group: 'Operations' },
+    { to: '/doctor/reports', label: 'Reports', icon: ChartColumn, group: 'Operations' },
   ],
   admin: [
     { to: '/admin', label: 'Dashboard', icon: LayoutDashboard, end: true },
@@ -62,7 +61,6 @@ export const NAV: Record<Role, NavItem[]> = {
     { to: '/admin/doctor-hours', label: 'Doctor hours', icon: Clock },
     { to: '/admin/inventory', label: 'Inventory', icon: Boxes },
     { to: '/admin/reports', label: 'Reports', icon: ChartColumn },
-    { to: '/admin/eod-reports', label: 'EOD reports', icon: ClipboardCheck },
     { to: '/admin/audit-log', label: 'Audit log', icon: ScrollText },
   ],
   patient: [

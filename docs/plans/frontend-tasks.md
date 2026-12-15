@@ -341,7 +341,7 @@ scope). A patient with no login gets no message, so staff phone them (#75).
 - [x] **78. "Checked" approval on the EOD report** (done 15 Dec: Checked bar on the EOD report window and Reports, per branch and day; staff do not print the sheet, so this is the check. ⏳ Renz: the 9 PM save must keep an existing check, question 32) (new, 9 Dec): the person who checks the day presses
       **Checked**; the server saves who and when, so every sheet printed or saved after that, by anyone,
       shows "Checked by: Dr. Jun, 6:12 PM" instead of the blank signature line. ⏳ Question 17 for Renz.
-- [x] **79. EOD reports archive** (done 15 Dec: EOD reports page for staff, doctors and the admin, the last 30 days with who checked each) (new, 9 Dec): the "EOD reports" menu item comes back as the list of
+- [x] **79. EOD reports archive** (done 15 Dec: one Reports page for staff, doctors and the admin: branch and day, the Checked bar and the sheet, and Recent days, the last 30 with who checked each) (new, 9 Dec): the "EOD reports" menu item comes back as the list of
       saved reports (`GET /reports/eod?branchId&from&to`, the nightly 9 PM save and manual saves),
       newest first, each marked "Checked by … " or "Not checked yet", with **Print** (that day's sheet,
       `GET /reports/eod/:id`; its patients from that day's appointments) and **Check** (#78). The

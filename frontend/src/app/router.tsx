@@ -29,7 +29,6 @@ import { NotificationsPage } from '@/features/notifications/NotificationsPage';
 import { AuditLogPage } from '@/features/audit/AuditLogPage';
 import { BranchesPage } from '@/features/branches/BranchesPage';
 import { DoctorHoursPage } from '@/features/schedules/DoctorHoursPage';
-import { EodReportsPage } from '@/features/reports/EodReportsPage';
 import { RevenueReportPage } from '@/features/reports/RevenueReportPage';
 import { UsersPage } from '@/features/users/UsersPage';
 import { SettingsPage } from '@/features/settings/SettingsPage';
@@ -75,7 +74,7 @@ export const router = createBrowserRouter([
           { path: 'job-orders', element: <JobOrdersPage /> },
           { path: 'auto-refractor', element: <AutoRefractorPage /> },
           { path: 'recalls', element: <RecallsPage /> },
-          { path: 'eod-reports', element: <EodReportsPage /> },
+          { path: 'reports', element: <RevenueReportPage /> },
           { path: 'inventory', element: <InventoryPage /> },
           { path: 'frame-finder', element: <FrameFinderPage /> },
           ...shared,
@@ -92,7 +91,7 @@ export const router = createBrowserRouter([
         children: [
           { index: true, element: <DoctorDashboard /> },
           { path: 'schedule', element: <DoctorSchedulePage /> },
-          { path: 'eod-reports', element: <EodReportsPage /> },
+          { path: 'reports', element: <RevenueReportPage /> },
           { path: 'patients', element: <PatientRecordsPage /> },
           { path: 'patients/:id', element: <PatientProfilePage /> },
           { path: 'auto-refractor', element: <AutoRefractorPage /> },
@@ -118,7 +117,6 @@ export const router = createBrowserRouter([
           { path: 'doctor-hours', element: <DoctorHoursPage /> },
           { path: 'inventory', element: <InventoryPage /> },
           { path: 'reports', element: <RevenueReportPage /> },
-          { path: 'eod-reports', element: <EodReportsPage /> },
           { path: 'audit-log', element: <AuditLogPage /> },
           ...shared,
         ],

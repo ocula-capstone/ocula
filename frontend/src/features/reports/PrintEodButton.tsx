@@ -27,7 +27,7 @@ export function PrintEodButton({ className }: { className: string }) {
 
 // One branch's end-of-day revenue report for one day, asked fresh each time it opens, with its
 // check on top (Checked by …) and "Print or save PDF". Only the report prints.
-export function EodReportModal({
+function EodReportModal({
   branchId,
   date,
   onClose,

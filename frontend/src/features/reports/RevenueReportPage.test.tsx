@@ -66,4 +66,18 @@ describe('Revenue report (admin)', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Taguig' }));
     expect(await screen.findByText(/· EOD-TAGUIG-/)).toBeInTheDocument();
   });
+
+  it('lists the recent days with who checked each; one opens, and Checked records who', async () => {
+    renderWithProviders(<RevenueReportPage />, {
+      user: fakeUser({ id: 'u-admin', role: 'admin', fullName: 'Ada Admin', branches }),
+    });
+    const recent = await screen.findByRole('region', { name: /Recent days/ });
+    expect(await within(recent).findByText(/^Checked by Sam Staff/)).toBeInTheDocument();
+    const unchecked = within(recent).getAllByText('Not checked yet');
+    await userEvent.click(unchecked[0].closest('button')!);
+    expect(unchecked[0].closest('button')).toHaveAttribute('aria-pressed', 'true');
+    await userEvent.click(await screen.findByRole('button', { name: 'Checked' }));
+    // Both on the day's bar and in the Recent days list.
+    expect(await screen.findAllByText(/^Checked by Ada Admin/)).toHaveLength(2);
+  });
 });
