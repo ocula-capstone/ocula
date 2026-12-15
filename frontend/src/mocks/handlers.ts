@@ -2751,7 +2751,81 @@ const DEMO_DAY: Omit<
   },
 };
 
+// Saved days (this visit only): the last three days at each branch, as the nightly job saves them,
+// the day before yesterday already checked. Saving again clears the check, as on the server.
+interface MockSavedDay {
+  id: string;
+  date: string;
+  branch: { id: string; code: string; name: string };
+  checkedBy: { id: string; fullName: string } | null;
+  checkedAt: string | null;
+}
+let savedDayList: MockSavedDay[] | undefined;
+const allSavedDays = () =>
+  (savedDayList ??= branches.flatMap((b) =>
+    [1, 2, 3].map((ago) => ({
+      id: `eod-${b.code}-${ago}`,
+      date: addDays(manilaToday(), -ago),
+      branch: { id: b.id, code: b.code, name: b.name },
+      checkedBy: ago === 2 ? { id: 'u-staff', fullName: 'Sam Staff' } : null,
+      checkedAt: ago === 2 ? `${addDays(manilaToday(), -2)}T18:10:00+08:00` : null,
+    })),
+  ));
+
 const reportHandlers = [
+  http.get('*/api/reports/eod', async ({ request }) => {
+    await wait();
+    if (!authedUser(request)) return unauthorized();
+    const q = new URL(request.url).searchParams;
+    const from = q.get('from') ?? '0000-00-00';
+    const to = q.get('to') ?? '9999-99-99';
+    return HttpResponse.json(
+      allSavedDays()
+        .filter(
+          (d) =>
+            (!q.get('branchId') || d.branch.id === q.get('branchId')) &&
+            d.date >= from &&
+            d.date <= to,
+        )
+        .sort((a, b) => b.date.localeCompare(a.date)),
+    );
+  }),
+  http.post('*/api/reports/eod', async ({ request }) => {
+    await wait();
+    const user = authedUser(request);
+    if (!user) return unauthorized();
+    if (user.role !== 'admin' && user.role !== 'staff')
+      return error(403, 'forbidden', 'Admins and staff only.');
+    const b = await body(request);
+    const branch = branches.find((x) => x.id === b.branchId);
+    if (!branch) return validation({ branchId: 'Choose a branch.' });
+    const date = str(b.date) || manilaToday();
+    const day: MockSavedDay = {
+      id: `eod-${branch.code}-${date}`,
+      date,
+      branch: { id: branch.id, code: branch.code, name: branch.name },
+      checkedBy: null,
+      checkedAt: null,
+    };
+    savedDayList = [
+      ...allSavedDays().filter((d) => !(d.branch.id === branch.id && d.date === date)),
+      day,
+    ];
+    return HttpResponse.json(day, { status: 201 });
+  }),
+  http.post('*/api/reports/eod/:id/check', async ({ request, params }) => {
+    await wait();
+    const user = authedUser(request);
+    if (!user) return unauthorized();
+    if (user.role === 'patient') return error(403, 'forbidden', 'Clinic only.');
+    const day = allSavedDays().find((d) => d.id === params.id);
+    if (!day) return error(404, 'not_found', 'Report not found.');
+    Object.assign(day, {
+      checkedBy: { id: user.id, fullName: user.fullName },
+      checkedAt: new Date().toISOString(),
+    });
+    return HttpResponse.json(day);
+  }),
   http.get('*/api/reports/revenue', async ({ request }) => {
     await wait();
     const user = authedUser(request);

@@ -4,12 +4,14 @@ import { EmptyState, ErrorState } from '@/components/EmptyState';
 import { FilterTabs } from '@/components/FilterTabs';
 import { FormField } from '@/components/FormField';
 import { useAuth } from '@/features/auth/authContext';
+import { CheckedBar } from '@/features/reports/CheckedBar';
 import { RevenueReport } from '@/features/reports/RevenueReport';
 import { useRevenueReport } from '@/features/reports/useRevenueReport';
 import { branchPlace } from '@/lib/branchName';
 import { manilaToday } from '@/lib/dates';
 
-// The admin's Reports page: any branch's end-of-day revenue report for any day up to today.
+// The admin's Reports page: any branch's end-of-day revenue report for any day up to today, with
+// its check (Checked by …).
 // Staff and doctors open the same report from their dashboard (PrintEodButton).
 export function RevenueReportPage() {
   const { user } = useAuth();
@@ -42,6 +44,11 @@ export function RevenueReportPage() {
           }}
         />
       </div>
+      {branch && (
+        <div className="print:hidden">
+          <CheckedBar branchId={branch.id} date={day} />
+        </div>
+      )}
       {error ? (
         <ErrorState error={error} onRetry={retry} />
       ) : isLoading || !report ? (

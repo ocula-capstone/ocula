@@ -338,10 +338,10 @@ scope). A patient with no login gets no message, so staff phone them (#75).
       5. No money block when `money` is null. Date picker blocks future days.
       6. Fake server: the four routes, `money: null` for staff and doctor. Tests: no money for staff,
          no Save for doctors, unfinished list, future day refused.
-- [ ] **78. "Checked" approval on the EOD report** (new, 9 Dec): the person who checks the day presses
+- [x] **78. "Checked" approval on the EOD report** (done 15 Dec: Checked bar on the EOD report window and Reports, per branch and day; staff do not print the sheet, so this is the check. ⏳ Renz: the 9 PM save must keep an existing check, question 32) (new, 9 Dec): the person who checks the day presses
       **Checked**; the server saves who and when, so every sheet printed or saved after that, by anyone,
       shows "Checked by: Dr. Jun, 6:12 PM" instead of the blank signature line. ⏳ Question 17 for Renz.
-- [ ] **79. EOD reports archive** (new, 9 Dec): the "EOD reports" menu item comes back as the list of
+- [x] **79. EOD reports archive** (done 15 Dec: EOD reports page for staff, doctors and the admin, the last 30 days with who checked each) (new, 9 Dec): the "EOD reports" menu item comes back as the list of
       saved reports (`GET /reports/eod?branchId&from&to`, the nightly 9 PM save and manual saves),
       newest first, each marked "Checked by … " or "Not checked yet", with **Print** (that day's sheet,
       `GET /reports/eod/:id`; its patients from that day's appointments) and **Check** (#78). The
@@ -545,4 +545,8 @@ Still open:
     15 Dec) Side effect until then: a visit whose exam was started and closed empty still offers
     Start exam (My schedule); the app now reopens that visit's draft when POST /exams answers 409
     `appointment_has_exam`.
+32. **Keep the EOD check on the nightly save:** staff do not print the sheet, so Checked
+    (`POST /reports/eod/:id/check`) is the day's check. `save` sets `checkedById`/`checkedAt` to null,
+    and the 9 PM job re-saves every branch, so a day checked at closing is wiped that night. Could a
+    re-save keep an existing check? (to send 15 Dec)
 
