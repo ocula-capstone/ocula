@@ -165,6 +165,31 @@ describe('Auto-refractor', () => {
     );
   });
 
+  it('a failed slip read says the photo is saved, and Read the slip tries again', async () => {
+    server.use(
+      http.post('*/api/exams/:id/ocr', () =>
+        HttpResponse.json({ error: { code: 'ocr_busy', message: 'Busy.' } }, { status: 503 }),
+      ),
+    );
+    renderPage();
+    const card = await cardOf('Waiting Two');
+    await userEvent.click(within(card).getByRole('button', { name: /^Readings/ }));
+    const dialog = await screen.findByRole('dialog', { name: 'Exam readings' });
+    await userEvent.upload(
+      within(dialog).getByLabelText('Slip photo'),
+      new File(['slip'], 'slip.jpg', { type: 'image/jpeg' }),
+    );
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent(
+      'Google is busy. Try again later, or type the numbers. The photo is saved.',
+    );
+    // Google answers the second time: no new photo needed.
+    server.resetHandlers();
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Read the slip' }));
+    // The retry reads it: the error gives way to the reading's note (the boxes were already full).
+    expect(await within(dialog).findByText(/Nothing new to fill/)).toBeInTheDocument();
+    expect(within(dialog).queryByRole('alert')).toBeNull();
+  });
+
   it("the readings typed are saved, and the final prescription saves the doctor's numbers", async () => {
     renderPage();
     const dialog = await startExam('Waiting One');

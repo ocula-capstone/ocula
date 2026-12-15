@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '@/api/client';
 import {
   type ApiExam,
@@ -130,6 +130,9 @@ describe('sending numbers to the server', () => {
 });
 
 describe('startExam', () => {
+  afterEach(() => {
+    sent.reply = null;
+  });
   const input = { patientId: 'p1', branchId: 'b1', appointmentId: 'v7', optometristId: 'd1' };
 
   it("reopens the visit's draft when the visit already has an exam", async () => {
@@ -140,7 +143,6 @@ describe('startExam', () => {
     const scan = await startExam(input);
     expect(scan.id).toBe('e7');
     expect(sent.calls.at(-1)?.path).toBe('/exams?patientId=p1&status=draft&pageSize=100');
-    sent.reply = null;
   });
 
   it('passes any other refusal on', async () => {
@@ -148,6 +150,5 @@ describe('startExam', () => {
       throw new ApiError(409, 'invalid_status', 'Not checked in.');
     };
     await expect(startExam(input)).rejects.toMatchObject({ code: 'invalid_status' });
-    sent.reply = null;
   });
 });

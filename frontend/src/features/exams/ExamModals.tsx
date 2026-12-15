@@ -107,8 +107,8 @@ function FormFooter({
 
 // The numbers of a draft exam and its slip reading: the exam's own numbers (to compare with), the
 // boxes as typed, and the boxes the slip filled ("From slip"), with the note under the photo.
-// `idle` is the note before any reading.
-function useSlipBoxes(scan: Scan, idle: string) {
+// `idleNote` is the note before any reading.
+function useSlipBoxes(scan: Scan, idleNote: string) {
   const [exam, setExam] = useState<Readings>(() => readingsOf(scan));
   const [readings, setReadings] = useState<Readings>(exam);
   const [filled, setFilled] = useState<string[] | null>(null);
@@ -141,7 +141,7 @@ function useSlipBoxes(scan: Scan, idle: string) {
         ? 'Nothing new to fill: the boxes the slip shows already have numbers.'
         : landed
           ? 'Check the boxes marked "From slip" against the photo.'
-          : idle;
+          : idleNote;
   return {
     exam,
     readings,
@@ -305,7 +305,12 @@ export function ExamReadingsModal({ scan, onClose }: { scan: Scan; onClose: () =
             />
           </label>
           {photoTaken && slip.error && (
-            <button type="button" onClick={slip.readSlip} className={outlineButton}>
+            <button
+              type="button"
+              disabled={attach.isPending}
+              onClick={slip.readSlip}
+              className={outlineButton}
+            >
               Read the slip
             </button>
           )}
