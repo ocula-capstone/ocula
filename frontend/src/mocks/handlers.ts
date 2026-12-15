@@ -679,35 +679,41 @@ const branchHandlers = [
 
 // The company list, checked as the server does: anyone at the clinic lists and adds, the admin
 // renames, merges and removes. Names differing only in case, spaces or punctuation are the same.
-// shortcut: patientCount is stored, not counted from the patients, and nothing is kept on reload.
+// The first 12 patients work at Acme Corporation, the next 2 at its duplicate ACME Corp.
+// shortcut: nothing is kept on reload.
 const companyKey = (name: string) =>
   name
     .toLowerCase()
     .replace(/[^\p{L}\p{N}]+/gu, ' ')
     .trim();
-const companies: Company[] = [
+const companies: Omit<Company, 'patientCount'>[] = [
   {
     id: 'co-acme',
     name: 'Acme Corporation',
-    patientCount: 12,
     createdBy: null,
     createdAt: '2026-11-20T09:00:00+08:00',
   },
   {
     id: 'co-acme-2',
     name: 'ACME Corp',
-    patientCount: 2,
     createdBy: null,
     createdAt: '2026-12-10T14:00:00+08:00',
   },
   {
     id: 'co-blue',
     name: 'Blue Harbor Logistics',
-    patientCount: 0,
     createdBy: null,
     createdAt: '2026-12-12T10:30:00+08:00',
   },
 ];
+// patient id -> company id
+const patientCompany = new Map<string, string>(
+  patients.slice(0, 14).map((p, i) => [p.id, i < 12 ? 'co-acme' : 'co-acme-2']),
+);
+const withCount = (c: (typeof companies)[number]): Company => ({
+  ...c,
+  patientCount: [...patientCompany.values()].filter((id) => id === c.id).length,
+});
 
 // The name in the body, or the 422 / 409 the server gives for it. `self` is the one being renamed.
 function companyName(b: Record<string, unknown>, self?: string) {
@@ -734,7 +740,8 @@ const companyHandlers = [
     const search = (new URL(request.url).searchParams.get('search') ?? '').toLowerCase();
     const items = companies
       .filter((c) => c.name.toLowerCase().includes(search))
-      .sort((a, b) => a.name.localeCompare(b.name));
+      .sort((a, b) => a.name.localeCompare(b.name))
+      .map(withCount);
     return HttpResponse.json({ items, total: items.length, page: 1, pageSize: 100 });
   }),
   http.post('*/api/companies', async ({ request }) => {
@@ -748,12 +755,11 @@ const companyHandlers = [
     const company = {
       id: `co-${randomId()}`,
       name,
-      patientCount: 0,
       createdBy: { id: user.id, fullName: user.fullName },
       createdAt: new Date().toISOString(),
     };
     companies.push(company);
-    return HttpResponse.json(company, { status: 201 });
+    return HttpResponse.json(withCount(company), { status: 201 });
   }),
   http.patch('*/api/companies/:id', async ({ request, params }) => {
     await wait();
@@ -765,7 +771,7 @@ const companyHandlers = [
     const { name, refused } = companyName(await body(request), company.id);
     if (refused) return refused;
     company.name = name;
-    return HttpResponse.json(company);
+    return HttpResponse.json(withCount(company));
   }),
   http.post('*/api/companies/:id/merge', async ({ request, params }) => {
     await wait();
@@ -778,9 +784,9 @@ const companyHandlers = [
     if (intoId === from.id) return validation({ intoId: 'Choose a different company to keep.' });
     const into = companies.find((c) => c.id === intoId);
     if (!into) return validation({ intoId: 'This company does not exist.' });
-    into.patientCount += from.patientCount;
+    patientCompany.forEach((id, patient) => id === from.id && patientCompany.set(patient, into.id));
     companies.splice(companies.indexOf(from), 1);
-    return HttpResponse.json(into);
+    return HttpResponse.json(withCount(into));
   }),
   http.delete('*/api/companies/:id', async ({ request, params }) => {
     await wait();
@@ -789,7 +795,7 @@ const companyHandlers = [
     if (user.role !== 'admin') return error(403, 'forbidden', 'Admins only.');
     const company = companies.find((c) => c.id === params.id);
     if (!company) return error(404, 'not_found', 'Company not found.');
-    if (company.patientCount > 0)
+    if (withCount(company).patientCount > 0)
       return error(
         409,
         'company_in_use',
@@ -839,20 +845,29 @@ const patientHandlers = [
           ),
         )
       : patients;
-    let rows = found.map((p) => {
-      const home = branches.find((b) => p.branch && b.name.endsWith(p.branch));
-      return {
-        id: p.id,
-        code: p.code,
-        fullName: p.name,
-        phone: p.phone ? normalizePhone(p.phone) : null,
-        homeBranch: home ? { id: home.id, code: home.code, name: home.name } : null,
-        lastVisit: p.lastVisit ? `${p.lastVisit}T09:00:00+08:00` : null,
-        visitCount: p.visits,
-        balance: p.balance,
-        nextRecall: p.nextRecall,
-      };
-    });
+    const companyId = q.get('companyId');
+    const hasCompany = q.get('hasCompany');
+    let rows = found
+      .filter((p) => !companyId || patientCompany.get(p.id) === companyId)
+      .filter((p) => hasCompany === null || patientCompany.has(p.id) === (hasCompany === 'true'))
+      .map((p) => {
+        const home = branches.find((b) => p.branch && b.name.endsWith(p.branch));
+        return {
+          id: p.id,
+          code: p.code,
+          fullName: p.name,
+          phone: p.phone ? normalizePhone(p.phone) : null,
+          homeBranch: home ? { id: home.id, code: home.code, name: home.name } : null,
+          lastVisit: p.lastVisit ? `${p.lastVisit}T09:00:00+08:00` : null,
+          visitCount: p.visits,
+          balance: p.balance,
+          nextRecall: p.nextRecall,
+          company:
+            companies
+              .filter((c) => c.id === patientCompany.get(p.id))
+              .map(({ id, name }) => ({ id, name }))[0] ?? null,
+        };
+      });
     const homeBranchId = q.get('homeBranchId');
     if (homeBranchId) rows = rows.filter((r) => r.homeBranch?.id === homeBranchId);
     if (lastVisit !== null) {

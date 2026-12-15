@@ -1,5 +1,6 @@
 import { keepPreviousData, useMutation, useQuery } from '@tanstack/react-query';
 import { listCompanies, mergeCompany, removeCompany } from '@/api/companies';
+import { listPatients } from '@/api/patients';
 import { showUndo } from '@/lib/undoToast';
 import { useDebounced } from '@/lib/useDebounced';
 import { useRefresh } from '@/lib/useRefresh';
@@ -21,6 +22,14 @@ export function useCompanies(query: string) {
     error: result.error,
     retry: () => void result.refetch(),
   };
+}
+
+// A company's patients, A–Z. shortcut: the first 100; page through them if a company has more.
+export function useCompanyPatients(companyId: string) {
+  return useQuery({
+    queryKey: ['patients', 'company', companyId],
+    queryFn: () => listPatients({ companyId, sort: 'name', page: 1, pageSize: 100 }),
+  });
 }
 
 export function useMergeCompany(from: Company, onDone: () => void) {

@@ -1,13 +1,28 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
 import { configureClient } from '@/api/client';
 import { CompaniesPage } from '@/features/companies/CompaniesPage';
 import { startFakeServer } from '@/test/fakeServer';
 import { fakeUser, renderWithProviders } from '@/test/render';
 
-// The fake server's companies: Acme Corporation (12 patients), ACME Corp (2, a duplicate) and Blue
-// Harbor Logistics (none).
+// The fake server's companies: Acme Corporation (the first 12 of these 14 patients), ACME Corp (the
+// next 2, a duplicate) and Blue Harbor Logistics (none).
+vi.mock('@/mocks/samples', async (original) => ({
+  ...(await original<typeof import('@/mocks/samples')>()),
+  patients: Array.from({ length: 14 }, (_, i) => ({
+    id: `p-${i + 1}`,
+    code: `P-${1000 + i}`,
+    name: `Patient ${String(i + 1).padStart(2, '0')}`,
+    phone: null,
+    lastVisit: null,
+    nextRecall: null,
+    branch: null,
+    balance: 0,
+    visits: 0,
+  })),
+}));
+
 startFakeServer();
 
 function renderPage() {
@@ -26,6 +41,16 @@ it('adds, refuses a duplicate, merges, and removes only an unused company', asyn
   renderPage();
   expect(await within(list()).findByText('Acme Corporation')).toBeInTheDocument();
   expect(row('Acme Corporation')).toHaveTextContent('12 patients');
+
+  // Patients: the company's own records, each opening the patient's file.
+  await userEvent.click(within(row('ACME Corp')).getByText('2 patients', { exact: false }));
+  const dialog = await screen.findByRole('dialog');
+  expect(await within(dialog).findByRole('link', { name: 'Patient 13' })).toHaveAttribute(
+    'href',
+    '/admin/patients/p-13',
+  );
+  expect(within(dialog).getAllByRole('link')).toHaveLength(2);
+  await userEvent.keyboard('{Escape}');
 
   // "acme  corp." is ACME Corp: case, spaces and punctuation aside.
   await userEvent.click(screen.getByRole('button', { name: 'New company' }));

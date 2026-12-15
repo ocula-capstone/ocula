@@ -1,10 +1,18 @@
 import { useState } from 'react';
+import { Link } from 'react-router';
 import { errorMessage } from '@/api/client';
-import { outlineButton, primaryButton } from '@/components/buttons';
+import { outlineButton, primaryButton, textLink } from '@/components/buttons';
+import { ErrorState } from '@/components/EmptyState';
+import { formatPhone } from '@/lib/phone';
 import { FormError, FormField, FormSelect } from '@/components/FormField';
 import { ConfirmDialog, Modal, ModalFooter } from '@/components/Modal';
 import { useCompanyNameForm } from '@/features/companies/forms';
-import { useCompanies, useMergeCompany, useRemoveCompany } from '@/features/companies/useCompanies';
+import {
+  useCompanies,
+  useCompanyPatients,
+  useMergeCompany,
+  useRemoveCompany,
+} from '@/features/companies/useCompanies';
 import { plural } from '@/lib/format';
 import type { Company } from '@/types/clinic';
 
@@ -49,6 +57,43 @@ export function CompanyNameDialog({
           </button>
         </ModalFooter>
       </form>
+    </Modal>
+  );
+}
+
+// The company's patients: the same records as on Patients, each opening its file.
+export function CompanyPatientsDialog({
+  company,
+  onClose,
+}: {
+  company: Company;
+  onClose: () => void;
+}) {
+  const { data, isPending, error, refetch } = useCompanyPatients(company.id);
+  return (
+    <Modal
+      title={company.name}
+      description={isPending ? 'Loading…' : plural(data?.total ?? 0, 'patient')}
+      onClose={onClose}
+    >
+      {error ? (
+        <ErrorState error={error} onRetry={() => void refetch()} />
+      ) : data?.items.length === 0 ? (
+        <p className="py-6 text-center text-sm text-subtle">No patients yet.</p>
+      ) : (
+        <ul className="max-h-[60vh] divide-y divide-line overflow-y-auto">
+          {data?.items.map((p) => (
+            <li key={p.id} className="flex flex-wrap items-center justify-between gap-x-4 py-1">
+              <Link to={`/admin/patients/${p.id}`} className={textLink}>
+                {p.name}
+              </Link>
+              <span className="text-[13px] text-subtle">
+                {[p.code, p.phone && formatPhone(p.phone)].filter(Boolean).join(' · ')}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
     </Modal>
   );
 }

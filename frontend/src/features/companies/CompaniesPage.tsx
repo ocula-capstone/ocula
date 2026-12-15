@@ -8,20 +8,23 @@ import { Panel, PanelEmpty } from '@/components/Panel';
 import { SearchBox } from '@/components/SearchBox';
 import {
   CompanyNameDialog,
+  CompanyPatientsDialog,
   MergeCompanyDialog,
   RemoveCompanyDialog,
 } from '@/features/companies/CompanyDialogs';
 import { useCompanies } from '@/features/companies/useCompanies';
 import { formatShortDate, manilaDayKey } from '@/lib/dates';
 import { plural } from '@/lib/format';
+import { rowClick } from '@/lib/rowClick';
 import type { Company } from '@/types/clinic';
 
-// The admin's company list for field work: how many patients each has, and who added it. A
+// The admin's company list for field work: how many patients each has (click its row to see them),
+// and who added it. A
 // company entered twice is merged into the one to keep; an unused one can be removed.
 export function CompaniesPage() {
   const [query, setQuery] = useState('');
   const [open, setOpen] = useState<
-    { kind: 'new' } | { kind: 'rename' | 'merge' | 'remove'; company: Company } | null
+    { kind: 'new' } | { kind: 'patients' | 'rename' | 'merge' | 'remove'; company: Company } | null
   >(null);
   const { companies, isLoading, error, retry } = useCompanies(query);
   const close = () => setOpen(null);
@@ -54,9 +57,19 @@ export function CompaniesPage() {
           )}
           <ul className="divide-y divide-line">
             {companies.map((c) => (
-              <li key={c.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 px-2 py-3">
+              <li
+                key={c.id}
+                onClick={rowClick(() => setOpen({ kind: 'patients', company: c }))}
+                className="flex cursor-pointer flex-wrap items-center gap-x-4 gap-y-2 px-2 py-3 hover:bg-page"
+              >
                 <div className="min-w-0 flex-1">
-                  <p className="font-medium text-ink">{c.name}</p>
+                  <button
+                    type="button"
+                    onClick={() => setOpen({ kind: 'patients', company: c })}
+                    className="rounded text-left font-medium text-ink hover:text-brand-link hover:underline focus-visible:ring-2 focus-visible:ring-brand-link focus-visible:outline-none"
+                  >
+                    {c.name}
+                  </button>
                   <p className="text-[13px] text-subtle">
                     {[
                       plural(c.patientCount, 'patient'),
@@ -89,6 +102,9 @@ export function CompaniesPage() {
             ))}
           </ul>
         </Panel>
+      )}
+      {open?.kind === 'patients' && (
+        <CompanyPatientsDialog company={open.company} onClose={close} />
       )}
       {open?.kind === 'new' && <CompanyNameDialog onClose={close} />}
       {open?.kind === 'rename' && <CompanyNameDialog editing={open.company} onClose={close} />}

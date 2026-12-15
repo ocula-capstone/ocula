@@ -102,6 +102,8 @@ export interface PatientSummary {
   balance: number;
   // Total visits to the clinic so far.
   visits: number;
+  // The employer's name for a company patient (field work); missing or null for everyone else.
+  company?: string | null;
 }
 
 // One patient's whole file, both branches, newest first (GET /patients/:id/history). Doctors get

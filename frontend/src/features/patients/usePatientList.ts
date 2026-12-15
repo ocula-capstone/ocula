@@ -1,5 +1,6 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
+import { listCompanies } from '@/api/companies';
 import {
   listPatients,
   type LastVisitWithin,
@@ -15,6 +16,9 @@ import { manilaToday } from '@/lib/dates';
 import { useDebounced } from '@/lib/useDebounced';
 
 export const PAGE_SIZES = [10, 25, 50, 100];
+// Walk-in: no company on the file (front desk or online sign-up); Company: an employer's patient
+// (field work). The list opens on Walk-in.
+export const PATIENT_KINDS = ['Walk-in', 'Company'];
 
 // Branch is a multi-select with an explicit "all" choice. It replaces the specific picks, and a
 // specific pick drops it. Picking it and picking nothing both mean no limit. Status and Last visit
@@ -25,6 +29,7 @@ const ALL_BRANCHES = 'all';
 const ANY_STATUS = 'any';
 const ANY_TIME = 'any';
 const ANY_LOGIN = 'any';
+const ALL_COMPANIES = 'all';
 
 const STATUS_LABELS: Record<PatientStatus, string> = {
   has_balance: 'Has balance',
@@ -65,6 +70,8 @@ export function usePatientList(q: string) {
   const [visits, setVisits] = useState<string[]>([]);
   const [sorts, setSorts] = useState<string[]>([]);
   const [logins, setLogins] = useState<string[]>([]);
+  const [kind, setKind] = useState('Walk-in');
+  const [companies, setCompanies] = useState<string[]>([]);
   const [pageSize, setPageSize] = useState(50);
   const [page, setPage] = useState(0);
 
@@ -97,6 +104,13 @@ export function usePatientList(q: string) {
   // shortcut: the API takes one homeBranchId, so both branches sends none and patients with no home
   // branch show too; send both once GET /patients accepts several.
   const homeBranchId = picked.length === 1 ? picked[0] : undefined;
+  // The Company filter shows on the Company tab only; one company at a time, as the API takes.
+  const companyList = useQuery({
+    queryKey: ['companies', ''],
+    queryFn: () => listCompanies(''),
+    enabled: kind === 'Company',
+  }).data;
+  const companyId = kind === 'Company' && companies[0] !== ALL_COMPANIES ? companies[0] : undefined;
 
   const query: PatientQuery = {
     search: searched || undefined,
@@ -106,6 +120,9 @@ export function usePatientList(q: string) {
     // Newest visit first until a sort is picked.
     sort: pickedSorts[0] ?? 'recent',
     hasAccount,
+    // A search looks through both tabs, so a ?q= link finds a company patient too.
+    hasCompany: searched ? undefined : kind === 'Company',
+    companyId,
     page: page + 1,
     pageSize,
   };
@@ -146,6 +163,8 @@ export function usePatientList(q: string) {
     pageSize,
     setPage,
     setPageSize: change(setPageSize),
+    kind,
+    setKind: change(setKind),
 
     // A Sort by pick counts too: "Clear all" puts the list back the way it opened.
     filtering:
@@ -153,13 +172,15 @@ export function usePatientList(q: string) {
       statuses.length > 0 ||
       visits.length > 0 ||
       sorts.length > 0 ||
-      logins.length > 0,
+      logins.length > 0 ||
+      companies.length > 0,
     clearAll: () => {
       setBranches([]);
       setStatuses([]);
       setVisits([]);
       setSorts([]);
       setLogins([]);
+      setCompanies([]);
       setPage(0);
     },
 
@@ -204,6 +225,19 @@ export function usePatientList(q: string) {
       options: LOGIN_OPTIONS,
       selected: logins,
       onChange: withAll(logins, ANY_LOGIN, setLogins),
+    },
+    company: {
+      summary:
+        companies[0] === ALL_COMPANIES
+          ? 'All companies'
+          : (companyList?.find((c) => c.id === companyId)?.name ?? null),
+      active: companyId !== undefined,
+      options: [
+        { value: ALL_COMPANIES, label: 'All companies' },
+        ...(companyList ?? []).map((c) => ({ value: c.id, label: c.name })),
+      ],
+      selected: companies,
+      onChange: change(setCompanies),
     },
     sort: {
       // "Highest balance, then Name A–Z"
