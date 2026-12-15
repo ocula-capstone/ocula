@@ -100,6 +100,10 @@ doctors may list saved days; #41) and the public `GET /catalog/optometrists` (th
 - [ ] **35. Optometrist schedules** (admin and staff, new screen): each doctor's weekly hours per
       branch and slot length (`/schedules`, `409 schedule_overlap`). Free booking times come from these.
       Also the "Doctor today" picker once Renz adds per-date changes.
+      15 Dec: **Doctor in** on the admin Branches page (one-day changes, `/schedule-changes`): each
+      scheduled doctor's hours that day and a Doctor in menu; picking the other doctor asks, moves the
+      booked visits (409 `covering_doctor_busy` shows the clash times), Undo puts them back. The
+      weekly-hours screen itself is still to do.
 - [ ] **36. Branch menu in the booking window for staff and admin** (patients already have one):
       decide whether staff book only at the branch they are working in.
 - Appointment reminders ("Appointment tomorrow") are part of CRM: see #31 and #75.

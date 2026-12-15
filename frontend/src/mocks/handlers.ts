@@ -241,6 +241,137 @@ const authHandlers = [
   }),
 ];
 
+// The weekly hours and the one-day changes, as GET /schedules and /schedule-changes answer them.
+const branchRef = (code: string) => {
+  const b = branches.find((x) => x.code === code) ?? branches[0];
+  return { id: b.id, code: b.code, name: b.name };
+};
+const doctorRef = (name: string) => ({ id: name, fullName: name });
+const toApiChange = (c: MockChange) => ({
+  id: c.id,
+  date: c.date,
+  branch: branchRef(c.branch),
+  optometrist: doctorRef(c.doctor),
+  replaces: doctorRef(c.replaces),
+  reason: c.reason,
+  movedAppointments: c.moved.length,
+});
+// The doctor's booked visits (pending or confirmed) at the branch that day.
+const bookedOf = (doctor: string, branch: string, day: string) =>
+  visits.filter(
+    (v) =>
+      v.doctor === doctor &&
+      v.branch === branch &&
+      v.day === day &&
+      (v.status === 'Pending' || v.status === 'Booked'),
+  );
+const scheduleHandlers = [
+  http.get('*/api/schedules', async ({ request }) => {
+    await wait();
+    if (!authedUser(request)) return unauthorized();
+    const q = new URL(request.url).searchParams;
+    const code = branches.find((b) => b.id === q.get('branchId'))?.code;
+    const dow = q.get('dayOfWeek');
+    const rows = schedule()
+      .filter((s) => !code || s.branch === code)
+      .flatMap((s) =>
+        s.days
+          .filter((d) => dow === null || d === Number(dow))
+          .map((d) => ({
+            id: `${s.branch}-${s.doctor}-${d}-${s.from}`,
+            optometrist: doctorRef(s.doctor),
+            branch: branchRef(s.branch),
+            dayOfWeek: d,
+            startTime: s.from,
+            endTime: s.to,
+            slotMinutes: 30,
+            isActive: true,
+          })),
+      );
+    return HttpResponse.json(rows);
+  }),
+  http.get('*/api/schedule-changes', async ({ request }) => {
+    await wait();
+    if (!authedUser(request)) return unauthorized();
+    const q = new URL(request.url).searchParams;
+    const code = branches.find((b) => b.id === q.get('branchId'))?.code;
+    const date = q.get('date');
+    return HttpResponse.json(
+      changeList
+        .filter((c) => (!code || c.branch === code) && (!date || c.date === date))
+        .map(toApiChange),
+    );
+  }),
+  // The covering doctor takes the away doctor's booked visits that day at that branch, unless they
+  // already have visits at those times (409 covering_doctor_busy, nothing moves).
+  http.post('*/api/schedule-changes', async ({ request }) => {
+    await wait();
+    const user = authedUser(request);
+    if (!user) return unauthorized();
+    if (user.role !== 'admin' && user.role !== 'staff')
+      return error(403, 'forbidden', 'Admins and staff only.');
+    const b = await body(request);
+    const branch = branches.find((x) => x.id === b.branchId);
+    const date = str(b.date);
+    const doctor = str(b.optometristId);
+    const replaces = str(b.replacesId);
+    const invalid = validate({
+      date: date < manilaToday() && 'Choose today or a later date.',
+      branchId: !branch && 'This branch does not exist.',
+      optometristId: doctor === replaces && 'Choose a different doctor.',
+    });
+    if (invalid) return invalid;
+    if (!branch) return error(422, 'validation_failed', 'This branch does not exist.');
+    if (
+      changeList.some((c) => c.branch === branch.code && c.date === date && c.replaces === replaces)
+    )
+      return error(
+        409,
+        'schedule_change_exists',
+        `${replaces} is already covered at ${branch.name} on that day. Undo that change first.`,
+      );
+    const moving = bookedOf(replaces, branch.code, date);
+    const clashes = moving
+      .filter((m) =>
+        visits.some((v) => v.doctor === doctor && v.day === date && v.time === m.time && active(v)),
+      )
+      .map((m) => m.time);
+    if (clashes.length)
+      return error(
+        409,
+        'covering_doctor_busy',
+        `${doctor} is not free at ${clashes.join(', ')}. Move those visits first.`,
+      );
+    const ids = moving.map((v) => v.id);
+    visits = visits.map((v) => (ids.includes(v.id) ? { ...v, doctor, doctorId: doctor } : v));
+    const change: MockChange = {
+      id: `sc-${randomId()}`,
+      date,
+      branch: branch.code,
+      doctor,
+      replaces,
+      reason: str(b.reason) || null,
+      moved: ids,
+    };
+    changeList = [...changeList, change];
+    return HttpResponse.json(toApiChange(change), { status: 201 });
+  }),
+  // Undo: the moved visits go back to the scheduled doctor.
+  http.delete('*/api/schedule-changes/:id', async ({ request, params }) => {
+    await wait();
+    if (!authedUser(request)) return unauthorized();
+    const change = changeList.find((c) => c.id === params.id);
+    if (!change) return error(404, 'not_found', 'Schedule change not found.');
+    visits = visits.map((v) =>
+      change.moved.includes(v.id)
+        ? { ...v, doctor: change.replaces, doctorId: change.replaces }
+        : v,
+    );
+    changeList = changeList.filter((c) => c.id !== change.id);
+    return new HttpResponse(null, { status: 204 });
+  }),
+];
+
 const branchHandlers = [
   // Any signed-in user may list the branches, as on the real server.
   http.get('*/api/branches', async ({ request }) => {
@@ -419,6 +550,22 @@ const toApiAppointment = (v: Appointment) => ({
 // Dr. Daisie; the doctor's id is the name. Times are "HH:MM", 30-minute slots.
 const WEEKDAYS = [1, 2, 3, 4, 5];
 // Built when asked, not on load: tests replace the doctors list with their own.
+// One-day doctor changes (this visit only): on `date` at `branch` (a code), `doctor` is in instead of
+// `replaces`, whose visits `moved` went to them.
+interface MockChange {
+  id: string;
+  date: string;
+  branch: string;
+  doctor: string;
+  replaces: string;
+  reason: string | null;
+  moved: string[];
+}
+let changeList: MockChange[] = [];
+const doctorInFor = (branch: string, day: string, doctor: string) =>
+  changeList.find((c) => c.branch === branch && c.date === day && c.replaces === doctor)?.doctor ??
+  doctor;
+
 function schedule() {
   const [jun, daisie] = doctors;
   return [
@@ -478,6 +625,7 @@ function slotsOn(branch: string, day: string) {
   const now = Date.now();
   return schedule()
     .filter((s) => s.branch === branch && s.days.includes(weekday))
+    .map((s) => ({ ...s, doctor: doctorInFor(branch, day, s.doctor) }))
     .flatMap((s) => {
       const [from, to] = [s.from, s.to].map((t) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3)));
       const out = [];
@@ -2525,6 +2673,7 @@ const userHandlers = [
 ];
 
 export const handlers = [
+  ...scheduleHandlers,
   ...userHandlers,
   ...authHandlers,
   ...branchHandlers,
