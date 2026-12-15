@@ -315,7 +315,7 @@ describe('End-of-day reports (e2e)', () => {
       .expect(403);
   });
 
-  it('staff or a doctor approve a saved day; saving again clears it; doctors see past days', async () => {
+  it('staff or a doctor approve a saved day; saving again keeps it; doctors see past days', async () => {
     const saved = await http()
       .post('/api/reports/eod')
       .set(staff)
@@ -345,13 +345,33 @@ describe('End-of-day reports (e2e)', () => {
       .set(taguigStaff)
       .expect(404);
 
-    // New numbers need a new approval.
+    // A re-save keeps the approval (it is the only check; no printed sheet).
     const again = await http()
       .post('/api/reports/eod')
       .set(staff)
       .send({ branchId: PASAY })
       .expect(201);
-    expect(again.body).toMatchObject({ checkedBy: null, checkedAt: null });
+    expect(again.body.id).toBe(saved.body.id);
+    expect(again.body.checkedBy).toEqual({
+      id: doctorId,
+      fullName: 'Dr. Cruz',
+    });
+    expect(again.body.checkedAt).toBe(checked.body.checkedAt);
+
+    // So does the nightly save.
+    await http()
+      .get('/api/cron/daily')
+      .set({ Authorization: 'Bearer e2e-cron-secret' })
+      .expect(200);
+    const after = await http()
+      .get(`/api/reports/eod/${saved.body.id}`)
+      .set(staff)
+      .expect(200);
+    expect(after.body.checkedBy).toEqual({
+      id: doctorId,
+      fullName: 'Dr. Cruz',
+    });
+    expect(after.body.checkedAt).toBe(checked.body.checkedAt);
   });
 
   it('the nightly job saves every branch', async () => {
