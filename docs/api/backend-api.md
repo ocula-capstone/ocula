@@ -212,7 +212,7 @@ Report data: `{ branch, date, visits { total, seen, walkIns, online, fieldVisits
 | GET | `/reports/eod/preview?branchId&date?` | admin, staff, optometrist | The day as it is now (default today). Optometrists see only **their own** visits and exams. 422 for a future date. |
 | POST | `/reports/eod` | admin, staff | `{ branchId, date? }` → `{ id, branch, date, generatedAt, generatedBy (null = nightly job), data }`. |
 | GET | `/reports/eod?branchId&from&to` | admin, staff, optometrist | Saved reports, newest first (up to 90). Each has **`checkedBy { id, fullName }`** and **`checkedAt`** (null until approved). |
-| POST | `/reports/eod/:id/check` | admin, staff, optometrist | Approve the saved day (sets `checkedBy`, `checkedAt`). **Saving the day again clears the approval**, since the numbers changed. |
+| POST | `/reports/eod/:id/check` | admin, staff, optometrist | Approve the saved day (sets `checkedBy`, `checkedAt`). **Saving the day again keeps the approval** (the 9 PM nightly save included); a new day starts unchecked. |
 | GET | `/reports/eod/:id` | admin, staff, optometrist | One saved report. |
 
 ## Revenue report

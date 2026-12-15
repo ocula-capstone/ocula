@@ -67,7 +67,7 @@ export class ReportsController {
   @HttpCode(200)
   @ApiOperation({
     summary:
-      'Approve a saved day: sets checkedBy and checkedAt. Saving the day again clears it.',
+      'Approve a saved day: sets checkedBy and checkedAt. Saving the day again keeps it.',
   })
   @ApiOkResponse()
   check(@Param('id', ParseUUIDPipe) id: string, @CurrentUser() user: AuthUser) {
