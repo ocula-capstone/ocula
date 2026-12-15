@@ -365,7 +365,9 @@ scope). A patient with no login gets no message, so staff phone them (#75).
       (`/settings`). Done 15 Dec: a Clinic settings panel on Settings, admin only: checkup reminder
       (6/12/24 months), call-list window (days), default low-stock level, one-time password change,
       travel time between branches.
-- [ ] **45. Admin Audit log:** filter by user, entity and date; password resets listed.
+- [x] **45. Admin Audit log:** filter by user, entity and date; password resets listed. Done 15 Dec
+      on `/admin/audit-log` (`GET /audit-logs`): what (action groups, both password resets), who, days;
+      each entry in words, System for nightly jobs; pages of 50.
 - [ ] **46. Admin tools:** "Update recalls now" (`POST /recalls/run`) and "Mark no-shows now"
       (`POST /appointments/mark-no-shows`), for the evaluation and for a missed nightly run.
 
