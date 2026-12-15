@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { configureClient } from '@/api/client';
@@ -58,9 +58,10 @@ describe('DoctorHoursPage', () => {
     await userEvent.click(within(clash).getByRole('button', { name: 'Cancel' }));
 
     await add('Saturday', '09:00', '12:00');
-    expect(
-      await within(panel('Taguig')).findByText('Saturday · Dr. Daisie Bueza'),
-    ).toBeInTheDocument();
+    // The open window hides the page until the save is done, so look again until it has closed.
+    await waitFor(() =>
+      expect(within(panel('Taguig')).getByText('Saturday · Dr. Daisie Bueza')).toBeInTheDocument(),
+    );
   });
 
   it("staff can use it too, picking from the clinic's doctors", async () => {

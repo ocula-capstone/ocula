@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { RevenueReportPage } from '@/features/reports/RevenueReportPage';
@@ -77,7 +77,7 @@ describe('Revenue report (admin)', () => {
     await userEvent.click(unchecked[0].closest('button')!);
     expect(unchecked[0].closest('button')).toHaveAttribute('aria-pressed', 'true');
     await userEvent.click(await screen.findByRole('button', { name: 'Checked' }));
-    // Both on the day's bar and in the Recent days list.
-    expect(await screen.findAllByText(/^Checked by Ada Admin/)).toHaveLength(2);
+    // Both on the day's bar and in the Recent days list (which reloads a moment later).
+    await waitFor(() => expect(screen.getAllByText(/^Checked by Ada Admin/)).toHaveLength(2));
   });
 });
