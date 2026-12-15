@@ -494,6 +494,43 @@ const auditHandlers = [
   }),
 ];
 
+// The admin's tools: the nightly jobs run now. Recalls here come from the demo data, so the run
+// finds nothing new; the no-show job marks earlier days' pending and booked visits.
+const toolHandlers = [
+  http.post('*/api/recalls/run', async ({ request }) => {
+    await wait();
+    const user = authedUser(request);
+    if (!user) return unauthorized();
+    if (user.role !== 'admin') return error(403, 'forbidden', 'Admins only.');
+    return HttpResponse.json({
+      created: 0,
+      replaced: 0,
+      booked: 0,
+      notified: 0,
+      staffSummaries: 0,
+    });
+  }),
+  http.post('*/api/appointments/mark-no-shows', async ({ request }) => {
+    await wait();
+    const user = authedUser(request);
+    if (!user) return unauthorized();
+    if (user.role !== 'admin') return error(403, 'forbidden', 'Admins only.');
+    const today = manilaToday();
+    const stale = visits.filter(
+      (v) => v.day < today && (v.status === 'Pending' || v.status === 'Booked'),
+    );
+    const ids = stale.map((v) => v.id);
+    visits = visits.map((v) => (ids.includes(v.id) ? { ...v, status: 'No-show' } : v));
+    return HttpResponse.json({
+      marked: stale.length,
+      branches: branches.map((b) => ({
+        code: b.code,
+        marked: stale.filter((v) => v.branch === b.code).length,
+      })),
+    });
+  }),
+];
+
 const branchHandlers = [
   // Any signed-in user may list the branches, as on the real server.
   http.get('*/api/branches', async ({ request }) => {
@@ -2882,6 +2919,7 @@ const userHandlers = [
 ];
 
 export const handlers = [
+  ...toolHandlers,
   ...auditHandlers,
   ...scheduleHandlers,
   ...settingsHandlers,

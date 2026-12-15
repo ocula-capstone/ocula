@@ -181,3 +181,11 @@ export const bookWalkIn = (visit: {
     method: 'POST',
     body: { ...visit, source: 'walk_in' },
   }).then(toAppointment);
+
+// Admin: run the nightly no-show job now (it also runs every night): pending and confirmed visits
+// not checked in after their branch closed become no-shows. How many, in all and per branch.
+export const markNoShows = () =>
+  api<{ marked: number; branches: { code: string; marked: number }[] }>(
+    '/appointments/mark-no-shows',
+    { method: 'POST' },
+  );

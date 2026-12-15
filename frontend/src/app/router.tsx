@@ -14,6 +14,7 @@ import { RegisterPage } from '@/features/auth/RegisterPage';
 import { ResetPasswordPage } from '@/features/auth/ResetPasswordPage';
 import { AutoRefractorPage } from '@/features/exams/AutoRefractorPage';
 import { BillingPage } from '@/features/orders/BillingPage';
+import { AdminDashboard } from '@/features/dashboard/AdminDashboard';
 import { DoctorDashboard } from '@/features/dashboard/DoctorDashboard';
 import { PatientDashboard } from '@/features/dashboard/PatientDashboard';
 import { StaffDashboard } from '@/features/dashboard/StaffDashboard';
@@ -105,7 +106,7 @@ export const router = createBrowserRouter([
         path: '/admin',
         element: <AppShell />,
         children: [
-          { index: true, element: <Placeholder title="Admin dashboard" /> },
+          { index: true, element: <AdminDashboard /> },
           { path: 'users', element: <UsersPage /> },
           { path: 'patients', element: <PatientRecordsPage /> },
           { path: 'patients/:id', element: <PatientProfilePage /> },
