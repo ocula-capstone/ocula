@@ -24,10 +24,13 @@ export function useJobBoard() {
   const { current } = useBranch();
   const since = addDays(manilaToday(), -6);
   const results = useQueries({
-    queries: BOARD_STATUSES.map((status) => ({
-      queryKey: ['job-orders', current?.id ?? 'all', status, status === 'released' ? since : ''],
-      queryFn: () => listJobOrders(status, current?.id, status === 'released' ? since : undefined),
-    })),
+    queries: BOARD_STATUSES.map((status) => {
+      const from = status === 'released' ? since : undefined;
+      return {
+        queryKey: ['job-orders', current?.id ?? 'all', status, from ?? ''],
+        queryFn: () => listJobOrders(status, current?.id, from),
+      };
+    }),
   });
   return {
     jobOrders: results.flatMap((r) => r.data ?? []),

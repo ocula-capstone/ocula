@@ -5,7 +5,7 @@ import type { Branch } from '@/types/branch';
 export const listBranches = () => api<Branch[]>('/branches');
 
 // What the admin may change on a branch. An empty address or phone is sent as null (cleared).
-export type BranchChanges = Pick<
+type BranchChanges = Pick<
   Branch,
   'name' | 'address' | 'phone' | 'onlineBookingEnabled' | 'closingTime'
 >;

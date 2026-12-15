@@ -5,19 +5,12 @@ import { useForm } from 'react-hook-form';
 import { z } from 'zod';
 import { updateBranch } from '@/api/branches';
 import { handleSubmitError } from '@/lib/formErrors';
+import { optionalText } from '@/lib/formFields';
 import { showUndo } from '@/lib/undoToast';
 import type { Branch } from '@/types/branch';
 
 // The Edit branch form: its checks, with the server's limits and wording, and its submit. The
 // window in BranchesPage only lays it out.
-
-// An empty box clears the field (null); anything typed is trimmed and kept to the server's limit.
-const optionalText = (max: number) =>
-  z
-    .string()
-    .trim()
-    .max(max, `Use ${max} characters or fewer`)
-    .transform((v) => v || null);
 
 const branchSchema = z.object({
   name: z.string().trim().min(1, 'Enter the branch name.').max(120, 'Use 120 characters or fewer'),

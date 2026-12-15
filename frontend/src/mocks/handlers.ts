@@ -256,8 +256,13 @@ const branchHandlers = [
     const branch = branches.find((b) => b.id === params.id);
     if (!branch) return error(404, 'not_found', 'Branch not found.');
     const b = await body(request);
+    // The server's limits: name 120, address 300, phone 40 characters.
+    const tooLong = (key: string, max: number) =>
+      key in b && str(b[key]).length > max && `Use ${max} characters or fewer`;
     const invalid = validate({
-      name: 'name' in b && !str(b.name) && 'Enter the branch name.',
+      name: ('name' in b && !str(b.name) && 'Enter the branch name.') || tooLong('name', 120),
+      address: tooLong('address', 300),
+      phone: tooLong('phone', 40),
       closingTime:
         'closingTime' in b &&
         !/^([01]\d|2[0-3]):[0-5]\d$/.test(str(b.closingTime)) &&
@@ -1376,17 +1381,14 @@ const jobOrderHandlers = [
     if (!authedUser(request)) return unauthorized();
     const q = new URL(request.url).searchParams;
     const status = q.get('status');
+    const from = q.get('releasedFrom');
     const branch = branches.find((b) => b.id === q.get('branchId'));
     const items = allJobs()
       .filter((j) => !status || API_JOB[j.stage] === status)
       .filter((j) => !branch || (jobOrderOf(j)?.branch ?? jobPatient(j)?.branch) === branch.name)
       .map(toApiJob)
       // releasedFrom: picked up on or after that Manila day; sort=releasedAt: last picked up first.
-      .filter(
-        (j) =>
-          !q.get('releasedFrom') ||
-          (j.releasedAt && manilaDayKey(j.releasedAt) >= q.get('releasedFrom')!),
-      )
+      .filter((j) => !from || (j.releasedAt !== null && manilaDayKey(j.releasedAt) >= from))
       .sort((a, b) =>
         q.get('sort') === 'releasedAt' ? (b.releasedAt ?? '').localeCompare(a.releasedAt ?? '') : 0,
       );
