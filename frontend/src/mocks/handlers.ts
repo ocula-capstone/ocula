@@ -2864,7 +2864,8 @@ const userHandlers = [
       password,
       fullName: str(b.fullName),
       role: b.role as MockUser['role'],
-      mustChangePassword: true,
+      // As on the server: the clinic settings decide it for a new account.
+      mustChangePassword: clinicSettings.forcePasswordChange,
       branchIds: b.branchIds as string[],
     };
     addRegisteredUser(user);

@@ -346,7 +346,7 @@ scope). A patient with no login gets no message, so staff phone them (#75).
       `GET /reports/eod/:id`; its patients from that day's appointments) and **Check** (#78). The
       dashboard button still prints today straight away. Staff and doctors both see it and may check
       (user, 9 Dec); today the list is admin and staff only (403 for doctors): question 18 for Renz.
-- [ ] **48. Admin Reports overview** (9 Dec: the admin's Reports page is now the revenue report, #41) across both branches: the EOD reports with `money` (sales,
+- [x] ~~**48. Admin Reports overview**~~ (dropped 15 Dec by the user: the Reports page already shows each branch's revenue report) (9 Dec: the admin's Reports page is now the revenue report, #41) across both branches: the EOD reports with `money` (sales,
       discounts, payments by cash, GCash and card), admin only (#41 endpoints).
 
 ## 8. Admin

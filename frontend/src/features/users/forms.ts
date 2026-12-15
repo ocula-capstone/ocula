@@ -36,12 +36,13 @@ type UserFormInput = z.input<typeof userSchema>;
 type UserValues = z.output<typeof userSchema>;
 const FIELDS = Object.keys(userSchema.shape) as (keyof UserFormInput)[];
 
-// Saves a new account (POST /users: `password` then holds its one-time password, shown once) or
+// Saves a new account (POST /users: `created` then holds its one-time password, shown once, and whether it must be
+// changed) or
 // the changes to one (PATCH /users/:id, then `onSaved`). Either refreshes the list.
 export function useUserForm(editing: StaffAccount | undefined, onSaved: () => void) {
   const queryClient = useQueryClient();
   const [formError, setFormError] = useState('');
-  const [password, setPassword] = useState<string | null>(null);
+  const [created, setCreated] = useState<{ password: string; mustChange: boolean } | null>(null);
   const form = useForm<UserFormInput, unknown, UserValues>({
     resolver: zodResolver(userSchema),
     mode: 'onTouched',
@@ -58,7 +59,7 @@ export function useUserForm(editing: StaffAccount | undefined, onSaved: () => vo
     setFormError('');
     try {
       if (editing) await updateUser(editing.id, values);
-      else setPassword(await createUser(values));
+      else setCreated(await createUser(values));
       void queryClient.invalidateQueries({ queryKey: ['users'] });
       if (editing) {
         showUndo(`${values.fullName} saved`);
@@ -74,5 +75,5 @@ export function useUserForm(editing: StaffAccount | undefined, onSaved: () => vo
     }
   });
 
-  return { ...form, formError, onSubmit, password };
+  return { ...form, formError, onSubmit, created };
 }

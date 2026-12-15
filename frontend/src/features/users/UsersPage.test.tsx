@@ -62,6 +62,8 @@ describe('UsersPage', () => {
     await fill('rica@ocula.test');
     const done = await screen.findByRole('dialog', { name: 'Account created' });
     expect(within(done).getByText(/^Temp-/)).toBeInTheDocument();
+    // The clinic settings ask new accounts to change it (the default).
+    expect(done).toHaveTextContent('they must change it when they first sign in');
     await userEvent.click(within(done).getByRole('button', { name: 'Done' }));
     expect(await within(list()).findByText('Rica Santos')).toBeInTheDocument();
     expect(row('Rica Santos')).toHaveTextContent('Clinic staff · MRB Optical Clinic Taguig');

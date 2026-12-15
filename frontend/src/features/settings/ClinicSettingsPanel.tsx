@@ -69,7 +69,7 @@ function SettingsForm({ settings }: { settings: ClinicSettings }) {
         />
       </div>
       <FormCheck
-        label="New accounts and password resets must change the one-time password"
+        label="New staff accounts must change their one-time password"
         checked={watch('forcePasswordChange')}
         onChange={(on) => setValue('forcePasswordChange', on, { shouldDirty: true })}
       />
