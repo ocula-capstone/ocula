@@ -141,6 +141,15 @@ export interface PatientDetails {
   account: { email: string | null; phone: string | null; isActive: boolean } | null;
 }
 
+// An employer the clinic visits for field work. Times are ISO.
+export interface Company {
+  id: string;
+  name: string;
+  patientCount: number;
+  createdBy: { id: string; fullName: string } | null;
+  createdAt: string;
+}
+
 export interface Prescription {
   id: string;
   // Manila day it was issued, and the day it expires (null: no expiry set).

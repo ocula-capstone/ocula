@@ -24,6 +24,7 @@ import {
 } from '@/mocks/samples';
 import type {
   Appointment,
+  Company,
   JobOrder,
   Reading,
   Recall,
@@ -673,6 +674,129 @@ const branchHandlers = [
       ...('closingTime' in b && { closingTime: str(b.closingTime) }),
     });
     return HttpResponse.json(branch);
+  }),
+];
+
+// The company list, checked as the server does: anyone at the clinic lists and adds, the admin
+// renames, merges and removes. Names differing only in case, spaces or punctuation are the same.
+// shortcut: patientCount is stored, not counted from the patients, and nothing is kept on reload.
+const companyKey = (name: string) =>
+  name
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]+/gu, ' ')
+    .trim();
+const companies: Company[] = [
+  {
+    id: 'co-acme',
+    name: 'Acme Corporation',
+    patientCount: 12,
+    createdBy: null,
+    createdAt: '2026-11-20T09:00:00+08:00',
+  },
+  {
+    id: 'co-acme-2',
+    name: 'ACME Corp',
+    patientCount: 2,
+    createdBy: null,
+    createdAt: '2026-12-10T14:00:00+08:00',
+  },
+  {
+    id: 'co-blue',
+    name: 'Blue Harbor Logistics',
+    patientCount: 0,
+    createdBy: null,
+    createdAt: '2026-12-12T10:30:00+08:00',
+  },
+];
+
+// The name in the body, or the 422 / 409 the server gives for it. `self` is the one being renamed.
+function companyName(b: Record<string, unknown>, self?: string) {
+  const name = str(b.name).replace(/\s+/g, ' ');
+  const invalid = validate({
+    name:
+      (!name && 'Enter the company name.') || (name.length > 120 && 'Use 120 characters or fewer'),
+  });
+  if (invalid) return { refused: invalid };
+  const taken = companies.find((c) => c.id !== self && companyKey(c.name) === companyKey(name));
+  if (taken) {
+    const message = `${taken.name} is already on the list.`;
+    return { refused: error(409, 'company_exists', message, { name: message }) };
+  }
+  return { name };
+}
+
+const companyHandlers = [
+  http.get('*/api/companies', async ({ request }) => {
+    await wait();
+    const user = authedUser(request);
+    if (!user) return unauthorized();
+    if (user.role === 'patient') return error(403, 'forbidden', 'Clinic accounts only.');
+    const search = (new URL(request.url).searchParams.get('search') ?? '').toLowerCase();
+    const items = companies
+      .filter((c) => c.name.toLowerCase().includes(search))
+      .sort((a, b) => a.name.localeCompare(b.name));
+    return HttpResponse.json({ items, total: items.length, page: 1, pageSize: 100 });
+  }),
+  http.post('*/api/companies', async ({ request }) => {
+    await wait();
+    const user = authedUser(request);
+    if (!user) return unauthorized();
+    if (user.role !== 'admin' && user.role !== 'staff')
+      return error(403, 'forbidden', 'Admins and staff only.');
+    const { name, refused } = companyName(await body(request));
+    if (refused) return refused;
+    const company = {
+      id: `co-${randomId()}`,
+      name,
+      patientCount: 0,
+      createdBy: { id: user.id, fullName: user.fullName },
+      createdAt: new Date().toISOString(),
+    };
+    companies.push(company);
+    return HttpResponse.json(company, { status: 201 });
+  }),
+  http.patch('*/api/companies/:id', async ({ request, params }) => {
+    await wait();
+    const user = authedUser(request);
+    if (!user) return unauthorized();
+    if (user.role !== 'admin') return error(403, 'forbidden', 'Admins only.');
+    const company = companies.find((c) => c.id === params.id);
+    if (!company) return error(404, 'not_found', 'Company not found.');
+    const { name, refused } = companyName(await body(request), company.id);
+    if (refused) return refused;
+    company.name = name;
+    return HttpResponse.json(company);
+  }),
+  http.post('*/api/companies/:id/merge', async ({ request, params }) => {
+    await wait();
+    const user = authedUser(request);
+    if (!user) return unauthorized();
+    if (user.role !== 'admin') return error(403, 'forbidden', 'Admins only.');
+    const from = companies.find((c) => c.id === params.id);
+    if (!from) return error(404, 'not_found', 'Company not found.');
+    const intoId = str((await body(request)).intoId);
+    if (intoId === from.id) return validation({ intoId: 'Choose a different company to keep.' });
+    const into = companies.find((c) => c.id === intoId);
+    if (!into) return validation({ intoId: 'This company does not exist.' });
+    into.patientCount += from.patientCount;
+    companies.splice(companies.indexOf(from), 1);
+    return HttpResponse.json(into);
+  }),
+  http.delete('*/api/companies/:id', async ({ request, params }) => {
+    await wait();
+    const user = authedUser(request);
+    if (!user) return unauthorized();
+    if (user.role !== 'admin') return error(403, 'forbidden', 'Admins only.');
+    const company = companies.find((c) => c.id === params.id);
+    if (!company) return error(404, 'not_found', 'Company not found.');
+    if (company.patientCount > 0)
+      return error(
+        409,
+        'company_in_use',
+        'This company has patients or field visits. Merge it into another company instead.',
+      );
+    companies.splice(companies.indexOf(company), 1);
+    return new HttpResponse(null, { status: 204 });
   }),
 ];
 
@@ -3105,6 +3229,7 @@ export const handlers = [
   ...userHandlers,
   ...authHandlers,
   ...branchHandlers,
+  ...companyHandlers,
   ...patientHandlers,
   ...appointmentHandlers,
   ...examHandlers,

@@ -28,6 +28,7 @@ import { RecallsPage } from '@/features/recalls/RecallsPage';
 import { MyRecordsPage } from '@/features/exams/MyRecordsPage';
 import { NotificationsPage } from '@/features/notifications/NotificationsPage';
 import { AuditLogPage } from '@/features/audit/AuditLogPage';
+import { CompaniesPage } from '@/features/companies/CompaniesPage';
 import { BranchesPage } from '@/features/branches/BranchesPage';
 import { DoctorHoursPage } from '@/features/schedules/DoctorHoursPage';
 import { RevenueReportPage } from '@/features/reports/RevenueReportPage';
@@ -115,6 +116,7 @@ export const router = createBrowserRouter([
           { path: 'users', element: <UsersPage /> },
           { path: 'patients', element: <PatientRecordsPage /> },
           { path: 'patients/:id', element: <PatientProfilePage /> },
+          { path: 'companies', element: <CompaniesPage /> },
           { path: 'appointments', element: <AppointmentsPage /> },
           { path: 'branches', element: <BranchesPage /> },
           { path: 'doctor-hours', element: <DoctorHoursPage /> },

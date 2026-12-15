@@ -84,6 +84,7 @@ export function entryLink(e: { entity: string; entityId: string | null }): strin
     appointment: '/admin/appointments',
     schedule_change: '/admin/branches',
     branch: '/admin/branches',
+    company: '/admin/companies',
     settings: '/admin/settings',
   };
   return pages[e.entity] ?? null;

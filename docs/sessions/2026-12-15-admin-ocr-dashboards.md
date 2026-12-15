@@ -2,7 +2,8 @@
 
 **Next step:** ~~sign-in code~~ (built, not committed: code step on `/login`, remember device,
 resend; fake server code `123456`; split pages: `/login` patients, `/clinic/login` staff,
-doctors and admin, `portal` sent, `wrong_portal` shown; 572 tests), then the **Companies** page, then run the check (mattpocock `code-review`) on `chore/admin-check` and open **one PR**
+doctors and admin, `portal` sent, `wrong_portal` shown; landing footer link; committed `6e154ad`),
+~~Companies page~~ (`/admin/companies`: list, add, rename, merge, remove; 574 tests, not committed), then run the check (mattpocock `code-review`) on `chore/admin-check` and open **one PR**
 into `develop`. Merge only when the user says so.
 
 ## Merged into `develop` today
