@@ -1,4 +1,4 @@
-import { Boxes, CalendarDays, PhoneCall, Wallet } from 'lucide-react';
+import { Banknote, Boxes, CalendarDays, PhoneCall, Wallet } from 'lucide-react';
 import { useState } from 'react';
 import { Link } from 'react-router';
 import { NAV } from '@/app/nav';
@@ -9,13 +9,15 @@ import { Panel } from '@/components/Panel';
 import { StatCard } from '@/components/StatCard';
 import { useTodayVisits } from '@/features/appointments/useVisits';
 import { useAuth } from '@/features/auth/authContext';
-import { useTodayLine } from '@/features/branches/branchContext';
+import { useBranch, useTodayLine } from '@/features/branches/branchContext';
 import { greetingFor, unpaidSummary } from '@/features/dashboard/format';
 import { useMarkNoShows, useRunRecalls } from '@/features/dashboard/useAdminTools';
 import { stockLevel } from '@/features/inventory/rules';
 import { useStock } from '@/features/inventory/useInventory';
 import { useBills } from '@/features/orders/useBilling';
 import { useOverdueCount } from '@/features/recalls/useRecalls';
+import { useRevenueReport } from '@/features/reports/useRevenueReport';
+import { manilaToday } from '@/lib/dates';
 import { plural } from '@/lib/format';
 import { formatPesoShort } from '@/lib/money';
 
@@ -31,8 +33,8 @@ const TOOLS = {
   },
 } as const;
 
-// The admin's day at the branch picked in the branch menu: visits, overdue recalls, low stock and
-// what is owed; the admin pages; and the nightly jobs, run now when a night was missed.
+// The admin's day at the branch picked in the branch menu: money collected, visits, overdue
+// recalls, low stock and what is owed; the admin pages; and the nightly jobs, run now when a night was missed.
 export function AdminDashboard() {
   const { user } = useAuth();
   const todayLine = useTodayLine();
@@ -43,6 +45,9 @@ export function AdminDashboard() {
   const { bills: owed } = useBills('Unpaid', '');
   const { total: owedTotal } = unpaidSummary(owed);
   const done = visits.filter((v) => v.status === 'Completed').length;
+  // Today's money at the branch picked, from the revenue report (the admin may see money).
+  const { current } = useBranch();
+  const revenue = useRevenueReport(current?.id, manilaToday());
   const recalls = useRunRecalls();
   const noShows = useMarkNoShows();
   const [asking, setAsking] = useState<keyof typeof TOOLS | null>(null);
@@ -51,7 +56,24 @@ export function AdminDashboard() {
   return (
     <>
       <PageHeader title={greetingFor(user?.fullName ?? '')} description={todayLine} />
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4">
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-5 lg:gap-4">
+        <StatCard
+          label="Collected today"
+          icon={Banknote}
+          value={
+            revenue.error
+              ? '—'
+              : revenue.report
+                ? formatPesoShort(revenue.report.collections.total)
+                : '…'
+          }
+          inlineNote={revenue.report && `${formatPesoShort(revenue.report.sales.net)} sales`}
+          footer={
+            <Link to="/admin/reports" className={statLink}>
+              Open report
+            </Link>
+          }
+        />
         <StatCard
           label="Today's visits"
           icon={CalendarDays}

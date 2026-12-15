@@ -25,7 +25,13 @@ describe('AdminDashboard', () => {
   it('shows the day in numbers and links to every admin page', () => {
     renderPage();
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(/, Ada$/);
-    for (const name of ["Today's visits", 'Overdue recalls', 'Low stock', 'Unpaid balances'])
+    for (const name of [
+      'Collected today',
+      "Today's visits",
+      'Overdue recalls',
+      'Low stock',
+      'Unpaid balances',
+    ])
       expect(screen.getByRole('group', { name })).toBeInTheDocument();
     const pages = screen.getByRole('region', { name: 'Admin pages' });
     expect(within(pages).getByRole('link', { name: 'Users' })).toHaveAttribute(
