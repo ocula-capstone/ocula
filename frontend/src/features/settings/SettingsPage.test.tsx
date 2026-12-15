@@ -1,9 +1,14 @@
-import { screen } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { describe, expect, it, vi } from 'vitest';
+import { configureClient } from '@/api/client';
 import { SettingsPage } from '@/features/settings/SettingsPage';
+import { startFakeServer } from '@/test/fakeServer';
 import { fakeUser, renderWithProviders } from '@/test/render';
 
 const PASAY = { id: 'b-pasay', code: 'PASAY', name: 'MRB Optical Clinic Pasay' };
+
+startFakeServer();
 
 describe('SettingsPage', () => {
   it('shows the signed-in person and links to change password', () => {
@@ -29,5 +34,36 @@ describe('SettingsPage', () => {
   it('patients have no branches row', () => {
     renderWithProviders(<SettingsPage />, { user: fakeUser({ role: 'patient' }) });
     expect(screen.queryByText('Branches')).toBeNull();
+  });
+
+  it('the admin changes the clinic settings; out-of-range values say the range', async () => {
+    const admin = fakeUser({ id: 'u-admin', role: 'admin' });
+    configureClient({ getAccessToken: () => `access-${admin.id}`, refresh: async () => null });
+    renderWithProviders(<SettingsPage />, { user: admin });
+    const panel = await screen.findByRole('region', { name: 'Clinic settings' });
+    const low = await within(panel).findByLabelText(/Low stock at/);
+    expect(low).toHaveValue(3);
+    const save = within(panel).getByRole('button', { name: 'Save' });
+    expect(save).toBeDisabled();
+
+    const window = within(panel).getByLabelText(/Call list shows checkups due within/);
+    await userEvent.clear(window);
+    await userEvent.type(window, '0');
+    await userEvent.click(save);
+    expect(await within(panel).findByText('Use 1 to 90.')).toBeInTheDocument();
+
+    await userEvent.clear(window);
+    await userEvent.type(window, '45');
+    await userEvent.clear(low);
+    await userEvent.type(low, '5');
+    await userEvent.click(save);
+    // Saved: the form takes the server's values and Save turns off again.
+    await vi.waitFor(() => expect(save).toBeDisabled());
+    expect(low).toHaveValue(5);
+  });
+
+  it('staff do not see the clinic settings', () => {
+    renderWithProviders(<SettingsPage />, { user: fakeUser({ role: 'staff' }) });
+    expect(screen.queryByRole('region', { name: 'Clinic settings' })).toBeNull();
   });
 });

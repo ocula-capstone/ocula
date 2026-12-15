@@ -361,8 +361,10 @@ scope). A patient with no login gets no message, so staff phone them (#75).
 - [x] **43. Admin Branches:** name, address, phone, online booking on or off, closing time.
       Done 15 Dec on `/admin/branches`: each branch's details, booking and closing time; Edit saves
       them (`PATCH /branches/:id`).
-- [ ] **44. Admin Settings:** recall interval and window (#30), low-stock threshold (#34)
-      (`/settings`).
+- [x] **44. Admin Settings:** recall interval and window (#30), low-stock threshold (#34)
+      (`/settings`). Done 15 Dec: a Clinic settings panel on Settings, admin only: checkup reminder
+      (6/12/24 months), call-list window (days), default low-stock level, one-time password change,
+      travel time between branches.
 - [ ] **45. Admin Audit log:** filter by user, entity and date; password resets listed.
 - [ ] **46. Admin tools:** "Update recalls now" (`POST /recalls/run`) and "Mark no-shows now"
       (`POST /appointments/mark-no-shows`), for the evaluation and for a missed nightly run.

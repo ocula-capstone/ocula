@@ -398,6 +398,44 @@ const scheduleHandlers = [
   }),
 ];
 
+// The clinic settings (this visit only), with the server's defaults and checks.
+let clinicSettings = {
+  recallIntervalMonths: 12,
+  recallWindowDays: 30,
+  lowStockThreshold: 3,
+  forcePasswordChange: true,
+  travelMinutes: 30,
+};
+const settingsHandlers = [
+  http.get('*/api/settings', async ({ request }) => {
+    await wait();
+    return authedUser(request) ? HttpResponse.json(clinicSettings) : unauthorized();
+  }),
+  http.patch('*/api/settings', async ({ request }) => {
+    await wait();
+    const user = authedUser(request);
+    if (!user) return unauthorized();
+    if (user.role !== 'admin') return error(403, 'forbidden', 'Admins only.');
+    const b = await body(request);
+    const inRange = (key: string, min: number, max: number) =>
+      key in b &&
+      (!Number.isInteger(b[key]) || (b[key] as number) < min || (b[key] as number) > max) &&
+      `Use ${min} to ${max}.`;
+    const invalid = validate({
+      recallIntervalMonths:
+        'recallIntervalMonths' in b &&
+        ![6, 12, 24].includes(b.recallIntervalMonths as number) &&
+        'Choose 6, 12 or 24 months.',
+      recallWindowDays: inRange('recallWindowDays', 1, 90),
+      lowStockThreshold: inRange('lowStockThreshold', 0, 100),
+      travelMinutes: inRange('travelMinutes', 0, 180),
+    });
+    if (invalid) return invalid;
+    clinicSettings = { ...clinicSettings, ...b };
+    return HttpResponse.json(clinicSettings);
+  }),
+];
+
 const branchHandlers = [
   // Any signed-in user may list the branches, as on the real server.
   http.get('*/api/branches', async ({ request }) => {
@@ -2787,6 +2825,7 @@ const userHandlers = [
 
 export const handlers = [
   ...scheduleHandlers,
+  ...settingsHandlers,
   ...userHandlers,
   ...authHandlers,
   ...branchHandlers,
