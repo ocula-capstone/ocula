@@ -23,9 +23,8 @@ import type { Scan } from '@/types/clinic';
 const TABS = ['All', 'Needs review', 'Exam done'];
 
 // Today's exams at this branch, and any still under review from an earlier day, one card each.
-// Start exam opens an exam for a checked-in visit and takes its readings (it becomes In exam);
-// Readings on a card adds the slip photo or numbers later; the final prescription finishes the exam
-// (Exam done).
+// Start exam opens an exam for a checked-in visit, then takes its readings; Readings on a card adds
+// the slip photo or numbers later; the final prescription finishes the exam (Exam done).
 export function AutoRefractorPage() {
   const { current } = useBranch();
   const today = manilaToday();

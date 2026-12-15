@@ -1,21 +1,27 @@
 import { describe, expect, it, vi } from 'vitest';
+import { ApiError } from '@/api/client';
 import {
   type ApiExam,
   type ApiPrescription,
   type Readings,
   addOutsidePrescription,
   saveFinalPrescription,
+  startExam,
   toPrescription,
   toScan,
 } from '@/api/exams';
 
 // The request is caught here, so the test sees exactly what would be sent.
-const sent = vi.hoisted(() => ({ calls: [] as { path: string; body: unknown }[] }));
+// A test may set `reply` to answer (or refuse) a request itself.
+const sent = vi.hoisted(() => ({
+  calls: [] as { path: string; body: unknown }[],
+  reply: null as null | ((path: string) => unknown),
+}));
 vi.mock('@/api/client', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/api/client')>()),
   api: async (path: string, init?: { body?: unknown }) => {
     sent.calls.push({ path, body: init?.body });
-    return {};
+    return sent.reply ? sent.reply(path) : {};
   },
 }));
 
@@ -120,5 +126,28 @@ describe('sending numbers to the server', () => {
       readings,
     });
     expect(sent.calls.at(-1)?.body).toMatchObject({ type: 'spectacles', expiresAt: '2027-12-01' });
+  });
+});
+
+describe('startExam', () => {
+  const input = { patientId: 'p1', branchId: 'b1', appointmentId: 'v7', optometristId: 'd1' };
+
+  it("reopens the visit's draft when the visit already has an exam", async () => {
+    sent.reply = (path) => {
+      if (path === '/exams') throw new ApiError(409, 'appointment_has_exam', 'Has an exam.');
+      return { items: [exam, { ...exam, id: 'e7', appointmentId: 'v7' }] };
+    };
+    const scan = await startExam(input);
+    expect(scan.id).toBe('e7');
+    expect(sent.calls.at(-1)?.path).toBe('/exams?patientId=p1&status=draft&pageSize=100');
+    sent.reply = null;
+  });
+
+  it('passes any other refusal on', async () => {
+    sent.reply = () => {
+      throw new ApiError(409, 'invalid_status', 'Not checked in.');
+    };
+    await expect(startExam(input)).rejects.toMatchObject({ code: 'invalid_status' });
+    sent.reply = null;
   });
 });

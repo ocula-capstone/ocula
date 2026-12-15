@@ -530,5 +530,7 @@ Still open:
     doctor), then takes the photo or numbers. `POST /exams` moves the visit to `in_exam` only when
     the exam has a reading (`if (hasReading(row)) await markInExam(...)`), so the visit stays
     `checked_in` until the first photo or number. Could `create` call `markInExam` always? (to send
-    15 Dec)
+    15 Dec) Side effect until then: a visit whose exam was started and closed empty still offers
+    Start exam (My schedule); the app now reopens that visit's draft when POST /exams answers 409
+    `appointment_has_exam`.
 

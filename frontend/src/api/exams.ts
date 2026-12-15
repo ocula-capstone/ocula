@@ -138,6 +138,22 @@ export interface NewExam {
 export const createExam = (input: NewExam) =>
   api<ApiExam>('/exams', { method: 'POST', body: input }).then(toScan);
 
+// Starts the visit's exam; when it already has one (a draft left open: until question 31 the
+// server keeps such a visit checked in, so Start exam is offered again), that draft comes back.
+export async function startExam(input: NewExam) {
+  try {
+    return await createExam(input);
+  } catch (e) {
+    if (!(e instanceof ApiError) || e.code !== 'appointment_has_exam') throw e;
+    const drafts = await api<{ items: ApiExam[] }>(
+      `/exams?${new URLSearchParams({ patientId: input.patientId, status: 'draft', pageSize: '100' })}`,
+    );
+    const draft = drafts.items.find((x) => x.appointmentId === input.appointmentId);
+    if (!draft) throw e;
+    return toScan(draft);
+  }
+}
+
 // A draft exam's numbers as the boxes hold them (an empty box clears one). The first reading moves
 // the visit to In exam. 409 exam_final; 422 for a number out of range, under its box.
 export const saveExamReadings = (examId: string, readings: Readings) =>

@@ -3,7 +3,7 @@ import {
   addOutsidePrescription,
   attachSlipPhoto,
   countFinalExams,
-  createExam,
+  startExam,
   saveExamReadings,
   listExams,
   readSlip,
@@ -18,9 +18,9 @@ import { showUndo } from '@/lib/undoToast';
 import { useRefresh } from '@/lib/useRefresh';
 import type { Scan } from '@/types/clinic';
 
-// The exams at the branch being worked in (GET /exams), and the two saves that move a visit on:
-// starting the exam with its readings (the visit becomes In exam) and the final prescription (Exam
-// done). Both refresh the exams and the visit lists.
+// The exams at the branch being worked in (GET /exams), and the changes that move a visit on:
+// starting the exam, saving its readings (the slip photo or the numbers) and the final prescription
+// (Exam done). Each refreshes the exams and the visit lists.
 
 // Today's exams, plus any exam still under review from an earlier day (one left unfinished at
 // closing), so its visit can still reach Exam done. Newest first.
@@ -74,10 +74,11 @@ export function useExamsThisWeek(optometristId: string) {
   });
 }
 
-// Starts an empty exam for a checked-in visit; the window then takes its readings.
+// Starts an empty exam for a checked-in visit (or reopens its draft); the window then takes its
+// readings.
 export function useStartExam() {
   const refresh = useExamRefresh();
-  return useMutation({ mutationFn: createExam, onSettled: refresh });
+  return useMutation({ mutationFn: startExam, onSettled: refresh });
 }
 
 // Saves the numbers typed (or read from the slip) to the draft exam.

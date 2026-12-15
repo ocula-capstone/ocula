@@ -747,6 +747,7 @@ const examHandlers = [
     const code = branches.find((b) => b.id === q.get('branchId'))?.code;
     const status = q.get('status');
     const doctor = q.get('optometristId');
+    const patientId = q.get('patientId');
     const items = allExams()
       .filter(
         (e) =>
@@ -754,7 +755,8 @@ const examHandlers = [
           e.day <= to &&
           (!code || e.branch === code) &&
           (!status || e.status === status) &&
-          (!doctor || e.doctor === doctor),
+          (!doctor || e.doctor === doctor) &&
+          (!patientId || e.patientId === patientId),
       )
       .map(toApiExam);
     return HttpResponse.json({ items, total: items.length, page: 1, pageSize: 100 });
@@ -794,8 +796,8 @@ const examHandlers = [
       doctor: String(sent.optometristId),
     };
     examList = [exam, ...allExams()];
-    // Starting the exam moves the visit to In exam at once, readings or not (asked of the server,
-    // 15 Dec: today it waits for the first reading).
+    // Starting the exam moves the visit to In exam at once, readings or not (question 31 for the
+    // server, which today waits for the first reading).
     moveVisit(visit.id, ['Waiting'], 'In exam');
     return HttpResponse.json(toApiExam(exam), { status: 201 });
   }),

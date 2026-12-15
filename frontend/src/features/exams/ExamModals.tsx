@@ -107,7 +107,8 @@ function FormFooter({
 
 // The numbers of a draft exam and its slip reading: the exam's own numbers (to compare with), the
 // boxes as typed, and the boxes the slip filled ("From slip"), with the note under the photo.
-function useSlipBoxes(scan: Scan) {
+// `idle` is the note before any reading.
+function useSlipBoxes(scan: Scan, idle: string) {
   const [exam, setExam] = useState<Readings>(() => readingsOf(scan));
   const [readings, setReadings] = useState<Readings>(exam);
   const [filled, setFilled] = useState<string[] | null>(null);
@@ -131,15 +132,16 @@ function useSlipBoxes(scan: Scan) {
         setFilled(res.filled);
       },
     });
+  // No note beside an error: the error says what happened.
   const note = read.isPending
-    ? 'Reading the slip… this takes a few seconds.'
+    ? 'This takes a few seconds.'
     : read.error
       ? ''
       : landed === 0
         ? 'Nothing new to fill: the boxes the slip shows already have numbers.'
         : landed
           ? 'Check the boxes marked "From slip" against the photo.'
-          : null;
+          : idle;
   return {
     exam,
     readings,
@@ -247,7 +249,7 @@ export function StartExamModal({
 // marked "From slip" to check) or type the numbers, then save them to the draft. Opened by Start
 // exam, or from the exam's card. Mount it only while open.
 export function ExamReadingsModal({ scan, onClose }: { scan: Scan; onClose: () => void }) {
-  const slip = useSlipBoxes(scan);
+  const slip = useSlipBoxes(scan, 'The photo is read at once and fills the empty boxes.');
   const [photoTaken, setPhotoTaken] = useState(Boolean(scan.hasPhoto));
   const attach = useAttachPhoto();
   const save = useSaveReadings();
@@ -270,7 +272,13 @@ export function ExamReadingsModal({ scan, onClose }: { scan: Scan; onClose: () =
             )}
           >
             <Camera aria-hidden className="size-4" />
-            {attach.isPending ? 'Saving photo…' : photoTaken ? 'Retake photo' : 'Take photo'}
+            {attach.isPending
+              ? 'Saving photo…'
+              : slip.reading
+                ? 'Reading the slip…'
+                : photoTaken
+                  ? 'Retake photo'
+                  : 'Take photo'}
             <input
               type="file"
               aria-label="Slip photo"
@@ -296,10 +304,12 @@ export function ExamReadingsModal({ scan, onClose }: { scan: Scan; onClose: () =
               className="sr-only"
             />
           </label>
-          <SlipNote
-            note={slip.note ?? 'The photo is read at once and fills the empty boxes.'}
-            error={slip.error}
-          />
+          {photoTaken && slip.error && (
+            <button type="button" onClick={slip.readSlip} className={outlineButton}>
+              Read the slip
+            </button>
+          )}
+          <SlipNote note={slip.note} error={slip.error && `${slip.error} The photo is saved.`} />
         </div>
         <ReadingFields
           value={slip.readings}
@@ -311,7 +321,7 @@ export function ExamReadingsModal({ scan, onClose }: { scan: Scan; onClose: () =
       <FormFooter
         error={error}
         label={save.isPending ? 'Saving…' : 'Save readings'}
-        disabled={!typed(slip.readings) || save.isPending || slip.reading}
+        disabled={!typed(slip.readings) || save.isPending || slip.reading || attach.isPending}
         onCancel={onClose}
         onSave={() =>
           save.mutate(
@@ -337,7 +347,7 @@ export function FinalPrescriptionModal({
   doctors: Doctor[];
   onClose: () => void;
 }) {
-  const slip = useSlipBoxes(scan);
+  const slip = useSlipBoxes(scan, 'Fills the empty boxes from the photo.');
   const [doctorId, setDoctorId] = useState(scan.doctorId ?? '');
   const { error, boxes, refused } = useRefusal();
   const finish = useFinishExam();
@@ -360,10 +370,7 @@ export function FinalPrescriptionModal({
             >
               {slip.reading ? 'Reading the slip…' : 'Read the slip'}
             </button>
-            <SlipNote
-              note={slip.note ?? 'Fills the empty boxes from the photo.'}
-              error={slip.error}
-            />
+            <SlipNote note={slip.note} error={slip.error} />
           </div>
         </div>
       )}
