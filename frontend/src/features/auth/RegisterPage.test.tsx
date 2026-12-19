@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { Route, Routes, useLocation } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { useRegisterForm } from '@/features/auth/forms';
-import { RegisterMobile, RegisterPage } from '@/features/auth/RegisterPage';
+import { RegisterPage, RegisterScreen } from '@/features/auth/RegisterPage';
 import { landingFor } from '@/features/auth/authContext';
 import { startFakeServer } from '@/test/fakeServer';
 import { fakeUser, renderWithProviders } from '@/test/render';
@@ -101,7 +101,7 @@ describe('Register', () => {
 });
 
 function MobileForm() {
-  return <RegisterMobile form={useRegisterForm()} />;
+  return <RegisterScreen form={useRegisterForm()} desktop={false} />;
 }
 
 describe('Date of Birth field on the register form', () => {

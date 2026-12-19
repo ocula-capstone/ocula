@@ -41,6 +41,9 @@ it("shows a company's queue for today and checks people in, also ones registered
   renderPage();
   await userEvent.click(screen.getByRole('button', { name: 'Field work' }));
   expect(screen.getByText('Choose a company to see today’s queue.')).toBeInTheDocument();
+  // The header says what this tab is; booking is on the Appointments tab.
+  expect(screen.getByText(/Company eye-check days at/)).toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Book an appointment' })).toBeNull();
   // The link employees sign up with, for the company's group chat or a QR poster.
   // setup() gives the test a clipboard to read back.
   await userEvent.setup().click(screen.getByRole('button', { name: 'Copy sign-up link' }));

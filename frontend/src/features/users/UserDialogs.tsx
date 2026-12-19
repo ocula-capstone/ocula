@@ -88,7 +88,7 @@ export function UserDialog({ editing, onClose }: { editing?: StaffAccount; onClo
                 />
               ))}
               {errors.branchIds && (
-                <p role="alert" className="text-sm text-destructive">
+                <p role="alert" className="text-sm text-danger-ink">
                   {errors.branchIds.message}
                 </p>
               )}

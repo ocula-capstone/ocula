@@ -11,7 +11,7 @@ import {
 import { fieldTrigger, filterTrigger } from '@/components/buttons';
 import { cn } from '@/lib/utils';
 
-export interface MenuOption {
+interface MenuOption {
   value: string;
   label: string;
   // A number shown at the right of the option, e.g. how many patients match.

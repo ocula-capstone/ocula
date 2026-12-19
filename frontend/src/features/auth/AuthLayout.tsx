@@ -143,3 +143,66 @@ export function AuthMobileShell({
     </div>
   );
 }
+
+// A sign-in or sign-up page: the brand panel and a card on wide screens, the navy shell on phones.
+export function AuthFrame({
+  desktop,
+  forPatients = true,
+  wide = false,
+  brand,
+  lead,
+  title,
+  subtitle,
+  children,
+}: {
+  desktop: boolean;
+  forPatients?: boolean;
+  // The sign-up card is wider than the sign-in one.
+  wide?: boolean;
+  brand?: string;
+  lead: string;
+  title: string;
+  subtitle: string;
+  children: ReactNode;
+}) {
+  if (!desktop)
+    return (
+      <AuthMobileShell lead={lead} title={title} subtitle={subtitle}>
+        {children}
+      </AuthMobileShell>
+    );
+  return (
+    <div className="flex min-h-screen font-sans">
+      <BrandPanel description={brand} forPatients={forPatients} />
+      <main className="flex flex-1 flex-col justify-center bg-page px-10 py-8">
+        <div
+          className={`mx-auto w-full ${wide ? 'max-w-[640px]' : 'max-w-[480px]'} rounded-2xl border border-line bg-surface p-8 shadow-auth-card`}
+        >
+          <header className="mb-6">
+            <h1 className="text-[28px] leading-[1.2] font-bold text-balance text-ink">{title}</h1>
+            <p className="mt-1 text-sm text-subtle">{subtitle}</p>
+          </header>
+          {children}
+        </div>
+      </main>
+    </div>
+  );
+}
+
+// The error, or else a notice, above a form.
+export function AuthMessages({ error, notice }: { error: string; notice?: string | false }) {
+  if (error)
+    return (
+      <p
+        role="alert"
+        className="rounded-xl border border-danger-line bg-danger-soft p-3.5 text-sm text-danger-ink"
+      >
+        {error}
+      </p>
+    );
+  return notice ? (
+    <p role="status" className="rounded-xl border border-line bg-page p-3.5 text-sm text-ink">
+      {notice}
+    </p>
+  ) : null;
+}

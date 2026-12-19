@@ -7,7 +7,7 @@ import { formatManilaTime } from '@/lib/dates';
 
 export type QueueStatus = 'Registered' | 'Waiting' | 'In exam' | 'Done';
 
-export interface QueueItem {
+interface QueueItem {
   id: string;
   code: string;
   name: string;

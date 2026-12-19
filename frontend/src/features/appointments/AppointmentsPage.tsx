@@ -100,9 +100,14 @@ export function AppointmentsPage() {
     <>
       <PageHeader
         title="Appointments"
-        description={current ? `Booked visits at ${current.name}` : 'Booked visits'}
+        description={
+          (view === 'Field work' ? 'Company eye-check days' : 'Booked visits') +
+          (current ? ` at ${current.name}` : '')
+        }
         actions={
-          <PrimaryAction label="Book an appointment" onClick={() => setBooking({ day: today })} />
+          view !== 'Field work' && (
+            <PrimaryAction label="Book an appointment" onClick={() => setBooking({ day: today })} />
+          )
         }
       />
       <FilterTabs label="View" options={VIEWS} value={view} onChange={setView} />
