@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { useRegisterForm } from '@/features/auth/forms';
 import { RegisterMobile, RegisterPage } from '@/features/auth/RegisterPage';
 import { landingFor } from '@/features/auth/authContext';
+import { startFakeServer } from '@/test/fakeServer';
 import { fakeUser, renderWithProviders } from '@/test/render';
 
 // Shows where the visitor ended up, and the return page that came with them.
@@ -16,12 +17,16 @@ function Landing({ name }: { name: string }) {
 const routes = (
   <Routes>
     <Route path="/register" element={<RegisterPage />} />
+    <Route path="/register/company" element={<RegisterPage company />} />
     <Route path="/login" element={<Landing name="login" />} />
     <Route path="/me" element={<Landing name="patient home" />} />
     <Route path="/me/appointments" element={<Landing name="my appointments" />} />
   </Routes>
 );
 const fromBooking = { pathname: '/register', state: { from: '/me/appointments' } };
+
+// The company search goes to the fake server (Acme Corporation, ACME Corp, Blue Harbor Logistics).
+startFakeServer();
 
 const phone = () =>
   vi.stubGlobal('matchMedia', (query: string) => ({
@@ -114,5 +119,41 @@ describe('Date of Birth field on the register form', () => {
     await typing.type(box, '0521'); // shows 05/21/
     await typing.type(box, '{Backspace}'); // removes the slash, not stuck on it
     expect((box as HTMLInputElement).value).toBe('05/21');
+  });
+});
+
+describe('/register/company', () => {
+  it('an employee picks their company from the list, and it is sent with the sign-up', async () => {
+    const register = vi.fn().mockResolvedValue(undefined);
+    renderWithProviders(routes, { route: '/register/company', auth: { register } });
+    await userEvent.type(screen.getByLabelText('Full Name'), 'Maria Santos');
+    await userEvent.type(screen.getByLabelText('Email Address'), 'maria@example.com');
+    await userEvent.type(screen.getByLabelText('Contact Number'), '9171234567');
+    await userEvent.type(screen.getByLabelText('Date of Birth'), '01/15/1990');
+    await userEvent.type(screen.getByLabelText('Password', { exact: true }), 'password123');
+    await userEvent.type(screen.getByLabelText('Confirm Password'), 'password123');
+    await userEvent.click(screen.getByRole('checkbox', { name: /Data Privacy Notice/ }));
+
+    // Not without a company from the list.
+    await userEvent.click(screen.getByRole('button', { name: 'Create Account' }));
+    expect(await screen.findByText('Choose your company from the list.')).toBeInTheDocument();
+    expect(register).not.toHaveBeenCalled();
+
+    await userEvent.type(screen.getByLabelText('Company'), 'acm');
+    await userEvent.click(await screen.findByRole('button', { name: 'Acme Corporation' }));
+    expect(screen.getByLabelText('Company')).toHaveValue('Acme Corporation');
+    await userEvent.click(screen.getByRole('button', { name: 'Create Account' }));
+    await vi.waitFor(() =>
+      expect(register).toHaveBeenCalledWith(expect.objectContaining({ companyId: 'co-acme' })),
+    );
+  });
+
+  it('the walk-in page has no company box, and points employees to their page', () => {
+    renderWithProviders(routes, { route: '/register' });
+    expect(screen.queryByLabelText('Company')).toBeNull();
+    expect(screen.getByRole('link', { name: 'Sign up with your company' })).toHaveAttribute(
+      'href',
+      '/register/company',
+    );
   });
 });

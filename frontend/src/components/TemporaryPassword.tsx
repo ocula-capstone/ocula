@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { outlineButton, primaryButton } from '@/components/buttons';
+import { primaryButton } from '@/components/buttons';
+import { CopyButton } from '@/components/CopyButton';
 import { ModalFooter } from '@/components/Modal';
 
 // The one-time password to hand to a patient or a staff member. The server never shows it again.
@@ -16,7 +16,6 @@ export function TemporaryPassword({
   mustChange?: boolean;
   onClose: () => void;
 }) {
-  const [copied, setCopied] = useState(false);
   return (
     <>
       <p className="text-sm text-subtle">
@@ -27,19 +26,7 @@ export function TemporaryPassword({
         {password}
       </p>
       <ModalFooter>
-        <button
-          type="button"
-          // No clipboard on plain http, and the browser may refuse: the password stays selectable.
-          onClick={() =>
-            void navigator.clipboard
-              ?.writeText(password)
-              .then(() => setCopied(true))
-              .catch(() => {})
-          }
-          className={outlineButton}
-        >
-          {copied ? 'Copied' : 'Copy'}
-        </button>
+        <CopyButton text={password} />
         <button type="button" onClick={onClose} className={primaryButton}>
           Done
         </button>

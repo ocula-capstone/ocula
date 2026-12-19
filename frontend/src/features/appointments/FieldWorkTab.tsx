@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { primaryButton, rowAction } from '@/components/buttons';
+import { CopyButton } from '@/components/CopyButton';
 import { EmptyState, ErrorState } from '@/components/EmptyState';
 import { FormSelect } from '@/components/FormField';
 import { Panel, PanelEmpty } from '@/components/Panel';
@@ -16,10 +17,12 @@ import { formatPhone } from '@/lib/phone';
 export function FieldWorkTab() {
   const [companyId, setCompanyId] = useState('');
   const [registering, setRegistering] = useState(false);
-  const { companies } = useCompanies('');
+  const companyList = useCompanies('');
+  const { companies } = companyList;
   const company = companies.find((c) => c.id === companyId);
   const queue = useFieldQueue(companyId);
   const checkIn = useFieldCheckIn(companyId);
+  const signUpLink = `${location.origin}/register/company`;
 
   return (
     <>
@@ -55,9 +58,19 @@ export function FieldWorkTab() {
         >
           Register patient
         </button>
+        {/* Employees sign up themselves: share it in the company's chat or on a QR poster. */}
+        <div className="flex w-full flex-wrap items-center gap-3 border-t border-line pt-3">
+          <p className="min-w-0 text-[13px] text-subtle">
+            Employees sign up at{' '}
+            <span className="font-medium break-all text-ink select-all">{signUpLink}</span>
+          </p>
+          <CopyButton text={signUpLink} label="Copy sign-up link" copiedLabel="Link copied" />
+        </div>
       </section>
 
-      {!company ? (
+      {companyList.error ? (
+        <ErrorState error={companyList.error} onRetry={companyList.retry} />
+      ) : !company ? (
         <EmptyState title="Choose a company to see today’s queue." />
       ) : queue.error ? (
         <ErrorState error={queue.error} onRetry={() => void queue.refetch()} />
@@ -102,6 +115,7 @@ export function FieldWorkTab() {
 
       {registering && (
         <NewPatientDialog
+          company={company?.name}
           onCreated={(id, name) => {
             setRegistering(false);
             checkIn.mutate({ id, name });

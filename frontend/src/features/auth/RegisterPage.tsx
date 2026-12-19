@@ -3,7 +3,18 @@ import { Navigate, Link, useLocation } from 'react-router';
 import { landingFor, LOGIN_PATH, useAuth, useFromState } from '@/features/auth/authContext';
 import { useIsDesktop } from '@/lib/useMediaQuery';
 import { useState } from 'react';
-import { CalendarDays, Check, LoaderCircle, Lock, Mail, Phone, User } from 'lucide-react';
+import {
+  Building2,
+  CalendarDays,
+  Check,
+  LoaderCircle,
+  Lock,
+  Mail,
+  Phone,
+  User,
+} from 'lucide-react';
+import { errorMessage } from '@/api/client';
+import { useCompanySearch } from '@/features/companies/useCompanies';
 import { useWatch } from 'react-hook-form';
 import { Button } from '@/components/ui/button';
 import { BrandPanel, AuthMobileShell } from '@/features/auth/AuthLayout';
@@ -18,9 +29,10 @@ import {
 
 // Phones see the navy-header card; 1024px and wider see the two-panel web layout.
 // The form state lives here, so resizing across 1024px keeps what the user typed.
-export function RegisterPage() {
+// `company`: /register/company, for employees on a field-work day (from the poster or QR code).
+export function RegisterPage({ company = false }: { company?: boolean }) {
   const { user, isLoading } = useAuth();
-  const form = useRegisterForm();
+  const form = useRegisterForm(company);
   const isDesktop = useIsDesktop();
   const from = useFromState();
   if (isLoading) return null; // no flash of the form while the session is restored
@@ -59,7 +71,7 @@ function RegisterDesktop({ form }: { form: RegisterForm }) {
             <h1 className="text-[28px] leading-[1.2] font-bold text-balance text-ink">
               Create Patient Account
             </h1>
-            <p className="mt-1 text-sm text-subtle">Join MRB Optical Clinic's patient portal.</p>
+            <p className="mt-1 text-sm text-subtle">{subtitleOf(form)}</p>
           </header>
           <form onSubmit={onSubmit} noValidate className="flex flex-col gap-3">
             {formError && (
@@ -70,6 +82,7 @@ function RegisterDesktop({ form }: { form: RegisterForm }) {
                 {formError}
               </div>
             )}
+            {form.company && <CompanyField form={form} desktop />}
             <IconField
               label="Full Name"
               icon={User}
@@ -162,6 +175,7 @@ function RegisterDesktop({ form }: { form: RegisterForm }) {
               {isSubmitting ? 'Creating account…' : 'Create Account'}
             </Button>
           </form>
+          {!form.company && <CompanyLink className="mt-3 text-sm" />}
           <p className="mt-3 text-center text-sm text-subtle">
             Already have an account?{' '}
             <Link
@@ -197,7 +211,7 @@ export function RegisterMobile({ form }: { form: RegisterForm }) {
     <AuthMobileShell
       lead="Create an account to access prescriptions & book visits."
       title="Create Patient Account"
-      subtitle="Join MRB Optical Clinic's patient portal."
+      subtitle={subtitleOf(form)}
     >
       {formError && (
         <div
@@ -209,6 +223,7 @@ export function RegisterMobile({ form }: { form: RegisterForm }) {
       )}
 
       <form onSubmit={onSubmit} noValidate className="flex flex-col gap-3">
+        {form.company && <CompanyField form={form} desktop={false} />}
         <MobileField
           label="Full Name"
           icon={User}
@@ -289,6 +304,7 @@ export function RegisterMobile({ form }: { form: RegisterForm }) {
         />
       </form>
 
+      {!form.company && <CompanyLink className="text-[15px]" />}
       <p className="text-center text-[15px] text-subtle">
         Already have an account?{' '}
         <Link
@@ -300,5 +316,82 @@ export function RegisterMobile({ form }: { form: RegisterForm }) {
         </Link>
       </p>
     </AuthMobileShell>
+  );
+}
+
+const subtitleOf = (form: RegisterForm) =>
+  form.company
+    ? 'For employees of a company the clinic is visiting.'
+    : "Join MRB Optical Clinic's patient portal.";
+
+// The company box on /register/company: type 3 letters, then tap the company in the list. Typing
+// again after a pick drops the pick, so only a listed company is ever sent.
+function CompanyField({ form, desktop }: { form: RegisterForm; desktop: boolean }) {
+  const [text, setText] = useState('');
+  const picked = useWatch({ control: form.control, name: 'companyId' });
+  const search = useCompanySearch(picked ? '' : text);
+  const Field = desktop ? IconField : MobileField;
+  const matches = search.data ?? [];
+  return (
+    <div className="flex flex-col">
+      <Field
+        label="Company"
+        icon={Building2}
+        name="companyId"
+        autoComplete="organization"
+        placeholder="Type 3 letters of your company"
+        value={text}
+        error={form.formState.errors.companyId?.message}
+        onChange={(e) => {
+          setText(e.target.value);
+          if (picked) form.setValue('companyId', '');
+        }}
+      />
+      {!picked && text.trim().length >= 3 && (
+        <div className="-mt-1 mb-2">
+          {search.error ? (
+            <p className="text-xs text-danger-ink">{errorMessage(search.error)}</p>
+          ) : matches.length > 0 ? (
+            <ul className="overflow-hidden rounded-xl border border-line">
+              {matches.map((c) => (
+                <li key={c.id} className="border-b border-line last:border-0">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setText(c.name);
+                      form.setValue('companyId', c.id, { shouldValidate: true });
+                    }}
+                    className="min-h-11 w-full px-3.5 text-left text-sm text-ink hover:bg-page focus-visible:bg-page focus-visible:outline-none"
+                  >
+                    {c.name}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            search.isSuccess && (
+              <p className="text-xs text-subtle">
+                No company found. Ask the clinic staff to add it.
+              </p>
+            )
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+// On the walk-in sign-up: employees who landed here go to the page that asks for their company.
+function CompanyLink({ className }: { className: string }) {
+  return (
+    <p className={`text-center text-subtle ${className}`}>
+      Here for your company's eye check?{' '}
+      <Link
+        to="/register/company"
+        className="inline-flex min-h-11 items-center rounded-lg px-1 font-semibold text-brand-link hover:underline focus-visible:ring-2 focus-visible:ring-brand-link focus-visible:outline-none"
+      >
+        Sign up with your company
+      </Link>
+    </p>
   );
 }

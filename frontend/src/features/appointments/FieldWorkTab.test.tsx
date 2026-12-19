@@ -7,6 +7,7 @@ import { AppointmentsPage } from '@/features/appointments/AppointmentsPage';
 import { useStartExam } from '@/features/exams/useExams';
 import { startFakeServer } from '@/test/fakeServer';
 import { fakeUser, renderWithProviders } from '@/test/render';
+import { http, HttpResponse } from 'msw';
 import { PASAY } from '@/mocks/branches';
 
 // 7 patients: the fake server puts the first 4 at Acme Corporation, the next 2 at ACME Corp.
@@ -26,7 +27,7 @@ vi.mock('@/mocks/samples', async (original) => ({
   })),
 }));
 
-startFakeServer();
+const server = startFakeServer();
 
 function renderPage() {
   const user = fakeUser({ id: 'u-staff', role: 'staff', branches: [PASAY] });
@@ -40,6 +41,11 @@ it("shows a company's queue for today and checks people in, also ones registered
   renderPage();
   await userEvent.click(screen.getByRole('button', { name: 'Field work' }));
   expect(screen.getByText('Choose a company to see today’s queue.')).toBeInTheDocument();
+  // The link employees sign up with, for the company's group chat or a QR poster.
+  // setup() gives the test a clipboard to read back.
+  await userEvent.setup().click(screen.getByRole('button', { name: 'Copy sign-up link' }));
+  expect(await navigator.clipboard.readText()).toBe(`${location.origin}/register/company`);
+  expect(screen.getByRole('button', { name: 'Link copied' })).toBeInTheDocument();
   await userEvent.selectOptions(
     await screen.findByRole('combobox', { name: 'Company' }),
     await screen.findByRole('option', { name: 'Acme Corporation' }),
@@ -57,6 +63,9 @@ it("shows a company's queue for today and checks people in, also ones registered
   // Someone without a file: a new patient, checked in at this company straight away.
   await userEvent.click(screen.getByRole('button', { name: 'Register patient' }));
   const dialog = await screen.findByRole('dialog', { name: 'New patient' });
+  // The company is the one picked on the tab, so the window does not ask for it.
+  expect(within(dialog).queryByLabelText('Company')).toBeNull();
+  expect(within(dialog).getByText(/Acme Corporation/)).toBeInTheDocument();
   await userEvent.type(within(dialog).getByLabelText('Full name'), 'Nina Field');
   await userEvent.type(within(dialog).getByLabelText('Birth date'), '1990-05-21');
   await userEvent.click(within(dialog).getByRole('button', { name: 'Create patient' }));
@@ -86,4 +95,18 @@ it('starting an exam anywhere reloads the queue, so the patient shows In exam at
     expect(reload.mock.calls.map(([f]) => f?.queryKey?.[0])).toContain('field-work'),
   );
   reload.mockRestore();
+});
+
+it('says so when the company list cannot be loaded, with a retry', async () => {
+  server.use(
+    http.get('*/api/companies', () =>
+      HttpResponse.json(
+        { error: { code: 'server_error', message: 'Server error' } },
+        { status: 500 },
+      ),
+    ),
+  );
+  renderPage();
+  await userEvent.click(screen.getByRole('button', { name: 'Field work' }));
+  expect(await screen.findByRole('button', { name: /Try again|Retry/ })).toBeInTheDocument();
 });

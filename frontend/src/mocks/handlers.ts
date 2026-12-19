@@ -267,6 +267,10 @@ const authHandlers = [
       fullName: !fullName && 'Full name is required',
       // As the server will require (Renz's next merge): the Data Privacy Notice ticked.
       privacyConsent: b.privacyConsent !== true && 'Agree to the Data Privacy Notice to continue',
+      companyId:
+        Boolean(b.companyId) &&
+        !companies.some((c) => c.id === b.companyId) &&
+        'Choose your company from the list.',
     });
     if (invalid) return invalid;
 
@@ -287,6 +291,24 @@ const authHandlers = [
       branchIds: [],
     };
     addRegisteredUser(user);
+    // An employee's file, linked to their company, so they join its field-work queue as Registered.
+    // shortcut: a walk-in sign-up gets no patient file here; add one if a screen needs it.
+    if (b.companyId) {
+      const n = 1001 + patients.length;
+      const file = {
+        id: formatDocNo('P', n),
+        code: formatDocNo('P', n),
+        name: fullName,
+        phone,
+        lastVisit: null,
+        nextRecall: null,
+        branch: null,
+        balance: 0,
+        visits: 0,
+      };
+      patients.push(file);
+      patientCompany.set(file.id, String(b.companyId));
+    }
     return HttpResponse.json(authResponse(user), { status: 201 });
   }),
 
@@ -828,6 +850,19 @@ const companyHandlers = [
       );
     companies.splice(companies.indexOf(company), 1);
     return new HttpResponse(null, { status: 204 });
+  }),
+  // /register/company's search, no sign-in: 3+ letters, up to 5, names starting with it first.
+  http.get('*/api/catalog/companies', async ({ request }) => {
+    await wait();
+    const search = str(new URL(request.url).searchParams.get('search')).toLowerCase();
+    if (search.length < 3) return validation({ search: 'Type at least 3 letters.' });
+    const starts = (c: { name: string }) => (c.name.toLowerCase().startsWith(search) ? 0 : 1);
+    const found = companies
+      .filter((c) => c.name.toLowerCase().includes(search))
+      .sort((a, b) => starts(a) - starts(b) || a.name.localeCompare(b.name))
+      .slice(0, 5)
+      .map(({ id, name }) => ({ id, name }));
+    return HttpResponse.json(found);
   }),
   // Field work, as the server answers it: a company's queue for today, and checking a patient in.
   http.get('*/api/field-work/queue', async ({ request }) => {

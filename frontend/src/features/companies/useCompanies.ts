@@ -1,4 +1,5 @@
 import { keepPreviousData, useMutation, useQuery } from '@tanstack/react-query';
+import { searchCompanies } from '@/api/catalog';
 import { listCompanies, mergeCompany, removeCompany } from '@/api/companies';
 import { listPatients } from '@/api/patients';
 import { showUndo } from '@/lib/undoToast';
@@ -28,6 +29,16 @@ export function useCompanyPatients(companyId: string) {
   return useQuery({
     queryKey: ['patients', 'company', companyId],
     queryFn: () => listPatients({ companyId, sort: 'name', page: 1, pageSize: 100 }),
+  });
+}
+
+// /register/company's search (no sign-in): asked once 3+ letters are typed and typing pauses.
+export function useCompanySearch(text: string) {
+  const search = useDebounced(text.trim(), 300);
+  return useQuery({
+    queryKey: ['companies', 'search', search],
+    queryFn: () => searchCompanies(search),
+    enabled: search.length >= 3,
   });
 }
 
