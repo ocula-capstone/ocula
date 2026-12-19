@@ -20,7 +20,7 @@ export function PageHeader({
         <h1 className="text-2xl font-bold tracking-tight text-ink lg:text-[28px]">{title}</h1>
         {description && <p className="mt-1 text-sm text-subtle">{description}</p>}
       </div>
-      {actions && <div className="flex shrink-0 items-center">{actions}</div>}
+      {actions && <div className="flex max-w-full shrink-0 items-center">{actions}</div>}
     </header>
   );
 }

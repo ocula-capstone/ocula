@@ -75,6 +75,8 @@ export interface RegisterRequest {
   birthDate: string; // YYYY-MM-DD, in the past
   // The Data Privacy Notice was ticked; the server refuses a sign-up without it (422).
   privacyConsent: true;
+  // /register/company: the employer picked from GET /catalog/companies.
+  companyId?: string;
 }
 
 export interface ResetPasswordRequest {

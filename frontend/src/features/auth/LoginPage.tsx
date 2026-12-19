@@ -2,12 +2,13 @@ import { useLoginCodeForm, useLoginForm, type LoginForm } from '@/features/auth/
 import { Navigate, Link, useLocation } from 'react-router';
 import { IDLE_MS, signedOutIdle } from '@/features/auth/useIdleLogout';
 import { landingFor, LOGIN_PATH, useAuth, useFromState } from '@/features/auth/authContext';
+import { textLink } from '@/components/buttons';
 import { cn } from '@/lib/utils';
 import type { LoginPortal } from '@/types/auth';
 import { useIsDesktop } from '@/lib/useMediaQuery';
-import { useState, type ReactNode } from 'react';
+import { useState } from 'react';
 import { KeyRound, Lock, Mail } from 'lucide-react';
-import { BrandPanel, AuthMobileShell } from '@/features/auth/AuthLayout';
+import { AuthFooter, AuthFrame, AuthMessages } from '@/features/auth/AuthLayout';
 import {
   IconField,
   ShowToggle,
@@ -47,66 +48,10 @@ export function LoginPage({ portal }: { portal: LoginPortal }) {
   );
 }
 
-// The page around a step: the brand panel and a card on wide screens, the navy shell on phones.
-function Frame({
-  desktop,
-  forPatients,
-  brand,
-  lead,
-  title,
-  subtitle,
-  children,
-}: {
-  desktop: boolean;
-  forPatients: boolean;
-  brand: string;
-  lead: string;
-  title: string;
-  subtitle: string;
-  children: ReactNode;
-}) {
-  if (!desktop)
-    return (
-      <AuthMobileShell lead={lead} title={title} subtitle={subtitle}>
-        {children}
-      </AuthMobileShell>
-    );
-  return (
-    <div className="flex min-h-screen font-sans">
-      <BrandPanel description={brand} forPatients={forPatients} />
-      <main className="flex flex-1 flex-col justify-center bg-page px-10 py-8">
-        <div className="mx-auto w-full max-w-[480px] rounded-2xl border border-line bg-surface p-8 shadow-auth-card">
-          <header className="mb-6">
-            <h1 className="text-[28px] leading-[1.2] font-bold text-balance text-ink">{title}</h1>
-            <p className="mt-1 text-sm text-subtle">{subtitle}</p>
-          </header>
-          {children}
-        </div>
-      </main>
-    </div>
-  );
-}
-
-// The error, or else a notice, above a form.
-function Messages({ error, notice }: { error: string; notice?: string | false }) {
-  if (error)
-    return (
-      <p
-        role="alert"
-        className="rounded-xl border border-danger-line bg-danger-soft p-3.5 text-sm text-danger-ink"
-      >
-        {error}
-      </p>
-    );
-  return notice ? (
-    <p role="status" className="rounded-xl border border-line bg-page p-3.5 text-sm text-ink">
-      {notice}
-    </p>
-  ) : null;
-}
-
-const LINK =
-  'inline-flex min-h-11 items-center rounded-lg px-1 text-sm font-semibold text-brand-link hover:underline focus-visible:ring-2 focus-visible:ring-brand-link focus-visible:outline-none disabled:cursor-not-allowed disabled:text-subtle disabled:no-underline';
+const LINK = cn(
+  textLink,
+  'px-1 disabled:cursor-not-allowed disabled:text-subtle disabled:no-underline',
+);
 
 // Email or mobile number and password.
 function PasswordStep({ form, desktop }: { form: LoginForm; desktop: boolean }) {
@@ -122,9 +67,9 @@ function PasswordStep({ form, desktop }: { form: LoginForm; desktop: boolean }) 
   const Field = desktop ? IconField : MobileField;
   const toggle = { shown, onToggle: () => setShown((v) => !v) };
   return (
-    <Frame desktop={desktop} forPatients={portal === 'patient'} {...TEXT[portal]}>
+    <AuthFrame desktop={desktop} forPatients={portal === 'patient'} {...TEXT[portal]}>
       <form onSubmit={onSubmit} noValidate className="flex flex-col gap-3">
-        <Messages
+        <AuthMessages
           error={formError}
           notice={
             signedOutIdle(state) &&
@@ -165,8 +110,8 @@ function PasswordStep({ form, desktop }: { form: LoginForm; desktop: boolean }) 
         </Link>
         <MobileSubmitButton pending={isSubmitting} label="Sign In" pendingLabel="Signing in…" />
       </form>
-      <LoginFooter portal={portal} />
-    </Frame>
+      <LoginFooter portal={portal} desktop={desktop} />
+    </AuthFrame>
   );
 }
 
@@ -189,7 +134,7 @@ function LoginCodeStep({ login, desktop }: { login: LoginForm; desktop: boolean 
   });
   const Field = desktop ? IconField : MobileField;
   return (
-    <Frame
+    <AuthFrame
       desktop={desktop}
       forPatients={false}
       brand="Clinic accounts confirm each sign-in with a code sent by email."
@@ -198,7 +143,7 @@ function LoginCodeStep({ login, desktop }: { login: LoginForm; desktop: boolean 
       subtitle={`We sent a 6-digit code to ${step.sentTo}. It works for ${Math.round(step.expiresIn / 60)} minutes.`}
     >
       <form onSubmit={onSubmit} noValidate className="flex flex-col gap-3">
-        <Messages error={formError} notice={notice} />
+        <AuthMessages error={formError} notice={notice} />
         <Field
           label="Sign-in code"
           icon={KeyRound}
@@ -229,27 +174,27 @@ function LoginCodeStep({ login, desktop }: { login: LoginForm; desktop: boolean 
           </button>
         </div>
       </form>
-    </Frame>
+    </AuthFrame>
   );
 }
 
 // Under the form: patients can sign up; clinic accounts get a way back to /login. The patient page
 // never links to the clinic one: staff reach it from the landing page or from /staff, /doctor, /admin.
-function LoginFooter({ portal }: { portal: LoginPortal }) {
+function LoginFooter({ portal, desktop }: { portal: LoginPortal; desktop: boolean }) {
   // "Create an account" keeps the page that sent the visitor here, so they return to it after.
   const { state } = useLocation();
   return (
-    <p className="mt-3 text-center text-sm text-subtle">
+    <AuthFooter desktop={desktop}>
       {portal === 'clinic' ? 'Patient? ' : 'New patient? '}
       {portal === 'clinic' ? (
-        <Link to={LOGIN_PATH.patient} className={LINK}>
+        <Link to={LOGIN_PATH.patient} className={textLink}>
           Use the patient sign-in
         </Link>
       ) : (
-        <Link to="/register" state={state} className={LINK}>
+        <Link to="/register" state={state} className={textLink}>
           Create an account
         </Link>
       )}
-    </p>
+    </AuthFooter>
   );
 }

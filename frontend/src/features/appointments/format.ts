@@ -1,3 +1,5 @@
+import type { QueueStatus } from '@/api/fieldWork';
+import type { StatusTone } from '@/components/Status';
 import { formatShortDate, formatWeekday } from '@/lib/dates';
 import { plural } from '@/lib/format';
 import type { Appointment } from '@/types/clinic';
@@ -24,3 +26,14 @@ export function cancelNote(v: Appointment): string {
 // "today" for today, else "on Fri, Nov 27".
 export const dayWords = (day: string, today: string): string =>
   day === today ? 'today' : `on ${formatWeekday(day)}`;
+
+// "4 registered · 1 waiting · 0 in exam · 2 done": a field-work queue at a glance.
+export const queueWords = (c: Record<'registered' | 'waiting' | 'in_exam' | 'done', number>) =>
+  `${c.registered} registered · ${c.waiting} waiting · ${c.in_exam} in exam · ${c.done} done`;
+
+export const QUEUE_TONE: Record<QueueStatus, StatusTone> = {
+  Registered: 'neutral',
+  Waiting: 'warning',
+  'In exam': 'info',
+  Done: 'success',
+};
