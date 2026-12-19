@@ -64,11 +64,11 @@ doctors may list saved days; #41) and the public `GET /catalog/optometrists` (th
 - [x] **4. Patient search waits until typing pauses** (about 300 ms).
 - [x] **5. Patients list finished** on the real API: search, filters (including Overdue recall and Due
       today), sorts, paging; Last visit and Sort by take several picks, rows grouped by the picks.
-- [ ] **6. Corporate clients.** Decided: a companies table, a company search field, two register
+- [x] **6. Corporate clients** (done 19 Dec). A companies table, a company search field, two register
       pages, Patients tabs Walk-in / Company, and a Field work tab on Appointments. Design in
-      `frontend-roadmap.md` ("Company field work"). Done 16 Dec: admin Companies page (list, add,
-      rename, merge, remove, each company's patients) and the Walk-in / Company tabs. Still to do:
-      the Field work tab on Appointments and `/register/company` (endpoints ready on `develop`).
+      `frontend-roadmap.md` ("Company field work"). Admin Companies page (list, add, rename, merge,
+      remove, each company's patients); Walk-in / Company tabs; Field work tab (company queue, Check
+      in, Register patient, Copy sign-up link); `/register/company` (linked from `/register`).
 - [x] **15. "Book" on the patient list books that patient** (9 Dec): the table's and cards' Book
       button opens the booking window with the patient filled in, as on the patient record.
 - [x] **20. New patient form** (9 Dec): "New patient" on Patients (staff) opens the form (the same
@@ -424,8 +424,8 @@ Patients mostly use phones; staff and doctors sometimes do. Every screen must wo
       the Done and Next buttons always visible.
 - [ ] **56. Patient dashboard and My records on phones:** the prescription table fits 320px; the
       summary strip stacks.
-- [ ] **57. Patient bottom bar:** "My appointments" wraps onto two lines with four tabs; try shorter
-      tab labels on phones only (Appointments, Records, Frames) or an icon-first bar.
+- [x] **57. Patient bottom bar** (done 19 Dec): phone labels "Visits" and "Frames" so all five tabs fit
+      on one line; the menu and page titles keep the full names.
 - [ ] **58. Dropdowns and calendars on phones:** filters and the Date calendar open full width and stay
       on screen; checked at 320px.
 - [ ] **59. Staff dashboard on phones:** the four stat cards in two columns read cleanly (long labels

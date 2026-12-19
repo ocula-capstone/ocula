@@ -2,11 +2,10 @@ import { Check, Lock } from 'lucide-react';
 import { Link, useSearchParams } from 'react-router';
 import { textLink } from '@/components/buttons';
 import { IconField, MobileField, MobileSubmitButton } from '@/features/auth/AuthFields';
-import { AuthFrame, AuthMessages } from '@/features/auth/AuthLayout';
+import { AuthFooter, AuthFrame, AuthMessages } from '@/features/auth/AuthLayout';
 import { useResetPasswordForm } from '@/features/auth/forms';
 import { resetFrom } from '@/features/auth/savedLogin';
 import { useIsDesktop } from '@/lib/useMediaQuery';
-import { cn } from '@/lib/utils';
 
 // The emailed reset link: a new password, then "Go to sign in" (the page the link was asked from).
 export function ResetPasswordPage() {
@@ -62,12 +61,11 @@ export function ResetPasswordPage() {
           />
         </form>
       )}
-      {/* The phone shell spaces its own parts; the desktop card needs the gap. */}
-      <p className={cn('text-center text-sm', desktop && 'mt-3')}>
-        <Link to={done ? resetFrom() : '/forgot-password'} className={cn(textLink, 'px-1')}>
+      <AuthFooter desktop={desktop}>
+        <Link to={done ? resetFrom() : '/forgot-password'} className={textLink}>
           {done ? 'Go to sign in' : 'Request a new reset link'}
         </Link>
-      </p>
+      </AuthFooter>
     </AuthFrame>
   );
 }

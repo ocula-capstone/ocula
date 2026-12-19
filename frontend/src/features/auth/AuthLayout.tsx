@@ -1,5 +1,6 @@
 import { Bell, Calendar, FileText, type LucideIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
+import { cn } from '@/lib/utils';
 
 // The Ocula logo: the same image as the browser-tab icon.
 const LOGO_SRC = '/favicon.png';
@@ -205,4 +206,14 @@ export function AuthMessages({ error, notice }: { error: string; notice?: string
       {notice}
     </p>
   ) : null;
+}
+
+// The links under a sign-in or sign-up form (give them textLink). The phone shell spaces its own
+// parts; the desktop card needs the gap.
+export function AuthFooter({ desktop, children }: { desktop: boolean; children: ReactNode }) {
+  return (
+    <div className={cn('text-center text-sm text-subtle [&_a]:px-1', desktop && 'mt-3')}>
+      {children}
+    </div>
+  );
 }

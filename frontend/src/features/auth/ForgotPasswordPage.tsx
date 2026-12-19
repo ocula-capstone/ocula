@@ -3,10 +3,9 @@ import { Link, useLocation } from 'react-router';
 import { textLink } from '@/components/buttons';
 import { LOGIN_PATH } from '@/features/auth/authContext';
 import { IconField, MobileField, MobileSubmitButton } from '@/features/auth/AuthFields';
-import { AuthFrame, AuthMessages } from '@/features/auth/AuthLayout';
+import { AuthFooter, AuthFrame, AuthMessages } from '@/features/auth/AuthLayout';
 import { useForgotPasswordForm } from '@/features/auth/forms';
 import { useIsDesktop } from '@/lib/useMediaQuery';
-import { cn } from '@/lib/utils';
 
 // Asks for a reset link by email. "Back to sign in" returns to the page that sent them here (patient
 // or clinic sign-in), and the emailed link remembers it.
@@ -52,12 +51,11 @@ export function ForgotPasswordPage() {
           />
         </form>
       )}
-      {/* The phone shell spaces its own parts; the desktop card needs the gap. */}
-      <p className={cn('text-center text-sm', desktop && 'mt-3')}>
-        <Link to={signIn} className={cn(textLink, 'px-1')}>
+      <AuthFooter desktop={desktop}>
+        <Link to={signIn} className={textLink}>
           Back to sign in
         </Link>
-      </p>
+      </AuthFooter>
     </AuthFrame>
   );
 }

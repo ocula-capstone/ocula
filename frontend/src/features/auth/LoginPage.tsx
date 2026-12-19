@@ -8,7 +8,7 @@ import type { LoginPortal } from '@/types/auth';
 import { useIsDesktop } from '@/lib/useMediaQuery';
 import { useState } from 'react';
 import { KeyRound, Lock, Mail } from 'lucide-react';
-import { AuthFrame, AuthMessages } from '@/features/auth/AuthLayout';
+import { AuthFooter, AuthFrame, AuthMessages } from '@/features/auth/AuthLayout';
 import {
   IconField,
   ShowToggle,
@@ -184,18 +184,17 @@ function LoginFooter({ portal, desktop }: { portal: LoginPortal; desktop: boolea
   // "Create an account" keeps the page that sent the visitor here, so they return to it after.
   const { state } = useLocation();
   return (
-    // The phone shell spaces its own parts; the desktop card needs the gap.
-    <p className={cn('text-center text-sm text-subtle', desktop && 'mt-3')}>
+    <AuthFooter desktop={desktop}>
       {portal === 'clinic' ? 'Patient? ' : 'New patient? '}
       {portal === 'clinic' ? (
-        <Link to={LOGIN_PATH.patient} className={LINK}>
+        <Link to={LOGIN_PATH.patient} className={textLink}>
           Use the patient sign-in
         </Link>
       ) : (
-        <Link to="/register" state={state} className={LINK}>
+        <Link to="/register" state={state} className={textLink}>
           Create an account
         </Link>
       )}
-    </p>
+    </AuthFooter>
   );
 }

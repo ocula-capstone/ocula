@@ -6,7 +6,7 @@ import { useState } from 'react';
 import { Building2, CalendarDays, Check, Lock, Mail, Phone, User } from 'lucide-react';
 import { useWatch } from 'react-hook-form';
 import { errorMessage } from '@/api/client';
-import { AuthFrame, AuthMessages } from '@/features/auth/AuthLayout';
+import { AuthFooter, AuthFrame, AuthMessages } from '@/features/auth/AuthLayout';
 import {
   ConsentCheck,
   IconField,
@@ -17,7 +17,6 @@ import {
 } from '@/features/auth/AuthFields';
 import { useCompanySearch } from '@/features/companies/useCompanies';
 import { textLink } from '@/components/buttons';
-import { cn } from '@/lib/utils';
 
 // Phones see the navy-header card; 1024px and wider see the two-panel web layout.
 // The form state lives here, so resizing across 1024px keeps what the user typed.
@@ -32,7 +31,6 @@ export function RegisterPage({ company = false }: { company?: boolean }) {
   return <RegisterScreen form={form} desktop={desktop} />;
 }
 
-const LINK = cn(textLink, 'px-1');
 // From 1280px the form pairs Email/Contact and Password/Confirm so the page fits one screen.
 const PAIR = 'grid grid-cols-1 gap-x-4 gap-y-3 xl:grid-cols-2';
 
@@ -153,23 +151,22 @@ export function RegisterScreen({ form, desktop }: { form: RegisterForm; desktop:
           pendingLabel="Creating account…"
         />
       </form>
-      {/* The phone shell spaces its own parts; the desktop card needs the gap. */}
-      <div className={cn('text-center text-sm text-subtle', desktop && 'mt-3')}>
+      <AuthFooter desktop={desktop}>
         {!form.company && (
           <p>
             Here for your company's eye check?{' '}
-            <Link to="/register/company" className={LINK}>
+            <Link to="/register/company" className={textLink}>
               Sign up with your company
             </Link>
           </p>
         )}
         <p>
           Already have an account?{' '}
-          <Link to={LOGIN_PATH.patient} state={state} className={LINK}>
+          <Link to={LOGIN_PATH.patient} state={state} className={textLink}>
             Log In
           </Link>
         </p>
-      </div>
+      </AuthFooter>
     </AuthFrame>
   );
 }
