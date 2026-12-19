@@ -32,6 +32,8 @@ const userSchema = z.object({
     .array(z.string(), 'Choose at least one branch.')
     .min(1, 'Choose at least one branch.'),
 });
+// The admin account keeps its role and has no branches: only name, email and phone change.
+const adminSchema = userSchema.extend({ branchIds: z.array(z.string()) });
 type UserFormInput = z.input<typeof userSchema>;
 type UserValues = z.output<typeof userSchema>;
 const FIELDS = Object.keys(userSchema.shape) as (keyof UserFormInput)[];
@@ -42,8 +44,9 @@ export function useUserForm(editing: StaffAccount | undefined, onSaved: () => vo
   const queryClient = useQueryClient();
   const [formError, setFormError] = useState('');
   const [created, setCreated] = useState<{ password: string; mustChange: boolean } | null>(null);
+  const isAdmin = editing?.role === 'admin';
   const form = useForm<UserFormInput, unknown, UserValues>({
-    resolver: zodResolver(userSchema),
+    resolver: zodResolver(isAdmin ? adminSchema : userSchema),
     mode: 'onTouched',
     defaultValues: {
       fullName: editing?.fullName ?? '',
@@ -57,7 +60,10 @@ export function useUserForm(editing: StaffAccount | undefined, onSaved: () => vo
   const onSubmit = form.handleSubmit(async (values) => {
     setFormError('');
     try {
-      if (editing) await updateUser(editing.id, values);
+      if (isAdmin) {
+        const { fullName, email, phone } = values;
+        await updateUser(editing.id, { fullName, email, phone });
+      } else if (editing) await updateUser(editing.id, values);
       else setCreated(await createUser(values));
       void queryClient.invalidateQueries({ queryKey: ['users'] });
       if (editing) {
@@ -74,5 +80,5 @@ export function useUserForm(editing: StaffAccount | undefined, onSaved: () => vo
     }
   });
 
-  return { ...form, formError, onSubmit, created };
+  return { ...form, formError, onSubmit, created, isAdmin };
 }
