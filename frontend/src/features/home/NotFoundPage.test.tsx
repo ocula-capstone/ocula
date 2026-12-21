@@ -6,7 +6,7 @@ import { fakeUser, renderWithProviders } from '@/test/render';
 describe('NotFoundPage', () => {
   it('says the page was not found and links to the public home when signed out', () => {
     renderWithProviders(<NotFoundPage />, { route: '/nowhere' });
-    expect(screen.getByText('Page not found')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1, name: 'Page not found' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Go to home' })).toHaveAttribute('href', '/');
   });
 

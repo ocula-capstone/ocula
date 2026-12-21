@@ -213,7 +213,7 @@ function CompanyField({ form, desktop }: { form: RegisterForm; desktop: boolean 
                       setText(c.name);
                       form.setValue('companyId', c.id, { shouldValidate: true });
                     }}
-                    className="min-h-11 w-full px-3.5 text-left text-sm text-ink hover:bg-page focus-visible:bg-page focus-visible:outline-none"
+                    className="min-h-11 w-full px-3.5 text-left text-sm text-ink hover:bg-page focus-visible:bg-page focus-visible:ring-2 focus-visible:ring-brand-link focus-visible:outline-none focus-visible:ring-inset"
                   >
                     {c.name}
                   </button>
