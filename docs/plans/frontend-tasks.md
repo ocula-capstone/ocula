@@ -378,7 +378,7 @@ scope). A patient with no login gets no message, so staff phone them (#75).
 
 ## 9. Quality and launch
 
-- [ ] **54. Loading, empty and error states on every switched screen** (skeleton while loading, a
+- [x] **54. Loading, empty and error states on every switched screen** (skeleton while loading, a
       clear empty message, the offline message with Try again), the way Patients does it.
 - [x] **65. The five review-focus tests** (roadmap): wrong branch (switching branch refetches, never
       shows the other branch's rows), money rounding on orders and balances, release blocked while a
@@ -387,7 +387,7 @@ scope). A patient with no login gets no message, so staff phone them (#75).
 - [ ] **66. Remove each fake-server handler** once its screen switches; finally the mock switch itself.
 - [ ] **63. Content-Security-Policy header** in `frontend/vercel.json` (the refresh token sits in
       `localStorage`; the other security headers already exist).
-- [ ] **67. Quality pass for ISO/IEC 25010:** accessibility (contrast, keyboard, focus), performance
+- [x] **67. Quality pass for ISO/IEC 25010:** accessibility (contrast, keyboard, focus), performance
       (the 500 kB chunk warning), PWA install and offline reload.
 - [ ] **68. Production launch** (Phase 15): production backend and database with backups (Renz),
       production env vars, real admin account and branch details, smoke test, first `develop` → `main`
@@ -422,7 +422,7 @@ until the functionality above is done.
 Patients mostly use phones; staff and doctors sometimes do. Every screen must work at 390px wide (and
 320px for the smallest phones) with 44px tap targets and no sideways scrolling.
 
-- [ ] **53. Every new or switched screen gets its phone layout** (cards instead of wide tables,
+- [x] **53. Every new or switched screen gets its phone layout** (cards instead of wide tables,
       filters that stack, buttons under the title).
 - [ ] **55. Booking window on phones:** full-screen steps, the calendar and time grid at thumb size,
       the Done and Next buttons always visible.
@@ -431,11 +431,11 @@ Patients mostly use phones; staff and doctors sometimes do. Every screen must wo
       strip stacks below 768px.
 - [x] **57. Patient bottom bar** (done 19 Dec): phone labels "Visits" and "Frames" so all five tabs fit
       on one line; the menu and page titles keep the full names.
-- [ ] **58. Dropdowns and calendars on phones:** filters and the Date calendar open full width and stay
+- [x] **58. Dropdowns and calendars on phones:** filters and the Date calendar open full width and stay
       on screen; checked at 320px.
 - [x] **59. Staff dashboard on phones:** the four stat cards in two columns read cleanly (long labels
       like "Ready for pickup" wrap onto two lines today).
-- [ ] **60. Notifications page on phones:** a full list with the unread dot, tap to open (#31).
+- [x] **60. Notifications page on phones:** a full list with the unread dot, tap to open (#31).
 - [ ] **61. Staff and doctor phones:** decide whether they keep the slide-out menu or get a bottom bar
       like patients (suggested 27 Nov, not decided).
 - [ ] **62. Phone check of every patient screen** before launch, in light and dark mode, plus the PWA
