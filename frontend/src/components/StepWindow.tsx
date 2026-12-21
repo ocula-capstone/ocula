@@ -153,8 +153,10 @@ export function StepWindow({
             >
               {step === 0 ? 'Cancel' : 'Back'}
             </button>
-            <div className="flex min-w-0 items-center gap-3">
-              {hint && <p className="min-w-0 text-right text-[13px] text-subtle">{hint}</p>}
+            <div className="flex min-w-0 flex-wrap items-center justify-end gap-3">
+              {hint && (
+                <p className="min-w-0 flex-1 basis-28 text-right text-[13px] text-subtle">{hint}</p>
+              )}
               <button type="submit" disabled={!canGo} className={cn(primaryButton, 'shrink-0')}>
                 Next
               </button>
