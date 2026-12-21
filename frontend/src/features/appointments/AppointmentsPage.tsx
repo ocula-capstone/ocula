@@ -62,6 +62,7 @@ export function AppointmentsPage() {
   // Nothing picked falls back to what the screen opens with: the next 7 days.
   const range = date.custom ?? nextSevenDays(today);
   const { visits, isLoading, error, retry } = useVisits(range);
+  const failed = error && visits.length === 0;
   const days = daysIn(range);
   const single = days.length === 1;
   const inDates = (day: string) => day >= range.from && day <= range.to;
@@ -207,7 +208,8 @@ export function AppointmentsPage() {
             </div>
           </section>
 
-          {error && visits.length === 0 && <ErrorState error={error} onRetry={retry} />}
+          {failed && <ErrorState error={error} onRetry={retry} />}
+          {isLoading && <p className="text-sm text-subtle">Loading visits…</p>}
           {!error && !isLoading && !single && shown.length === 0 && (
             <EmptyState
               title="No visits in this range"
@@ -217,46 +219,49 @@ export function AppointmentsPage() {
             />
           )}
           <div className="flex flex-col gap-4">
-            {days.map((d) => {
-              const dayVisits = shown.filter((v) => v.day === d);
-              if (!single && dayVisits.length === 0) return null;
-              return (
-                <VisitTable
-                  key={d}
-                  day={d}
-                  today={today}
-                  title={single ? undefined : formatWeekday(d) + (d === today ? ' · Today' : '')}
-                  visits={dayVisits}
-                  history={visits}
-                  filtering={narrowed}
-                  // Free times only make sense when one day is on screen, and not while a search or
-                  // filter narrows the list.
-                  slots={single && !narrowed ? openSlots : []}
-                  onBook={(s) => setBooking({ day: s.day, time: s.time })}
-                  onBookNew={() => setBooking({ day: today })}
-                  // A new visit for the same patient, service and doctor, from today.
-                  onRebook={(v) =>
-                    setBooking({
-                      day: today,
-                      patient: v.patient,
-                      patientId: v.patientId,
-                      service: v.service,
-                      doctorId: v.doctorId,
-                    })
-                  }
-                  onReschedule={(v) =>
-                    setBooking({
-                      day: v.day,
-                      patient: v.patient,
-                      patientId: v.patientId,
-                      service: v.service,
-                      doctorId: v.doctorId,
-                      rescheduleId: v.id,
-                    })
-                  }
-                />
-              );
-            })}
+            {/* No day table (or its free times) until the visits are in, so a failed day never reads as empty. */}
+            {!isLoading &&
+              !failed &&
+              days.map((d) => {
+                const dayVisits = shown.filter((v) => v.day === d);
+                if (!single && dayVisits.length === 0) return null;
+                return (
+                  <VisitTable
+                    key={d}
+                    day={d}
+                    today={today}
+                    title={single ? undefined : formatWeekday(d) + (d === today ? ' · Today' : '')}
+                    visits={dayVisits}
+                    history={visits}
+                    filtering={narrowed}
+                    // Free times only make sense when one day is on screen, and not while a search or
+                    // filter narrows the list.
+                    slots={single && !narrowed ? openSlots : []}
+                    onBook={(s) => setBooking({ day: s.day, time: s.time })}
+                    onBookNew={() => setBooking({ day: today })}
+                    // A new visit for the same patient, service and doctor, from today.
+                    onRebook={(v) =>
+                      setBooking({
+                        day: today,
+                        patient: v.patient,
+                        patientId: v.patientId,
+                        service: v.service,
+                        doctorId: v.doctorId,
+                      })
+                    }
+                    onReschedule={(v) =>
+                      setBooking({
+                        day: v.day,
+                        patient: v.patient,
+                        patientId: v.patientId,
+                        service: v.service,
+                        doctorId: v.doctorId,
+                        rescheduleId: v.id,
+                      })
+                    }
+                  />
+                );
+              })}
           </div>
         </>
       )}
