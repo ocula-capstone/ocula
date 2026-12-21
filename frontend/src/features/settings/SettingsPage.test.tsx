@@ -3,6 +3,7 @@ import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { configureClient } from '@/api/client';
+import { currentToast } from '@/lib/undoToast';
 import { SettingsPage } from '@/features/settings/SettingsPage';
 import { startFakeServer } from '@/test/fakeServer';
 import { fakeUser, renderWithProviders } from '@/test/render';
@@ -35,6 +36,24 @@ describe('SettingsPage', () => {
   it('patients have no branches row', () => {
     renderWithProviders(<SettingsPage />, { user: fakeUser({ role: 'patient' }) });
     expect(screen.queryByText('Branches')).toBeNull();
+  });
+
+  it('a patient changes their own address and occupation on the server', async () => {
+    const pat = fakeUser({ id: 'u-patient', role: 'patient' });
+    configureClient({ getAccessToken: () => `access-${pat.id}`, refresh: async () => null });
+    const page = renderWithProviders(<SettingsPage />, { user: pat });
+    const panel = await screen.findByRole('region', { name: 'Your details' });
+    const address = await within(panel).findByLabelText('Address');
+    await userEvent.type(address, '12 Mabini St, Pasay');
+    await userEvent.type(within(panel).getByLabelText('Occupation'), 'Teacher');
+    await userEvent.click(within(panel).getByRole('button', { name: 'Save' }));
+    await vi.waitFor(() => expect(currentToast()?.message).toBe('Your details were saved'));
+    // Opened again: the saved details come back from the server.
+    page.unmount();
+    renderWithProviders(<SettingsPage />, { user: pat });
+    expect(await screen.findByDisplayValue('12 Mabini St, Pasay')).toBeInTheDocument();
+    expect(screen.getByLabelText('Occupation')).toHaveValue('Teacher');
+    expect(screen.getByText(/To change your name, phone number or email/)).toBeInTheDocument();
   });
 
   it('the admin changes the clinic settings; out-of-range values say the range', async () => {

@@ -1938,6 +1938,38 @@ const patientFileHandlers = [
     patientEdits.set(id, { ...patientEdits.get(id), ...sent });
     return HttpResponse.json({ id });
   }),
+  // The signed-in patient's own file, without staff notes; they change only address and occupation
+  // (the server drops anything else), an empty one cleared.
+  http.get('*/api/me/patient', async ({ request }) => {
+    await wait();
+    const user = authedUser(request);
+    if (!user) return unauthorized();
+    if (!user.patientId) return error(403, 'forbidden', 'Only patients have a patient file.');
+    const { address = null, occupation = null } = patientEdits.get(user.patientId) ?? {};
+    return HttpResponse.json({ id: user.patientId, address, occupation });
+  }),
+  http.patch('*/api/me/patient', async ({ request }) => {
+    await wait();
+    const user = authedUser(request);
+    if (!user) return unauthorized();
+    if (!user.patientId) return error(403, 'forbidden', 'Only patients have a patient file.');
+    const sent = await body(request);
+    const before = patientEdits.get(user.patientId) ?? {};
+    const pick = (key: 'address' | 'occupation') =>
+      key in sent ? str(sent[key]) || null : (before[key] ?? null);
+    const mine = { address: pick('address'), occupation: pick('occupation') };
+    const invalid = validate({
+      address:
+        String(mine.address ?? '').length > 300 &&
+        'address must be shorter than or equal to 300 characters',
+      occupation:
+        String(mine.occupation ?? '').length > 120 &&
+        'occupation must be shorter than or equal to 120 characters',
+    });
+    if (invalid) return invalid;
+    patientEdits.set(user.patientId, { ...before, ...mine });
+    return HttpResponse.json({ id: user.patientId, ...mine });
+  }),
   http.post('*/api/patients/:id/portal-access', async ({ request, params }) => {
     await wait();
     if (!authedUser(request)) return unauthorized();
