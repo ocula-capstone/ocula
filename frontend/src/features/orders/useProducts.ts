@@ -1,6 +1,6 @@
 import { useQueries } from '@tanstack/react-query';
 import { listProducts } from '@/api/products';
-import { useBranch } from '@/features/branches/branchContext';
+import { branchQuery, useBranch } from '@/features/branches/branchContext';
 import { isShades } from '@/features/orders/rules';
 import type { ProductCategory } from '@/types/clinic';
 
@@ -14,7 +14,7 @@ export function useKindProducts(kind: ProductCategory) {
   const categories = kind === 'shades' ? ['shades', 'frame'] : [kind];
   const results = useQueries({
     queries: categories.map((category) => ({
-      queryKey: ['products', current?.id ?? 'all', category],
+      ...branchQuery('products', current?.id, category),
       queryFn: () => listProducts({ category }, current?.id),
     })),
   });

@@ -14,7 +14,7 @@ import {
   setReorderLevel,
   transferStock,
 } from '@/api/inventory';
-import { useBranch } from '@/features/branches/branchContext';
+import { branchQuery, useBranch } from '@/features/branches/branchContext';
 import { stockChangeWords } from '@/features/inventory/format';
 import { keepsStock, type StockChange } from '@/features/inventory/rules';
 import { showUndo } from '@/lib/undoToast';
@@ -26,7 +26,7 @@ import type { StockRow } from '@/types/clinic';
 export function useStock() {
   const { current } = useBranch();
   const result = useQuery({
-    queryKey: ['inventory', current?.id ?? 'all'],
+    ...branchQuery('inventory', current?.id),
     queryFn: () => listStock(current?.id),
   });
   return {

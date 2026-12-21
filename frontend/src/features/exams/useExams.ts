@@ -15,7 +15,7 @@ import {
   type Readings,
 } from '@/api/exams';
 import { ApiError, errorMessage } from '@/api/client';
-import { useBranch } from '@/features/branches/branchContext';
+import { branchQuery, useBranch } from '@/features/branches/branchContext';
 import { fillFromSlip, readingsOf, slipMarks, slipNote } from '@/features/exams/rules';
 import { manilaToday, weekOf } from '@/lib/dates';
 import { loadOf, mergeLoads } from '@/lib/load';
@@ -35,11 +35,11 @@ export function useExams() {
   const [day, drafts] = useQueries({
     queries: [
       {
-        queryKey: ['exams', current?.id ?? 'all', today],
+        ...branchQuery('exams', current?.id, today),
         queryFn: () => listExams(current?.id, { day: today }),
       },
       {
-        queryKey: ['exams', current?.id ?? 'all', 'drafts'],
+        ...branchQuery('exams', current?.id, 'drafts'),
         queryFn: () => listExams(current?.id, { status: 'draft' }),
       },
     ],
