@@ -6,8 +6,7 @@ import { RecallsPage } from '@/features/recalls/RecallsPage';
 import { startFakeServer } from '@/test/fakeServer';
 import { fakeUser, renderWithProviders } from '@/test/render';
 
-// "Now" is Thursday 26 Nov 2026 in Manila. The recalls live on the fake server for the whole file,
-// so the tests run in order.
+// "Now" is Thursday 26 Nov 2026 in Manila. The recalls live on the fake server.
 vi.mock('@/mocks/samples', () => {
   const rc = (
     id: string,

@@ -5,7 +5,6 @@ import { Route, Routes, useLocation } from 'react-router';
 import { describe, expect, it, vi } from 'vitest';
 import { StaffDashboard } from '@/features/dashboard/StaffDashboard';
 import { AutoRefractorPage } from '@/features/exams/AutoRefractorPage';
-import { forgetMockData } from '@/mocks/handlers';
 import { PASAY } from '@/mocks/branches';
 import { jobOrders } from '@/mocks/samples';
 import { startFakeServer } from '@/test/fakeServer';
@@ -264,14 +263,12 @@ describe('StaffDashboard stat cards', () => {
 
   it('ready for pickup: says "job order" for exactly one', async () => {
     const removed = jobOrders.splice(2, 2);
-    forgetMockData();
     try {
       renderPage();
       const card = screen.getByRole('group', { name: 'Ready for pickup' });
       expect(await within(card).findByText('job order')).toBeInTheDocument();
     } finally {
       jobOrders.push(...removed);
-      forgetMockData();
     }
   });
 

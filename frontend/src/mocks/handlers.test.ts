@@ -1,7 +1,7 @@
-import { setupServer } from 'msw/node';
-import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { branches } from '@/mocks/branches';
-import { authedUser, handlers, MOCK_CODE, resetMockVisits } from '@/mocks/handlers';
+import { authedUser, MOCK_CODE } from '@/mocks/handlers';
+import { startFakeServer } from '@/test/fakeServer';
 
 // Two patient rows for GET /patients; the demo data is off in tests.
 vi.mock('@/mocks/samples', () => ({
@@ -58,10 +58,7 @@ vi.mock('@/mocks/samples', () => ({
   ],
 }));
 
-const server = setupServer(...handlers);
-beforeAll(() => server.listen({ onUnhandledFrame: 'error' }));
-afterEach(() => server.resetHandlers());
-afterAll(() => server.close());
+startFakeServer();
 
 interface CallOptions {
   body?: unknown;
@@ -328,10 +325,7 @@ describe('POST /appointments/mark-no-shows (fake server)', () => {
         headers: { Authorization: 'Bearer access-u-admin' },
       })
     ).json();
-  afterEach(() => {
-    vi.useRealTimers();
-    resetMockVisits();
-  });
+  afterEach(() => vi.useRealTimers());
 
   it("marks today's visits once their branch has closed, as the server does", async () => {
     vi.useFakeTimers({ toFake: ['Date'] });

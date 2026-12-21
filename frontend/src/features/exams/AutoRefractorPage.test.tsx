@@ -1,13 +1,12 @@
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { HttpResponse, delay, http } from 'msw';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AutoRefractorPage } from '@/features/exams/AutoRefractorPage';
 import { startFakeServer } from '@/test/fakeServer';
 import { fakeUser, renderWithProviders } from '@/test/render';
 
-// "Now" is Thursday 26 Nov 2026 in Manila. Visits and exams come from the fake server and stay
-// there for the whole file, so the tests run in order.
+// "Now" is Thursday 26 Nov 2026 in Manila. Visits and exams come from the fake server.
 vi.mock('@/mocks/samples', () => {
   const v = (id: string, patient: string, status: string) => ({
     id,
@@ -54,7 +53,9 @@ const renderPage = () =>
   });
 
 vi.useFakeTimers({ toFake: ['Date'] });
-vi.setSystemTime(new Date('2026-11-26T07:00:00Z'));
+const today = () => vi.setSystemTime(new Date('2026-11-26T07:00:00Z'));
+today();
+afterEach(today);
 
 const server = startFakeServer();
 
@@ -66,6 +67,18 @@ const startExam = async (name: string) => {
   await userEvent.click(await screen.findByRole('menuitemradio', { name: new RegExp(name) }));
   await userEvent.click(within(dialog).getByRole('button', { name: 'Start exam' }));
   return screen.findByRole('dialog', { name: 'Exam readings' });
+};
+// Starts Waiting Two's exam and reads a slip photo into its boxes (the fake server reads it).
+const startWithSlip = async () => {
+  const dialog = await startExam('Waiting Two');
+  await userEvent.upload(
+    within(dialog).getByLabelText('Slip photo'),
+    new File(['slip'], 'slip.jpg', { type: 'image/jpeg' }),
+  );
+  await vi.waitFor(() =>
+    expect(within(dialog).getByLabelText('Right eye (OD) Cylinder')).toHaveValue('-0.50'),
+  );
+  return dialog;
 };
 const type = async (dialog: HTMLElement, box: string, value: string) => {
   await userEvent.clear(within(dialog).getByLabelText(box));
@@ -116,10 +129,7 @@ describe('Auto-refractor', () => {
 
   it('the slip photo is read at once and fills the empty boxes; a number typed stays', async () => {
     renderPage();
-    // Waiting Two's exam was started above with nothing saved: Readings opens it again.
-    const card = await cardOf('Waiting Two');
-    await userEvent.click(within(card).getByRole('button', { name: /^Readings/ }));
-    const dialog = await screen.findByRole('dialog', { name: 'Exam readings' });
+    const dialog = await startExam('Waiting Two');
     await type(dialog, 'Both eyes PD (mm)', '64');
     const photo = new File(['slip'], 'slip.jpg', { type: 'image/jpeg' });
     await userEvent.upload(within(dialog).getByLabelText('Slip photo'), photo);
@@ -143,6 +153,7 @@ describe('Auto-refractor', () => {
 
     // The photo shows beside the final numbers.
     await userEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    const card = await cardOf('Waiting Two');
     expect(within(card).getByText(/Slip photo/)).toBeInTheDocument();
     await userEvent.click(within(card).getByRole('button', { name: /Save final prescription/ }));
     expect(
@@ -151,12 +162,13 @@ describe('Auto-refractor', () => {
   });
 
   it('says to try again later when Google is busy reading the slip', async () => {
+    renderPage();
+    await userEvent.click(within(await startWithSlip()).getByRole('button', { name: 'Cancel' }));
     server.use(
       http.post('*/api/exams/:id/ocr', () =>
         HttpResponse.json({ error: { code: 'ocr_busy', message: 'Busy.' } }, { status: 503 }),
       ),
     );
-    renderPage();
     const card = await cardOf('Waiting Two');
     await userEvent.click(within(card).getByRole('button', { name: /Save final prescription/ }));
     const final = await screen.findByRole('dialog');
@@ -167,15 +179,13 @@ describe('Auto-refractor', () => {
   });
 
   it('a failed slip read says the photo is saved, and Read the slip tries again', async () => {
+    renderPage();
+    const dialog = await startWithSlip();
     server.use(
       http.post('*/api/exams/:id/ocr', () =>
         HttpResponse.json({ error: { code: 'ocr_busy', message: 'Busy.' } }, { status: 503 }),
       ),
     );
-    renderPage();
-    const card = await cardOf('Waiting Two');
-    await userEvent.click(within(card).getByRole('button', { name: /^Readings/ }));
-    const dialog = await screen.findByRole('dialog', { name: 'Exam readings' });
     await userEvent.upload(
       within(dialog).getByLabelText('Slip photo'),
       new File(['slip'], 'slip.jpg', { type: 'image/jpeg' }),
@@ -227,13 +237,16 @@ describe('Auto-refractor', () => {
   });
 
   it('the next day, an exam still under review stays listed with its day', async () => {
-    // Waiting Two's exam (started above) was never finished.
+    const { unmount } = renderPage();
+    await userEvent.click(
+      within(await startExam('Waiting Two')).getByRole('button', { name: 'Cancel' }),
+    );
+    unmount();
     vi.setSystemTime(new Date('2026-11-27T01:00:00Z'));
     renderPage();
     const card = await cardOf('Waiting Two');
     expect(within(card).getByText(/Thu, Nov 26/)).toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: 'Waiting One' })).toBeNull();
-    vi.setSystemTime(new Date('2026-11-26T07:00:00Z'));
   });
 
   it('says it is loading while the exams come', async () => {

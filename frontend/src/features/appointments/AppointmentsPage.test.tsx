@@ -8,7 +8,6 @@ import { AppointmentsPage } from '@/features/appointments/AppointmentsPage';
 import { startFakeServer } from '@/test/fakeServer';
 import { fakeUser, renderWithProviders } from '@/test/render';
 
-// One patient per test: the fake server keeps the visits for the whole file.
 vi.mock('@/mocks/samples', () => {
   const v = (
     id: string,

@@ -8,8 +8,7 @@ import { JobOrdersPage } from '@/features/orders/JobOrdersPage';
 import { startFakeServer } from '@/test/fakeServer';
 import { fakeUser, renderWithProviders } from '@/test/render';
 
-// The fake server's orders come from these receipts and stay changed for the whole file, so the
-// tests run in order.
+// The fake server's orders come from these receipts.
 vi.mock('@/mocks/samples', () => {
   const p = (id: string, name: string, branch = 'MRB Optical Clinic Pasay') => ({
     id,
@@ -243,24 +242,24 @@ describe('Billing', () => {
   it('prints a receipt with the items, payments and balance', async () => {
     const print = vi.spyOn(window, 'print').mockImplementation(() => {});
     renderPage();
-    await userEvent.click(await screen.findByRole('button', { name: 'Taguig Patient' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Half Patient' }));
     await userEvent.click(
       within(await screen.findByRole('dialog')).getByRole('button', { name: 'Print receipt' }),
     );
     const receipt = await screen.findByRole('dialog', { name: /Receipt/ });
     expect(within(receipt).getByText('Order receipt')).toBeInTheDocument();
-    expect(within(receipt).getByText('Eye exam')).toBeInTheDocument();
+    expect(within(receipt).getByText('Frame and lenses')).toBeInTheDocument();
     expect(within(receipt).getByText('This is not an official receipt.')).toBeInTheDocument();
     await userEvent.click(within(receipt).getByRole('button', { name: 'Print or save PDF' }));
     expect(print).toHaveBeenCalled();
   });
 
-  it('finds an order that is not owing (here cancelled) by its number', async () => {
+  it('finds an order that is not owing (here paid) by its number', async () => {
     renderPage();
-    await screen.findByRole('button', { name: 'Taguig Patient' });
-    expect(screen.queryByRole('button', { name: 'Owes Patient' })).toBeNull();
-    await userEvent.type(screen.getByLabelText('Search patient or order'), 'OR-1');
-    expect(await screen.findByRole('button', { name: 'Owes Patient' })).toBeInTheDocument();
+    await screen.findByRole('button', { name: 'Half Patient' });
+    expect(screen.queryByRole('button', { name: 'Paid Patient' })).toBeNull();
+    await userEvent.type(screen.getByLabelText('Search patient or order'), 'OR-2');
+    expect(await screen.findByRole('button', { name: 'Paid Patient' })).toBeInTheDocument();
   });
 
   it('keeps the senior 20% in step with the items, and offers Confirm on a leftover draft', async () => {
