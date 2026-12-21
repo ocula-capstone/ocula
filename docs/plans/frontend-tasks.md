@@ -392,9 +392,10 @@ scope). A patient with no login gets no message, so staff phone them (#75).
 
 ## 10. Cleanup (least important)
 
-- [ ] **70. Update `docs/plans/api-switch-mapping.md`** (written 1 Dec, now out of date).
-- [ ] **72. CI:** the Node 20 action warning; confirm the branch ruleset's "up to date" rule.
-- [ ] **73. Remove the unused `@fontsource-variable/geist` package** (the app uses Inter).
+- [x] **70. Update `docs/plans/api-switch-mapping.md`** (rewritten 21 Dec as a coverage table).
+- [x] **72. CI:** actions moved to `checkout@v7` / `setup-node@v7` (Node 24 runtime) on 21 Dec. The
+      ruleset's "require branches to be up to date" (`strict_required_status_checks_policy`) is off.
+- [x] **73. Remove the unused `@fontsource-variable/geist` package** (already gone in `fa285fb`).
 - [ ] **74. Merge the split test files** (`money-short`, `dates-short`, `AuthProvider.*`) into one
       test file per source file, as `CLAUDE.md` asks.
 
