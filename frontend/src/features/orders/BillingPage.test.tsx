@@ -1,6 +1,8 @@
 import { cleanup, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { http } from 'msw';
 import { describe, expect, it, vi } from 'vitest';
+import { BranchSwitcher } from '@/app/BranchSwitcher';
 import { BillingPage } from '@/features/orders/BillingPage';
 import { JobOrdersPage } from '@/features/orders/JobOrdersPage';
 import { startFakeServer } from '@/test/fakeServer';
@@ -56,7 +58,7 @@ vi.mock('@/mocks/samples', () => {
   };
 });
 
-startFakeServer();
+const server = startFakeServer();
 
 // Other items: picks the product from its kind's dropdown (one more each time).
 const addItem = async (dialog: HTMLElement, kind: string, name: RegExp) => {
@@ -73,6 +75,40 @@ const renderPage = () =>
   });
 
 describe('Billing', () => {
+  it("switching branch refetches, and never shows the other branch's orders while it loads", async () => {
+    // Taguig's list is held until `release`, so the test sees the screen mid-switch.
+    let release!: () => void;
+    const held = new Promise<void>((r) => (release = r));
+    server.use(
+      http.get('*/api/orders', async ({ request }) => {
+        if (new URL(request.url).searchParams.get('branchId') === 'b-taguig') await held;
+      }),
+    );
+    renderWithProviders(
+      <>
+        <BranchSwitcher />
+        <BillingPage />
+      </>,
+      {
+        user: fakeUser({
+          role: 'staff',
+          branches: [
+            { id: 'b-pasay', code: 'PASAY', name: 'MRB Optical Clinic Pasay' },
+            { id: 'b-taguig', code: 'TAGUIG', name: 'MRB Optical Clinic Taguig' },
+          ],
+        }),
+      },
+    );
+    expect(await screen.findByRole('button', { name: 'Owes Patient' })).toBeInTheDocument();
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Branch' }), 'b-taguig');
+    await vi.waitFor(() =>
+      expect(screen.queryByRole('button', { name: 'Owes Patient' })).toBeNull(),
+    );
+    release();
+    expect(await screen.findByRole('button', { name: 'Taguig Patient' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Owes Patient' })).toBeNull();
+  });
+
   it('lists what is still owed at this branch, and takes a GCash payment with its reference', async () => {
     renderPage();
     await userEvent.click(await screen.findByRole('button', { name: 'Half Patient' }));
