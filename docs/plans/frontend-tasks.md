@@ -241,8 +241,9 @@ scope). A patient with no login gets no message, so staff phone them (#75).
       "View ready orders", opening the Glasses ready tab (#75).
 - [x] **76. Fake server hours match staging** (9 Dec): added Dr. Jun at Taguig Tue/Thu 3:30–5:00 PM (Renz's
       seed of 8 Dec). The other rows already match.
-- [ ] **38. Settings notification switches** are kept for one visit only and no settings API is
-      planned: save them in the browser or remove them.
+- [x] **38. Settings notification switches** are kept for one visit only and no settings API is
+      planned: save them in the browser or remove them. (done 21 Dec: removed; they controlled
+      nothing and no settings API is planned)
 
 ## 6. Orders, billing, glasses and stock
 
