@@ -387,8 +387,14 @@ scope). A patient with no login gets no message, so staff phone them (#75).
       balance is due, Manila time near midnight on the real appointments, "phone already registered"
       on the staff new-patient form.
 - [ ] **66. Remove each fake-server handler** once its screen switches; finally the mock switch itself.
-- [ ] **63. Content-Security-Policy header** in `frontend/vercel.json` (the refresh token sits in
-      `localStorage`; the other security headers already exist).
+- [x] **63. Content-Security-Policy header** in `frontend/vercel.json` (the refresh token sits in
+      `localStorage`; the other security headers already exist). (done 21 Dec: scripts and styles
+      from the app only (no inline, no eval; zod set to jitless), Google Fonts, images incl. `data:`,
+      `blob:` and `*.supabase.co`, API calls to the app, `ocula-mu.vercel.app` and `*.supabase.co`
+      (slip uploads), workers and manifest from the app; no frames, plugins, other form targets or
+      base. Checked by serving the build with the header in Chromium: public pages, a mock-server
+      sign-in and staff pages, with no CSP violations; Inter, `sw.js`, `mockServiceWorker.js` and
+      the manifest load. Add the production API origin to `connect-src` at launch, #68.)
 - [x] **67. Quality pass for ISO/IEC 25010:** accessibility (contrast, keyboard, focus), performance
       (the 500 kB chunk warning), PWA install and offline reload. (checked 21 Dec: PWA install and
       offline reload checked, no bugs found; nothing built.)
