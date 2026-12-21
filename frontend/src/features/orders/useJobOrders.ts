@@ -6,7 +6,7 @@ import {
   markJobOrderContacted,
   advanceJobOrder,
 } from '@/api/jobOrders';
-import { useBranch } from '@/features/branches/branchContext';
+import { branchQuery, useBranch } from '@/features/branches/branchContext';
 import { JOB_NEXT } from '@/features/orders/format';
 import { useOrdersRefresh } from '@/features/orders/useBilling';
 import { addDays, manilaToday } from '@/lib/dates';
@@ -28,7 +28,7 @@ export function useJobBoard() {
     queries: BOARD_STATUSES.map((status) => {
       const from = status === 'released' ? since : undefined;
       return {
-        queryKey: ['job-orders', current?.id ?? 'all', status, from ?? ''],
+        ...branchQuery('job-orders', current?.id, status, from ?? ''),
         queryFn: () => listJobOrders(status, current?.id, from),
       };
     }),
@@ -43,14 +43,12 @@ export function useJobBoard() {
 export function useReadyJobOrders() {
   const { current } = useBranch();
   const result = useQuery({
-    queryKey: ['job-orders', current?.id ?? 'all', 'ready'],
+    ...branchQuery('job-orders', current?.id, 'ready'),
     queryFn: () => listJobOrders('ready', current?.id),
   });
   return {
     jobOrders: result.data ?? [],
-    isLoading: result.isPending,
-    error: result.error,
-    retry: () => void result.refetch(),
+    ...loadOf(result),
   };
 }
 

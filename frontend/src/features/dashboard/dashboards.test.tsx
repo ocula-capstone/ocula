@@ -28,6 +28,31 @@ const server = startFakeServer('u-patient');
 // The patient's own file (the empty clinic has no patient list to find it in).
 const myFile = http.get('*/api/me/patient', () => HttpResponse.json({ code: 'P-001013' }));
 
+// A final exam as GET /me/exams lists it.
+const numbers = {
+  odSphere: -1.25,
+  odCylinder: -0.5,
+  odAxis: 180,
+  odAdd: null,
+  osSphere: -1,
+  osCylinder: null,
+  osAxis: null,
+  osAdd: null,
+  pd: 62,
+};
+const exam = (id: string, examinedAt: string) => ({
+  ...numbers,
+  id,
+  examinedAt,
+  branch: { code: 'TAGUIG', name: 'MRB Optical Clinic Taguig' },
+  optometrist: 'Dr. Jun Bueza',
+  chiefComplaint: null,
+  odVa: null,
+  osVa: null,
+  diagnosis: null,
+  recommendations: null,
+});
+
 describe('dashboards with no data yet', () => {
   it('staff dashboard says there is nothing in the queue or to call', async () => {
     // This file signs in as the patient, whom the stock list refuses: answer it as for staff.
@@ -100,29 +125,6 @@ describe('dashboards with no data yet', () => {
   });
 
   it('patient dashboard shows their exams, latest prescription and patient ID from the server', async () => {
-    const numbers = {
-      odSphere: -1.25,
-      odCylinder: -0.5,
-      odAxis: 180,
-      odAdd: null,
-      osSphere: -1,
-      osCylinder: null,
-      osAxis: null,
-      osAdd: null,
-      pd: 62,
-    };
-    const exam = (id: string, examinedAt: string) => ({
-      ...numbers,
-      id,
-      examinedAt,
-      branch: { code: 'TAGUIG', name: 'MRB Optical Clinic Taguig' },
-      optometrist: 'Dr. Jun Bueza',
-      chiefComplaint: null,
-      odVa: null,
-      osVa: null,
-      diagnosis: null,
-      recommendations: null,
-    });
     server.use(
       myFile,
       http.get('*/api/me/exams', () =>
@@ -164,16 +166,40 @@ describe('dashboards with no data yet', () => {
       http.get('*/api/me/exams', () => HttpResponse.json({}, { status: 500 })),
     );
     renderWithProviders(<PatientDashboard />, { user: fakeUser({ role: 'patient' }) });
-    for (const name of ['Latest prescription', 'Visit history']) {
-      const panel = within(screen.getByRole('region', { name }));
-      expect(await panel.findByRole('button', { name: 'Try again' })).toBeInTheDocument();
-    }
+    const history = within(screen.getByRole('region', { name: 'Visit history' }));
+    expect(await history.findByRole('button', { name: 'Try again' })).toBeInTheDocument();
     const fact = (label: string) => screen.getByText(label).parentElement!;
     expect(within(fact('Total visits')).getByText('—')).toBeInTheDocument();
     expect(within(fact('Last examination')).getByText('—')).toBeInTheDocument();
-    for (const empty of ['No prescription yet', 'No visits yet', 'None yet', '0']) {
+    for (const empty of ['No visits yet', 'None yet', '0']) {
       expect(screen.queryByText(empty)).toBeNull();
     }
+  });
+
+  it('patient dashboard says nothing about the last exam while the exams load', async () => {
+    server.use(
+      myFile,
+      http.get('*/api/me/exams', () => delay('infinite')),
+    );
+    renderWithProviders(<PatientDashboard />, { user: fakeUser({ role: 'patient' }) });
+    const last = within(screen.getByText('Last examination').parentElement!);
+    expect(await last.findByText('…')).toBeInTheDocument();
+    expect(screen.queryByText('Not examined yet')).toBeNull();
+  });
+
+  it('patient dashboard still counts the visits when the prescriptions fail to load', async () => {
+    server.use(
+      myFile,
+      http.get('*/api/me/exams', () => HttpResponse.json([exam('e1', '2025-06-03T02:00:00Z')])),
+      http.get('*/api/me/prescriptions', () => HttpResponse.json({}, { status: 500 })),
+    );
+    renderWithProviders(<PatientDashboard />, { user: fakeUser({ role: 'patient' }) });
+    const fact = (label: string) => screen.getByText(label).parentElement!;
+    expect(await within(fact('Total visits')).findByText('1')).toBeInTheDocument();
+    const rx = within(screen.getByRole('region', { name: 'Latest prescription' }));
+    expect(await rx.findByRole('button', { name: 'Try again' })).toBeInTheDocument();
+    const history = within(screen.getByRole('region', { name: 'Visit history' }));
+    expect(history.getAllByRole('listitem')).toHaveLength(1);
   });
 
   it('patient dashboard captions a contact-lens prescription as one', async () => {

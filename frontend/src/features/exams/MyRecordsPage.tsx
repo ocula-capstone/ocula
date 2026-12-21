@@ -3,14 +3,17 @@ import { Readings } from '@/components/EyeReading';
 import { PageHeader } from '@/components/PageHeader';
 import { Panel } from '@/components/Panel';
 import { Prescriptions } from '@/components/Prescriptions';
-import { useMyRecords } from '@/features/exams/useExams';
+import { useMyExams, useMyPrescriptions } from '@/features/exams/useExams';
 import { codePlace } from '@/lib/branchName';
 import { formatVisitDate, manilaToday } from '@/lib/dates';
+import { mergeLoads } from '@/lib/load';
 
 // The patient's prescriptions (expired ones marked), then their final exams with the doctor's
 // notes, newest first.
 export function MyRecordsPage() {
-  const { exams, prescriptions, isLoading, error, retry } = useMyRecords();
+  const { exams, ...examLoad } = useMyExams();
+  const { prescriptions, ...rxLoad } = useMyPrescriptions();
+  const { isLoading, error, retry } = mergeLoads(examLoad, rxLoad);
   const today = manilaToday();
 
   return (

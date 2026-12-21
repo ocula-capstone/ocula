@@ -23,7 +23,7 @@ import { StaffBookingModal } from '@/features/appointments/StaffBookingModal';
 import { WalkInModal } from '@/features/appointments/WalkInModal';
 import { useAuth } from '@/features/auth/authContext';
 import { PrintEodButton } from '@/features/reports/PrintEodButton';
-import { cardValue, greetingFor, needsAttention, unpaidSummary } from '@/features/dashboard/format';
+import { cardValue, deskSummary, greetingFor, needsAttention } from '@/features/dashboard/format';
 import { formatManilaTodayShort, manilaToday } from '@/lib/dates';
 import { plural } from '@/lib/format';
 import { formatPesoShort } from '@/lib/money';
@@ -41,7 +41,7 @@ import { useReadyJobOrders } from '@/features/orders/useJobOrders';
 import { FilterTabs } from '@/components/FilterTabs';
 import { ListRow } from '@/components/ListRow';
 import { Panel, PanelData, PanelEmpty } from '@/components/Panel';
-import { mergeLoads, type LoadState } from '@/lib/load';
+import { loaded, mergeLoads, type LoadState } from '@/lib/load';
 import type { Appointment, Recall } from '@/types/clinic';
 import {
   DropdownMenu,
@@ -67,13 +67,9 @@ export function StaffDashboard() {
   const [open, setOpen] = useState<HeaderWindow | null>(null);
   const close = () => setOpen(null);
 
-  const done = todayQueue.filter((v) => v.status === 'Completed').length;
-  const next = todayQueue.find((v) => v.status === 'Booked');
   // The same call list as the Recalls page: due today counts here, the first five below. Overdue is
   // the server's total, as on the menu badge (the list holds at most 100).
   const recallList = useRecalls('');
-  const { recalls } = recallList;
-  const recallCount = (group: string) => recalls.filter((r) => recallGroup(r) === group).length;
   const overdueCount = useOverdueCount();
   const overdue = overdueCount.count ?? 0;
   // The same lists as Job orders' Glasses ready, Billing's Unpaid tab and Inventory, at this branch.
@@ -82,7 +78,7 @@ export function StaffDashboard() {
   const unpaid = useBills('Unpaid', '');
   const owed = unpaid.bills;
   const stockList = useStock();
-  const { total: owedTotal, oldest } = unpaidSummary(owed);
+  const desk = deskSummary({ visits: todayQueue, recalls: recallList.recalls, bills: owed });
   const closes = useClosingTime();
 
   return (
@@ -112,11 +108,11 @@ export function StaffDashboard() {
           label="Today's visits"
           icon={CalendarDays}
           value={cardValue(queue, () => String(todayQueue.length))}
-          inlineNote={`${done} done · ${todayQueue.length - done} left`}
+          inlineNote={loaded(queue) ? `${desk.done} done · ${desk.left} left` : undefined}
           footer={
-            next ? (
+            !loaded(queue) ? null : desk.next ? (
               <Link to="/staff/appointments" className={statLink}>
-                Next: {next.time} · {next.patient}
+                Next: {desk.next.time} · {desk.next.patient}
               </Link>
             ) : (
               <span className="text-subtle">Nothing booked next</span>
@@ -128,7 +124,7 @@ export function StaffDashboard() {
           label="Overdue recalls"
           icon={PhoneCall}
           value={cardValue(overdueCount, () => String(overdue))}
-          inlineNote={`+${recallCount('Due today')} due today`}
+          inlineNote={loaded(recallList) ? `+${desk.dueToday} due today` : undefined}
           footer={
             <Link
               to="/staff/recalls"
@@ -154,11 +150,11 @@ export function StaffDashboard() {
         <StatCard
           label="Unpaid balances"
           icon={Wallet}
-          value={cardValue(unpaid, () => formatPesoShort(owedTotal))}
+          value={cardValue(unpaid, () => formatPesoShort(desk.total))}
           footer={
             <span className="text-subtle">
               {plural(owed.length, 'invoice')}
-              {owed.length > 0 && ` · oldest ${plural(oldest, 'day')}`}
+              {owed.length > 0 && ` · oldest ${plural(desk.oldest, 'day')}`}
             </span>
           }
         />
@@ -221,7 +217,7 @@ function TodayQueue({
   return (
     <Panel
       title="Today's queue"
-      note={`${waiting} waiting`}
+      note={loaded(queue) ? `${waiting} waiting` : undefined}
       className={className}
       action={
         <FilterTabs soft label="Show" options={['Upcoming', 'All']} value={tab} onChange={setTab} />

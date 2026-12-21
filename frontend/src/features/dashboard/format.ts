@@ -1,8 +1,9 @@
 import { daysAgo, manilaHour } from '@/lib/dates';
 import { plural } from '@/lib/format';
 import { formatPesoShort, sumCentavos } from '@/lib/money';
-import type { Bill, StockRow } from '@/types/clinic';
+import type { Appointment, Bill, Recall, StockRow } from '@/types/clinic';
 import { stockLevel } from '@/features/inventory/rules';
+import { recallGroup } from '@/features/recalls/format';
 
 export function greeting(now: Date = new Date()): string {
   const hour = manilaHour(now);
@@ -68,6 +69,22 @@ export const unpaidSummary = (bills: Bill[], now: Date = new Date()) => ({
   total: sumCentavos(bills.map((b) => b.balance)) / 100,
   oldest: Math.max(0, ...bills.map((b) => daysAgo(b.day, now))),
 });
+
+// The staff dashboard's counts: today's visits done and left and the next one booked, recalls due
+// today, and what is still owed.
+export function deskSummary(
+  data: { visits: Appointment[]; recalls: Recall[]; bills: Bill[] },
+  now: Date = new Date(),
+) {
+  const done = data.visits.filter((v) => v.status === 'Completed').length;
+  return {
+    done,
+    left: data.visits.length - done,
+    next: data.visits.find((v) => v.status === 'Booked'),
+    dueToday: data.recalls.filter((r) => recallGroup(r) === 'Due today').length,
+    ...unpaidSummary(data.bills, now),
+  };
+}
 
 // A stat card's number: "…" while it loads, "—" when it could not be loaded.
 export const cardValue = (q: { isLoading: boolean; error: unknown }, value: () => string) =>

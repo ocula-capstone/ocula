@@ -14,9 +14,10 @@ import {
   setReorderLevel,
   transferStock,
 } from '@/api/inventory';
-import { useBranch } from '@/features/branches/branchContext';
+import { branchQuery, useBranch } from '@/features/branches/branchContext';
 import { stockChangeWords } from '@/features/inventory/format';
 import { keepsStock, type StockChange } from '@/features/inventory/rules';
+import { loadOf } from '@/lib/load';
 import { showUndo } from '@/lib/undoToast';
 import { useRefresh } from '@/lib/useRefresh';
 import type { StockRow } from '@/types/clinic';
@@ -26,14 +27,12 @@ import type { StockRow } from '@/types/clinic';
 export function useStock() {
   const { current } = useBranch();
   const result = useQuery({
-    queryKey: ['inventory', current?.id ?? 'all'],
+    ...branchQuery('inventory', current?.id),
     queryFn: () => listStock(current?.id),
   });
   return {
     rows: result.data ?? [],
-    isLoading: result.isPending,
-    error: result.error,
-    retry: () => void result.refetch(),
+    ...loadOf(result),
   };
 }
 
@@ -45,9 +44,7 @@ export function useMovements(row: StockRow) {
   });
   return {
     movements: result.data ?? [],
-    isLoading: result.isPending,
-    error: result.error,
-    retry: () => void result.refetch(),
+    ...loadOf(result),
   };
 }
 
