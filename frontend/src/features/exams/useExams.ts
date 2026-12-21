@@ -51,19 +51,16 @@ export function useExams() {
   };
 }
 
-// The signed-in patient's final exams and prescriptions, newest first.
-export function useMyRecords() {
-  const [exams, prescriptions] = useQueries({
-    queries: [
-      { queryKey: ['exams', 'mine'], queryFn: listMyExams },
-      { queryKey: ['prescriptions', 'mine'], queryFn: listMyPrescriptions },
-    ],
-  });
-  return {
-    exams: exams.data ?? [],
-    prescriptions: prescriptions.data ?? [],
-    ...mergeLoads(loadOf(exams), loadOf(prescriptions)),
-  };
+// The signed-in patient's final exams, and apart from them their prescriptions (so one failing
+// leaves the other on screen), newest first.
+export function useMyExams() {
+  const q = useQuery({ queryKey: ['exams', 'mine'], queryFn: listMyExams });
+  return { exams: q.data ?? [], ...loadOf(q) };
+}
+
+export function useMyPrescriptions() {
+  const q = useQuery({ queryKey: ['prescriptions', 'mine'], queryFn: listMyPrescriptions });
+  return { prescriptions: q.data ?? [], ...loadOf(q) };
 }
 
 // What to show when the server refused a save: the field messages for numbers out of range (422),

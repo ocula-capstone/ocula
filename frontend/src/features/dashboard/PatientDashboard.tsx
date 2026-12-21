@@ -18,7 +18,7 @@ import { SelfBookingModal } from '@/features/appointments/SelfBookingModal';
 import { useMyVisits } from '@/features/appointments/useVisits';
 import { useAuth } from '@/features/auth/authContext';
 import { cardValue, greetingFor } from '@/features/dashboard/format';
-import { useMyRecords } from '@/features/exams/useExams';
+import { useMyExams, useMyPrescriptions } from '@/features/exams/useExams';
 import { useMyPatient } from '@/features/patients/usePatientProfile';
 import { codePlace } from '@/lib/branchName';
 import { formatLongDay, formatVisitDate, manilaToday } from '@/lib/dates';
@@ -28,7 +28,8 @@ import { cn } from '@/lib/utils';
 // prescription beside their visit history.
 export function PatientDashboard() {
   const { user } = useAuth();
-  const { exams, prescriptions, ...load } = useMyRecords();
+  const { exams, ...load } = useMyExams();
+  const { prescriptions, ...rxLoad } = useMyPrescriptions();
   const me = useMyPatient();
   const today = manilaToday();
   const lastExam = exams.at(0); // undefined until their first exam
@@ -45,7 +46,7 @@ export function PatientDashboard() {
 
       <section
         aria-label="Your summary"
-        aria-busy={load.isLoading || me.isLoading}
+        aria-busy={load.isLoading || rxLoad.isLoading || me.isLoading}
         className="grid divide-y divide-line rounded-2xl border border-line bg-surface md:grid-cols-3 md:divide-x md:divide-y-0 md:py-4"
       >
         <Fact
@@ -78,7 +79,7 @@ export function PatientDashboard() {
 
       <div className="grid items-stretch gap-4 lg:grid-cols-2">
         <Panel title="Latest prescription">
-          <PanelData {...load}>
+          <PanelData {...rxLoad}>
             {rx ? (
               <>
                 <p className="text-sm text-subtle">
