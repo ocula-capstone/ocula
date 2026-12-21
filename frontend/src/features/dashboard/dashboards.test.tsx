@@ -176,6 +176,17 @@ describe('dashboards with no data yet', () => {
     }
   });
 
+  it('patient dashboard says nothing about the last exam while the exams load', async () => {
+    server.use(
+      myFile,
+      http.get('*/api/me/exams', () => delay('infinite')),
+    );
+    renderWithProviders(<PatientDashboard />, { user: fakeUser({ role: 'patient' }) });
+    const last = within(screen.getByText('Last examination').parentElement!);
+    expect(await last.findByText('…')).toBeInTheDocument();
+    expect(screen.queryByText('Not examined yet')).toBeNull();
+  });
+
   it('patient dashboard still counts the visits when the prescriptions fail to load', async () => {
     server.use(
       myFile,

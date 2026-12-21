@@ -66,7 +66,9 @@ export function PatientDashboard() {
               ? `${codePlace(lastExam.branch)} branch`
               : load.error
                 ? 'Not available'
-                : 'Not examined yet'
+                : load.isLoading
+                  ? ''
+                  : 'Not examined yet'
           }
         />
         <Fact

@@ -41,7 +41,7 @@ import { useReadyJobOrders } from '@/features/orders/useJobOrders';
 import { FilterTabs } from '@/components/FilterTabs';
 import { ListRow } from '@/components/ListRow';
 import { Panel, PanelData, PanelEmpty } from '@/components/Panel';
-import { mergeLoads, type LoadState } from '@/lib/load';
+import { loaded, mergeLoads, type LoadState } from '@/lib/load';
 import type { Appointment, Recall } from '@/types/clinic';
 import {
   DropdownMenu,
@@ -108,9 +108,9 @@ export function StaffDashboard() {
           label="Today's visits"
           icon={CalendarDays}
           value={cardValue(queue, () => String(todayQueue.length))}
-          inlineNote={`${desk.done} done · ${desk.left} left`}
+          inlineNote={loaded(queue) ? `${desk.done} done · ${desk.left} left` : undefined}
           footer={
-            desk.next ? (
+            !loaded(queue) ? null : desk.next ? (
               <Link to="/staff/appointments" className={statLink}>
                 Next: {desk.next.time} · {desk.next.patient}
               </Link>
@@ -124,7 +124,7 @@ export function StaffDashboard() {
           label="Overdue recalls"
           icon={PhoneCall}
           value={cardValue(overdueCount, () => String(overdue))}
-          inlineNote={`+${desk.dueToday} due today`}
+          inlineNote={loaded(recallList) ? `+${desk.dueToday} due today` : undefined}
           footer={
             <Link
               to="/staff/recalls"
@@ -217,7 +217,7 @@ function TodayQueue({
   return (
     <Panel
       title="Today's queue"
-      note={`${waiting} waiting`}
+      note={loaded(queue) ? `${waiting} waiting` : undefined}
       className={className}
       action={
         <FilterTabs soft label="Show" options={['Upcoming', 'All']} value={tab} onChange={setTab} />
