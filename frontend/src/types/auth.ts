@@ -69,7 +69,7 @@ export interface VerifiedLogin extends AuthResponse {
 
 export interface RegisterRequest {
   fullName: string;
-  email: string;
+  email?: string;
   password: string;
   phone: string;
   birthDate: string; // YYYY-MM-DD, in the past
