@@ -1,5 +1,4 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod';
@@ -8,6 +7,7 @@ import { handleSubmitError } from '@/lib/formErrors';
 import { optionalText } from '@/lib/formFields';
 import { showUndo } from '@/lib/undoToast';
 import type { Branch } from '@/types/branch';
+import { useRefresh } from '@/lib/useRefresh';
 
 // The Edit branch form: its checks, with the server's limits and wording, and its submit. The
 // window in BranchesPage only lays it out.
@@ -27,7 +27,7 @@ const FIELDS = Object.keys(branchSchema.shape) as (keyof BranchInput)[];
 // Saves the branch (PATCH /branches/:id), refreshes every screen that lists branches, then
 // `onSaved`.
 export function useBranchForm(branch: Branch, onSaved: () => void) {
-  const queryClient = useQueryClient();
+  const refresh = useRefresh('branches');
   const [formError, setFormError] = useState('');
   const form = useForm<BranchInput, unknown, BranchValues>({
     resolver: zodResolver(branchSchema),
@@ -45,7 +45,7 @@ export function useBranchForm(branch: Branch, onSaved: () => void) {
     setFormError('');
     try {
       await updateBranch(branch.id, values);
-      await queryClient.invalidateQueries({ queryKey: ['branches'] });
+      await refresh();
       showUndo(`${values.name} saved`);
       onSaved();
     } catch (err) {
