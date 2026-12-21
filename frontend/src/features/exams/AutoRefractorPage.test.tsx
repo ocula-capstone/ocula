@@ -33,6 +33,16 @@ vi.mock('@/mocks/samples', () => {
         os: ['-1.00', '0.00', '0'],
         status: 'Exam done',
       },
+      // A draft with no visit (an outside walk-up), the only kind that can be deleted.
+      {
+        id: 'loose',
+        patient: 'Loose Draft',
+        branch: 'PASAY',
+        time: '8:00 AM',
+        od: ['', '', ''],
+        os: ['', '', ''],
+        status: 'Needs review',
+      },
     ],
     patients: [],
     agenda: [
@@ -90,7 +100,7 @@ const cardOf = async (name: string) =>
 describe('Auto-refractor', () => {
   it("lists only this branch's exams", async () => {
     renderPage();
-    expect(await screen.findByText('No exams yet today')).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Loose Draft' })).toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: 'Taguig Scan' })).toBeNull();
   });
 
@@ -249,16 +259,31 @@ describe('Auto-refractor', () => {
     expect(screen.queryByRole('heading', { name: 'Waiting One' })).toBeNull();
   });
 
-  it('deletes a draft started by mistake, after asking', async () => {
+  it('deletes a draft with no visit, after asking; a visit’s draft cannot be deleted', async () => {
     renderPage();
     await userEvent.click(
       within(await startExam('Waiting Two')).getByRole('button', { name: 'Cancel' }),
     );
-    const card = await cardOf('Waiting Two');
+    // Deleting it would leave the visit stuck In exam (the server does not move it back).
+    expect(
+      within(await cardOf('Waiting Two')).queryByRole('button', { name: /Delete draft/ }),
+    ).toBeNull();
+    const card = await cardOf('Loose Draft');
     await userEvent.click(within(card).getByRole('button', { name: /Delete draft/ }));
     const confirm = await screen.findByRole('dialog', { name: 'Delete this draft exam?' });
     await userEvent.click(within(confirm).getByRole('button', { name: 'Delete draft' }));
-    expect(await screen.findByText('No exams yet today')).toBeInTheDocument();
+    await vi.waitFor(() =>
+      expect(screen.queryByRole('heading', { name: 'Loose Draft' })).toBeNull(),
+    );
+  });
+
+  it('the fake server refuses to delete a final exam (409 exam_final), as the server does', async () => {
+    const res = await fetch('http://localhost/api/exams/t1', {
+      method: 'DELETE',
+      headers: { Authorization: 'Bearer access-u-staff' },
+    });
+    expect(res.status).toBe(409);
+    expect((await res.json()).error.code).toBe('exam_final');
   });
 
   it('says it is loading while the exams come', async () => {
