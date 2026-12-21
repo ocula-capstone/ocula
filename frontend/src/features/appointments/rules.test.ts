@@ -4,6 +4,7 @@ import {
   countNoShows,
   doctorsVisits,
   groupVisits,
+  nextStep,
   openStretches,
   pickSlot,
   slotGridTimes,
@@ -245,5 +246,15 @@ describe('groupVisits with open slots', () => {
       'later',
       'away',
     ]);
+  });
+});
+
+describe('nextStep', () => {
+  it('names the desk’s next button for a visit, primary where it is the main job', () => {
+    expect(nextStep('Pending')).toEqual({ label: 'Confirm', action: 'confirm', primary: true });
+    expect(nextStep('Booked')).toEqual({ label: 'Check in', action: 'checkIn', primary: false });
+    expect(nextStep('Exam done')).toEqual({ label: 'Complete', action: 'complete', primary: true });
+    for (const status of ['Waiting', 'In exam', 'Completed', 'Cancelled', 'No-show'] as const)
+      expect(nextStep(status)).toBeNull();
   });
 });
