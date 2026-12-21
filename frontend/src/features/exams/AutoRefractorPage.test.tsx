@@ -1,6 +1,6 @@
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { HttpResponse, http } from 'msw';
+import { HttpResponse, delay, http } from 'msw';
 import { describe, expect, it, vi } from 'vitest';
 import { AutoRefractorPage } from '@/features/exams/AutoRefractorPage';
 import { startFakeServer } from '@/test/fakeServer';
@@ -234,5 +234,11 @@ describe('Auto-refractor', () => {
     expect(within(card).getByText(/Thu, Nov 26/)).toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: 'Waiting One' })).toBeNull();
     vi.setSystemTime(new Date('2026-11-26T07:00:00Z'));
+  });
+
+  it('says it is loading while the exams come', async () => {
+    server.use(http.get('*/api/exams', () => delay('infinite')));
+    renderPage();
+    expect(await screen.findByText('Loading exams…')).toBeInTheDocument();
   });
 });

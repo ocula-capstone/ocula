@@ -1,12 +1,12 @@
 import { Navigate, Outlet, useLocation } from 'react-router';
-import { ErrorState } from '@/components/EmptyState';
+import { ErrorState, Loading } from '@/components/EmptyState';
 import { changePasswordPath, loginPathFor, ROLE_HOME, useAuth } from '@/features/auth/authContext';
 import type { Role } from '@/types/auth';
 
 export function RequireRole({ role }: { role: Role }) {
   const { user, isLoading, unavailable, retry } = useAuth();
   const { pathname, search } = useLocation();
-  if (isLoading) return <p className="p-6">Loading…</p>;
+  if (isLoading) return <Loading className="p-6" />;
   // The server could not be reached while restoring a saved session: keep it, offer a retry.
   if (unavailable && !user) {
     return (

@@ -135,3 +135,19 @@ describe('SettingsPage', () => {
     expect(screen.queryByRole('region', { name: 'Clinic settings' })).toBeNull();
   });
 });
+
+describe('PATCH /me/patient (fake server)', () => {
+  const me = (user: string, method = 'GET', body?: unknown) =>
+    fetch('http://localhost/api/me/patient', {
+      method,
+      headers: { Authorization: `Bearer access-${user}`, 'Content-Type': 'application/json' },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+
+  it('is for patients only, and answers with the same file GET /me/patient gives', async () => {
+    expect((await me('u-staff', 'PATCH', { address: 'Taguig' })).status).toBe(403);
+    const saved = await (await me('u-patient', 'PATCH', { occupation: 'Nurse' })).json();
+    expect(saved).toEqual(await (await me('u-patient')).json());
+    expect(saved).toMatchObject({ code: 'P-001013', occupation: 'Nurse' });
+  });
+});

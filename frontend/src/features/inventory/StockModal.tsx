@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { ApiError, errorMessage } from '@/api/client';
-import { ErrorState } from '@/components/EmptyState';
+import { ErrorState, Loading } from '@/components/EmptyState';
 import { primaryButton } from '@/components/buttons';
 import { FilterTabs } from '@/components/FilterTabs';
 import { FormError, FormField, FormSelect } from '@/components/FormField';
@@ -20,7 +20,7 @@ type Tab = (typeof TABS)[number];
 function History({ row }: { row: StockRow }) {
   const { movements, isLoading, error, retry } = useMovements(row);
   if (error) return <ErrorState error={error} onRetry={retry} />;
-  if (isLoading) return <p className="text-sm text-subtle">Loading the history…</p>;
+  if (isLoading) return <Loading>Loading the history…</Loading>;
   if (movements.length === 0) return <p className="text-sm text-subtle">No changes yet.</p>;
   return (
     <ul aria-label="Stock history" className="divide-y divide-line text-sm">

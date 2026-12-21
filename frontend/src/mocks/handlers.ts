@@ -1905,6 +1905,31 @@ const patientEdits = new Map<string, Record<string, unknown>>();
 const patientLogins = new Map<string, { email: string | null; phone: string; isActive: boolean }>();
 const temporaryPassword = () => `Temp-${Math.random().toString(36).slice(2, 8)}`;
 
+// The signed-in patient's own file as GET and PATCH /me/patient both answer it (no staff notes);
+// undefined for a login that is not a patient's (@Roles('patient')).
+const NOT_A_PATIENT = 'Only patients have a patient file.';
+function myPatientFile(user: NonNullable<ReturnType<typeof authedUser>>) {
+  const p = patients.find((x) => x.id === user.patientId);
+  if (user.role !== 'patient' || !p) return undefined;
+  const home = branches.find((b) => b.name === p.branch);
+  return {
+    id: p.id,
+    code: p.code,
+    fullName: p.name,
+    phone: p.phone,
+    birthDate: null,
+    sex: null,
+    address: null,
+    occupation: null,
+    company: null,
+    companyName: null,
+    homeBranch: home ? { id: home.id, code: home.code, name: home.name } : null,
+    ...patientEdits.get(p.id),
+    notes: null,
+    account: { id: user.id, email: user.email, phone: user.phone, isActive: true },
+  };
+}
+
 // One patient's file: its whole history from the stores above (each final exam stands in for its
 // prescription), and the staff actions on it (edit, give a login, reset its password). Doctors get
 // no orders (null), as on the real server.
@@ -1914,26 +1939,8 @@ const patientFileHandlers = [
     await wait();
     const user = authedUser(request);
     if (!user) return unauthorized();
-    const p = patients.find((x) => x.id === user.patientId);
-    if (user.role !== 'patient' || !p)
-      return error(403, 'forbidden', 'Only patients have a patient file.');
-    const home = branches.find((b) => b.name === p.branch);
-    return HttpResponse.json({
-      id: p.id,
-      code: p.code,
-      fullName: p.name,
-      phone: p.phone,
-      birthDate: null,
-      sex: null,
-      address: null,
-      occupation: null,
-      company: null,
-      companyName: null,
-      homeBranch: home ? { id: home.id, code: home.code, name: home.name } : null,
-      ...patientEdits.get(p.id),
-      notes: null,
-      account: { id: user.id, email: user.email, phone: user.phone, isActive: true },
-    });
+    const file = myPatientFile(user);
+    return file ? HttpResponse.json(file) : error(403, 'forbidden', NOT_A_PATIENT);
   }),
   http.get('*/api/patients/:id/history', async ({ request, params }) => {
     await wait();
@@ -2024,7 +2031,7 @@ const patientFileHandlers = [
     await wait();
     const user = authedUser(request);
     if (!user) return unauthorized();
-    if (!user.patientId) return error(403, 'forbidden', 'Only patients have a patient file.');
+    if (!user.patientId || !myPatientFile(user)) return error(403, 'forbidden', NOT_A_PATIENT);
     const sent = await body(request);
     const before = patientEdits.get(user.patientId) ?? {};
     const pick = (key: 'address' | 'occupation') =>
@@ -2040,7 +2047,7 @@ const patientFileHandlers = [
     });
     if (invalid) return invalid;
     patientEdits.set(user.patientId, { ...before, ...mine });
-    return HttpResponse.json({ id: user.patientId, ...mine });
+    return HttpResponse.json(myPatientFile(user));
   }),
   http.post('*/api/patients/:id/portal-access', async ({ request, params }) => {
     await wait();

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
-import { EmptyState, ErrorState } from '@/components/EmptyState';
+import { EmptyState, ErrorState, Loading } from '@/components/EmptyState';
 import { FilterField } from '@/components/FilterField';
 import { FilterSearch } from '@/components/SearchBox';
 import { FilterTabs } from '@/components/FilterTabs';
@@ -178,7 +178,7 @@ export function PatientRecordsPage() {
 
       {asCards ? (
         list.isLoading ? (
-          <p className="px-1 text-sm text-subtle">Loading patients…</p>
+          <Loading className="px-1">Loading patients…</Loading>
         ) : list.error && list.shown.length === 0 ? (
           <ErrorState error={list.error} onRetry={list.retry} />
         ) : list.shown.length === 0 ? (

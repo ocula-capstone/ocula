@@ -2,6 +2,7 @@ import { Inbox, CircleAlert } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { ApiError, errorMessage } from '@/api/client';
 import { outlineButton } from '@/components/buttons';
+import { cn } from '@/lib/utils';
 
 // "Nothing here yet", with a line on what to do next and, when there is one, the action to take.
 export function EmptyState({
@@ -42,5 +43,20 @@ export function ErrorState({ error, onRetry }: { error: unknown; onRetry?: () =>
         </button>
       )}
     </div>
+  );
+}
+
+// A short "Loading…" line while data is on its way, announced to screen readers as busy.
+export function Loading({
+  children = 'Loading…',
+  className,
+}: {
+  children?: ReactNode;
+  className?: string;
+}) {
+  return (
+    <p role="status" aria-busy className={cn('text-sm text-subtle', className)}>
+      {children}
+    </p>
   );
 }

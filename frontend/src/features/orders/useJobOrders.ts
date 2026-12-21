@@ -10,6 +10,7 @@ import { useBranch } from '@/features/branches/branchContext';
 import { JOB_NEXT } from '@/features/orders/format';
 import { useOrdersRefresh } from '@/features/orders/useBilling';
 import { addDays, manilaToday } from '@/lib/dates';
+import { loadOf, mergeLoads } from '@/lib/load';
 import { showUndo } from '@/lib/undoToast';
 import { useRefresh } from '@/lib/useRefresh';
 import type { JobOrder } from '@/types/clinic';
@@ -34,9 +35,7 @@ export function useJobBoard() {
   });
   return {
     jobOrders: results.flatMap((r) => r.data ?? []),
-    isLoading: results.some((r) => r.isPending),
-    error: results.find((r) => r.error)?.error ?? null,
-    retry: () => results.forEach((r) => void r.refetch()),
+    ...mergeLoads(...results.map(loadOf)),
   };
 }
 

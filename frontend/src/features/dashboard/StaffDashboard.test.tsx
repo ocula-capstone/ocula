@@ -1,6 +1,7 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { Route, Routes } from 'react-router';
+import { delay, http, HttpResponse } from 'msw';
+import { Route, Routes, useLocation } from 'react-router';
 import { describe, expect, it, vi } from 'vitest';
 import { StaffDashboard } from '@/features/dashboard/StaffDashboard';
 import { AutoRefractorPage } from '@/features/exams/AutoRefractorPage';
@@ -140,7 +141,7 @@ vi.mock('@/mocks/samples', () => {
 });
 
 // Today's visits come from the fake server, like the real one.
-startFakeServer();
+const server = startFakeServer();
 
 function renderPage() {
   return renderWithProviders(<StaffDashboard />, {
@@ -186,17 +187,33 @@ describe('StaffDashboard header', () => {
     renderWithProviders(
       <Routes>
         <Route path="/staff" element={<StaffDashboard />} />
-        <Route path="/staff/auto-refractor" element={<AutoRefractorPage />} />
+        <Route
+          path="/staff/auto-refractor"
+          element={
+            <>
+              <AutoRefractorPage />
+              <HistoryNote />
+            </>
+          }
+        />
       </Routes>,
       { user: fakeUser({ role: 'staff', branches: [PASAY] }), route: '/staff' },
     );
     await userEvent.setup().click(screen.getByRole('button', { name: /^New/ }));
     await userEvent.setup().click(await screen.findByRole('menuitem', { name: 'Start exam' }));
     expect(await screen.findByRole('dialog', { name: 'Start exam' })).toBeInTheDocument();
+    // Used once: a reload of the exams page must not open the window again.
+    await waitFor(() => expect(screen.getByTestId('history-note')).toHaveTextContent('none'));
     // The window hides the page behind it from the accessibility tree.
     expect(screen.getByRole('heading', { name: 'Eye exams', hidden: true })).toBeInTheDocument();
   });
 });
+
+// What the page's history entry carries (a reload replays it).
+function HistoryNote() {
+  const { state } = useLocation();
+  return <p data-testid="history-note">{state == null ? 'none' : JSON.stringify(state)}</p>;
+}
 
 describe('StaffDashboard stat cards', () => {
   it('each card carries an icon beside its label', () => {
@@ -349,5 +366,35 @@ describe('StaffDashboard side panels', () => {
       'href',
       '/staff/recalls',
     );
+  });
+});
+
+describe('StaffDashboard loading and errors', () => {
+  const lists = ['appointments', 'recalls', 'inventory', 'orders', 'job-orders'];
+
+  it('says the panels are loading, with no numbers yet', async () => {
+    for (const path of lists) server.use(http.get(`*/api/${path}`, () => delay('infinite')));
+    renderPage();
+    expect(await screen.findAllByText('Loading…')).toHaveLength(3);
+    expect(
+      within(screen.getByRole('group', { name: "Today's visits" })).getByText('…'),
+    ).toBeVisible();
+  });
+
+  it('a failed panel shows the error with Try again, never "nothing here"', async () => {
+    for (const path of lists) {
+      server.use(http.get(`*/api/${path}`, () => HttpResponse.json({}, { status: 500 })));
+    }
+    renderPage();
+    for (const name of [/Today's queue/, 'Needs attention', 'Recalls to call']) {
+      const panel = screen.getByRole('region', { name });
+      expect(await within(panel).findByRole('button', { name: 'Try again' })).toBeInTheDocument();
+    }
+    expect(screen.queryByText('No visits today')).toBeNull();
+    expect(screen.queryByText('Nothing needs attention')).toBeNull();
+    expect(screen.queryByText('No recalls to call')).toBeNull();
+    expect(
+      within(screen.getByRole('group', { name: 'Unpaid balances' })).getByText('—'),
+    ).toBeVisible();
   });
 });

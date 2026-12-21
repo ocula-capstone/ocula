@@ -1,8 +1,8 @@
 import type { ClinicSettings } from '@/api/settings';
 import { primaryButton } from '@/components/buttons';
-import { ErrorState } from '@/components/EmptyState';
+import { ErrorState, Loading } from '@/components/EmptyState';
 import { FormCheck, FormError, FormField, FormSelect } from '@/components/FormField';
-import { Panel, PanelEmpty } from '@/components/Panel';
+import { Panel } from '@/components/Panel';
 import { useClinicSettings, useSettingsForm } from '@/features/settings/forms';
 
 // The clinic-wide settings, for the admin: when patients are due for a checkup and how far ahead
@@ -17,7 +17,7 @@ export function ClinicSettingsPanel() {
       ) : data ? (
         <SettingsForm settings={data} />
       ) : (
-        <PanelEmpty>Loading the settings…</PanelEmpty>
+        <Loading className="px-2 py-3">Loading the settings…</Loading>
       )}
     </Panel>
   );

@@ -3,7 +3,7 @@ import { Link } from 'react-router';
 import { AUDIT_PAGE_SIZE, type AuditEntry } from '@/api/audit';
 import { ROLE_LABEL } from '@/app/nav';
 import { outlineButton, rowAction } from '@/components/buttons';
-import { ErrorState } from '@/components/EmptyState';
+import { ErrorState, Loading } from '@/components/EmptyState';
 import { FormField, FormSelect } from '@/components/FormField';
 import { PageHeader } from '@/components/PageHeader';
 import { Panel, PanelEmpty } from '@/components/Panel';
@@ -87,7 +87,7 @@ export function AuditLogPage() {
         <ErrorState error={error} onRetry={retry} />
       ) : (
         <Panel title="Entries" count={total}>
-          {isLoading && <PanelEmpty>Loading the log…</PanelEmpty>}
+          {isLoading && <Loading className="px-2 py-3">Loading the log…</Loading>}
           {!isLoading && entries.length === 0 && <PanelEmpty>Nothing matches.</PanelEmpty>}
           <ul className="divide-y divide-line">
             {entries.map((e) => (

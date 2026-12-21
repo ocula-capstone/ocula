@@ -56,7 +56,7 @@ export function ReceiptPreview({ bill, onClose }: { bill: Bill; onClose: () => v
                 {bill.code} · {formatLongDay(bill.day)}
               </p>
             </div>
-            <div className="text-right">
+            <div className="ml-auto text-right">
               <p className="text-[13px]">Patient</p>
               <p className="font-semibold text-ink">{bill.patient}</p>
             </div>

@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { primaryButton, rowAction } from '@/components/buttons';
 import { CopyButton } from '@/components/CopyButton';
-import { EmptyState, ErrorState } from '@/components/EmptyState';
+import { EmptyState, ErrorState, Loading } from '@/components/EmptyState';
 import { FormSelect } from '@/components/FormField';
 import { Panel, PanelEmpty } from '@/components/Panel';
 import { StatusBadge } from '@/components/Status';
@@ -76,7 +76,7 @@ export function FieldWorkTab() {
         <ErrorState error={queue.error} onRetry={() => void queue.refetch()} />
       ) : (
         <Panel title={`Today at ${company.name}`} count={queue.data?.items.length}>
-          {queue.isPending && <PanelEmpty>Loading the queue…</PanelEmpty>}
+          {queue.isPending && <Loading className="px-2 py-3">Loading the queue…</Loading>}
           {queue.data?.items.length === 0 && (
             <PanelEmpty>No patients at this company yet. Register one on site.</PanelEmpty>
           )}

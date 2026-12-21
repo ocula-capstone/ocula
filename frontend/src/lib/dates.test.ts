@@ -3,6 +3,7 @@ import {
   addDays,
   formatLongDay,
   formatShortDate,
+  formatVisitDate,
   formatWeekday,
   weekOf,
   formatDateInput,
@@ -150,5 +151,13 @@ describe('day maths and formats', () => {
     expect(formatWeekday('2026-11-25')).toBe('Wed, Nov 25');
     expect(formatShortDate('2026-11-25')).toBe('Nov 25');
     expect(formatLongDay('2026-11-25')).toBe('Wednesday, Nov 25');
+  });
+});
+
+describe('formatVisitDate', () => {
+  it('prints a day without the word Today, with the year only for an earlier year', () => {
+    expect(formatVisitDate('2026-11-25', '2026-11-25')).toBe('Nov 25');
+    expect(formatVisitDate('2026-11-18', '2026-11-25')).toBe('Nov 18');
+    expect(formatVisitDate('2025-10-14', '2026-11-25')).toBe('Oct 14, 2025');
   });
 });

@@ -12,6 +12,7 @@ import { useCompanies } from '@/features/companies/useCompanies';
 import { allOrSome, groupRows, thenBy, widestVisit } from '@/features/patients/rules';
 import { branchPlace } from '@/lib/branchName';
 import { manilaToday } from '@/lib/dates';
+import { loadOf } from '@/lib/load';
 import { useDebounced } from '@/lib/useDebounced';
 
 export const PAGE_SIZES = [10, 25, 50, 100];
@@ -219,12 +220,13 @@ export function usePatientSearch(q: string) {
 }
 
 // The five patients seen most recently, both branches (the doctor's dashboard).
-export const useRecentPatients = () =>
-  useQuery({
+export function useRecentPatients() {
+  const result = useQuery({
     queryKey: ['patients', 'recent'],
     queryFn: () => listPatients({ page: 1, pageSize: 5, sort: 'recent' }),
-    select: (page) => page.items,
   });
+  return { patients: result.data?.items, ...loadOf(result) };
+}
 
 // How many patient files there are in all, for the page heading ("1,248 patients").
 export const usePatientCount = () =>

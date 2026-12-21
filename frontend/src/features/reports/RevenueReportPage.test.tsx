@@ -23,6 +23,8 @@ describe('Revenue report (admin)', () => {
       user: fakeUser({ role: 'admin', fullName: 'Ada Admin', branches }),
     });
     expect(await screen.findByText('End-of-day revenue report')).toBeInTheDocument();
+    // The report sits under the page's own title: one h1 on the page.
+    expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
     expect(
       within(screen.getByRole('group', { name: 'Net sales' })).getByText('₱12,500'),
     ).toBeVisible();

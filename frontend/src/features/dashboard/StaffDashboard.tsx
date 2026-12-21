@@ -23,7 +23,7 @@ import { StaffBookingModal } from '@/features/appointments/StaffBookingModal';
 import { WalkInModal } from '@/features/appointments/WalkInModal';
 import { useAuth } from '@/features/auth/authContext';
 import { PrintEodButton } from '@/features/reports/PrintEodButton';
-import { greetingFor, needsAttention, unpaidSummary } from '@/features/dashboard/format';
+import { cardValue, greetingFor, needsAttention, unpaidSummary } from '@/features/dashboard/format';
 import { formatManilaTodayShort, manilaToday } from '@/lib/dates';
 import { plural } from '@/lib/format';
 import { formatPesoShort } from '@/lib/money';
@@ -39,7 +39,8 @@ import { useBills } from '@/features/orders/useBilling';
 import { useReadyJobOrders } from '@/features/orders/useJobOrders';
 import { FilterTabs } from '@/components/FilterTabs';
 import { ListRow } from '@/components/ListRow';
-import { Panel, PanelEmpty } from '@/components/Panel';
+import { Panel, PanelData, PanelEmpty } from '@/components/Panel';
+import { mergeLoads, type LoadState } from '@/lib/load';
 import type { Appointment, VisitStatus, Recall } from '@/types/clinic';
 import {
   DropdownMenu,
@@ -58,7 +59,8 @@ const headerButton = 'min-h-10 px-3.5 text-[13px]';
 // and what needs attention. Staff see balances owed but no revenue, by decision.
 export function StaffDashboard() {
   const { user } = useAuth();
-  const { visits: todayQueue } = useTodayVisits();
+  const queue = useTodayVisits();
+  const todayQueue = queue.visits;
   const navigate = useNavigate();
   // The header window open now: Add walk-in or one of the New menu's.
   const [open, setOpen] = useState<HeaderWindow | null>(null);
@@ -68,13 +70,17 @@ export function StaffDashboard() {
   const next = todayQueue.find((v) => v.status === 'Booked');
   // The same call list as the Recalls page: due today counts here, the first five below. Overdue is
   // the server's total, as on the menu badge (the list holds at most 100).
-  const { recalls } = useRecalls('');
+  const recallList = useRecalls('');
+  const { recalls } = recallList;
   const recallCount = (group: string) => recalls.filter((r) => recallGroup(r) === group).length;
-  const overdue = useOverdueCount() ?? 0;
+  const overdueCount = useOverdueCount();
+  const overdue = overdueCount.count ?? 0;
   // The same lists as Job orders' Glasses ready, Billing's Unpaid tab and Inventory, at this branch.
-  const ready = useReadyJobOrders().jobOrders.length;
-  const { bills: owed } = useBills('Unpaid', '');
-  const { rows: stock } = useStock();
+  const readyList = useReadyJobOrders();
+  const ready = readyList.jobOrders.length;
+  const unpaid = useBills('Unpaid', '');
+  const owed = unpaid.bills;
+  const stockList = useStock();
   const { total: owedTotal, oldest } = unpaidSummary(owed);
   const closes = useClosingTime();
 
@@ -104,7 +110,7 @@ export function StaffDashboard() {
         <StatCard
           label="Today's visits"
           icon={CalendarDays}
-          value={String(todayQueue.length)}
+          value={cardValue(queue, () => String(todayQueue.length))}
           inlineNote={`${done} done · ${todayQueue.length - done} left`}
           footer={
             next ? (
@@ -120,7 +126,7 @@ export function StaffDashboard() {
           warm={overdue > 0}
           label="Overdue recalls"
           icon={PhoneCall}
-          value={String(overdue)}
+          value={cardValue(overdueCount, () => String(overdue))}
           inlineNote={`+${recallCount('Due today')} due today`}
           footer={
             <Link
@@ -135,7 +141,7 @@ export function StaffDashboard() {
         <StatCard
           label="Ready for pickup"
           icon={PackageCheck}
-          value={String(ready)}
+          value={cardValue(readyList, () => String(ready))}
           inlineNote={ready === 1 ? 'job order' : 'job orders'}
           footer={
             // No texting (SMS is out of scope): the call list's Glasses ready tab.
@@ -147,7 +153,7 @@ export function StaffDashboard() {
         <StatCard
           label="Unpaid balances"
           icon={Wallet}
-          value={formatPesoShort(owedTotal)}
+          value={cardValue(unpaid, () => formatPesoShort(owedTotal))}
           footer={
             <span className="text-subtle">
               {plural(owed.length, 'invoice')}
@@ -158,10 +164,13 @@ export function StaffDashboard() {
       </div>
 
       <div className="grid items-start gap-4 xl:grid-cols-3">
-        <TodayQueue visits={todayQueue} className="xl:col-span-2" />
+        <TodayQueue queue={queue} className="xl:col-span-2" />
         <div className="space-y-4">
-          <NeedsAttention data={{ stock, bills: owed }} />
-          <RecallsToCall recalls={recalls} />
+          <NeedsAttention
+            data={{ stock: stockList.rows, bills: owed }}
+            {...mergeLoads(stockList, unpaid)}
+          />
+          <RecallsToCall {...recallList} />
         </div>
       </div>
       {open === 'walkIn' && <WalkInModal onClose={close} />}
@@ -207,7 +216,14 @@ function NextStepButton({ visit }: { visit: Appointment }) {
 }
 
 // Today's visits in time order. "Upcoming" hides the finished ones; "All" shows the whole day.
-function TodayQueue({ visits, className }: { visits: Appointment[]; className?: string }) {
+function TodayQueue({
+  queue,
+  className,
+}: {
+  queue: ReturnType<typeof useTodayVisits>;
+  className?: string;
+}) {
+  const { visits } = queue;
   const [tab, setTab] = useState('Upcoming');
   const waiting = visits.filter((v) => v.status === 'Waiting').length;
   const shown = visits.filter((v) => tab === 'All' || v.status !== 'Completed');
@@ -221,22 +237,26 @@ function TodayQueue({ visits, className }: { visits: Appointment[]; className?: 
         <FilterTabs soft label="Show" options={['Upcoming', 'All']} value={tab} onChange={setTab} />
       }
     >
-      {shown.length === 0 && (
-        <PanelEmpty>{visits.length === 0 ? 'No visits today' : 'No more visits today'}</PanelEmpty>
-      )}
-      <ul>
-        {shown.map((v) => (
-          <ListRow
-            key={v.id}
-            name={v.patient}
-            detail={v.service}
-            time={v.time}
-            status={v.status}
-            avatarTone="brand"
-            action={<NextStepButton visit={v} />}
-          />
-        ))}
-      </ul>
+      <PanelData {...queue}>
+        {shown.length === 0 && (
+          <PanelEmpty>
+            {visits.length === 0 ? 'No visits today' : 'No more visits today'}
+          </PanelEmpty>
+        )}
+        <ul>
+          {shown.map((v) => (
+            <ListRow
+              key={v.id}
+              name={v.patient}
+              detail={v.service}
+              time={v.time}
+              status={v.status}
+              avatarTone="brand"
+              action={<NextStepButton visit={v} />}
+            />
+          ))}
+        </ul>
+      </PanelData>
       <Link to="/staff/appointments" className={cn(textLink, 'mt-2 gap-1.5 px-2')}>
         View all appointments
         <ArrowRight aria-hidden className="size-4" />
@@ -254,7 +274,7 @@ const CHOICES = [
   { label: 'Book an appointment', window: 'book' },
   { label: 'New bill', window: 'order' },
   { label: 'New job order', window: 'order' },
-  { label: 'Start exam' },
+  { label: 'Start exam', to: '/staff/auto-refractor' },
 ] as const;
 
 // The "+ New" button in the dashboard header: each choice opens its create window.
@@ -275,9 +295,9 @@ function NewMenu({ onPick }: { onPick: (window: HeaderWindow) => void }) {
             key={choice.label}
             className="min-h-11 px-3 text-sm text-ink"
             onClick={() =>
-              'window' in choice
-                ? onPick(choice.window)
-                : navigate('/staff/auto-refractor', { state: { starting: true } })
+              'to' in choice
+                ? navigate(choice.to, { state: { starting: true } })
+                : onPick(choice.window)
             }
           >
             {choice.label}
@@ -290,34 +310,39 @@ function NewMenu({ onPick }: { onPick: (window: HeaderWindow) => void }) {
 
 // Late lab work, low stock and old unpaid balances, most urgent first. The dot only adds colour:
 // every line says in words what is wrong.
-function NeedsAttention({ data }: { data: Parameters<typeof needsAttention>[0] }) {
+function NeedsAttention({
+  data,
+  ...load
+}: LoadState & { data: Parameters<typeof needsAttention>[0] }) {
   const items = needsAttention(data);
   return (
     <Panel title="Needs attention">
-      {items.length === 0 && <PanelEmpty>Nothing needs attention</PanelEmpty>}
-      <ul className="space-y-3 pt-1">
-        {items.map((item) => (
-          <li key={item.id} className="flex items-start gap-3 px-2">
-            <span
-              aria-hidden
-              className={cn(
-                'mt-1.5 size-2 shrink-0 rounded-full',
-                item.tone === 'danger' ? 'bg-danger' : 'bg-warning',
-              )}
-            />
-            <div>
-              <p className="text-sm font-medium text-ink">{item.title}</p>
-              <p className="text-[13px] text-subtle">{item.detail}</p>
-            </div>
-          </li>
-        ))}
-      </ul>
+      <PanelData {...load}>
+        {items.length === 0 && <PanelEmpty>Nothing needs attention</PanelEmpty>}
+        <ul className="space-y-3 pt-1">
+          {items.map((item) => (
+            <li key={item.id} className="flex items-start gap-3 px-2">
+              <span
+                aria-hidden
+                className={cn(
+                  'mt-1.5 size-2 shrink-0 rounded-full',
+                  item.tone === 'danger' ? 'bg-danger' : 'bg-warning',
+                )}
+              />
+              <div>
+                <p className="text-sm font-medium text-ink">{item.title}</p>
+                <p className="text-[13px] text-subtle">{item.detail}</p>
+              </div>
+            </li>
+          ))}
+        </ul>
+      </PanelData>
     </Panel>
   );
 }
 
 // People to phone today: overdue first, then due today. Later ones stay on the Recalls page.
-function RecallsToCall({ recalls }: { recalls: Recall[] }) {
+function RecallsToCall({ recalls, ...load }: LoadState & { recalls: Recall[] }) {
   // At most five; "View all" opens the rest.
   // The list comes soonest due first, so the most overdue lead.
   const toCall = recalls.filter((r) => recallGroup(r) !== 'Upcoming').slice(0, 5);
@@ -330,22 +355,24 @@ function RecallsToCall({ recalls }: { recalls: Recall[] }) {
         </Link>
       }
     >
-      {toCall.length === 0 && <PanelEmpty>No recalls to call</PanelEmpty>}
-      <ul>
-        {toCall.map((r) => (
-          <ListRow
-            key={r.id}
-            avatar={false}
-            name={r.patient}
-            detail={
-              <span className={cn(recallGroup(r) === 'Overdue' && 'text-warning-ink')}>
-                {`${r.reason} · ${dueWords(r)}`}
-              </span>
-            }
-            action={r.phone && <CallLink variant="icon" phone={r.phone} name={r.patient} />}
-          />
-        ))}
-      </ul>
+      <PanelData {...load}>
+        {toCall.length === 0 && <PanelEmpty>No recalls to call</PanelEmpty>}
+        <ul>
+          {toCall.map((r) => (
+            <ListRow
+              key={r.id}
+              avatar={false}
+              name={r.patient}
+              detail={
+                <span className={cn(recallGroup(r) === 'Overdue' && 'text-warning-ink')}>
+                  {`${r.reason} · ${dueWords(r)}`}
+                </span>
+              }
+              action={r.phone && <CallLink variant="icon" phone={r.phone} name={r.patient} />}
+            />
+          ))}
+        </ul>
+      </PanelData>
     </Panel>
   );
 }
