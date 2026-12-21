@@ -1,9 +1,13 @@
-import { Link } from 'react-router';
+import { useEffect } from 'react';
+import { Link, useRouteError } from 'react-router';
 import { outlineButton, primaryButton } from '@/components/buttons';
 import { EmptyState } from '@/components/EmptyState';
+import { reportCrash } from '@/lib/errorMonitoring';
 
 // A page that crashed while rendering: a plain apology and a way out, never the error itself.
 export function CrashPage() {
+  const error = useRouteError();
+  useEffect(() => reportCrash(error), [error]);
   return (
     <main
       aria-label="Something went wrong"
