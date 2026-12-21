@@ -26,7 +26,8 @@ registerSW({
 window.addEventListener('vite:preloadError', () => window.location.reload());
 
 async function enableMocking() {
-  if (!mocksOn()) return;
+  // The inline DEV check lets the build drop the fake server, so it never ships or gets precached.
+  if (!import.meta.env.DEV || !mocksOn()) return;
   const { worker } = await import('@/mocks/browser');
   await worker.start({ onUnhandledFrame: 'bypass' });
 }
