@@ -7,7 +7,7 @@ import {
   Plus,
   Wallet,
 } from 'lucide-react';
-import { Link } from 'react-router';
+import { Link, useNavigate } from 'react-router';
 import {
   outlineButton,
   rowAction,
@@ -19,11 +19,12 @@ import {
 import { PageHeader } from '@/components/PageHeader';
 import { StatCard } from '@/components/StatCard';
 import { useTodayVisits, useVisitActions } from '@/features/appointments/useVisits';
+import { StaffBookingModal } from '@/features/appointments/StaffBookingModal';
 import { WalkInModal } from '@/features/appointments/WalkInModal';
 import { useAuth } from '@/features/auth/authContext';
 import { PrintEodButton } from '@/features/reports/PrintEodButton';
 import { greetingFor, needsAttention, unpaidSummary } from '@/features/dashboard/format';
-import { formatManilaTodayShort } from '@/lib/dates';
+import { formatManilaTodayShort, manilaToday } from '@/lib/dates';
 import { plural } from '@/lib/format';
 import { formatPesoShort } from '@/lib/money';
 import { cn } from '@/lib/utils';
@@ -33,6 +34,7 @@ import { useState } from 'react';
 import { from24 } from '@/features/appointments/days';
 import { useClosingTime } from '@/features/branches/branchContext';
 import { useStock } from '@/features/inventory/useInventory';
+import { NewOrderModal } from '@/features/orders/NewOrderModal';
 import { useBills } from '@/features/orders/useBilling';
 import { useReadyJobOrders } from '@/features/orders/useJobOrders';
 import { FilterTabs } from '@/components/FilterTabs';
@@ -46,6 +48,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { CallLink } from '@/components/CallLink';
+import { NewPatientDialog } from '@/features/patients/PatientDialogs';
 
 // The header's two buttons share one size: smaller than a form button, so they sit beside the
 // greeting without crowding it.
@@ -56,7 +59,10 @@ const headerButton = 'min-h-10 px-3.5 text-[13px]';
 export function StaffDashboard() {
   const { user } = useAuth();
   const { visits: todayQueue } = useTodayVisits();
-  const [walkIn, setWalkIn] = useState(false);
+  const navigate = useNavigate();
+  // The header window open now: Add walk-in or one of the New menu's.
+  const [open, setOpen] = useState<HeaderWindow | null>(null);
+  const close = () => setOpen(null);
 
   const done = todayQueue.filter((v) => v.status === 'Completed').length;
   const next = todayQueue.find((v) => v.status === 'Booked');
@@ -83,13 +89,13 @@ export function StaffDashboard() {
           <div className="flex items-center gap-3">
             <button
               type="button"
-              onClick={() => setWalkIn(true)}
+              onClick={() => setOpen('walkIn')}
               className={cn(outlineButton, headerButton, 'bg-surface')}
             >
               Add walk-in
             </button>
             <PrintEodButton className={cn(outlineButton, headerButton, 'bg-surface')} />
-            <NewMenu />
+            <NewMenu onPick={setOpen} />
           </div>
         }
       />
@@ -158,7 +164,12 @@ export function StaffDashboard() {
           <RecallsToCall recalls={recalls} />
         </div>
       </div>
-      {walkIn && <WalkInModal onClose={() => setWalkIn(false)} />}
+      {open === 'walkIn' && <WalkInModal onClose={close} />}
+      {open === 'patient' && (
+        <NewPatientDialog onCreated={(id) => navigate(`/staff/patients/${id}`)} onClose={close} />
+      )}
+      {open === 'book' && <StaffBookingModal start={{ day: manilaToday() }} onClose={close} />}
+      {open === 'order' && <NewOrderModal onClose={close} />}
     </>
   );
 }
@@ -234,18 +245,21 @@ function TodayQueue({ visits, className }: { visits: Appointment[]; className?: 
   );
 }
 
-// shortcut: each choice opens the screen where that thing is created; the create forms
-// themselves arrive with each feature's button round.
-const CHOICES = [
-  { label: 'New patient', to: '/staff/patients' },
-  { label: 'Book an appointment', to: '/staff/appointments' },
-  { label: 'New bill', to: '/staff/billing' },
-  { label: 'New job order', to: '/staff/job-orders' },
-  { label: 'New scan', to: '/staff/auto-refractor' },
-];
+type HeaderWindow = 'walkIn' | 'patient' | 'book' | 'order';
 
-// The "+ New" button in the dashboard header.
-function NewMenu() {
+// A job order is made by an order with glasses, so New bill and New job order open the same
+// window. Start exam needs the exams screen's doctors and checked-in list, so it opens there.
+const CHOICES = [
+  { label: 'New patient', window: 'patient' },
+  { label: 'Book an appointment', window: 'book' },
+  { label: 'New bill', window: 'order' },
+  { label: 'New job order', window: 'order' },
+  { label: 'Start exam' },
+] as const;
+
+// The "+ New" button in the dashboard header: each choice opens its create window.
+function NewMenu({ onPick }: { onPick: (window: HeaderWindow) => void }) {
+  const navigate = useNavigate();
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
@@ -256,13 +270,17 @@ function NewMenu() {
         <ChevronDown aria-hidden className="size-4" />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-52">
-        {CHOICES.map(({ label, to }) => (
+        {CHOICES.map((choice) => (
           <DropdownMenuItem
-            key={to}
+            key={choice.label}
             className="min-h-11 px-3 text-sm text-ink"
-            render={<Link to={to} />}
+            onClick={() =>
+              'window' in choice
+                ? onPick(choice.window)
+                : navigate('/staff/auto-refractor', { state: { starting: true } })
+            }
           >
-            {label}
+            {choice.label}
           </DropdownMenuItem>
         ))}
       </DropdownMenuContent>
