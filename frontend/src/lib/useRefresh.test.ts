@@ -14,6 +14,15 @@ const known = new Set(
   ),
 );
 
+// What the server changes, read in backend/src: a walk-in holds its slot (not in the field-work
+// queue, which lists field visits only); a no-show shows in the patient's record; a recalls run adds
+// to the patient list's next recall.
+it('reloads what each change moves on the server', () => {
+  expect(REFRESH.walkIn).toEqual(['appointments', 'slots', 'patients']);
+  expect(REFRESH.noShows).toEqual(['appointments', 'patients']);
+  expect(REFRESH).not.toHaveProperty('recallRun');
+});
+
 it('refreshes only keys some query is kept under', () => {
   expect(known.size).toBeGreaterThan(10);
   for (const [group, keys] of Object.entries(REFRESH))

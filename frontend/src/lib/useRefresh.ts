@@ -6,11 +6,14 @@ export const REFRESH = {
   // A visit's step (confirm, check-in, complete, no-show, cancel) or a field-work check-in: the
   // visit lists, the patient's record and the field-work queue.
   visit: ['appointments', 'patients', 'field-work'],
-  // A change only the visit lists show (the "called" mark, the no-shows run).
+  // A change only the visit lists show (the "called" mark).
   visitList: ['appointments'],
+  // The no-shows run: past unchecked visits only, so no free times or field visits move.
+  noShows: ['appointments', 'patients'],
   // A booking or reschedule: the free times too, and a booking from a recall closes it.
   booking: ['appointments', 'slots', 'recalls', 'patients'],
-  walkIn: ['appointments', 'patients'],
+  // A walk-in holds its slot; the field-work queue lists field visits only, so it stays.
+  walkIn: ['appointments', 'slots', 'patients'],
   // An exam moves its visit (In exam, Exam done): the visit lists, the record and field work follow.
   exam: ['exams', 'appointments', 'patients', 'field-work'],
   // An order or payment: the patient's balance and the job orders follow (pickup waits on the
@@ -18,11 +21,11 @@ export const REFRESH = {
   order: ['orders', 'patients', 'job-orders'],
   job: ['job-orders'],
   patient: ['patients'],
-  // The patient's record and list show the recall too.
+  // A recall's action or the recalls run: the patient's record and list show the recall too.
   recall: ['recalls', 'patients'],
-  recallRun: ['recalls'],
   // A company's patients carry its name.
   company: ['companies', 'patients'],
+  // Only a company with no patients or visits can be removed.
   companyRemove: ['companies'],
   user: ['users'],
   stock: ['inventory', 'products'],
