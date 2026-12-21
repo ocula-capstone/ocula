@@ -1,5 +1,6 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { HttpResponse, http } from 'msw';
 import { describe, expect, it, vi } from 'vitest';
 import { InventoryPage } from '@/features/inventory/InventoryPage';
 import { currentToast } from '@/lib/undoToast';
@@ -24,7 +25,7 @@ vi.mock('@/mocks/samples', () => ({
   ],
 }));
 
-startFakeServer();
+const server = startFakeServer();
 
 const renderPage = () =>
   renderWithProviders(<InventoryPage />, {
@@ -208,5 +209,27 @@ describe('InventoryPage', () => {
     await waitFor(() => expect(table).not.toHaveTextContent('Acetate frame, round, tortoise'));
     expect(currentToast()?.message).toBe('Acetate frame, round, tortoise removed');
     expect(currentToast()?.undo).toBeTypeOf('function');
+  });
+
+  it('says why an item could not be removed', async () => {
+    server.use(
+      http.patch('*/api/products/:id', () =>
+        HttpResponse.json(
+          { error: { code: 'conflict', message: 'This item is on an open order' } },
+          { status: 409 },
+        ),
+      ),
+    );
+    renderPage();
+    const table = await screen.findByRole('table', { name: 'Inventory' });
+    await userEvent.click(
+      await within(table).findByRole('button', { name: 'Edit Acetate frame, round, tortoise' }),
+    );
+    const dialog = await screen.findByRole('dialog', { name: 'Edit item' });
+    await within(dialog).findByLabelText('Colour');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Remove item' }));
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent(
+      'This item is on an open order',
+    );
   });
 });

@@ -123,7 +123,15 @@ export function ItemModal({ editing, onClose }: { editing?: ProductDetails; onCl
           );
         }}
       >
-        <FormError message={add.error && !skuTaken ? errorMessage(add.error) : ''} />
+        <FormError
+          message={
+            add.error && !skuTaken
+              ? errorMessage(add.error)
+              : remove.error
+                ? errorMessage(remove.error)
+                : ''
+          }
+        />
         <FormSelect
           label="Kind"
           name="item-category"
