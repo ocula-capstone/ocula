@@ -308,6 +308,7 @@ scope). A patient with no login gets no message, so staff phone them (#75).
       Done 21 Dec: Total visits = final exams on record (`/me/appointments` keeps only 50 past).
 - [x] **22. The staff dashboard's New menu opens the create forms** (new patient, new appointment, new
       bill, new job order, new exam) instead of only opening those screens, once each form exists.
+      New job order opens New order (a job order comes from an order with glasses).
 - [x] **41. EOD report** (Phase 10). **9 Dec, replaced by the end-of-day revenue report** (design from
       the design terminal): one report for admin, staff and doctors (not patients): summary cards, sales
       by category and by item, discounts by type (senior / PWD separate for BIR), collections by
@@ -388,7 +389,8 @@ scope). A patient with no login gets no message, so staff phone them (#75).
 - [ ] **63. Content-Security-Policy header** in `frontend/vercel.json` (the refresh token sits in
       `localStorage`; the other security headers already exist).
 - [x] **67. Quality pass for ISO/IEC 25010:** accessibility (contrast, keyboard, focus), performance
-      (the 500 kB chunk warning), PWA install and offline reload.
+      (the 500 kB chunk warning), PWA install and offline reload. (checked 21 Dec: PWA install and
+      offline reload checked, no bugs found; nothing built.)
 - [ ] **68. Production launch** (Phase 15): production backend and database with backups (Renz),
       production env vars, real admin account and branch details, smoke test, first `develop` → `main`
       promotion about 28 Dec.
@@ -423,7 +425,8 @@ Patients mostly use phones; staff and doctors sometimes do. Every screen must wo
 320px for the smallest phones) with 44px tap targets and no sideways scrolling.
 
 - [x] **53. Every new or switched screen gets its phone layout** (cards instead of wide tables,
-      filters that stack, buttons under the title).
+      filters that stack, buttons under the title). (checked 21 Dec: every page and window swept at
+      375px in light and dark mode.)
 - [ ] **55. Booking window on phones:** full-screen steps, the calendar and time grid at thumb size,
       the Done and Next buttons always visible.
 - [x] **56. Patient dashboard and My records on phones:** the prescription table fits 320px; the
@@ -432,10 +435,11 @@ Patients mostly use phones; staff and doctors sometimes do. Every screen must wo
 - [x] **57. Patient bottom bar** (done 19 Dec): phone labels "Visits" and "Frames" so all five tabs fit
       on one line; the menu and page titles keep the full names.
 - [x] **58. Dropdowns and calendars on phones:** filters and the Date calendar open full width and stay
-      on screen; checked at 320px.
+      on screen; checked at 320px. (checked 21 Dec: verified at 320 and 375px, no change needed.)
 - [x] **59. Staff dashboard on phones:** the four stat cards in two columns read cleanly (long labels
       like "Ready for pickup" wrap onto two lines today).
 - [x] **60. Notifications page on phones:** a full list with the unread dot, tap to open (#31).
+      (checked 21 Dec: verified at 320 and 375px, no change needed.)
 - [ ] **61. Staff and doctor phones:** decide whether they keep the slide-out menu or get a bottom bar
       like patients (suggested 27 Nov, not decided).
 - [ ] **62. Phone check of every patient screen** before launch, in light and dark mode, plus the PWA
