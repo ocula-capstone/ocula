@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link, useParams } from 'react-router';
-import { textLink } from '@/components/buttons';
+import { outlineButton, textLink } from '@/components/buttons';
 import { ErrorState, Loading } from '@/components/EmptyState';
 import { PageHeader, PrimaryAction } from '@/components/PageHeader';
 import { Prescriptions } from '@/components/Prescriptions';
@@ -34,7 +34,8 @@ type Open =
 // One patient's whole file (GET /patients/:id/history), opened from the patient list:
 // prescriptions, exams, visits, orders (staff only) and recalls from both branches, newest first.
 // Staff book, edit the file, manage its login, make and open its orders and work its recalls;
-// doctors finish draft exams; both add a prescription brought from another clinic. On a phone the
+// doctors finish draft exams; both add a prescription brought from another clinic; staff and the
+// admin print the record. On a phone the
 // sections stack, prescriptions first.
 export function PatientProfilePage() {
   const { id = '' } = useParams();
@@ -45,7 +46,7 @@ export function PatientProfilePage() {
   const { bill, openBill, closeBill } = useOpenBill();
 
   const back = (
-    <Link to=".." relative="path" className={cn(textLink, 'self-start')}>
+    <Link to=".." relative="path" className={cn(textLink, 'self-start print:hidden')}>
       ← Patient records
     </Link>
   );
@@ -79,15 +80,24 @@ export function PatientProfilePage() {
           `Last visit: ${formatLastVisit(summary.lastVisit, today)}`,
         ].join(' · ')}
         actions={
-          isStaff && (
-            <PrimaryAction
-              label="Book appointment"
-              onClick={() => book({ day: today, patient: patient.name, patientId: patient.id })}
-            />
+          managesFile && (
+            <div className="flex gap-2 print:hidden">
+              {/* A patient's request for their data (Data Privacy Act): the page prints as the copy. */}
+              <button type="button" onClick={() => window.print()} className={outlineButton}>
+                Print record
+              </button>
+              {isStaff && (
+                <PrimaryAction
+                  label="Book appointment"
+                  onClick={() => book({ day: today, patient: patient.name, patientId: patient.id })}
+                />
+              )}
+            </div>
           )
         }
       />
-      <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+      {/* Printed, the record keeps its facts and drops every button. */}
+      <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] print:[&_button]:hidden">
         <div className="flex min-w-0 flex-col gap-4">
           <Prescriptions
             prescriptions={data.prescriptions}
