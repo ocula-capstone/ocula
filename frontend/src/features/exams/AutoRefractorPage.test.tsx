@@ -8,14 +8,14 @@ import { fakeUser, renderWithProviders } from '@/test/render';
 
 // "Now" is Thursday 26 Nov 2026 in Manila. Visits and exams come from the fake server.
 vi.mock('@/mocks/samples', () => {
-  const v = (id: string, patient: string, status: string) => ({
+  const v = (id: string, patient: string, status: string, doctor = 'Dr. Jun Bueza') => ({
     id,
     patient,
     branch: 'PASAY',
     day: '2026-11-26',
     time: '10:00 AM',
     service: 'Eye exam',
-    doctor: 'Dr. Jun Bueza',
+    doctor,
     status,
   });
   return {
@@ -48,6 +48,8 @@ vi.mock('@/mocks/samples', () => {
     agenda: [
       v('w1', 'Waiting One', 'Waiting'),
       v('w2', 'Waiting Two', 'Waiting'),
+      // Booked for any doctor: Start exam fills in the first listed one.
+      v('w3', 'Waiting Three', 'Waiting', ''),
       v('b1', 'Booked One', 'Booked'),
       v('d1', 'Done One', 'Exam done'),
     ],
@@ -116,6 +118,13 @@ describe('Auto-refractor', () => {
     expect(screen.queryByRole('menuitemradio', { name: /Done One/ })).toBeNull();
     await userEvent.click(screen.getByRole('menuitemradio', { name: /Waiting One/ }));
     // The visit's own doctor is filled in, and that is all Start exam needs.
+    expect(
+      within(dialog).getByRole('button', { name: /^Doctor: Dr. Jun Bueza/ }),
+    ).toBeInTheDocument();
+    expect(within(dialog).getByRole('button', { name: 'Start exam' })).toBeEnabled();
+    // A visit with no doctor of its own starts with the first listed doctor.
+    await userEvent.click(within(dialog).getByRole('button', { name: /^Checked-in patient:/ }));
+    await userEvent.click(await screen.findByRole('menuitemradio', { name: /Waiting Three/ }));
     expect(
       within(dialog).getByRole('button', { name: /^Doctor: Dr. Jun Bueza/ }),
     ).toBeInTheDocument();

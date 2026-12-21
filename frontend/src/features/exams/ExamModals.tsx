@@ -125,9 +125,10 @@ export function StartExamModal({
 }) {
   const { current } = useBranch();
   const [visitId, setVisitId] = useState(picked?.id ?? '');
-  const [doctorId, setDoctorId] = useState(
-    picked ? ((doctors.find((d) => d.id === picked.doctorId) ?? doctors[0])?.id ?? '') : '',
-  );
+  // The visit's doctor when listed, else the first listed.
+  const doctorOf = (v: Appointment) =>
+    (doctors.find((d) => d.id === v.doctorId) ?? doctors[0])?.id ?? '';
+  const [doctorId, setDoctorId] = useState(picked ? doctorOf(picked) : '');
   const [started, setStarted] = useState<Scan | null>(null);
   const start = useStartExam();
   const visit = waiting.find((v) => v.id === visitId);
@@ -155,7 +156,8 @@ export function StartExamModal({
             selected={[visitId]}
             onChange={([id]) => {
               setVisitId(id);
-              setDoctorId(waiting.find((v) => v.id === id)?.doctorId ?? '');
+              const v = waiting.find((w) => w.id === id);
+              setDoctorId(v ? doctorOf(v) : '');
             }}
           />
         </div>
