@@ -78,7 +78,7 @@ describe('Register', () => {
     const register = vi.fn().mockResolvedValue(undefined);
     renderWithProviders(routes, { route: fromBooking, auth: { register } });
     await userEvent.type(screen.getByLabelText('Full Name'), 'Maria Santos');
-    await userEvent.type(screen.getByLabelText('Email Address'), 'maria@example.com');
+    await userEvent.type(screen.getByLabelText('Email Address (optional)'), 'maria@example.com');
     await userEvent.type(screen.getByLabelText('Contact Number'), '9171234567');
     await userEvent.type(screen.getByLabelText('Date of Birth'), '01/15/1990');
     await userEvent.type(screen.getByLabelText('Password', { exact: true }), 'password123');
@@ -126,8 +126,8 @@ describe('/register/company', () => {
   it('an employee picks their company from the list, and it is sent with the sign-up', async () => {
     const register = vi.fn().mockResolvedValue(undefined);
     renderWithProviders(routes, { route: '/register/company', auth: { register } });
+    // Email left empty: it is optional.
     await userEvent.type(screen.getByLabelText('Full Name'), 'Maria Santos');
-    await userEvent.type(screen.getByLabelText('Email Address'), 'maria@example.com');
     await userEvent.type(screen.getByLabelText('Contact Number'), '9171234567');
     await userEvent.type(screen.getByLabelText('Date of Birth'), '01/15/1990');
     await userEvent.type(screen.getByLabelText('Password', { exact: true }), 'password123');
@@ -146,6 +146,7 @@ describe('/register/company', () => {
     await vi.waitFor(() =>
       expect(register).toHaveBeenCalledWith(expect.objectContaining({ companyId: 'co-acme' })),
     );
+    expect(register.mock.calls[0][0]).not.toHaveProperty('email');
   });
 
   it('the walk-in page has no company box, and points employees to their page', () => {

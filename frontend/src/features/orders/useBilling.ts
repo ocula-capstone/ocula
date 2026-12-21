@@ -1,4 +1,4 @@
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRef, useState } from 'react';
 import { errorMessage } from '@/api/client';
 import {
@@ -15,7 +15,7 @@ import {
 } from '@/api/orders';
 import type { PaymentDraft } from '@/features/orders/PaymentFields';
 import { jobPlace, isOrderNo } from '@/features/orders/rules';
-import { useBranch } from '@/features/branches/branchContext';
+import { keepSameBranch, useBranch } from '@/features/branches/branchContext';
 import { manilaToday } from '@/lib/dates';
 import { formatPeso } from '@/lib/money';
 import { matchesSearch } from '@/lib/search';
@@ -50,7 +50,7 @@ export function useBills(tab: BillTab, query: string) {
                 ? { paid: true }
                 : { withBalance: true },
           ),
-    placeholderData: keepPreviousData,
+    placeholderData: keepSameBranch(current?.id ?? 'all'),
   });
   const bills = result.data ?? [];
   return {

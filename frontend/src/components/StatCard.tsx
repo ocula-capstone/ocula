@@ -35,9 +35,10 @@ export function StatCard({
         <p className={cn('text-[13px] font-medium', warm ? 'text-warning-ink' : 'text-subtle')}>
           {label}
         </p>
+        {/* Phones leave the icon out: in a half-width card it squeezed the label onto two lines. */}
         <span
           aria-hidden
-          className="-mt-1 grid size-9 shrink-0 place-items-center rounded-xl bg-neutral-soft text-ink"
+          className="-mt-1 hidden size-9 shrink-0 place-items-center rounded-xl bg-neutral-soft text-ink sm:grid"
         >
           <Icon className="size-[18px]" strokeWidth={1.8} />
         </span>

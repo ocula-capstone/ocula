@@ -2,7 +2,6 @@ import { dateToDay, dayToDate, manilaToday } from '@/lib/dates';
 import { formatDocNo } from '@/lib/format';
 import type {
   Appointment,
-  Exam,
   JobOrder,
   OpenSlot,
   PatientSummary,
@@ -35,6 +34,20 @@ export interface StockItem {
   min: number;
 }
 
+// One of the test patient's past final exams, which the fake server adds to its exams.
+export interface PastExam {
+  id: string;
+  patientId: string;
+  day: string;
+  time: string;
+  doctor: string;
+  // Branch code.
+  branch: string;
+  diagnosis: string;
+  od: Reading;
+  os: Reading;
+}
+
 // The demo patients' home branch, by place.
 type Branch = 'Pasay' | 'Taguig';
 
@@ -44,11 +57,6 @@ type Branch = 'Pasay' | 'Taguig';
 
 const JUN = 'Dr. Jun Bueza';
 const DAISIE = 'Dr. Daisie Bueza';
-const fullDate = new Intl.DateTimeFormat('en-US', {
-  month: 'short',
-  day: 'numeric',
-  year: 'numeric',
-});
 
 // name, branch, days since the last visit, recall in N days from today (negative = overdue),
 // balance, total visits
@@ -310,19 +318,19 @@ export function buildDemo(now: Date = new Date()) {
     'Myopia increased slightly in both eyes.',
     'Healthy eyes; no change in prescription.',
   ];
-  const myExams: Exam[] = Array.from({ length: 10 }, (_, k) => {
+  const me = patients.find((x) => x.name === 'Pat Patient')!.id;
+  const myExams: PastExam[] = Array.from({ length: 10 }, (_, k) => {
     const [od, os] = READINGS[k % READINGS.length];
     return {
       id: `demo-e${k + 1}`,
-      date: fullDate.format(new Date(y, m - 1 - 6 * (k + 1), d)),
+      patientId: me,
+      day: dateToDay(new Date(y, m - 1 - 6 * (k + 1), d)),
+      time: '10:00 AM',
       doctor: k % 2 === 0 ? JUN : DAISIE,
-      branch: k % 3 === 0 ? 'Taguig' : 'Pasay',
+      branch: k % 3 === 0 ? 'TAGUIG' : 'PASAY',
       diagnosis: DIAGNOSES[k % DIAGNOSES.length],
-      rx: [
-        { eye: 'OD', reading: od },
-        { eye: 'OS', reading: os },
-      ],
-      pd: `${62 + (k % 2)} mm`,
+      od,
+      os,
     };
   });
 
@@ -335,7 +343,6 @@ export function buildDemo(now: Date = new Date()) {
     jobOrders,
     stock,
     scans,
-    myPatientNumber: patients[patients.length - 1].id,
     myExams,
   };
 }

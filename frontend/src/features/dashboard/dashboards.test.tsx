@@ -20,12 +20,13 @@ vi.mock('@/mocks/samples', () => ({
   jobOrders: [],
   scans: [],
   stock: [],
-  myPatientNumber: null,
   myExams: [],
 }));
 
 // The fake server, empty too (the booking window asks it for the branches).
 const server = startFakeServer('u-patient');
+// The patient's own file (the empty clinic has no patient list to find it in).
+const myFile = http.get('*/api/me/patient', () => HttpResponse.json({ code: 'P-001013' }));
 
 describe('dashboards with no data yet', () => {
   it('staff dashboard says there is nothing in the queue or to call', () => {
@@ -69,11 +70,71 @@ describe('dashboards with no data yet', () => {
   });
 
   it('patient dashboard renders with no visit booked and no records', async () => {
+    server.use(myFile);
     renderWithProviders(<PatientDashboard />, { user: fakeUser({ role: 'patient' }) });
     expect(await screen.findByText('No appointment booked')).toBeInTheDocument();
-    expect(screen.getByText('No prescription yet')).toBeInTheDocument();
+    expect(await screen.findByText('No prescription yet')).toBeInTheDocument();
     expect(screen.getByText('No visits yet')).toBeInTheDocument();
-    expect(screen.getByText('Pending')).toBeInTheDocument();
+    expect(await screen.findByText('P-001013')).toBeInTheDocument();
+  });
+
+  it('patient dashboard shows their exams, latest prescription and patient ID from the server', async () => {
+    const numbers = {
+      odSphere: -1.25,
+      odCylinder: -0.5,
+      odAxis: 180,
+      odAdd: null,
+      osSphere: -1,
+      osCylinder: null,
+      osAxis: null,
+      osAdd: null,
+      pd: 62,
+    };
+    const exam = (id: string, examinedAt: string) => ({
+      ...numbers,
+      id,
+      examinedAt,
+      branch: { code: 'TAGUIG', name: 'MRB Optical Clinic Taguig' },
+      optometrist: 'Dr. Jun Bueza',
+      chiefComplaint: null,
+      odVa: null,
+      osVa: null,
+      diagnosis: null,
+      recommendations: null,
+    });
+    server.use(
+      myFile,
+      http.get('*/api/me/exams', () =>
+        HttpResponse.json([exam('e2', '2025-06-03T02:00:00Z'), exam('e1', '2024-12-01T02:00:00Z')]),
+      ),
+      http.get('*/api/me/prescriptions', () =>
+        HttpResponse.json([
+          {
+            ...numbers,
+            id: 'rx2',
+            type: 'spectacles',
+            examId: 'e2',
+            prescribedBy: 'Dr. Jun Bueza',
+            notes: null,
+            issuedAt: '2025-06-03T02:00:00Z',
+            expiresAt: '2026-06-03',
+            isExpired: true,
+          },
+        ]),
+      ),
+    );
+    renderWithProviders(<PatientDashboard />, { user: fakeUser({ role: 'patient' }) });
+    const fact = (label: string) => screen.getByText(label).parentElement!;
+    expect(await within(fact('Total visits')).findByText('2')).toBeInTheDocument();
+    expect(within(fact('Last examination')).getByText('Jun 3, 2025')).toBeInTheDocument();
+    expect(within(fact('Last examination')).getByText('Taguig branch')).toBeInTheDocument();
+    expect(await within(fact('Patient ID')).findByText('P-001013')).toBeInTheDocument();
+    const rx = within(screen.getByRole('region', { name: 'Latest prescription' }));
+    expect(rx.getByText('Jun 3, 2025 · Dr. Jun Bueza · Expired')).toBeInTheDocument();
+    expect(rx.getByRole('cell', { name: '-1.25' })).toBeInTheDocument();
+    expect(rx.getByText('PD 62 mm')).toBeInTheDocument();
+    const history = within(screen.getByRole('region', { name: 'Visit history' }));
+    expect(history.getAllByRole('listitem')).toHaveLength(2);
   });
 
   it('patient dashboard shows their next visit from the server, saying when it is pending', async () => {

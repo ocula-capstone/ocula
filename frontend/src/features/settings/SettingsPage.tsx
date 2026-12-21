@@ -1,12 +1,17 @@
 import { useState } from 'react';
 import { Link } from 'react-router';
 import { ROLE_LABEL } from '@/app/nav';
-import { outlineButton } from '@/components/buttons';
+import type { MyDetails } from '@/api/patients';
+import { outlineButton, primaryButton } from '@/components/buttons';
+import { ErrorState } from '@/components/EmptyState';
+import { FormError, FormField } from '@/components/FormField';
 import { PageHeader } from '@/components/PageHeader';
-import { Panel } from '@/components/Panel';
+import { Panel, PanelEmpty } from '@/components/Panel';
 import { changePasswordPath, useAuth } from '@/features/auth/authContext';
 import { useBranch } from '@/features/branches/branchContext';
 import { ClinicSettingsPanel } from '@/features/settings/ClinicSettingsPanel';
+import { useMyPatient } from '@/features/patients/usePatientProfile';
+import { useMyDetailsForm } from '@/features/settings/forms';
 import { cn } from '@/lib/utils';
 import type { Role } from '@/types/auth';
 
@@ -31,7 +36,8 @@ const ALERTS: Record<Role, { id: string; label: string; hint: string }[]> = {
   ],
 };
 
-// Who you are, your password, and what we notify you about; for the admin, the clinic settings.
+// Who you are, your password, and what we notify you about; for a patient, their own details; for
+// the admin, the clinic settings.
 export function SettingsPage() {
   const { user } = useAuth();
   const { branches } = useBranch();
@@ -66,9 +72,10 @@ export function SettingsPage() {
             ))}
           </dl>
           <p className="mt-2 text-sm text-subtle">
-            To change your name or phone number, ask the clinic admin.
+            To change your name, phone number or email, ask the clinic admin.
           </p>
         </Panel>
+        {user.role === 'patient' && <MyDetailsPanel />}
         <div className="space-y-4 lg:col-span-2">
           <Panel title="Password">
             <p className="text-sm text-subtle">
@@ -111,5 +118,52 @@ export function SettingsPage() {
         {user.role === 'admin' && <ClinicSettingsPanel />}
       </div>
     </>
+  );
+}
+
+// A patient's own address and occupation, saved to their file.
+function MyDetailsPanel() {
+  const { data, error, refetch } = useMyPatient();
+  return (
+    <Panel title="Your details" className="lg:col-span-3">
+      {error ? (
+        <ErrorState error={error} onRetry={() => void refetch()} />
+      ) : data ? (
+        <MyDetailsForm details={data} />
+      ) : (
+        <PanelEmpty>Loading your details…</PanelEmpty>
+      )}
+    </Panel>
+  );
+}
+
+function MyDetailsForm({ details }: { details: MyDetails }) {
+  const {
+    register,
+    onSubmit,
+    formError,
+    formState: { errors, isSubmitting, isDirty },
+  } = useMyDetailsForm(details);
+  return (
+    <form onSubmit={onSubmit} noValidate className="space-y-4 px-2 py-2">
+      <FormError message={formError} />
+      <FormField
+        label="Address"
+        autoComplete="street-address"
+        error={errors.address?.message}
+        {...register('address')}
+      />
+      <FormField
+        label="Occupation"
+        autoComplete="organization-title"
+        error={errors.occupation?.message}
+        {...register('occupation')}
+      />
+      <div className="flex justify-end">
+        <button type="submit" disabled={isSubmitting || !isDirty} className={primaryButton}>
+          {isSubmitting ? 'Saving…' : 'Save'}
+        </button>
+      </div>
+    </form>
   );
 }

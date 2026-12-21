@@ -3,11 +3,31 @@ import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { configureClient } from '@/api/client';
+import { currentToast } from '@/lib/undoToast';
+import { PatientDashboard } from '@/features/dashboard/PatientDashboard';
 import { SettingsPage } from '@/features/settings/SettingsPage';
 import { startFakeServer } from '@/test/fakeServer';
 import { fakeUser, renderWithProviders } from '@/test/render';
 
 const PASAY = { id: 'b-pasay', code: 'PASAY', name: 'MRB Optical Clinic Pasay' };
+
+// The demo patient's file (Pat Patient), which GET /me/patient reads.
+vi.mock('@/mocks/samples', async (original) => ({
+  ...(await original<typeof import('@/mocks/samples')>()),
+  patients: [
+    {
+      id: 'P-001013',
+      code: 'P-001013',
+      name: 'Pat Patient',
+      phone: '+639175550113',
+      lastVisit: null,
+      nextRecall: null,
+      branch: null,
+      balance: 0,
+      visits: 0,
+    },
+  ],
+}));
 
 startFakeServer();
 
@@ -35,6 +55,46 @@ describe('SettingsPage', () => {
   it('patients have no branches row', () => {
     renderWithProviders(<SettingsPage />, { user: fakeUser({ role: 'patient' }) });
     expect(screen.queryByText('Branches')).toBeNull();
+  });
+
+  it('the dashboard and Settings share the patient file: the ID survives a save', async () => {
+    const pat = fakeUser({ id: 'u-patient', role: 'patient' });
+    configureClient({ getAccessToken: () => `access-${pat.id}`, refresh: async () => null });
+    renderWithProviders(
+      <>
+        <PatientDashboard />
+        <SettingsPage />
+      </>,
+      { user: pat },
+    );
+    const panel = await screen.findByRole('region', { name: 'Your details' });
+    expect(await screen.findByText('P-001013')).toBeInTheDocument();
+    await userEvent.type(within(panel).getByLabelText('Occupation'), 'Nurse');
+    await userEvent.click(within(panel).getByRole('button', { name: 'Save' }));
+    await vi.waitFor(() => expect(currentToast()?.message).toBe('Your details were saved'));
+    expect(screen.getByText('P-001013')).toBeInTheDocument();
+  });
+
+  it('a patient changes their own address and occupation on the server', async () => {
+    const pat = fakeUser({ id: 'u-patient', role: 'patient' });
+    configureClient({ getAccessToken: () => `access-${pat.id}`, refresh: async () => null });
+    const page = renderWithProviders(<SettingsPage />, { user: pat });
+    const panel = await screen.findByRole('region', { name: 'Your details' });
+    const address = await within(panel).findByLabelText('Address');
+    const occupation = within(panel).getByLabelText('Occupation');
+    // Cleared first: the fake server keeps what an earlier test saved.
+    await userEvent.clear(address);
+    await userEvent.type(address, '12 Mabini St, Pasay');
+    await userEvent.clear(occupation);
+    await userEvent.type(occupation, 'Teacher');
+    await userEvent.click(within(panel).getByRole('button', { name: 'Save' }));
+    await vi.waitFor(() => expect(currentToast()?.message).toBe('Your details were saved'));
+    // Opened again: the saved details come back from the server.
+    page.unmount();
+    renderWithProviders(<SettingsPage />, { user: pat });
+    expect(await screen.findByDisplayValue('12 Mabini St, Pasay')).toBeInTheDocument();
+    expect(screen.getByLabelText('Occupation')).toHaveValue('Teacher');
+    expect(screen.getByText(/To change your name, phone number or email/)).toBeInTheDocument();
   });
 
   it('the admin changes the clinic settings; out-of-range values say the range', async () => {
