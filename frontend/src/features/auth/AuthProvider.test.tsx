@@ -3,6 +3,7 @@ import { act, render, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AuthProvider } from '@/features/auth/AuthProvider';
 import { useAuth, type AuthContextValue } from '@/features/auth/authContext';
+import { forgetLogin } from '@/features/auth/savedLogin';
 import { fakeUser } from '@/test/render';
 
 // The network is a stubbed fetch in every test, so nothing leaves the test.
@@ -12,6 +13,8 @@ const json = (body: unknown, status = 200) =>
 afterEach(() => {
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
+  // The saved login is also kept in module memory: sign out, so no test inherits an account.
+  forgetLogin();
   localStorage.clear();
   sessionStorage.clear();
 });
@@ -32,8 +35,6 @@ function mount(queryClient = new QueryClient()) {
   return () => auth;
 }
 
-// The saved login keeps the tab's account in module memory, so the tests that restore a stored
-// session run before the ones that sign a new account in.
 describe('AuthProvider when the session has expired', () => {
   it('clears the query cache and the stored token when the refresh token is rejected', async () => {
     // The server rejects the access token, then rejects the stored refresh token too.
