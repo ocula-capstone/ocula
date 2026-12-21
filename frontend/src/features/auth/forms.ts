@@ -145,6 +145,7 @@ const REGISTER_FIELDS = [
   'birthDate',
   'password',
   'privacyConsent',
+  'companyId',
 ] as const;
 // Conflict error code -> the field it belongs under, and the message to show there.
 const TAKEN = {
@@ -153,7 +154,8 @@ const TAKEN = {
 } as const;
 
 // Form state and submit logic shared by the mobile card and the desktop two-panel layouts.
-export function useRegisterForm() {
+// `company`: the /register/company page, where an employee must pick their company from the list.
+export function useRegisterForm(company = false) {
   const navigate = useNavigate();
   // The page that sent the visitor here (the public Book an appointment link), so signing up
   // returns to it.
@@ -162,22 +164,32 @@ export function useRegisterForm() {
   const [formError, setFormError] = useState<string | null>(null);
 
   const form = useForm<RegisterInput, unknown, RegisterValues>({
-    resolver: zodResolver(registerSchema),
+    resolver: zodResolver(company ? companyRegisterSchema : registerSchema),
     mode: 'onTouched',
-    defaultValues: { privacyConsent: false },
+    defaultValues: { privacyConsent: false, companyId: '' },
   });
   const { setError } = form;
 
-  const onSubmit = form.handleSubmit(async ({ fullName, email, phone, birthDate, password }) => {
-    setFormError(null);
-    try {
-      // The schema only lets the form through with the box ticked.
-      await signUp({ fullName, email, phone, birthDate, password, privacyConsent: true });
-      navigate(landingFor('patient', from), { replace: true });
-    } catch (err) {
-      handleSubmitError(err, { setError, setFormError, fields: REGISTER_FIELDS, byCode: TAKEN });
-    }
-  });
+  const onSubmit = form.handleSubmit(
+    async ({ fullName, email, phone, birthDate, password, companyId }) => {
+      setFormError(null);
+      try {
+        // The schema only lets the form through with the box ticked; walk-ins send no company.
+        await signUp({
+          fullName,
+          email,
+          phone,
+          birthDate,
+          password,
+          privacyConsent: true,
+          ...(companyId && { companyId }),
+        });
+        navigate(landingFor('patient', from), { replace: true });
+      } catch (err) {
+        handleSubmitError(err, { setError, setFormError, fields: REGISTER_FIELDS, byCode: TAKEN });
+      }
+    },
+  );
 
   // Password field props. When the password changes, re-check "confirm" so a mismatch shows up, but
   // only once the user has typed in it: `deps` would also fire on blur and flag an untouched field.
@@ -202,7 +214,7 @@ export function useRegisterForm() {
     };
   };
 
-  return { ...form, formError, onSubmit, registerPassword, registerBirthDate };
+  return { ...form, company, formError, onSubmit, registerPassword, registerBirthDate };
 }
 
 export type RegisterForm = ReturnType<typeof useRegisterForm>;
@@ -332,11 +344,18 @@ export const registerSchema = z
     password: newPassword,
     confirmPassword: z.string().min(1, 'Re-enter your password'),
     privacyConsent: z.boolean().refine(Boolean, 'Agree to the Data Privacy Notice to continue'),
+    // The company picked on /register/company; none for walk-ins.
+    companyId: z.string().optional(),
   })
   .refine((v) => v.password === v.confirmPassword, {
     message: 'Passwords do not match',
     path: ['confirmPassword'],
   });
+
+const companyRegisterSchema = registerSchema.refine((v) => Boolean(v.companyId), {
+  message: 'Choose your company from the list.',
+  path: ['companyId'],
+});
 
 export const forgotPasswordSchema = z.object({ email });
 

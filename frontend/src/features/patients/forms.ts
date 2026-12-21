@@ -92,14 +92,18 @@ export function useEditDetailsForm(patient: PatientDetails, onSaved: () => void)
 
 // Opens a new file (POST /patients) at the branch being worked in, refreshes the list, then
 // `onCreated` with the new file's id and name (the screen opens its record, or picks it).
-export function useNewPatientForm(onCreated: (id: string, name: string) => void) {
+// `company`: filled in for the patient (Field work), instead of typed.
+export function useNewPatientForm(onCreated: (id: string, name: string) => void, company = '') {
   const queryClient = useQueryClient();
   const { current } = useBranch();
   const [formError, setFormError] = useState('');
   const form = useForm<DetailsInput, unknown, NewPatientValues>({
     resolver: zodResolver(newPatientSchema),
     mode: 'onTouched',
-    defaultValues: Object.fromEntries(DETAILS_FIELDS.map((f) => [f, ''])) as DetailsInput,
+    defaultValues: {
+      ...(Object.fromEntries(DETAILS_FIELDS.map((f) => [f, ''])) as DetailsInput),
+      companyName: company,
+    },
   });
 
   const onSubmit = form.handleSubmit(async (values) => {

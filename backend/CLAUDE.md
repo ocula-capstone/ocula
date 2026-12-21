@@ -35,7 +35,7 @@ Deadline: backend done by **Dec 17, 2026**.
 
 - **Write migrations by hand**: `prisma/migrations/<YYYYMMDDHHMMSS>_<name>/migration.sql`, matching the `schema.prisma` change. Don't use `prisma migrate dev` to create them.
 - Migrations only **add**: new tables, nullable columns or columns with defaults, new enum values (`ALTER TYPE … ADD VALUE`, and don't use the new value in the same migration). The running code must keep working while deploy and migration happen. Never edit a migration that is already merged; fix with a new one.
-- **Staging migrations are applied by GitHub Actions** (`.github/workflows/db-migrate.yml`) after a merge into `develop`, using the `STAGING_DIRECT_URL` repo secret. Cloud sessions (Claude app) can't reach the database, so don't try to migrate there.
+- **Migrations are applied by GitHub Actions** (`.github/workflows/db-migrate.yml`): staging after a merge into `develop` (`STAGING_DIRECT_URL` repo secret), production after a merge into `main` (`PRODUCTION_DIRECT_URL` repo secret). Cloud sessions (Claude app) can't reach the database, so don't try to migrate there.
 - On Renz's laptop, apply only with `npm run db:deploy`. If Prisma ever asks to **reset** the database or for a migration name, **stop and ask Renz**. Never run `prisma migrate reset` or `db push`.
 
 ## Conventions

@@ -61,9 +61,7 @@ export function JobOrdersPage() {
             ? 'Loading…'
             : `${plural(jobOrders.length, 'order')} · ${ready} ready for pickup`
         }
-        actions={
-          <SearchBox label="Search patient or job order" value={query} onChange={setQuery} />
-        }
+        actions={<SearchBox label="Search patient or JO" value={query} onChange={setQuery} />}
       />
       {error && <ErrorState error={error} onRetry={retry} />}
       {!isLoading && !error && (

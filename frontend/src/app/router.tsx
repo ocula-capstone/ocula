@@ -60,6 +60,7 @@ export const router = createBrowserRouter([
       { path: LOGIN_PATH.patient, element: <LoginPage portal="patient" /> },
       { path: LOGIN_PATH.clinic, element: <LoginPage portal="clinic" /> },
       { path: '/register', element: <RegisterPage /> },
+      { path: '/register/company', element: <RegisterPage company /> },
       { path: '/forgot-password', element: <ForgotPasswordPage /> },
       { path: '/reset-password', element: <ResetPasswordPage /> },
     ],

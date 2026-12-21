@@ -43,10 +43,13 @@ export function EditDetailsDialog({ patient, onClose }: DialogProps) {
 }
 
 // A new patient file at the branch being worked in; `onCreated` gets its id and name.
+// `company`: opened from Field work, where the company is already picked, so it is not asked.
 export function NewPatientDialog({
+  company,
   onCreated,
   onClose,
 }: {
+  company?: string;
   onCreated: (id: string, name: string) => void;
   onClose: () => void;
 }) {
@@ -55,12 +58,20 @@ export function NewPatientDialog({
     onSubmit,
     formError,
     formState: { errors, isSubmitting },
-  } = useNewPatientForm(onCreated);
+  } = useNewPatientForm(onCreated, company);
   return (
-    <Modal title="New patient" description="Opens a patient file at this branch." onClose={onClose}>
+    <Modal
+      title="New patient"
+      description={
+        company
+          ? `Opens a patient file at this branch, at ${company}.`
+          : 'Opens a patient file at this branch.'
+      }
+      onClose={onClose}
+    >
       <form onSubmit={onSubmit} noValidate className="space-y-4">
         <FormError message={formError} />
-        <DetailsFields register={register} errors={errors} />
+        <DetailsFields register={register} errors={errors} hideCompany={Boolean(company)} />
         <ModalFooter>
           <button type="button" onClick={onClose} className={outlineButton}>
             Cancel
@@ -75,7 +86,11 @@ export function NewPatientDialog({
 }
 
 // The details boxes, the same in New patient and Edit details.
-function DetailsFields({ register, errors }: DetailsFieldsProps) {
+function DetailsFields({
+  register,
+  errors,
+  hideCompany,
+}: DetailsFieldsProps & { hideCompany?: boolean }) {
   return (
     <>
       <FormField label="Full name" error={errors.fullName?.message} {...register('fullName')} />
@@ -104,7 +119,13 @@ function DetailsFields({ register, errors }: DetailsFieldsProps) {
           {...register('occupation')}
         />
       </div>
-      <FormField label="Company" error={errors.companyName?.message} {...register('companyName')} />
+      {!hideCompany && (
+        <FormField
+          label="Company"
+          error={errors.companyName?.message}
+          {...register('companyName')}
+        />
+      )}
       <FormTextArea label="Address" error={errors.address?.message} {...register('address')} />
       <FormTextArea label="Notes" error={errors.notes?.message} {...register('notes')} />
     </>
