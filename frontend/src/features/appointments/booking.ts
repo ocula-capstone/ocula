@@ -32,8 +32,6 @@ export interface BookingStart {
   time?: string;
   // Set when an existing visit is being moved.
   rescheduleId?: string;
-  // Booked from this recall: saving the visit also closes it as booked.
-  recallId?: string;
 }
 
 // What the booking window has picked so far, handed to its source.

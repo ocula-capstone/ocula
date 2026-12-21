@@ -9,7 +9,6 @@ import {
   type NewAppointment,
 } from '@/api/appointments';
 import { errorMessage } from '@/api/client';
-import { markBooked } from '@/api/recalls';
 import type { BookingPick, BookingSource, BookingStart } from '@/features/appointments/booking';
 import { pickSlot, slotGridTimes } from '@/features/appointments/rules';
 import { failure } from '@/features/appointments/useVisits';
@@ -79,19 +78,11 @@ export function useSlotTimes(
 export function useSaveVisit() {
   const refresh = useRefresh('booking');
   return useMutation({
-    mutationFn: async ({
-      rescheduleId,
-      recallId,
-      ...input
-    }: NewAppointment & { rescheduleId?: string; recallId?: string }) => {
-      if (rescheduleId)
-        return rescheduleAppointment(rescheduleId, input.startsAt, input.optometristId);
-      const visit = await bookAppointment(input);
-      // The server does not close the recall on a booking (only its nightly job does). If this
-      // fails the visit is still booked, and that job closes the recall tonight.
-      if (recallId) await markBooked(recallId).catch(() => undefined);
-      return visit;
-    },
+    // The server closes the patient's open recalls on a booking.
+    mutationFn: ({ rescheduleId, ...input }: NewAppointment & { rescheduleId?: string }) =>
+      rescheduleId
+        ? rescheduleAppointment(rescheduleId, input.startsAt, input.optometristId)
+        : bookAppointment(input),
     onSettled: refresh,
   });
 }
@@ -124,7 +115,6 @@ export function useSlotBooking(
       try {
         await saving.mutateAsync({
           rescheduleId: start.rescheduleId,
-          recallId: start.recallId,
           patientId: patient.id,
           branchId,
           startsAt: slot.startsAt,

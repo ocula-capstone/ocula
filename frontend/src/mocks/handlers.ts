@@ -1355,6 +1355,12 @@ const appointmentHandlers = [
       status: self ? 'Pending' : 'Booked',
     };
     visits = [...visits, visit];
+    // Booking closes the patient's open recalls, as the server's closeRecalls does.
+    recallList = allRecalls().map((r) =>
+      r.patientId === patient.id && (r.state === 'pending' || r.state === 'notified')
+        ? { ...r, state: 'booked' }
+        : r,
+    );
     return HttpResponse.json(toApiAppointment(visit), { status: 201 });
   }),
   // Moves a Pending or Booked visit at its own branch, keeping its status; the doctor stays unless

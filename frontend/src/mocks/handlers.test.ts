@@ -6,7 +6,33 @@ import { startFakeServer } from '@/test/fakeServer';
 // Two patient rows for GET /patients; the demo data is off in tests.
 vi.mock('@/mocks/samples', () => ({
   doctors: ['Dr. Jun Bueza', 'Dr. Daisie Bueza'],
-  recalls: [],
+  // Ana's checkup is due; Ben's too, so his stays open when only Ana books.
+  recalls: [
+    {
+      id: 'r-ana',
+      patientId: 'P-1',
+      patient: 'Ana Reyes',
+      phone: null,
+      hasAccount: false,
+      reason: 'Yearly eye exam',
+      dueDate: '2026-11-20',
+      daysOverdue: 6,
+      state: 'pending',
+      lastContactedOn: null,
+    },
+    {
+      id: 'r-ben',
+      patientId: 'P-2',
+      patient: 'Ben Cruz',
+      phone: '+639175550102',
+      hasAccount: false,
+      reason: 'Yearly eye exam',
+      dueDate: '2026-11-20',
+      daysOverdue: 6,
+      state: 'notified',
+      lastContactedOn: null,
+    },
+  ],
   agenda: [
     {
       id: 'a-pending',
@@ -465,5 +491,19 @@ describe('appointments (fake server)', () => {
     expect(clash.json.error.code).toBe('slot_taken');
     // The same patient cannot hold two visits at one time.
     expect((await book('b-taguig', '09:00')).json.error.code).toBe('patient_busy');
+  });
+
+  it("a booking closes the patient's open recalls, as the server does", async () => {
+    const open = async () =>
+      (
+        await (
+          await fetch('http://localhost/api/recalls?pageSize=100', {
+            headers: { Authorization: 'Bearer access-u-staff' },
+          })
+        ).json()
+      ).items.map((r: { id: string }) => r.id);
+    expect(await open()).toEqual(['r-ana', 'r-ben']);
+    expect((await book('b-pasay', '17:00')).status).toBe(201);
+    expect(await open()).toEqual(['r-ben']);
   });
 });
