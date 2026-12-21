@@ -18,10 +18,8 @@ export function useDoctorHours() {
   };
 }
 
-export const useHoursRefresh = () => useRefresh('schedules', 'slots');
-
 export function useRemoveHours() {
-  const refresh = useHoursRefresh();
+  const refresh = useRefresh('hours');
   return useMutation({
     mutationFn: deleteSchedule,
     onSuccess: () => showUndo('Hours removed'),

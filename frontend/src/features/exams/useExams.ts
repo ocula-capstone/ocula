@@ -86,10 +86,6 @@ export function useRefusal() {
   return { error, setError, boxes, refused };
 }
 
-// An exam moves its visit (In exam, Exam done): the visit lists, the patient's record and the
-// field-work queue follow.
-const useExamRefresh = () => useRefresh('exams', 'appointments', 'patients', 'field-work');
-
 // How many final exams a doctor did this week (Sunday to today, Manila), under 'exams' so a
 // finalized exam refreshes it.
 export function useExamsThisWeek(optometristId: string) {
@@ -104,13 +100,13 @@ export function useExamsThisWeek(optometristId: string) {
 // Starts an empty exam for a checked-in visit (or reopens its draft); the window then takes its
 // readings.
 export function useStartExam() {
-  const refresh = useExamRefresh();
+  const refresh = useRefresh('exam');
   return useMutation({ mutationFn: startExam, onSettled: refresh });
 }
 
 // Saves the numbers typed (or read from the slip) to the draft exam.
 export function useSaveReadings() {
-  const refresh = useExamRefresh();
+  const refresh = useRefresh('exam');
   return useMutation({
     mutationFn: ({ scan, readings }: { scan: Scan; readings: Readings }) =>
       saveExamReadings(scan.id, readings),
@@ -139,7 +135,7 @@ const slipError = (e: unknown) =>
 
 // Reads the exam's slip photo; the exams list then shows the filled numbers.
 function useReadSlip() {
-  const refresh = useExamRefresh();
+  const refresh = useRefresh('exam');
   return useMutation({ mutationFn: readSlip, onSettled: refresh });
 }
 
@@ -183,7 +179,7 @@ export function useSlipBoxes(scan: Scan, idleNote: string) {
 }
 
 export function useFinishExam() {
-  const refresh = useExamRefresh();
+  const refresh = useRefresh('exam');
   return useMutation({
     mutationFn: ({
       scan,
@@ -200,7 +196,7 @@ export function useFinishExam() {
 }
 
 export function useAddOutsidePrescription() {
-  const refresh = useExamRefresh();
+  const refresh = useRefresh('exam');
   return useMutation({
     mutationFn: addOutsidePrescription,
     onSuccess: () => showUndo('Outside prescription added'),
@@ -210,7 +206,7 @@ export function useAddOutsidePrescription() {
 
 // Deletes a draft exam started by mistake; the exams list drops it.
 export function useDeleteDraft() {
-  const refresh = useExamRefresh();
+  const refresh = useRefresh('exam');
   return useMutation({
     mutationFn: (scan: Scan) => deleteDraftExam(scan.id),
     onSuccess: (_, scan) => showUndo(`Draft exam deleted for ${scan.patient}`),
@@ -221,7 +217,7 @@ export function useDeleteDraft() {
 
 // Attaches or replaces the slip photo of an exam still under review.
 export function useAttachPhoto() {
-  const refresh = useExamRefresh();
+  const refresh = useRefresh('exam');
   return useMutation({
     mutationFn: ({ scan, photo }: { scan: Scan; photo: File }) => attachSlipPhoto(scan.id, photo),
     onSuccess: (_, { scan }) => showUndo(`Slip photo saved for ${scan.patient}`),

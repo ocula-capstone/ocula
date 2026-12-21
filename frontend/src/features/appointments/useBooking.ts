@@ -77,8 +77,7 @@ export function useSlotTimes(
 // lists and the free times. The caller shows the outcome (the booking window's done card, or its
 // error).
 export function useSaveVisit() {
-  // A booking from a recall closes it; the patient's record lists the visit.
-  const refresh = useRefresh('appointments', 'slots', 'recalls', 'patients');
+  const refresh = useRefresh('booking');
   return useMutation({
     mutationFn: async ({
       rescheduleId,
@@ -144,7 +143,7 @@ export function useSlotBooking(
 // Add walk-in: books the visit for now and checks the patient in, so they join today's queue as
 // Waiting. If the check-in fails the visit stays Booked, and the desk checks them in from the list.
 export function useWalkIn() {
-  const refresh = useRefresh('appointments', 'patients');
+  const refresh = useRefresh('walkIn');
   return useMutation({
     mutationFn: async (visit: Parameters<typeof bookWalkIn>[0]) => {
       const booked = await bookWalkIn(visit);

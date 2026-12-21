@@ -19,7 +19,7 @@ export const useFieldQueue = (companyId: string) =>
 // the day's appointments, and a walk-in gets the company on their file.
 export function useFieldCheckIn(companyId: string) {
   const { current } = useBranch();
-  const refresh = useRefresh('field-work', 'appointments', 'patients');
+  const refresh = useRefresh('visit');
   return useMutation({
     mutationFn: ({ id }: { id: string; name: string }) =>
       fieldCheckIn({ companyId, patientId: id, branchId: current?.id ?? '' }),

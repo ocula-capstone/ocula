@@ -10,7 +10,7 @@ import { useRefresh } from '@/lib/useRefresh';
 // Each says what it did and refreshes the lists it changes.
 
 export function useRunRecalls() {
-  const refresh = useRefresh('recalls');
+  const refresh = useRefresh('recallRun');
   return useMutation({
     mutationFn: runRecalls,
     onSuccess: (r) =>
@@ -23,7 +23,7 @@ export function useRunRecalls() {
 }
 
 export function useMarkNoShows() {
-  const refresh = useRefresh('appointments');
+  const refresh = useRefresh('visitList');
   return useMutation({
     mutationFn: markNoShows,
     onSuccess: (r) => showUndo(`${plural(r.marked, 'visit')} marked as no-show`),

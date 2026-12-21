@@ -26,7 +26,7 @@ export function useUsers(role: StaffAccount['role'] | undefined, query: string) 
 
 // A disabled account cannot sign in and is signed out everywhere; Undo enables it again.
 export function useSetActive() {
-  const refresh = useRefresh('users');
+  const refresh = useRefresh('user');
   const setActive = (user: StaffAccount, isActive: boolean) =>
     updateUser(user.id, { isActive }).finally(refresh);
   return useMutation({
@@ -43,6 +43,6 @@ export function useSetActive() {
 
 // The account is signed out and back on a one-time password: its row and filter change too.
 export function useResetUserPassword(id: string) {
-  const refresh = useRefresh('users');
+  const refresh = useRefresh('user');
   return useMutation({ mutationFn: () => resetUserPassword(id), onSettled: refresh });
 }

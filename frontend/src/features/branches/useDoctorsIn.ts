@@ -51,7 +51,7 @@ const reasonOf = (e: unknown) =>
 // scheduled. Every branch reports what happened. A branch whose undo is refused stops the move, so
 // a day never ends half one way and half the other without saying so.
 export function useSetDoctorsIn() {
-  const refresh = useRefresh('schedule-changes', 'appointments', 'slots');
+  const refresh = useRefresh('scheduleChange');
   return useMutation({
     mutationFn: async ({
       on,

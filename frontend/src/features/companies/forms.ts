@@ -15,7 +15,7 @@ const nameSchema = z.object({
 
 // Adds a company, or renames `editing` (its patients follow the new name). Both reload the list.
 export function useCompanyNameForm(editing: Company | undefined, onSaved: () => void) {
-  const refresh = useRefresh('companies', 'patients');
+  const refresh = useRefresh('company');
   const [formError, setFormError] = useState('');
   const form = useForm({
     resolver: zodResolver(nameSchema),

@@ -41,7 +41,7 @@ const FIELDS = Object.keys(settingsSchema.shape) as (keyof SettingsInput)[];
 // from them: open slots (travel time), stock counts (low stock) and recall lists (call window).
 export function useSettingsForm(settings: ClinicSettings) {
   const queryClient = useQueryClient();
-  const refresh = useRefresh('slots', 'appointments', 'inventory', 'recalls');
+  const refresh = useRefresh('settings');
   const [formError, setFormError] = useState('');
   const form = useForm<SettingsInput, unknown, ClinicSettings>({
     resolver: zodResolver(settingsSchema),

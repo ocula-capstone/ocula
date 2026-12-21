@@ -70,7 +70,7 @@ const send = (row: StockRow, c: StockChange) => {
 
 // Every change refreshes the stock lists here and in New order (its products show the stock).
 export function useStockChange(row: StockRow) {
-  const refresh = useRefresh('inventory', 'products');
+  const refresh = useRefresh('stock');
   return useMutation({
     mutationFn: (c: StockChange) => send(row, c),
     onSuccess: (_, c) => showUndo(stockChangeWords(row, c)),
@@ -86,7 +86,7 @@ export const useProductDetails = (id: string) =>
 // being worked in is received there too, so it shows in Inventory at once.
 export function useSaveItem() {
   const { current } = useBranch();
-  const refresh = useRefresh('inventory', 'products');
+  const refresh = useRefresh('stock');
   return useMutation({
     mutationFn: async ({
       editing,
@@ -120,7 +120,7 @@ export function useSaveItem() {
 
 // Takes an item off sale (out of Inventory and New order), with Undo in the toast.
 export function useRemoveItem() {
-  const refresh = useRefresh('inventory', 'products');
+  const refresh = useRefresh('stock');
   const setActive = (id: string, isActive: boolean) =>
     updateProduct(id, { isActive }).finally(refresh);
   return useMutation({

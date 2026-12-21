@@ -41,7 +41,7 @@ const FIELDS = Object.keys(userSchema.shape) as (keyof UserFormInput)[];
 // Saves a new account (then `created` holds its one-time password and whether it must be changed)
 // or the changes to one (then `onSaved`). Either refreshes the list.
 export function useUserForm(editing: StaffAccount | undefined, onSaved: () => void) {
-  const refresh = useRefresh('users');
+  const refresh = useRefresh('user');
   const [formError, setFormError] = useState('');
   const [created, setCreated] = useState<{ password: string; mustChange: boolean } | null>(null);
   const isAdmin = editing?.role === 'admin';

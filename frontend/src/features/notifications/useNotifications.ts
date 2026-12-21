@@ -16,7 +16,7 @@ export const useUnreadCount = () =>
   }).data ?? 0;
 
 export function useNotifications() {
-  const refresh = useRefresh('notifications');
+  const refresh = useRefresh('notification');
   const list = useQuery({
     queryKey: ['notifications', 'list'],
     queryFn: listNotifications,

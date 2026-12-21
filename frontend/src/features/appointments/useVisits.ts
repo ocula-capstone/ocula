@@ -101,9 +101,8 @@ type StepInput = { v: Appointment; action: VisitAction | 'cancel'; by?: Cancelle
 // caller's own cancel toast (the patient's page speaks to them).
 export function useVisitActions({ cancelled }: { cancelled?: string } = {}) {
   const queryClient = useQueryClient();
-  // The patient's record lists the visit, and a company visit's step moves it in field work.
-  const refresh = useRefresh('appointments', 'patients', 'field-work');
-  const refreshVisits = useRefresh('appointments');
+  const refresh = useRefresh('visit');
+  const refreshVisits = useRefresh('visitList');
   const { mutate } = useMutation({
     mutationFn: ({ v, action, by }: StepInput) =>
       action === 'cancel' ? cancelAppointment(v.id, by ?? 'clinic') : stepAppointment(v.id, action),

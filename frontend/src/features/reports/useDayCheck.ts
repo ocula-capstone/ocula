@@ -26,7 +26,7 @@ export function useDayCheck(branchId: string | undefined, date: string) {
 }
 
 export function useCheckDay() {
-  const refresh = useRefresh('reports');
+  const refresh = useRefresh('report');
   return useMutation({
     mutationFn: async ({
       branchId,

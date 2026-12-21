@@ -42,8 +42,7 @@ const DONE: Record<Action['kind'], (r: Recall) => string> = {
 };
 
 export function useRecallActions() {
-  // The patient's record and list show the recall too.
-  const refresh = useRefresh('recalls', 'patients');
+  const refresh = useRefresh('recall');
   const { mutate, isPending } = useMutation({
     mutationFn: (a: Action) =>
       a.kind === 'contacted' ? markContacted(a.r.id) : dismissRecall(a.r.id, a.reason),

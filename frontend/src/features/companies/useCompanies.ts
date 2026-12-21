@@ -43,7 +43,7 @@ export function useCompanySearch(text: string) {
 }
 
 export function useMergeCompany(from: Company, onDone: () => void) {
-  const refresh = useRefresh('companies', 'patients');
+  const refresh = useRefresh('company');
   return useMutation({
     mutationFn: (into: Company) => mergeCompany(from.id, into.id),
     onSuccess: (kept) => {
@@ -55,7 +55,7 @@ export function useMergeCompany(from: Company, onDone: () => void) {
 }
 
 export function useRemoveCompany(company: Company, onDone: () => void) {
-  const refresh = useRefresh('companies');
+  const refresh = useRefresh('companyRemove');
   return useMutation({
     mutationFn: () => removeCompany(company.id),
     onSuccess: () => {

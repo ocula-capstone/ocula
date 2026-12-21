@@ -1,7 +1,44 @@
 import { useQueryClient } from '@tanstack/react-query';
 
-// After a change: reloads every list kept under these first keys (e.g. 'orders', 'patients').
-export function useRefresh(...keys: string[]) {
+// What each change reloads afterwards, by the lists' first query key: the one table to read when a
+// screen shows stale data after a change.
+export const REFRESH = {
+  // A visit's step (confirm, check-in, complete, no-show, cancel) or a field-work check-in: the
+  // visit lists, the patient's record and the field-work queue.
+  visit: ['appointments', 'patients', 'field-work'],
+  // A change only the visit lists show (the "called" mark, the no-shows run).
+  visitList: ['appointments'],
+  // A booking or reschedule: the free times too, and a booking from a recall closes it.
+  booking: ['appointments', 'slots', 'recalls', 'patients'],
+  walkIn: ['appointments', 'patients'],
+  // An exam moves its visit (In exam, Exam done): the visit lists, the record and field work follow.
+  exam: ['exams', 'appointments', 'patients', 'field-work'],
+  // An order or payment: the patient's balance and the job orders follow (pickup waits on the
+  // balance; picking up completes the order).
+  order: ['orders', 'patients', 'job-orders'],
+  job: ['job-orders'],
+  patient: ['patients'],
+  // The patient's record and list show the recall too.
+  recall: ['recalls', 'patients'],
+  recallRun: ['recalls'],
+  // A company's patients carry its name.
+  company: ['companies', 'patients'],
+  companyRemove: ['companies'],
+  user: ['users'],
+  stock: ['inventory', 'products'],
+  branch: ['branches'],
+  hours: ['schedules', 'slots'],
+  scheduleChange: ['schedule-changes', 'appointments', 'slots'],
+  // What the server works out from the settings: open slots (travel time), stock counts (low stock)
+  // and recall lists (call window).
+  settings: ['slots', 'appointments', 'inventory', 'recalls'],
+  notification: ['notifications'],
+  report: ['reports'],
+} as const satisfies Record<string, readonly string[]>;
+
+// After a change: reloads every list the change's group names (see REFRESH).
+export function useRefresh(group: keyof typeof REFRESH) {
   const queryClient = useQueryClient();
-  return () => Promise.all(keys.map((key) => queryClient.invalidateQueries({ queryKey: [key] })));
+  return () =>
+    Promise.all(REFRESH[group].map((key) => queryClient.invalidateQueries({ queryKey: [key] })));
 }

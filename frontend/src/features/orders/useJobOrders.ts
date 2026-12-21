@@ -8,7 +8,6 @@ import {
 } from '@/api/jobOrders';
 import { branchQuery, useBranch } from '@/features/branches/branchContext';
 import { JOB_NEXT } from '@/features/orders/format';
-import { useOrdersRefresh } from '@/features/orders/useBilling';
 import { addDays, manilaToday } from '@/lib/dates';
 import { loadOf, mergeLoads } from '@/lib/load';
 import { showUndo } from '@/lib/undoToast';
@@ -56,7 +55,7 @@ export function useReadyJobOrders() {
 // refusal (money still owed, or moved meanwhile) shows in the toast, and the board refreshes either
 // way.
 export function useAdvanceJob() {
-  const refresh = useOrdersRefresh();
+  const refresh = useRefresh('order');
   return useMutation({
     mutationFn: advanceJobOrder,
     onSuccess: (_, j) => showUndo(`${j.patient}: ${JOB_NEXT[j.stage]?.done}`),
@@ -68,7 +67,7 @@ export function useAdvanceJob() {
 // "Mark called" on a job order; a 409 (picked up or cancelled meanwhile) shows in the toast, and
 // the list refreshes either way.
 export function useMarkJobCalled() {
-  const refresh = useRefresh('job-orders');
+  const refresh = useRefresh('job');
   const { mutate, isPending } = useMutation({
     mutationFn: (j: JobOrder) => markJobOrderContacted(j.id),
     onSuccess: (_, j) => showUndo(`${j.patient} marked as called`),
