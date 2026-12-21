@@ -48,9 +48,9 @@ export function BookingModal({
   );
   const [service, setService] = useState(start.service ?? SERVICES[0]);
   const [day, setDay] = useState(start.day);
-  // A new visit starts on the time it was opened from (a free-time row). Staff moving a visit pick
+  // A new visit starts on the time it was opened from (a free-time row). A visit being moved picks
   // a new one: on the server's free times its own time shows as booked.
-  const [time, setTime] = useState(start.time && (self || !moving) ? to24(start.time) : '');
+  const [time, setTime] = useState(start.time && !moving ? to24(start.time) : '');
   const [error, setError] = useState('');
   // A visit being moved already has its patient and service, so it opens on the date.
   const [step, setStep] = useState(moving ? 1 : 0);
