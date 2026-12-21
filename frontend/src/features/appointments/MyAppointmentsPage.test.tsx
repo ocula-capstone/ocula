@@ -77,7 +77,7 @@ describe('My appointments', () => {
 
   it('at the limit, explains why and does not open the booking window', async () => {
     show();
-    expect(await screen.findByRole('status')).toHaveTextContent(/2 upcoming visits/);
+    expect(await screen.findByText(/2 upcoming visits/)).toHaveAttribute('role', 'status');
     await open();
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });

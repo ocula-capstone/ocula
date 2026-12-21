@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Link } from 'react-router';
 import { errorMessage } from '@/api/client';
 import { outlineButton, primaryButton, rowAction } from '@/components/buttons';
-import { ErrorState } from '@/components/EmptyState';
+import { ErrorState, Loading } from '@/components/EmptyState';
 import { FormCheck, FormError, FormField, FormSelect, FormTextArea } from '@/components/FormField';
 import { ConfirmDialog, Modal, ModalFooter } from '@/components/Modal';
 import { PageHeader } from '@/components/PageHeader';
@@ -41,7 +41,7 @@ export function BranchesPage() {
         <ErrorState error={error} onRetry={() => void refetch()} />
       ) : (
         <Panel title="Branches" count={branches.length}>
-          {isPending && <PanelEmpty>Loading the branches…</PanelEmpty>}
+          {isPending && <Loading className="px-2 py-3">Loading the branches…</Loading>}
           {!isPending && branches.length === 0 && <PanelEmpty>No branches yet.</PanelEmpty>}
           <ul className="divide-y divide-line">
             {branches.map((b) => {

@@ -7,7 +7,7 @@ import {
   addOutsidePrescription,
   saveFinalPrescription,
   startExam,
-  toPrescription,
+  toHistoryPrescription,
   toScan,
 } from '@/api/exams';
 
@@ -69,7 +69,7 @@ describe('reading numbers from the server', () => {
       expiresAt: '2027-11-26',
       isExpired: false,
     };
-    expect(toPrescription(rx)).toMatchObject({
+    expect(toHistoryPrescription(rx)).toMatchObject({
       day: '2026-11-26',
       outside: true,
       contactLens: true,

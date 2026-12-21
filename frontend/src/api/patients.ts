@@ -1,6 +1,6 @@
 import { type ApiAppointment, toAppointment } from '@/api/appointments';
 import { api } from '@/api/client';
-import { type ApiExam, type ApiPrescription, toPrescription, toScan } from '@/api/exams';
+import { type ApiExam, type ApiPrescription, toHistoryPrescription, toScan } from '@/api/exams';
 import { type ApiOrder, toOrder } from '@/api/orders';
 import { type ApiRecall, toRecall } from '@/api/recalls';
 import { manilaDayKey } from '@/lib/dates';
@@ -141,7 +141,7 @@ export async function getPatientHistory(id: string): Promise<PatientProfile> {
     },
     visits: h.visits.map(toAppointment),
     exams: h.exams.map(toScan),
-    prescriptions: h.prescriptions.map(toPrescription),
+    prescriptions: h.prescriptions.map(toHistoryPrescription),
     orders: h.orders && h.orders.map(toOrder),
     recalls: h.recalls.map(toRecall),
   };
@@ -188,13 +188,13 @@ export interface MyDetails {
   occupation: string | null;
 }
 
-// The signed-in patient's own file (GET /me/patient): their patient number ("P-000123") and the
-// details they may change.
-export interface MyPatient extends MyDetails {
+// The signed-in patient's own file (GET /me/patient, and PATCH's answer): their patient number
+// ("P-000123") and the details they may change.
+interface MyPatient extends MyDetails {
   code: string;
 }
 
 export const getMyPatient = () => api<MyPatient>('/me/patient');
 
 export const updateMyDetails = (changes: MyDetails) =>
-  api<MyDetails>('/me/patient', { method: 'PATCH', body: changes });
+  api<MyPatient>('/me/patient', { method: 'PATCH', body: changes });

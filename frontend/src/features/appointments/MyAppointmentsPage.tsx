@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { primaryButton } from '@/components/buttons';
-import { EmptyState, ErrorState } from '@/components/EmptyState';
+import { EmptyState, ErrorState, Loading } from '@/components/EmptyState';
 import { ListRow } from '@/components/ListRow';
 import { ConfirmDialog } from '@/components/Modal';
 import { MoreMenu, MoreMenuItem, MoreMenuSeparator } from '@/components/MoreMenu';
@@ -85,7 +85,7 @@ export function MyAppointmentsPage() {
       {error && upcoming.length + ended.length === 0 && (
         <ErrorState error={error} onRetry={retry} />
       )}
-      {isLoading && <p className="text-sm text-subtle">Loading your visits…</p>}
+      {isLoading && <Loading>Loading your visits…</Loading>}
       {!error && !isLoading && upcoming.length === 0 && past.length === 0 && (
         <EmptyState
           title="No visits yet"
@@ -137,7 +137,7 @@ function VisitMenu({
 // "Cancel this visit?": one confirm, since a cancel cannot be taken back. Mount it only for the
 // visit being cancelled.
 function CancelDialog({ visit, onClose }: { visit: Appointment; onClose: () => void }) {
-  const { cancel } = useVisitActions();
+  const { cancel } = useVisitActions({ cancelled: 'Your visit was cancelled' });
   return (
     <ConfirmDialog
       title="Cancel this visit?"

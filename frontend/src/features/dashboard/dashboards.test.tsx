@@ -158,6 +158,56 @@ describe('dashboards with no data yet', () => {
     expect(history.getAllByRole('listitem')).toHaveLength(2);
   });
 
+  it('patient dashboard shows a failed records load as failed, never as an empty record', async () => {
+    server.use(
+      myFile,
+      http.get('*/api/me/exams', () => HttpResponse.json({}, { status: 500 })),
+    );
+    renderWithProviders(<PatientDashboard />, { user: fakeUser({ role: 'patient' }) });
+    for (const name of ['Latest prescription', 'Visit history']) {
+      const panel = within(screen.getByRole('region', { name }));
+      expect(await panel.findByRole('button', { name: 'Try again' })).toBeInTheDocument();
+    }
+    const fact = (label: string) => screen.getByText(label).parentElement!;
+    expect(within(fact('Total visits')).getByText('—')).toBeInTheDocument();
+    expect(within(fact('Last examination')).getByText('—')).toBeInTheDocument();
+    for (const empty of ['No prescription yet', 'No visits yet', 'None yet', '0']) {
+      expect(screen.queryByText(empty)).toBeNull();
+    }
+  });
+
+  it('patient dashboard captions a contact-lens prescription as one', async () => {
+    server.use(
+      myFile,
+      http.get('*/api/me/prescriptions', () =>
+        HttpResponse.json([
+          {
+            odSphere: -1.25,
+            odCylinder: null,
+            odAxis: null,
+            odAdd: null,
+            osSphere: -1,
+            osCylinder: null,
+            osAxis: null,
+            osAdd: null,
+            pd: null,
+            id: 'rx3',
+            type: 'contact_lens',
+            examId: null,
+            prescribedBy: null,
+            issuedAt: '2025-06-03T02:00:00Z',
+            expiresAt: null,
+            isExpired: false,
+          },
+        ]),
+      ),
+    );
+    renderWithProviders(<PatientDashboard />, { user: fakeUser({ role: 'patient' }) });
+    expect(
+      await screen.findByRole('table', { name: 'Contact lens prescription, Jun 3, 2025' }),
+    ).toBeInTheDocument();
+  });
+
   it('patient dashboard shows their next visit from the server, saying when it is pending', async () => {
     server.use(
       http.get('*/api/me/appointments', () =>

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { outlineButton } from '@/components/buttons';
-import { EmptyState, ErrorState } from '@/components/EmptyState';
+import { EmptyState, ErrorState, Loading } from '@/components/EmptyState';
 import { FilterTabs } from '@/components/FilterTabs';
 import { FormField } from '@/components/FormField';
 import { PageHeader } from '@/components/PageHeader';
@@ -79,7 +79,7 @@ export function RevenueReportPage() {
         </div>
         <Panel title="Recent days" count={recent.days.length} className="print:hidden">
           {recent.error && <ErrorState error={recent.error} onRetry={recent.retry} />}
-          {!recent.error && recent.isLoading && <PanelEmpty>Loading…</PanelEmpty>}
+          {!recent.error && recent.isLoading && <Loading className="px-2 py-3" />}
           {!recent.error && !recent.isLoading && recent.days.length === 0 && (
             <PanelEmpty>No saved days yet. Each day is saved at 9 PM.</PanelEmpty>
           )}

@@ -28,7 +28,7 @@ export function DoctorDashboard() {
   const examsThisWeek = useExamsThisWeek(user?.id ?? '');
   const records = usePatientCount();
   const recentList = useRecentPatients();
-  const recent = recentList.data;
+  const recent = recentList.patients;
 
   return (
     <>
@@ -93,11 +93,7 @@ export function DoctorDashboard() {
           }
           className="lg:col-span-2"
         >
-          <PanelData
-            isLoading={recentList.isPending}
-            error={recentList.error}
-            retry={() => void recentList.refetch()}
-          >
+          <PanelData {...recentList}>
             {recent?.length === 0 && <PanelEmpty>No patients yet</PanelEmpty>}
             <ul>
               {recent?.map((p) => (

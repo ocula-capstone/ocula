@@ -83,10 +83,10 @@ export function AdminDashboard() {
           inlineNote={`${done} done`}
         />
         <StatCard
-          warm={!!overdue}
+          warm={!!overdue.count}
           label="Overdue recalls"
           icon={PhoneCall}
-          value={overdue === undefined ? '…' : String(overdue)}
+          value={cardValue(overdue, () => String(overdue.count))}
         />
         <StatCard
           warm={low > 0}

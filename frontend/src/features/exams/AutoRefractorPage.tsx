@@ -2,7 +2,7 @@ import { Camera } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router';
 import { outlineButton } from '@/components/buttons';
-import { EmptyState, ErrorState } from '@/components/EmptyState';
+import { EmptyState, ErrorState, Loading } from '@/components/EmptyState';
 import { AddAndPd, EyeReading } from '@/components/EyeReading';
 import { FilterTabs } from '@/components/FilterTabs';
 import { PageHeader, PrimaryAction } from '@/components/PageHeader';
@@ -69,7 +69,7 @@ export function AutoRefractorPage() {
         <FilterTabs label="Status" options={TABS} value={tab} onChange={setTab} />
       </div>
       {error && exams.length === 0 && <ErrorState error={error} onRetry={retry} />}
-      {isLoading && <p className="text-sm text-subtle">Loading exams…</p>}
+      {isLoading && <Loading>Loading exams…</Loading>}
       {!error && !isLoading && shown.length === 0 && (
         <EmptyState
           title={exams.length === 0 ? 'No exams yet today' : 'No exams in this tab'}

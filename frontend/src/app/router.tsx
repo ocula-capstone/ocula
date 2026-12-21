@@ -1,4 +1,5 @@
 import { lazy, Suspense, type ComponentType } from 'react';
+import { Loading } from '@/components/EmptyState';
 import { Placeholder } from '@/components/PageHeader';
 import { createBrowserRouter, Outlet } from 'react-router';
 import { AppShell } from '@/app/AppShell';
@@ -107,7 +108,7 @@ const shared = [
 export const router = createBrowserRouter([
   {
     element: (
-      <Suspense fallback={<p className="p-4 text-sm text-subtle">Loading…</p>}>
+      <Suspense fallback={<Loading className="p-4" />}>
         <Outlet />
       </Suspense>
     ),

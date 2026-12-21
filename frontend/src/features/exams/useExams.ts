@@ -16,6 +16,7 @@ import {
 import { ApiError, errorMessage } from '@/api/client';
 import { useBranch } from '@/features/branches/branchContext';
 import { manilaToday, weekOf } from '@/lib/dates';
+import { loadOf, mergeLoads } from '@/lib/load';
 import { showUndo } from '@/lib/undoToast';
 import { useRefresh } from '@/lib/useRefresh';
 import type { Scan } from '@/types/clinic';
@@ -44,12 +45,7 @@ export function useExams() {
   const earlier = (drafts.data ?? []).filter((e) => e.day !== today);
   return {
     exams: [...(day.data ?? []), ...earlier],
-    isLoading: day.isPending || drafts.isPending,
-    error: day.error ?? drafts.error,
-    retry: () => {
-      void day.refetch();
-      void drafts.refetch();
-    },
+    ...mergeLoads(loadOf(day), loadOf(drafts)),
   };
 }
 
@@ -64,12 +60,7 @@ export function useMyRecords() {
   return {
     exams: exams.data ?? [],
     prescriptions: prescriptions.data ?? [],
-    isLoading: exams.isPending || prescriptions.isPending,
-    error: exams.error ?? prescriptions.error,
-    retry: () => {
-      void exams.refetch();
-      void prescriptions.refetch();
-    },
+    ...mergeLoads(loadOf(exams), loadOf(prescriptions)),
   };
 }
 

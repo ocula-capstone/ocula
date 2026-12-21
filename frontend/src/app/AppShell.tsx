@@ -3,7 +3,7 @@ import { Suspense, useEffect, useRef, useState } from 'react';
 import { Link, Outlet, useLocation } from 'react-router';
 import { pageTitle } from '@/app/nav';
 import { BranchSwitcher } from '@/app/BranchSwitcher';
-import { EmptyState } from '@/components/EmptyState';
+import { EmptyState, Loading } from '@/components/EmptyState';
 import { UndoToastHost } from '@/components/UndoToast';
 import { UserMenu } from '@/app/UserMenu';
 import { Sheet, SheetClose, SheetContent, SheetTitle, SheetTrigger } from '@/components/ui/sheet';
@@ -43,7 +43,7 @@ export function AppShell() {
   const role = user?.role;
   const title = role ? pageTitle(role, pathname) : '';
   // Staff see how many recalls are overdue right on the menu (asked only for staff).
-  const overdue = useOverdueCount(role === 'staff' && Boolean(current)) ?? 0;
+  const overdue = useOverdueCount(role === 'staff' && Boolean(current)).count ?? 0;
   const unreadNotifications = useUnreadCount();
 
   // The browser tab, history and screen readers say which page this is: "Patients · OCULA".
@@ -183,7 +183,7 @@ export function AppShell() {
           />
         ) : (
           // Pages load on first open (router.tsx); the frame stays put while one downloads.
-          <Suspense fallback={<p className="text-sm text-subtle">Loading…</p>}>
+          <Suspense fallback={<Loading />}>
             <Outlet />
           </Suspense>
         )}

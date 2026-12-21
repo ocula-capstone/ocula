@@ -39,7 +39,8 @@ import { useBills } from '@/features/orders/useBilling';
 import { useReadyJobOrders } from '@/features/orders/useJobOrders';
 import { FilterTabs } from '@/components/FilterTabs';
 import { ListRow } from '@/components/ListRow';
-import { Panel, PanelData, PanelEmpty, type LoadState } from '@/components/Panel';
+import { Panel, PanelData, PanelEmpty } from '@/components/Panel';
+import { mergeLoads, type LoadState } from '@/lib/load';
 import type { Appointment, VisitStatus, Recall } from '@/types/clinic';
 import {
   DropdownMenu,
@@ -73,7 +74,7 @@ export function StaffDashboard() {
   const { recalls } = recallList;
   const recallCount = (group: string) => recalls.filter((r) => recallGroup(r) === group).length;
   const overdueCount = useOverdueCount();
-  const overdue = overdueCount ?? 0;
+  const overdue = overdueCount.count ?? 0;
   // The same lists as Job orders' Glasses ready, Billing's Unpaid tab and Inventory, at this branch.
   const readyList = useReadyJobOrders();
   const ready = readyList.jobOrders.length;
@@ -125,7 +126,7 @@ export function StaffDashboard() {
           warm={overdue > 0}
           label="Overdue recalls"
           icon={PhoneCall}
-          value={overdueCount === undefined ? '…' : String(overdue)}
+          value={cardValue(overdueCount, () => String(overdue))}
           inlineNote={`+${recallCount('Due today')} due today`}
           footer={
             <Link
@@ -167,12 +168,7 @@ export function StaffDashboard() {
         <div className="space-y-4">
           <NeedsAttention
             data={{ stock: stockList.rows, bills: owed }}
-            isLoading={stockList.isLoading || unpaid.isLoading}
-            error={stockList.error ?? unpaid.error}
-            retry={() => {
-              stockList.retry();
-              unpaid.retry();
-            }}
+            {...mergeLoads(stockList, unpaid)}
           />
           <RecallsToCall {...recallList} />
         </div>
@@ -278,7 +274,7 @@ const CHOICES = [
   { label: 'Book an appointment', window: 'book' },
   { label: 'New bill', window: 'order' },
   { label: 'New job order', window: 'order' },
-  { label: 'Start exam' },
+  { label: 'Start exam', to: '/staff/auto-refractor' },
 ] as const;
 
 // The "+ New" button in the dashboard header: each choice opens its create window.
@@ -299,9 +295,9 @@ function NewMenu({ onPick }: { onPick: (window: HeaderWindow) => void }) {
             key={choice.label}
             className="min-h-11 px-3 text-sm text-ink"
             onClick={() =>
-              'window' in choice
-                ? onPick(choice.window)
-                : navigate('/staff/auto-refractor', { state: { starting: true } })
+              'to' in choice
+                ? navigate(choice.to, { state: { starting: true } })
+                : onPick(choice.window)
             }
           >
             {choice.label}

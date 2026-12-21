@@ -10,6 +10,7 @@ import { allDoctors, branchesOf } from '@/features/branches/rules';
 import { useDoctorHours } from '@/features/schedules/useDoctorHours';
 import { dayToDate } from '@/lib/dates';
 import { plural } from '@/lib/format';
+import { loadOf, mergeLoads } from '@/lib/load';
 import { useRefresh } from '@/lib/useRefresh';
 
 // Who is in on a day (weekly hours plus that day's changes), and setting it; a change moves visits.
@@ -29,9 +30,7 @@ export function useDoctorsOn(day: string) {
     day,
     hours: hours.data ?? [],
     changes: changes.data ?? [],
-    isLoading: hours.isPending || changes.isPending,
-    error: hours.error ?? changes.error,
-    retry: () => void Promise.all([hours.refetch(), changes.refetch()]),
+    ...mergeLoads(loadOf(hours), loadOf(changes)),
   };
 }
 export type DoctorsOn = ReturnType<typeof useDoctorsOn>;

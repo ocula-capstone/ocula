@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { EmptyState, ErrorState } from '@/components/EmptyState';
+import { EmptyState, ErrorState, Loading } from '@/components/EmptyState';
 import { FilterField } from '@/components/FilterField';
 import { FilterSearch } from '@/components/SearchBox';
 import { FilterTabs } from '@/components/FilterTabs';
@@ -209,7 +209,7 @@ export function AppointmentsPage() {
           </section>
 
           {failed && <ErrorState error={error} onRetry={retry} />}
-          {isLoading && <p className="text-sm text-subtle">Loading visits…</p>}
+          {isLoading && <Loading>Loading visits…</Loading>}
           {!error && !isLoading && !single && shown.length === 0 && (
             <EmptyState
               title="No visits in this range"

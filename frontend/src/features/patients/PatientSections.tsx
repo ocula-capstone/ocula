@@ -1,131 +1,23 @@
-import type { ReactNode } from 'react';
 import { outlineButton, rowAction, rowActionSolid } from '@/components/buttons';
-import { AddAndPd, EyeReading } from '@/components/EyeReading';
 import { Panel, PanelEmpty } from '@/components/Panel';
+import { Readings } from '@/components/EyeReading';
+import { RecordItem } from '@/components/Prescriptions';
 import { StatusBadge } from '@/components/Status';
 import { statusTone } from '@/components/statusTone';
 import type { BookingStart } from '@/features/appointments/booking';
 import { upcomingOf } from '@/features/appointments/rules';
-import { BALANCE_CLASS, formatBirthDate, formatVisitDate } from '@/features/patients/format';
+import { BALANCE_CLASS, formatBirthDate } from '@/features/patients/format';
 import { dueWords, reachedWords } from '@/features/recalls/format';
 import { RecallActions } from '@/features/recalls/RecallActions';
 import { branchPlace, codePlace } from '@/lib/branchName';
+import { formatVisitDate } from '@/lib/dates';
 import { formatPeso } from '@/lib/money';
 import { formatPhone } from '@/lib/phone';
 import { cn } from '@/lib/utils';
-import type {
-  AddPair,
-  Appointment,
-  PatientProfile,
-  Prescription,
-  Reading,
-  Scan,
-} from '@/types/clinic';
+import type { Appointment, PatientProfile, Scan } from '@/types/clinic';
 
 // The sections of the patient record, each from GET /patients/:id/history. They only show; an
 // action appears when the page passes its handler (the page decides who may do what).
-
-function Readings({ od, os, add, pd }: { od: Reading; os: Reading; add?: AddPair; pd?: string }) {
-  return (
-    <div className="mt-3">
-      <div className="grid gap-3 sm:grid-cols-2">
-        <EyeReading label="OD" reading={od} />
-        <EyeReading label="OS" reading={os} />
-      </div>
-      <AddAndPd add={add} pd={pd} />
-    </div>
-  );
-}
-
-// One item of a section: a title line with badges (and an action at the right), a detail line, then
-// anything under it.
-function Item({
-  title,
-  detail,
-  badges,
-  action,
-  children,
-}: {
-  title: string;
-  detail?: string;
-  badges?: ReactNode;
-  action?: ReactNode;
-  children?: ReactNode;
-}) {
-  return (
-    <li className="border-t border-line py-3 first:border-t-0">
-      <div className="flex flex-wrap items-center gap-2">
-        <p className="text-sm font-semibold text-ink">{title}</p>
-        {badges}
-        {action && <div className="ml-auto">{action}</div>}
-      </div>
-      {detail && <p className="mt-0.5 text-[13px] text-subtle">{detail}</p>}
-      {children}
-    </li>
-  );
-}
-
-// The current prescription first, then the rest newest first; expired ones are marked. `onAdd` puts
-// Add outside prescription in the corner.
-export function Prescriptions({
-  prescriptions,
-  current,
-  today,
-  onAdd,
-}: {
-  prescriptions: Prescription[];
-  current?: string | null;
-  today: string;
-  onAdd?: () => void;
-}) {
-  const list = [...prescriptions].sort(
-    (a, b) => Number(b.id === current) - Number(a.id === current),
-  );
-  return (
-    <Panel
-      title="Prescriptions"
-      count={list.length}
-      action={
-        onAdd && (
-          <button type="button" onClick={onAdd} className={rowAction}>
-            Add outside prescription
-          </button>
-        )
-      }
-    >
-      {list.length === 0 ? (
-        <PanelEmpty>No prescriptions yet.</PanelEmpty>
-      ) : (
-        <ul>
-          {list.map((rx) => (
-            <Item
-              key={rx.id}
-              title={formatVisitDate(rx.day, today)}
-              detail={[
-                rx.doctor ?? 'No doctor named',
-                rx.outside && 'Outside prescription',
-                rx.contactLens && 'Contact lenses',
-                rx.expiresOn &&
-                  `${rx.isExpired ? 'Expired' : 'Expires'} ${formatVisitDate(rx.expiresOn, today)}`,
-              ]
-                .filter(Boolean)
-                .join(' · ')}
-              badges={
-                rx.id === current ? (
-                  <StatusBadge tone="success">Current</StatusBadge>
-                ) : (
-                  rx.isExpired && <StatusBadge tone="neutral">Expired</StatusBadge>
-                )
-              }
-            >
-              <Readings od={rx.od} os={rx.os} add={rx.add} pd={rx.pd} />
-            </Item>
-          ))}
-        </ul>
-      )}
-    </Panel>
-  );
-}
 
 // Drafts and final exams. `onFinish` (doctors) puts Finish exam on each draft.
 export function Exams({
@@ -145,7 +37,7 @@ export function Exams({
       ) : (
         <ul>
           {exams.map((e) => (
-            <Item
+            <RecordItem
               key={e.id}
               title={e.day ? `${formatVisitDate(e.day, today)}, ${e.time}` : e.time}
               detail={[e.doctor, codePlace(e.branch)].filter(Boolean).join(' · ')}
@@ -160,7 +52,7 @@ export function Exams({
               }
             >
               <Readings od={e.od} os={e.os} add={e.add} pd={e.pd} />
-            </Item>
+            </RecordItem>
           ))}
         </ul>
       )}
@@ -172,7 +64,7 @@ function VisitList({ visits, today }: { visits: Appointment[]; today: string }) 
   return (
     <ul>
       {visits.map((v) => (
-        <Item
+        <RecordItem
           key={v.id}
           title={`${formatVisitDate(v.day, today)}, ${v.time}`}
           detail={[v.service, v.doctor, codePlace(v.branch)].filter(Boolean).join(' · ')}
@@ -244,7 +136,7 @@ export function Orders({
       ) : (
         <ul>
           {orders.map((o) => (
-            <Item
+            <RecordItem
               key={o.id}
               title={`${o.code} · ${formatVisitDate(o.day, today)}`}
               detail={[
@@ -358,7 +250,7 @@ export function Recalls({
           {recalls.map((r) => {
             const open = r.state === 'pending' || r.state === 'notified';
             return (
-              <Item
+              <RecordItem
                 key={r.id}
                 title={formatVisitDate(r.dueDate, today)}
                 detail={[

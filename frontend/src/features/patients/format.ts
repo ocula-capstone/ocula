@@ -1,4 +1,4 @@
-import { formatMonthYear, formatShortDate } from '@/lib/dates';
+import { formatMonthYear, formatShortDate, formatVisitDate } from '@/lib/dates';
 import { daysOrWeeks } from '@/lib/format';
 
 // Dates as the patient list prints them. Days are "YYYY-MM-DD" in Manila time; `today` is passed
@@ -15,12 +15,6 @@ const dayNumber = (day: string) => {
 
 // Whole calendar days from `day` to today: 0 for today, negative for a day still to come.
 export const daysSince = (day: string, today: string): number => dayNumber(today) - dayNumber(day);
-
-// "Nov 20" (this year) or "Oct 14, 2025" (an earlier year).
-export const formatVisitDate = (day: string, today: string): string =>
-  parts(day).y === parts(today).y
-    ? formatShortDate(day)
-    : `${formatShortDate(day)}, ${parts(day).y}`;
 
 // "Mar 12, 1992 · 34 years old": always with the year, and the age on `today`.
 export function formatBirthDate(day: string, today: string): string {

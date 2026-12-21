@@ -1,8 +1,9 @@
 import { useState } from 'react';
 import { Link, useParams } from 'react-router';
 import { textLink } from '@/components/buttons';
-import { ErrorState } from '@/components/EmptyState';
+import { ErrorState, Loading } from '@/components/EmptyState';
 import { PageHeader, PrimaryAction } from '@/components/PageHeader';
+import { Prescriptions } from '@/components/Prescriptions';
 import type { BookingStart } from '@/features/appointments/booking';
 import { StaffBookingModal } from '@/features/appointments/StaffBookingModal';
 import { useAuth } from '@/features/auth/authContext';
@@ -17,14 +18,7 @@ import {
   GiveLoginDialog,
   ResetPasswordDialog,
 } from '@/features/patients/PatientDialogs';
-import {
-  Details,
-  Exams,
-  Orders,
-  Prescriptions,
-  Recalls,
-  Visits,
-} from '@/features/patients/PatientSections';
+import { Details, Exams, Orders, Recalls, Visits } from '@/features/patients/PatientSections';
 import { usePatientProfile } from '@/features/patients/usePatientProfile';
 import { manilaToday } from '@/lib/dates';
 import { plural } from '@/lib/format';
@@ -62,7 +56,7 @@ export function PatientProfilePage() {
         {error ? (
           <ErrorState error={error} onRetry={() => void refetch()} />
         ) : (
-          <p className="text-sm text-subtle">Loading the record…</p>
+          <Loading>Loading the record…</Loading>
         )}
       </>
     );

@@ -1,7 +1,7 @@
 import { Plus } from 'lucide-react';
 import { useState } from 'react';
 import { primaryButton, rowAction } from '@/components/buttons';
-import { ErrorState } from '@/components/EmptyState';
+import { ErrorState, Loading } from '@/components/EmptyState';
 import { MoreMenu, MoreMenuItem } from '@/components/MoreMenu';
 import { PageHeader } from '@/components/PageHeader';
 import { Panel, PanelEmpty } from '@/components/Panel';
@@ -51,7 +51,7 @@ export function CompaniesPage() {
         <ErrorState error={error} onRetry={retry} />
       ) : (
         <Panel title="Companies" count={companies.length}>
-          {isLoading && <PanelEmpty>Loading companies…</PanelEmpty>}
+          {isLoading && <Loading className="px-2 py-3">Loading companies…</Loading>}
           {!isLoading && companies.length === 0 && (
             <PanelEmpty>{query ? 'No companies match.' : 'No companies yet.'}</PanelEmpty>
           )}
