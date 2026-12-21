@@ -29,11 +29,13 @@ const server = startFakeServer('u-patient');
 const myFile = http.get('*/api/me/patient', () => HttpResponse.json({ code: 'P-001013' }));
 
 describe('dashboards with no data yet', () => {
-  it('staff dashboard says there is nothing in the queue or to call', () => {
+  it('staff dashboard says there is nothing in the queue or to call', async () => {
+    // This file signs in as the patient, whom the stock list refuses: answer it as for staff.
+    server.use(http.get('*/api/inventory', () => HttpResponse.json({ items: [] })));
     renderWithProviders(<StaffDashboard />, { user: fakeUser({ role: 'staff' }) });
-    expect(screen.getByText('No visits today')).toBeInTheDocument();
-    expect(screen.getByText('No recalls to call')).toBeInTheDocument();
-    expect(screen.getByText('Nothing needs attention')).toBeInTheDocument();
+    expect(await screen.findByText('No visits today')).toBeInTheDocument();
+    expect(await screen.findByText('No recalls to call')).toBeInTheDocument();
+    expect(await screen.findByText('Nothing needs attention')).toBeInTheDocument();
     expect(screen.getByText('Nothing booked next')).toBeInTheDocument();
   });
 

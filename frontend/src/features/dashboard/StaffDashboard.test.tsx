@@ -1,5 +1,6 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { delay, http, HttpResponse } from 'msw';
 import { Route, Routes } from 'react-router';
 import { describe, expect, it, vi } from 'vitest';
 import { StaffDashboard } from '@/features/dashboard/StaffDashboard';
@@ -140,7 +141,7 @@ vi.mock('@/mocks/samples', () => {
 });
 
 // Today's visits come from the fake server, like the real one.
-startFakeServer();
+const server = startFakeServer();
 
 function renderPage() {
   return renderWithProviders(<StaffDashboard />, {
@@ -349,5 +350,35 @@ describe('StaffDashboard side panels', () => {
       'href',
       '/staff/recalls',
     );
+  });
+});
+
+describe('StaffDashboard loading and errors', () => {
+  const lists = ['appointments', 'recalls', 'inventory', 'orders', 'job-orders'];
+
+  it('says the panels are loading, with no numbers yet', async () => {
+    for (const path of lists) server.use(http.get(`*/api/${path}`, () => delay('infinite')));
+    renderPage();
+    expect(await screen.findAllByText('Loading…')).toHaveLength(3);
+    expect(
+      within(screen.getByRole('group', { name: "Today's visits" })).getByText('…'),
+    ).toBeVisible();
+  });
+
+  it('a failed panel shows the error with Try again, never "nothing here"', async () => {
+    for (const path of lists) {
+      server.use(http.get(`*/api/${path}`, () => HttpResponse.json({}, { status: 500 })));
+    }
+    renderPage();
+    for (const name of [/Today's queue/, 'Needs attention', 'Recalls to call']) {
+      const panel = screen.getByRole('region', { name });
+      expect(await within(panel).findByRole('button', { name: 'Try again' })).toBeInTheDocument();
+    }
+    expect(screen.queryByText('No visits today')).toBeNull();
+    expect(screen.queryByText('Nothing needs attention')).toBeNull();
+    expect(screen.queryByText('No recalls to call')).toBeNull();
+    expect(
+      within(screen.getByRole('group', { name: 'Unpaid balances' })).getByText('—'),
+    ).toBeVisible();
   });
 });
