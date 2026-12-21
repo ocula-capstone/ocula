@@ -1,12 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import {
+  buildOrder,
   isOrderNo,
   isShades,
   jobPlace,
   lawDiscount,
   orderTotals,
   paysFirst,
+  reviewRows,
+  type OrderDraft,
 } from '@/features/orders/rules';
+import { REPAIR_SHOP } from '@/api/jobOrders';
 import type { ProductCategory } from '@/types/clinic';
 
 describe('order money', () => {
@@ -76,5 +80,91 @@ describe('order and product rules', () => {
     expect(paysFirst(j('Ready', 500))).toBe(true);
     expect(paysFirst(j('Ready', 0))).toBe(false);
     expect(paysFirst(j('In lab', 500))).toBe(false);
+  });
+});
+
+describe('the new order', () => {
+  const product = (id: string, name: string, category: ProductCategory, price: number) => ({
+    id,
+    name,
+    category,
+    price,
+    inStock: null,
+  });
+  const frame = product('f1', 'Round frame', 'frame', 1500.15);
+  const lens = product('l1', 'Single vision lens', 'lens', 2000);
+  const draft = (over: Partial<OrderDraft> = {}): OrderDraft => ({
+    patient: { id: 'p1', name: 'Ana Reyes' },
+    branchId: 'b-pasay',
+    frame,
+    ownFrame: false,
+    shades: null,
+    lens,
+    lensOptions: ['blue_cut'],
+    extras: [],
+    discountType: '',
+    discountReference: '',
+    typedDiscount: null,
+    rxId: 'rx1',
+    rx: { day: '2026-11-26', doctor: 'Dr. Jun Bueza' },
+    ...over,
+  });
+
+  it('gives seniors and PWDs 20% of the items, rounded to the centavo, until the desk types one', () => {
+    // 20% of 3,500.15 is 700.03.
+    expect(buildOrder(draft({ discountType: 'senior' })).order.discount).toBe(700.03);
+    expect(buildOrder(draft({ discountType: 'pwd', typedDiscount: '100' })).order.discount).toBe(
+      100,
+    );
+    expect(buildOrder(draft({ discountType: 'senior' })).total).toBe(2800.12);
+  });
+
+  it('sends no discount without a discount type, whatever was typed', () => {
+    const { order, total } = buildOrder(draft({ typedDiscount: '500', discountReference: 'X' }));
+    expect(order).toMatchObject({ discount: 0, discountType: null, discountReference: null });
+    expect(total).toBe(3500.15);
+  });
+
+  it('builds the items, prescription, job and notes the server needs', () => {
+    expect(buildOrder(draft())).toMatchObject({
+      order: {
+        patientId: 'p1',
+        branchId: 'b-pasay',
+        prescriptionId: 'rx1',
+        items: [
+          { productId: 'f1', quantity: 1 },
+          { productId: 'l1', quantity: 1, lensOptions: ['blue_cut'] },
+        ],
+        notes: null,
+      },
+      job: true,
+      lab: null,
+    });
+    // Own frame, no lenses, a typed repair: no prescription, the repair shop.
+    const repair = { ...product('typed-1', 'Frame repair', 'service', 300), typed: true };
+    expect(buildOrder(draft({ ownFrame: true, lens: null, extras: [repair] }))).toMatchObject({
+      order: {
+        prescriptionId: null,
+        items: [{ description: 'Frame repair', unitPrice: 300, quantity: 1 }],
+        notes: 'Own frame (patient brought it)',
+      },
+      job: true,
+      lab: REPAIR_SHOP,
+    });
+  });
+
+  it('lists the review rows, leaving out the ones with nothing to say', () => {
+    expect(reviewRows(draft({ discountType: 'senior', discountReference: ' 12345 ' }))).toEqual([
+      ['Patient', 'Ana Reyes'],
+      ['Frame', 'Round frame'],
+      ['Lenses', 'Single vision lens, Blue cut'],
+      ['Prescription', 'Nov 26 · Dr. Jun Bueza'],
+      ['Discount (Senior · 12345)', '−₱700.03'],
+    ]);
+    expect(reviewRows(draft({ frame: null, lens: null }))).toEqual([
+      ['Patient', 'Ana Reyes'],
+      ['Frame', 'None'],
+      ['Lenses', 'None'],
+    ]);
   });
 });
