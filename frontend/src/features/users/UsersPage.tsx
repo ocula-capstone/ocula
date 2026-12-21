@@ -11,7 +11,7 @@ import { SearchBox } from '@/components/SearchBox';
 import { useAuth } from '@/features/auth/authContext';
 import { ROLE_LABEL } from '@/app/nav';
 import { lastLoginWords } from '@/features/users/format';
-import { notSignedInYet } from '@/features/users/rules';
+import { canResetOrDisable, notSignedInYet } from '@/features/users/rules';
 import { ResetUserPasswordDialog, UserDialog } from '@/features/users/UserDialogs';
 import { useSetActive, useUsers } from '@/features/users/useUsers';
 import { plural } from '@/lib/format';
@@ -133,7 +133,7 @@ function UserRow({
         >
           Edit
         </button>
-        {user.role !== 'admin' && (
+        {canResetOrDisable(user) && (
           <MoreMenu label={`More for ${user.fullName}`}>
             <MoreMenuItem onClick={onReset}>Reset password</MoreMenuItem>
             {user.id !== me?.id && (
