@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { branches } from '@/mocks/branches';
-import { authedUser, MOCK_CODE } from '@/mocks/handlers';
+import { authedUser, MOCK_CODE, resetMockData } from '@/mocks/handlers';
 import { startFakeServer } from '@/test/fakeServer';
 
 // Two patient rows for GET /patients; the demo data is off in tests.
@@ -276,6 +276,12 @@ describe('change and reset password', () => {
     const again = await loginAs('doctor.temp@ocula.test', 'new-pass-123');
     expect(again.status).toBe(200);
     expect(again.json.user.mustChangePassword).toBe(false);
+
+    // The next test gets the seeded account back, whatever order the tests run in.
+    resetMockData();
+    const restored = await loginAs('doctor.temp@ocula.test');
+    expect(restored.status).toBe(200);
+    expect(restored.json.user.mustChangePassword).toBe(true);
   });
 
   it('change-password needs a signed-in user', async () => {

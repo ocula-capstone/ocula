@@ -1020,8 +1020,8 @@ const patientHandlers = [
               .map(({ id, name }) => ({ id, name }))[0] ?? null,
         };
       });
-    const homeBranchId = q.get('homeBranchId');
-    if (homeBranchId) rows = rows.filter((r) => r.homeBranch?.id === homeBranchId);
+    const homeBranchIds = q.get('homeBranchId')?.split(',');
+    if (homeBranchIds) rows = rows.filter((r) => homeBranchIds.includes(r.homeBranch?.id ?? ''));
     if (lastVisit !== null) {
       const within = VISIT_DAYS[lastVisit];
       rows = rows.filter(
@@ -2528,7 +2528,8 @@ export function forgetMockData() {
 // test depends on what an earlier one did.
 const branchSeed = [...branches];
 const patientSeed = [...patients];
-const userSeed = [...users];
+// Copies, not the same objects: a password change or account edit changes a user in place.
+const userSeed = structuredClone(users);
 export function resetMockData() {
   forgetMockData();
   auditList = hoursList = savedDayList = undefined;
@@ -2543,7 +2544,7 @@ export function resetMockData() {
   for (const map of [challenges, fieldVisits, stored, patientEdits, patientLogins]) map.clear();
   branches.splice(0, Infinity, ...branchSeed);
   patients.splice(0, Infinity, ...patientSeed);
-  users.splice(0, Infinity, ...userSeed);
+  users.splice(0, Infinity, ...structuredClone(userSeed));
 }
 
 const subtotalOf = (o: MockOrder) => o.items.reduce((s, i) => s + i.unitPrice * i.quantity, 0);

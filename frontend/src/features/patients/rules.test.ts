@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { allOrSome, groupRows, thenBy, widestVisit } from '@/features/patients/rules';
+import {
+  allOrSome,
+  examinesPatients,
+  groupRows,
+  thenBy,
+  widestVisit,
+  worksFrontDesk,
+} from '@/features/patients/rules';
 import type { PatientSummary } from '@/types/clinic';
 
 const p = (name: string, balance: number, lastVisit: string | null = null): PatientSummary => ({
@@ -98,5 +105,13 @@ describe('allOrSome', () => {
   it('ticking "any" clears the picks; ticking a choice drops "any"', () => {
     expect(allOrSome(ANY, CHOICES, ['due_today']).next(['due_today', 'any'])).toEqual(['any']);
     expect(allOrSome(ANY, CHOICES, ['any']).next(['any', 'due_today'])).toEqual(['due_today']);
+  });
+});
+
+describe('worksFrontDesk and examinesPatients', () => {
+  const roles = ['admin', 'staff', 'optometrist', 'patient', undefined] as const;
+  it('gives the front desk (booking, new patients, bills) to staff and exams to doctors only', () => {
+    expect(roles.map((r) => worksFrontDesk(r))).toEqual([false, true, false, false, false]);
+    expect(roles.map((r) => examinesPatients(r))).toEqual([false, false, true, false, false]);
   });
 });
