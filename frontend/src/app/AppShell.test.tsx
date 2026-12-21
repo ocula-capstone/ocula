@@ -1,11 +1,41 @@
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { HttpResponse, http } from 'msw';
 import { Route, Routes } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AppShell } from '@/app/AppShell';
 import type { AuthContextValue } from '@/features/auth/authContext';
+import { startFakeServer } from '@/test/fakeServer';
 import { fakeUser, renderWithProviders } from '@/test/render';
 import type { AuthUser } from '@/types/auth';
+
+// Three overdue recalls and one due today: only the overdue ones count on the badge.
+vi.mock('@/mocks/samples', () => {
+  const rc = (id: string, daysOverdue: number) => ({
+    id,
+    patientId: id,
+    patient: id,
+    phone: null,
+    hasAccount: false,
+    reason: 'Annual eye exam',
+    dueDate: '2026-11-01',
+    daysOverdue,
+    state: 'pending',
+    lastContactedOn: null,
+  });
+  return {
+    recalls: [rc('a', 7), rc('b', 14), rc('c', 21), rc('d', 0)],
+    // The fake server reads these when it loads.
+    agenda: [],
+    // Each recall's patient lives at Pasay (the fake server files a recall under its patient's
+    // branch).
+    patients: ['a', 'b', 'c', 'd'].map((id) => ({ id, branch: 'MRB Optical Clinic Pasay' })),
+    doctors: [],
+  };
+});
+
+// The badge counts come from the fake server (GET /recalls?due=overdue, the unread count).
+const server = startFakeServer();
 
 const PASAY = { id: 'b-pasay', code: 'PASAY', name: 'MRB Optical Clinic Pasay' };
 const TAGUIG = { id: 'b-taguig', code: 'TAGUIG', name: 'MRB Optical Clinic Taguig' };
@@ -339,5 +369,25 @@ describe('AppShell on a phone', () => {
     );
     expect(screen.queryByRole('combobox', { name: 'Branch' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Open menu' })).toBeNull();
+  });
+});
+
+describe('AppShell badges', () => {
+  const renderStaff = () => renderShell(fakeUser({ role: 'staff', branches: [PASAY] }), '/staff');
+
+  it('Recalls shows how many recalls are overdue, readable by screen readers', async () => {
+    renderStaff();
+    expect(
+      await within(mainNav()).findByRole('link', { name: 'Recalls (3 overdue)' }),
+    ).toBeInTheDocument();
+  });
+
+  it('the bell shows how many notifications are unread, from the server', async () => {
+    server.use(
+      http.get('*/api/me/notifications/unread-count', () => HttpResponse.json({ count: 2 })),
+    );
+    renderStaff();
+    const bell = await screen.findByRole('link', { name: 'Notifications, 2 unread' });
+    expect(bell).toHaveTextContent('2');
   });
 });
