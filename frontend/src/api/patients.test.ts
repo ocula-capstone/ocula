@@ -42,7 +42,7 @@ describe('listPatients', () => {
     vi.stubGlobal('fetch', fetch);
     await listPatients({
       search: 'ana',
-      homeBranchId: 'b-pasay',
+      homeBranchId: ['b-pasay', 'b-taguig'],
       lastVisit: '7d',
       status: ['overdue_recall', 'has_balance'],
       sort: 'next_recall',
@@ -57,7 +57,7 @@ describe('listPatients', () => {
       page: '2',
       pageSize: '25',
       search: 'ana',
-      homeBranchId: 'b-pasay',
+      homeBranchId: 'b-pasay,b-taguig',
       lastVisit: '7d',
       status: 'overdue_recall,has_balance',
       sort: 'next_recall',

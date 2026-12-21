@@ -171,13 +171,13 @@ describe('Patient records', () => {
     expect(screen.getByRole('searchbox', { name: 'Search patients' })).toHaveValue('Ana Reyes');
   });
 
-  it('Branch filters by one home branch; both branches is no filter', async () => {
+  it('Branch filters by the home branches picked; files with no home branch drop out', async () => {
     render();
     await screen.findByText('Ana Reyes');
     await pick(/^Branch\s*Select/, /^Pasay$/);
-    await waitFor(() => expect(last().homeBranchId).toBe('b-pasay'));
+    await waitFor(() => expect(last().homeBranchId).toEqual(['b-pasay']));
     await pick(/^Branch\s*Pasay/, /^Taguig$/);
-    await waitFor(() => expect(last().homeBranchId).toBeUndefined());
+    await waitFor(() => expect(last().homeBranchId).toEqual(['b-pasay', 'b-taguig']));
   });
 
   it('Status takes several choices at once; Any status clears them and sends nothing', async () => {

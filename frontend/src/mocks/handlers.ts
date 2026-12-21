@@ -1020,8 +1020,8 @@ const patientHandlers = [
               .map(({ id, name }) => ({ id, name }))[0] ?? null,
         };
       });
-    const homeBranchId = q.get('homeBranchId');
-    if (homeBranchId) rows = rows.filter((r) => r.homeBranch?.id === homeBranchId);
+    const homeBranchIds = q.get('homeBranchId')?.split(',');
+    if (homeBranchIds) rows = rows.filter((r) => homeBranchIds.includes(r.homeBranch?.id ?? ''));
     if (lastVisit !== null) {
       const within = VISIT_DAYS[lastVisit];
       rows = rows.filter(
