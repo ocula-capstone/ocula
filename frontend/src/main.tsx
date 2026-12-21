@@ -22,6 +22,9 @@ registerSW({
     }),
 });
 
+// A tab opened before a deploy asks for page files the deploy removed: reload onto the new version.
+window.addEventListener('vite:preloadError', () => window.location.reload());
+
 async function enableMocking() {
   if (!mocksOn()) return;
   const { worker } = await import('@/mocks/browser');

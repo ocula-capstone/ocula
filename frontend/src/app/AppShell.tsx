@@ -1,5 +1,5 @@
 import { Bell, Menu, X } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { Suspense, useEffect, useRef, useState } from 'react';
 import { Link, Outlet, useLocation } from 'react-router';
 import { pageTitle } from '@/app/nav';
 import { BranchSwitcher } from '@/app/BranchSwitcher';
@@ -182,7 +182,10 @@ export function AppShell() {
             description="Ask the clinic admin to add you to MRB Pasay or Taguig. You can still change your password from the account menu."
           />
         ) : (
-          <Outlet />
+          // Pages load on first open (router.tsx); the frame stays put while one downloads.
+          <Suspense fallback={<p className="text-sm text-subtle">Loading…</p>}>
+            <Outlet />
+          </Suspense>
         )}
       </main>
 
