@@ -2812,6 +2812,12 @@ const detailsOf = (sent: Record<string, unknown>) =>
       .map((k) => [k, sent[k] as string | number | null]),
   );
 
+// The buying cost is the admin's and optometrists'; the server refuses it from staff.
+const costRefused = (role: string, sent: Record<string, unknown>) =>
+  role === 'staff' && sent.cost !== undefined
+    ? validation({ cost: 'Only the admin or an optometrist can set the cost.' })
+    : null;
+
 const productHandlers = [
   ...inventoryChangeHandlers,
   // A new item (admin, staff, doctors). Lenses and services have no stock; the rest start with
@@ -2822,6 +2828,8 @@ const productHandlers = [
     if (!user) return unauthorized();
     if (user.role === 'patient') return error(403, 'forbidden', 'Clinic staff only.');
     const sent = await body(request);
+    const refused = costRefused(user.role, sent);
+    if (refused) return refused;
     const sku = str(sent.sku).toUpperCase();
     const invalid = validate({
       sku:
@@ -2877,6 +2885,8 @@ const productHandlers = [
     if (!user) return unauthorized();
     if (user.role === 'patient') return error(403, 'forbidden', 'Clinic staff only.');
     const sent = await body(request);
+    const refused = costRefused(user.role, sent);
+    if (refused) return refused;
     const p = allProducts().find((x) => x.id === params.id);
     if (!p) return error(404, 'not_found', 'Product not found.');
     const sku = sent.sku === undefined ? p.id : str(sent.sku).toUpperCase();

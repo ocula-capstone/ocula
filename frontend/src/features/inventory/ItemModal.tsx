@@ -110,7 +110,8 @@ export function ItemModal({ editing, onClose }: { editing?: ProductDetails; onCl
             category,
             brand: text(typed.brand),
             price: Number(typed.price),
-            cost: showCost && typed.cost.trim() ? Number(typed.cost) : null,
+            // Only who sees the cost sends it (null clears it); the server refuses it from staff.
+            cost: showCost ? (typed.cost.trim() ? Number(typed.cost) : null) : undefined,
             frameModel: framed ? text(typed.frameModel) : null,
             frameColor: framed ? text(typed.frameColor) : null,
             frameSize: framed ? text(typed.frameSize) : null,

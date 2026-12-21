@@ -1,7 +1,8 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { HttpResponse, http } from 'msw';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, onTestFinished, vi } from 'vitest';
+import { configureClient } from '@/api/client';
 import { InventoryPage } from '@/features/inventory/InventoryPage';
 import { currentToast } from '@/lib/undoToast';
 import { startFakeServer } from '@/test/fakeServer';
@@ -231,5 +232,38 @@ describe('InventoryPage', () => {
     expect(await within(dialog).findByRole('alert')).toHaveTextContent(
       'This item is on an open order',
     );
+  });
+
+  it('an admin can clear an item’s cost', async () => {
+    // Signed in to the fake server as the admin for this test only.
+    const as = (id: string) =>
+      configureClient({ getAccessToken: () => `access-${id}`, refresh: async () => null });
+    as('u-admin');
+    onTestFinished(() => as('u-staff'));
+    renderWithProviders(<InventoryPage />, {
+      user: fakeUser({
+        role: 'admin',
+        branches: [{ id: 'b-pasay', code: 'PASAY', name: 'MRB Optical Clinic Pasay' }],
+      }),
+    });
+    const table = await screen.findByRole('table', { name: 'Inventory' });
+    const edit = async () => {
+      await userEvent.click(
+        await within(table).findByRole('button', { name: 'Edit Metal frame, rectangle, black' }),
+      );
+      const dialog = await screen.findByRole('dialog', { name: 'Edit item' });
+      return { dialog, cost: await within(dialog).findByLabelText('Cost (₱, optional)') };
+    };
+    let { dialog, cost } = await edit();
+    await userEvent.type(cost, '500');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    ({ dialog, cost } = await edit());
+    await waitFor(() => expect(cost).toHaveValue('500'));
+    await userEvent.clear(cost);
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    ({ cost } = await edit());
+    await waitFor(() => expect(cost).toHaveValue(''));
   });
 });

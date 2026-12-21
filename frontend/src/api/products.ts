@@ -45,7 +45,8 @@ export interface NewProduct {
   category: ProductCategory;
   brand: string | null;
   price: number;
-  cost: number | null;
+  // Left out by staff, who do not see it.
+  cost?: number | null;
   frameModel: string | null;
   frameColor: string | null;
   frameSize: string | null;

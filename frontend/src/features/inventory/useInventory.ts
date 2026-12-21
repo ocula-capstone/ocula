@@ -98,8 +98,8 @@ export function useSaveItem() {
       startingStock: number;
     }) => {
       if (editing) {
-        // The category stays (the server does not change it); no cost is sent when not seen.
-        const changes: Partial<NewProduct> = { ...product, cost: product.cost ?? undefined };
+        // The category stays (the server does not change it).
+        const changes: Partial<NewProduct> = { ...product };
         delete changes.category;
         return void (await updateProduct(editing.id, changes));
       }
