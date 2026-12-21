@@ -32,25 +32,27 @@ Every route these `api/` files call exists on the backend.
 | Settings | `settings.ts` | `GET`/`PATCH /settings` |
 | Notifications | `notifications.ts` | `/me/notifications`, `unread-count`, `:id/read`, `read-all` |
 | Staff, admin and doctor dashboards | reuse the hooks above | |
+| Patient dashboard, My records, Settings "Your details" | `patients.ts`, `exams.ts` | `GET/PATCH /me/patient`, `GET /me/exams`, `GET /me/prescriptions` |
+| Companies (admin), Patient records Company tab | `companies.ts`, `patients.ts` | `/companies` list/create/rename/merge/remove; `GET /patients?companyId=&hasCompany=` |
+| Field work (Appointments tab) | `fieldWork.ts` | `GET /field-work/queue`, `POST /field-work/check-in` |
+| Company sign-up (`/register/company`) | `catalog.ts`, `auth.ts` | `GET /catalog/companies`; `POST /auth/register` with `companyId` |
 
 ## Screens with no server data
 
 | Screen | Data source |
 |---|---|
-| My records (`/me/records`) and the exam cards and patient number on the patient dashboard | `myExams` and `myPatientNumber` imported from `src/mocks/samples.ts` straight into the screen (empty in production). Backend has `GET /me/exams`, `/me/prescriptions` and `/me/patient` for this. |
 | Frame finder (`/staff/frame-finder`, `/me/frame-finder`) | Local only; no backend route. |
 | Home and the public `/services`, `/frames`, `/branches`, `/doctors`, `/privacy` | Static or placeholder. |
 
 ## Backend routes with no screen
 
-- `GET /me/exams`, `GET /me/prescriptions`, `GET/PATCH /me/patient` (see My records above)
 - `GET /prescriptions`, `GET /prescriptions/:id`
 - `GET /exams/:id`, `DELETE /exams/:id`, `DELETE /exams/:id/image`, `POST /exams/:id/finalize`
 - `GET /patients/:id`, `POST /patients/:id/consent`
 - `GET /appointments/:id`
 - `POST /orders/:id/job-order`, `GET /job-orders/:id`, `PATCH /job-orders/:id`
 - `GET /reports/eod/preview`, `GET /reports/eod/:id`
-- `GET /companies/:id`, `GET /catalog/companies`, `GET /field-work/queue`, `POST /field-work/check-in`
+- `GET /companies/:id`
 - `GET /catalog/products`
 - `GET /users/:id`
 - `GET /health`, `GET /cron/daily` (infrastructure, not for screens)

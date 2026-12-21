@@ -1,6 +1,6 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { Route, Routes } from 'react-router';
+import { Route, Routes, useLocation } from 'react-router';
 import { describe, expect, it, vi } from 'vitest';
 import { StaffDashboard } from '@/features/dashboard/StaffDashboard';
 import { AutoRefractorPage } from '@/features/exams/AutoRefractorPage';
@@ -186,17 +186,33 @@ describe('StaffDashboard header', () => {
     renderWithProviders(
       <Routes>
         <Route path="/staff" element={<StaffDashboard />} />
-        <Route path="/staff/auto-refractor" element={<AutoRefractorPage />} />
+        <Route
+          path="/staff/auto-refractor"
+          element={
+            <>
+              <AutoRefractorPage />
+              <HistoryNote />
+            </>
+          }
+        />
       </Routes>,
       { user: fakeUser({ role: 'staff', branches: [PASAY] }), route: '/staff' },
     );
     await userEvent.setup().click(screen.getByRole('button', { name: /^New/ }));
     await userEvent.setup().click(await screen.findByRole('menuitem', { name: 'Start exam' }));
     expect(await screen.findByRole('dialog', { name: 'Start exam' })).toBeInTheDocument();
+    // Used once: a reload of the exams page must not open the window again.
+    await waitFor(() => expect(screen.getByTestId('history-note')).toHaveTextContent('none'));
     // The window hides the page behind it from the accessibility tree.
     expect(screen.getByRole('heading', { name: 'Eye exams', hidden: true })).toBeInTheDocument();
   });
 });
+
+// What the page's history entry carries (a reload replays it).
+function HistoryNote() {
+  const { state } = useLocation();
+  return <p data-testid="history-note">{state == null ? 'none' : JSON.stringify(state)}</p>;
+}
 
 describe('StaffDashboard stat cards', () => {
   it('each card carries an icon beside its label', () => {

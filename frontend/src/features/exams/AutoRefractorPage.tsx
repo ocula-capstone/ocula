@@ -1,6 +1,6 @@
 import { Camera } from 'lucide-react';
-import { useState } from 'react';
-import { useLocation } from 'react-router';
+import { useEffect, useState } from 'react';
+import { useLocation, useNavigate } from 'react-router';
 import { outlineButton } from '@/components/buttons';
 import { EmptyState, ErrorState } from '@/components/EmptyState';
 import { AddAndPd, EyeReading } from '@/components/EyeReading';
@@ -33,9 +33,16 @@ export function AutoRefractorPage() {
   const { exams, isLoading, error, retry } = useExams();
   const [tab, setTab] = useState('All');
   // The staff dashboard's New menu opens this screen with Start exam open.
+  const { state, pathname } = useLocation();
+  const navigate = useNavigate();
   const [starting, setStarting] = useState(
-    Boolean((useLocation().state as { starting?: boolean } | null)?.starting),
+    Boolean((state as { starting?: boolean } | null)?.starting),
   );
+  // The dashboard's "Start exam" is used once: clear it, or a reload would open the window again.
+  useEffect(() => {
+    if (starting) navigate(pathname, { replace: true, state: null });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only on arrival
+  }, []);
   const [finishing, setFinishing] = useState<Scan | null>(null);
   // The draft whose readings are open: its slip photo and numbers.
   const [readingsOf, setReadingsOf] = useState<Scan | null>(null);
