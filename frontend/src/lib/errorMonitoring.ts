@@ -9,7 +9,8 @@ const noQuery = (url: unknown) => (typeof url === 'string' ? url.split(/[?#]/)[0
 const CRUMB_KEYS = ['method', 'url', 'status_code', 'from', 'to'];
 
 // Data Privacy Act: no patient names, phones or typed details leave the browser. Bodies, query
-// strings, cookies, logged values and every user field but the role are removed.
+// strings, cookies, logged values, click and console text, and every user field but the role are
+// removed. Exception text stays: the server's error messages never name a patient.
 export function scrubEvent(event: ErrorEvent): ErrorEvent {
   const { request, user, breadcrumbs } = event;
   const userAgent = request?.headers?.['User-Agent'];
@@ -21,8 +22,10 @@ export function scrubEvent(event: ErrorEvent): ErrorEvent {
       ...(userAgent && { headers: { 'User-Agent': userAgent } }),
     },
     user: user?.role ? { role: user.role } : undefined,
-    breadcrumbs: breadcrumbs?.map((crumb) => ({
+    breadcrumbs: breadcrumbs?.map(({ message, ...crumb }) => ({
       ...crumb,
+      // Clicks name aria-labels ("Call Ana Reyes") and console lines log values: their text goes.
+      ...(!/^(ui\.|console$)/.test(crumb.category ?? '') && { message }),
       data:
         crumb.data &&
         Object.fromEntries(

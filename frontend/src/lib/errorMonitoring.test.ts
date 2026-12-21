@@ -20,7 +20,9 @@ it('strips request bodies, query strings, cookies and every user field but the r
         data: { method: 'GET', url: '/api/patients?search=0917', status_code: 200 },
       },
       { category: 'navigation', data: { from: '/staff?q=Juan', to: '/staff/patients/p-1' } },
-      { category: 'console', message: 'saved', data: { arguments: [{ phone: '0917' }] } },
+      { category: 'console', message: 'saved 0917', data: { arguments: [{ phone: '0917' }] } },
+      // A click names the button's aria-label, which can hold a patient's name.
+      { category: 'ui.click', message: 'button[aria-label="Call Juan Cruz"]' },
     ],
   };
 
@@ -35,7 +37,8 @@ it('strips request bodies, query strings, cookies and every user field but the r
   expect(scrubbed.breadcrumbs).toEqual([
     { category: 'fetch', data: { method: 'GET', url: '/api/patients', status_code: 200 } },
     { category: 'navigation', data: { from: '/staff', to: '/staff/patients/p-1' } },
-    { category: 'console', message: 'saved', data: {} },
+    { category: 'console', data: {} },
+    { category: 'ui.click' },
   ]);
   expect(JSON.stringify(scrubbed)).not.toMatch(/Juan|0917|juan@/);
 });
