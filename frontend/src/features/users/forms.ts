@@ -1,5 +1,4 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod';
@@ -8,6 +7,7 @@ import { ACCOUNT_TAKEN, handleSubmitError } from '@/lib/formErrors';
 import { formatPhone, normalizePhone } from '@/lib/phone';
 import { showUndo } from '@/lib/undoToast';
 import type { StaffAccount } from '@/types/auth';
+import { useRefresh } from '@/lib/useRefresh';
 
 // The New user and Edit user form: its checks, with the server's limits and wording, and its
 // submit. The dialog in UserDialogs only lays it out.
@@ -41,7 +41,7 @@ const FIELDS = Object.keys(userSchema.shape) as (keyof UserFormInput)[];
 // Saves a new account (then `created` holds its one-time password and whether it must be changed)
 // or the changes to one (then `onSaved`). Either refreshes the list.
 export function useUserForm(editing: StaffAccount | undefined, onSaved: () => void) {
-  const queryClient = useQueryClient();
+  const refresh = useRefresh('users');
   const [formError, setFormError] = useState('');
   const [created, setCreated] = useState<{ password: string; mustChange: boolean } | null>(null);
   const isAdmin = editing?.role === 'admin';
@@ -65,7 +65,7 @@ export function useUserForm(editing: StaffAccount | undefined, onSaved: () => vo
         await updateUser(editing.id, { fullName, email, phone });
       } else if (editing) await updateUser(editing.id, values);
       else setCreated(await createUser(values));
-      void queryClient.invalidateQueries({ queryKey: ['users'] });
+      void refresh();
       if (editing) {
         showUndo(`${values.fullName} saved`);
         onSaved();

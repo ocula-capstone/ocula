@@ -1,6 +1,16 @@
 import { REPAIR_SHOP } from '@/api/jobOrders';
-import { toCentavos } from '@/lib/money';
-import type { Bill, JobOrder, ProductChoice } from '@/types/clinic';
+import type { NewOrder } from '@/api/orders';
+import { DISCOUNT, LENS_OPTION } from '@/features/orders/format';
+import { formatShortDate } from '@/lib/dates';
+import { formatPeso, toCentavos } from '@/lib/money';
+import type {
+  Bill,
+  DiscountType,
+  JobOrder,
+  LensOption,
+  Prescription,
+  ProductChoice,
+} from '@/types/clinic';
 
 // An order's money, worked out in centavos so the pesos add up exactly, and the rules for what goes
 // where on an order.
@@ -61,3 +71,94 @@ export const isOrderNo = (q: string) => /^(or-?)?\d+$/i.test(q);
 // Senior citizens and PWDs get 20% off by law; the desk can still change the amount.
 export const lawDiscount = (subtotal: number) =>
   (Math.round(toCentavos(subtotal) * 0.2) / 100).toFixed(2).replace(/\.00$/, '');
+
+// An order as the desk fills it in the New order window. `typedDiscount` null keeps the senior/PWD
+// 20% following the items; `rx` is the prescription `rxId` names, once loaded.
+export interface OrderDraft {
+  patient: { id?: string; name: string } | null;
+  branchId: string;
+  frame: ProductChoice | null;
+  ownFrame: boolean;
+  shades: ProductChoice | null;
+  lens: ProductChoice | null;
+  lensOptions: LensOption[];
+  extras: ProductChoice[];
+  discountType: DiscountType | '';
+  discountReference: string;
+  typedDiscount: string | null;
+  rxId: string;
+  rx?: Pick<Prescription, 'day' | 'doctor'>;
+}
+
+// The items bought (a frame the patient brought is not), the discount as shown in its box, and the
+// money: seniors and PWDs get the 20% the law gives, until the desk types another amount; with no
+// discount type nothing is off.
+export function orderMoney(d: OrderDraft) {
+  const bought = d.ownFrame ? null : d.frame;
+  const items = [bought, d.shades, d.lens, ...d.extras].filter((p): p is ProductChoice => !!p);
+  const prices = items.map((p) => p.price);
+  const lawful = d.discountType === 'senior' || d.discountType === 'pwd';
+  const { subtotal } = orderTotals(prices, '');
+  const discount = !d.discountType
+    ? ''
+    : (d.typedDiscount ?? (lawful ? lawDiscount(subtotal) : ''));
+  const { discount: off, total } = orderTotals(prices, discount);
+  return { bought, items, discount, subtotal, off, total };
+}
+
+// What Save order sends: the order, whether it makes a job order, and where that work goes.
+export function buildOrder(d: OrderDraft) {
+  const { bought, items, off, total } = orderMoney(d);
+  const order: NewOrder = {
+    patientId: d.patient?.id ?? '',
+    branchId: d.branchId,
+    prescriptionId: d.lens && d.rxId ? d.rxId : null,
+    items: items.map((p) =>
+      p.typed
+        ? { description: p.name, unitPrice: p.price, quantity: 1 }
+        : {
+            productId: p.id,
+            quantity: 1,
+            ...(p === d.lens && d.lensOptions.length > 0 && { lensOptions: d.lensOptions }),
+          },
+    ),
+    discount: d.discountType ? off : 0,
+    discountType: d.discountType || null,
+    discountReference: (d.discountType && d.discountReference.trim()) || null,
+    // The one thing the server has no field for.
+    notes: d.ownFrame ? 'Own frame (patient brought it)' : null,
+  };
+  // A frame (the lab cuts the lenses to fit it) or lenses, which also makes graded shades; or a
+  // repair, which goes to the repair shop. Plain shades and other items are handed over at once.
+  return {
+    order,
+    total,
+    job: Boolean(bought || d.lens || items.some(isRepair)),
+    lab: jobPlace(items),
+  };
+}
+
+// The review step's rows; a row with nothing to say is left out.
+export function reviewRows(d: OrderDraft): [string, string][] {
+  const { off } = orderMoney(d);
+  const rows: [string, string | null | undefined][] = [
+    ['Patient', d.patient?.name],
+    ['Frame', d.ownFrame ? 'Own frame' : (d.frame?.name ?? 'None')],
+    ['Shades', d.shades?.name],
+    [
+      'Lenses',
+      d.lens ? [d.lens.name, ...d.lensOptions.map((o) => LENS_OPTION[o])].join(', ') : 'None',
+    ],
+    [
+      'Prescription',
+      d.lens && d.rx && `${formatShortDate(d.rx.day)} · ${d.rx.doctor ?? 'Outside'}`,
+    ],
+    ['Other items', d.extras.map((p) => p.name).join(', ')],
+    [
+      d.discountType &&
+        `Discount (${[DISCOUNT[d.discountType], d.discountReference.trim()].filter(Boolean).join(' · ')})`,
+      d.discountType && `−${formatPeso(off)}`,
+    ],
+  ];
+  return rows.filter((row): row is [string, string] => Boolean(row[1]));
+}

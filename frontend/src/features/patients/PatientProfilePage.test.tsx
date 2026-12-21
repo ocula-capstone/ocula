@@ -9,8 +9,7 @@ import { startFakeServer } from '@/test/fakeServer';
 import { fakeUser, renderWithProviders } from '@/test/render';
 
 // "Now" is Thursday 26 Nov 2026 in Manila. Ana has a final exam today (so a current prescription)
-// and a draft, a visit next week, a cancelled one later, a past one and an open recall. The fake
-// server keeps changes for the whole file, so the tests run in order.
+// and a draft, a visit next week, a cancelled one later, a past one and an open recall.
 vi.mock('@/mocks/samples', () => ({
   receipts: [
     {
@@ -252,8 +251,12 @@ describe('Patient record', () => {
   it('the admin looks after the file and its login, but does not book or bill', async () => {
     open('uuid-1', 'admin');
     await heading();
-    // Ana got her login in the test before: the admin can give her a new one-time password.
-    await userEvent.click(screen.getByRole('button', { name: 'Reset password' }));
+    // The admin gives Ana a login, then a new one-time password.
+    await userEvent.click(screen.getByRole('button', { name: 'Give app login' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Create login' }));
+    const done = await screen.findByRole('dialog', { name: 'Login created' });
+    await userEvent.click(within(done).getByRole('button', { name: 'Done' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Reset password' }));
     await userEvent.click(
       within(screen.getByRole('dialog', { name: 'Reset password?' })).getByRole('button', {
         name: 'Reset password',

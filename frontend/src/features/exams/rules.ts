@@ -1,4 +1,4 @@
-import { PHOTO_MAX_BYTES, PHOTO_TYPES, type Readings } from '@/api/exams';
+import { PHOTO_MAX_BYTES, PHOTO_TYPES, signed, type Readings } from '@/api/exams';
 import type { AddPair, Reading, Scan } from '@/types/clinic';
 
 // The prescription-writing rules, as pure functions: no state, no I/O.
@@ -12,7 +12,6 @@ function power(s: string): number | null | string {
   if (t === 'plano' || t === 'pl') return 0;
   return POWER.test(t) ? Number(t) : s;
 }
-const signed = (n: number) => `${n > 0 ? '+' : ''}${n.toFixed(2)}`;
 
 // The biggest grade each power box can hold (the server's ranges).
 export const MAX_POWER = { sphere: 30, cylinder: 10, add: 4 } as const;

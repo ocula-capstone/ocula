@@ -7,8 +7,8 @@ import { currentToast } from '@/lib/undoToast';
 import { startFakeServer } from '@/test/fakeServer';
 import { fakeUser, renderWithProviders } from '@/test/render';
 
-// Pat Patient (P-001013, the fake server's patient@ocula.test) on the fake server. The visits live
-// on the server for the whole file, so the tests run in order: cancel, then book, then move.
+// Pat Patient (P-001013, the fake server's patient@ocula.test) on the fake server, with 2 upcoming
+// visits: at the limit.
 vi.mock('@/mocks/samples', () => {
   const v = (
     id: string,
@@ -57,6 +57,16 @@ const server = startFakeServer('u-patient');
 const pat = fakeUser({ id: 'u-patient', role: 'patient', fullName: 'Pat Patient' });
 const show = () => renderWithProviders(<MyAppointmentsPage />, { user: pat });
 const open = () => userEvent.click(screen.getByRole('button', { name: /Book an appointment/ }));
+const cancelFrameFitting = async () => {
+  await userEvent.click(
+    await screen.findByRole('button', { name: 'More actions for Frame fitting' }),
+  );
+  await userEvent.click(await screen.findByRole('menuitem', { name: 'Cancel visit' }));
+  await userEvent.click(screen.getByRole('button', { name: 'Cancel visit' }));
+  await vi.waitFor(() =>
+    expect(screen.queryByText('Frame fitting', { selector: 'p' })).not.toBeInTheDocument(),
+  );
+};
 
 // "Now" is Thursday 26 Nov 2026, 3:00 PM in Manila.
 beforeEach(() => {
@@ -84,21 +94,15 @@ describe('My appointments', () => {
 
   it('cancelling asks first, then frees a place on the server', async () => {
     show();
-    await userEvent.click(
-      await screen.findByRole('button', { name: 'More actions for Frame fitting' }),
-    );
-    await userEvent.click(await screen.findByRole('menuitem', { name: 'Cancel visit' }));
-    await userEvent.click(screen.getByRole('button', { name: 'Cancel visit' }));
-    await vi.waitFor(() =>
-      expect(screen.queryByText('Frame fitting', { selector: 'p' })).not.toBeInTheDocument(),
-    );
+    await cancelFrameFitting();
     expect(screen.queryByText(/2 upcoming visits/)).not.toBeInTheDocument();
     expect(currentToast()?.message).toBe('Your visit was cancelled');
   });
 
   it('booking sends a request that waits as Pending; passed times cannot be picked', async () => {
     show();
-    await screen.findByText('Eye exam', { selector: 'p' });
+    // Below the limit first.
+    await cancelFrameFitting();
     await open();
     const dialog = await screen.findByRole('dialog');
     expect(within(dialog).getByText('The clinic will confirm your visit.')).toBeInTheDocument();
@@ -115,9 +119,7 @@ describe('My appointments', () => {
 
   it('rescheduling moves the visit to the new time instead of adding another', async () => {
     show();
-    // Soonest first: the visit booked above (26 Nov), then the one to move (1 Mar).
-    const menus = await screen.findAllByRole('button', { name: 'More actions for Eye exam' });
-    await userEvent.click(menus[1]);
+    await userEvent.click(await screen.findByRole('button', { name: 'More actions for Eye exam' }));
     await userEvent.click(await screen.findByRole('menuitem', { name: 'Reschedule' }));
     const dialog = screen.getByRole('dialog');
     await userEvent.click(await within(dialog).findByRole('button', { name: '9:30 AM' }));

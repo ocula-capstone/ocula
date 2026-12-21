@@ -120,13 +120,23 @@ describe('InventoryPage', () => {
     renderPage();
     const table = await screen.findByRole('table', { name: 'Inventory' });
     await within(table).findByText('Metal frame, rectangle, black');
-    await userEvent.click(
-      within(table).getByRole('button', { name: 'Update stock, Metal frame, rectangle, black' }),
-    );
-    const dialog = await screen.findByRole('dialog', { name: 'Metal frame, rectangle, black' });
+    const open = async () => {
+      await userEvent.click(
+        within(table).getByRole('button', { name: 'Update stock, Metal frame, rectangle, black' }),
+      );
+      return screen.findByRole('dialog', { name: 'Metal frame, rectangle, black' });
+    };
+    // Counted from 3 down to 1, with the reason.
+    let dialog = await open();
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Count' }));
+    await userEvent.clear(within(dialog).getByLabelText('Count on the shelf'));
+    await userEvent.type(within(dialog).getByLabelText('Count on the shelf'), '1');
+    await userEvent.type(within(dialog).getByLabelText('Reason'), 'Two broken in fitting');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    dialog = await open();
     await userEvent.click(within(dialog).getByRole('button', { name: 'History' }));
     const history = await within(dialog).findByRole('list', { name: 'Stock history' });
-    // Counted from 3 down to 1 in the test before, by the signed-in staff, with the reason.
     expect(history).toHaveTextContent('Counted');
     expect(history).toHaveTextContent('−2');
     expect(history).toHaveTextContent('Two broken in fitting');

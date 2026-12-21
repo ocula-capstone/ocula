@@ -7,7 +7,7 @@ import { currentToast } from '@/lib/undoToast';
 import { startFakeServer } from '@/test/fakeServer';
 import { fakeUser, renderWithProviders } from '@/test/render';
 
-// The fake server keeps the job orders for the whole file, so the tests run in order. JO-12 belongs
+// The job orders live on the fake server. JO-12 belongs
 // to order OR-12 (1,000 pesos, half paid); a job with no order of its own and an odd number is
 // paid.
 vi.mock('@/mocks/samples', () => {

@@ -536,13 +536,14 @@ const scheduleHandlers = [
 ];
 
 // The clinic settings (this visit only), with the server's defaults and checks.
-let clinicSettings = {
+const DEFAULT_SETTINGS = {
   recallIntervalMonths: 12,
   recallWindowDays: 30,
   lowStockThreshold: 3,
   forcePasswordChange: true,
   travelMinutes: 30,
 };
+let clinicSettings = DEFAULT_SETTINGS;
 const settingsHandlers = [
   http.get('*/api/settings', async ({ request }) => {
     await wait();
@@ -701,7 +702,9 @@ const branchHandlers = [
         'Use a time like 17:00.',
     });
     if (invalid) return invalid;
-    Object.assign(branch, {
+    // A copy, so the seed branches (PASAY, TAGUIG) stay as they are for resetMockData.
+    const changed = {
+      ...branch,
       ...('name' in b && { name: str(b.name) }),
       ...('address' in b && { address: str(b.address) || null }),
       ...('phone' in b && { phone: str(b.phone) || null }),
@@ -709,8 +712,9 @@ const branchHandlers = [
         onlineBookingEnabled: b.onlineBookingEnabled,
       }),
       ...('closingTime' in b && { closingTime: str(b.closingTime) }),
-    });
-    return HttpResponse.json(branch);
+    };
+    branches[branches.indexOf(branch)] = changed;
+    return HttpResponse.json(changed);
   }),
 ];
 
@@ -723,7 +727,7 @@ const companyKey = (name: string) =>
     .toLowerCase()
     .replace(/[^\p{L}\p{N}]+/gu, ' ')
     .trim();
-const companies: Omit<Company, 'patientCount'>[] = [
+let companies: Omit<Company, 'patientCount'>[] = [
   {
     id: 'co-acme',
     name: 'Acme Corporation',
@@ -743,10 +747,12 @@ const companies: Omit<Company, 'patientCount'>[] = [
     createdAt: '2026-12-12T10:30:00+08:00',
   },
 ];
+const companySeed = structuredClone(companies);
 // patient id -> company id. The rest of the demo patients are walk-ins.
-const patientCompany = new Map<string, string>(
+let patientCompany = new Map<string, string>(
   patients.slice(0, 6).map((p, i) => [p.id, i < 4 ? 'co-acme' : 'co-acme-2']),
 );
+const patientCompanySeed = [...patientCompany];
 // Field visit id -> the company it was checked in at.
 const fieldVisits = new Map<string, string>();
 const QUEUE_ORDER = ['in_exam', 'waiting', 'registered', 'done'] as const;
@@ -2090,7 +2096,7 @@ interface MockNotice {
   readAt: string | null;
   createdAt: string;
 }
-const notices = new Map<string, MockNotice[]>([
+let notices = new Map<string, MockNotice[]>([
   [
     'u-patient',
     [
@@ -2165,6 +2171,7 @@ const notices = new Map<string, MockNotice[]>([
     ],
   ],
 ]);
+const noticeSeed = structuredClone([...notices]);
 const noticesOf = (userId: string) => notices.get(userId) ?? [];
 
 const notificationHandlers = [
@@ -2517,9 +2524,26 @@ export function forgetMockData() {
   orderList = jobList = productList = undefined;
 }
 
-// Tests only: puts the visits back to the samples after a test changed them.
-export function resetMockVisits() {
+// Tests only (after each test): puts every list the fake server changes back to its seed, so no
+// test depends on what an earlier one did.
+const branchSeed = [...branches];
+const patientSeed = [...patients];
+const userSeed = [...users];
+export function resetMockData() {
+  forgetMockData();
+  auditList = hoursList = savedDayList = undefined;
+  examList = recallList = null;
   visits = [...agenda];
+  changeList = [];
+  clinicSettings = DEFAULT_SETTINGS;
+  companies = structuredClone(companySeed);
+  patientCompany = new Map(patientCompanySeed);
+  notices = new Map(structuredClone(noticeSeed));
+  movements.length = 0;
+  for (const map of [challenges, fieldVisits, stored, patientEdits, patientLogins]) map.clear();
+  branches.splice(0, Infinity, ...branchSeed);
+  patients.splice(0, Infinity, ...patientSeed);
+  users.splice(0, Infinity, ...userSeed);
 }
 
 const subtotalOf = (o: MockOrder) => o.items.reduce((s, i) => s + i.unitPrice * i.quantity, 0);

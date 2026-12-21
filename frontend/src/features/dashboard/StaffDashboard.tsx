@@ -32,6 +32,7 @@ import { dueWords, recallGroup } from '@/features/recalls/format';
 import { useOverdueCount, useRecalls } from '@/features/recalls/useRecalls';
 import { useState } from 'react';
 import { from24 } from '@/features/appointments/days';
+import { nextStep } from '@/features/appointments/rules';
 import { useClosingTime } from '@/features/branches/branchContext';
 import { useStock } from '@/features/inventory/useInventory';
 import { NewOrderModal } from '@/features/orders/NewOrderModal';
@@ -41,7 +42,7 @@ import { FilterTabs } from '@/components/FilterTabs';
 import { ListRow } from '@/components/ListRow';
 import { Panel, PanelData, PanelEmpty } from '@/components/Panel';
 import { mergeLoads, type LoadState } from '@/lib/load';
-import type { Appointment, VisitStatus, Recall } from '@/types/clinic';
+import type { Appointment, Recall } from '@/types/clinic';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -186,22 +187,11 @@ export function StaffDashboard() {
 // What the desk does next for each person: confirm an online booking, complete who has finished
 // the exam, or check in who is booked. Waiting and in-exam visits move on by themselves; completed
 // ones have nothing left.
-const NEXT_STEP: Partial<
-  Record<
-    VisitStatus,
-    { label: string; action: 'confirm' | 'complete' | 'checkIn'; primary?: boolean }
-  >
-> = {
-  Pending: { label: 'Confirm', action: 'confirm', primary: true },
-  'Exam done': { label: 'Complete', action: 'complete', primary: true },
-  Booked: { label: 'Check in', action: 'checkIn' },
-};
-
 // The button for a visit's next step, always in the same place and the same size. A visit with
 // nothing left to do leaves an empty place, so the rows above and below keep their columns.
 function NextStepButton({ visit }: { visit: Appointment }) {
   const actions = useVisitActions();
-  const next = NEXT_STEP[visit.status];
+  const next = nextStep(visit.status);
   if (!next) return null;
   const run = actions[next.action];
   return (
