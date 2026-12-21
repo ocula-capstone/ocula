@@ -1,9 +1,10 @@
 import { lazy, Suspense, type ComponentType } from 'react';
 import { Loading } from '@/components/EmptyState';
 import { Placeholder } from '@/components/PageHeader';
-import { createBrowserRouter, Outlet } from 'react-router';
+import { createBrowserRouter, Outlet, type RouteObject } from 'react-router';
 import { AppShell } from '@/app/AppShell';
 import { BookRedirect } from '@/features/appointments/BookRedirect';
+import { CrashPage } from '@/features/home/CrashPage';
 import { HomePage } from '@/features/home/HomePage';
 import { NotFoundPage } from '@/features/home/NotFoundPage';
 import { RequireRole } from '@/features/auth/RequireRole';
@@ -105,7 +106,7 @@ const shared = [
   { path: 'change-password', element: <ChangePasswordPage /> },
 ];
 
-export const router = createBrowserRouter([
+const routes: RouteObject[] = [
   {
     element: (
       <Suspense fallback={<Loading className="p-4" />}>
@@ -214,4 +215,7 @@ export const router = createBrowserRouter([
     ],
   },
   { path: '*', element: <NotFoundPage /> },
-]);
+];
+
+// One root so a page that throws while rendering, anywhere, shows the crash page.
+export const router = createBrowserRouter([{ errorElement: <CrashPage />, children: routes }]);

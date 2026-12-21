@@ -1,0 +1,33 @@
+import { Link } from 'react-router';
+import { outlineButton, primaryButton } from '@/components/buttons';
+import { EmptyState } from '@/components/EmptyState';
+
+// A page that crashed while rendering: a plain apology and a way out, never the error itself.
+export function CrashPage() {
+  return (
+    <main
+      aria-label="Something went wrong"
+      className="grid min-h-screen place-items-center bg-page p-4"
+    >
+      <h1 className="sr-only">Something went wrong</h1>
+      <EmptyState
+        title="Something went wrong"
+        description="Reload the page to try again. If it keeps happening, tell the clinic."
+        action={
+          <div className="flex gap-2">
+            <button
+              type="button"
+              onClick={() => window.location.reload()}
+              className={primaryButton}
+            >
+              Reload
+            </button>
+            <Link to="/" className={outlineButton}>
+              Go to home
+            </Link>
+          </div>
+        }
+      />
+    </main>
+  );
+}
