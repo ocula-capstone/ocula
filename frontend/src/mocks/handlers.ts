@@ -2018,16 +2018,8 @@ const patientFileHandlers = [
     patientEdits.set(id, { ...patientEdits.get(id), ...sent });
     return HttpResponse.json({ id });
   }),
-  // The signed-in patient's own file, without staff notes; they change only address and occupation
-  // (the server drops anything else), an empty one cleared.
-  http.get('*/api/me/patient', async ({ request }) => {
-    await wait();
-    const user = authedUser(request);
-    if (!user) return unauthorized();
-    if (!user.patientId) return error(403, 'forbidden', 'Only patients have a patient file.');
-    const { address = null, occupation = null } = patientEdits.get(user.patientId) ?? {};
-    return HttpResponse.json({ id: user.patientId, address, occupation });
-  }),
+  // A patient changes only their address and occupation (the server drops anything else); an empty
+  // one is cleared.
   http.patch('*/api/me/patient', async ({ request }) => {
     await wait();
     const user = authedUser(request);

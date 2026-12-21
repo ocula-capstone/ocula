@@ -10,7 +10,8 @@ import { Panel, PanelEmpty } from '@/components/Panel';
 import { changePasswordPath, useAuth } from '@/features/auth/authContext';
 import { useBranch } from '@/features/branches/branchContext';
 import { ClinicSettingsPanel } from '@/features/settings/ClinicSettingsPanel';
-import { useMyDetails, useMyDetailsForm } from '@/features/settings/forms';
+import { useMyPatient } from '@/features/patients/usePatientProfile';
+import { useMyDetailsForm } from '@/features/settings/forms';
 import { cn } from '@/lib/utils';
 import type { Role } from '@/types/auth';
 
@@ -122,7 +123,7 @@ export function SettingsPage() {
 
 // A patient's own address and occupation, saved to their file.
 function MyDetailsPanel() {
-  const { data, error, refetch } = useMyDetails();
+  const { data, error, refetch } = useMyPatient();
   return (
     <Panel title="Your details" className="lg:col-span-3">
       {error ? (

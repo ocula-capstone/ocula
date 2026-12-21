@@ -3,7 +3,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod';
-import { getMyDetails, updateMyDetails, type MyDetails } from '@/api/patients';
+import { updateMyDetails, type MyDetails } from '@/api/patients';
 import { getSettings, updateSettings, type ClinicSettings } from '@/api/settings';
 import { handleSubmitError } from '@/lib/formErrors';
 import { showUndo } from '@/lib/undoToast';
@@ -63,9 +63,6 @@ export function useSettingsForm(settings: ClinicSettings) {
   return { ...form, formError, onSubmit };
 }
 
-// The signed-in patient's own details, under 'patients' so a change to their file refreshes them.
-export const useMyDetails = () => useQuery({ queryKey: ['patients', 'me'], queryFn: getMyDetails });
-
 // Trimmed and empty-to-null, as the server does, within its length limit.
 const optionalText = (max: number) =>
   z
@@ -95,7 +92,8 @@ export function useMyDetailsForm(details: MyDetails) {
     setFormError('');
     try {
       const saved = await updateMyDetails(values);
-      queryClient.setQueryData(['patients', 'me'], saved);
+      // Merged: the saved details keep the rest of the file (the patient number).
+      queryClient.setQueryData<MyDetails>(['patients', 'me'], (old) => old && { ...old, ...saved });
       form.reset(toInput(saved));
       showUndo('Your details were saved');
     } catch (err) {

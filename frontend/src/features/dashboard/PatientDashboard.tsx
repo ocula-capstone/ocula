@@ -21,7 +21,7 @@ import { useAuth } from '@/features/auth/authContext';
 import { greetingFor } from '@/features/dashboard/format';
 import { useMyRecords } from '@/features/exams/useExams';
 import { formatVisitDate } from '@/features/patients/format';
-import { useMyPatientCode } from '@/features/patients/usePatientProfile';
+import { useMyPatient } from '@/features/patients/usePatientProfile';
 import { codePlace } from '@/lib/branchName';
 import { formatLongDay, manilaToday } from '@/lib/dates';
 import { cn } from '@/lib/utils';
@@ -31,7 +31,7 @@ import { cn } from '@/lib/utils';
 export function PatientDashboard() {
   const { user } = useAuth();
   const { exams, prescriptions, isLoading, error, retry } = useMyRecords();
-  const code = useMyPatientCode();
+  const me = useMyPatient();
   const today = manilaToday();
   const lastExam = exams.at(0); // undefined until their first exam
   const rx = prescriptions.at(0);
@@ -50,7 +50,7 @@ export function PatientDashboard() {
 
       <section
         aria-label="Your summary"
-        aria-busy={isLoading || code.isPending}
+        aria-busy={isLoading || me.isPending}
         className="grid divide-y divide-line rounded-2xl border border-line bg-surface md:grid-cols-3 md:divide-x md:divide-y-0 md:py-4"
       >
         <Fact
@@ -68,8 +68,8 @@ export function PatientDashboard() {
         <Fact
           icon={IdCard}
           label="Patient ID"
-          value={code.data ?? (code.error ? 'Not available' : '…')}
-          note={code.error ? errorMessage(code.error) : 'Give this at the front desk'}
+          value={me.data?.code ?? (me.error ? 'Not available' : '…')}
+          note={me.error ? errorMessage(me.error) : 'Give this at the front desk'}
         />
       </section>
 
