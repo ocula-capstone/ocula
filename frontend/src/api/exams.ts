@@ -29,8 +29,10 @@ export interface Readings {
   pd: string;
 }
 
-// "+1.25", "-0.50", "0.00"; an axis as a whole number; a PD in mm; empty when not measured.
-const power = (n: number | null) => (n === null ? '' : `${n > 0 ? '+' : ''}${n.toFixed(2)}`);
+// A power as written on a prescription: "+1.25", "-0.50", "0.00" (the exam rules use it too).
+export const signed = (n: number) => `${n > 0 ? '+' : ''}${n.toFixed(2)}`;
+// A power, an axis as a whole number and a PD in mm; empty when not measured.
+const power = (n: number | null) => (n === null ? '' : signed(n));
 const plain = (n: number | null) => (n === null ? '' : String(n));
 const reading = (e: Numbers, eye: Eye): Reading => [
   power(e[`${eye}Sphere`]),
