@@ -13,7 +13,7 @@ import { minutesOf } from '@/features/appointments/days';
 import { isInactive, STEP_TO } from '@/features/appointments/rules';
 import { branchQuery, useBranch } from '@/features/branches/branchContext';
 import { addDays, manilaToday } from '@/lib/dates';
-import { showUndo } from '@/lib/undoToast';
+import { showError, showUndo } from '@/lib/undoToast';
 import type { Appointment } from '@/types/clinic';
 import { useRefresh } from '@/lib/useRefresh';
 
@@ -124,7 +124,7 @@ export function useVisitActions({ cancelled }: { cancelled?: string } = {}) {
       showUndo(action === 'cancel' && cancelled ? cancelled : DONE[action](v)),
     onError: (e, _, ctx) => {
       ctx?.before.forEach(([key, list]) => queryClient.setQueryData(key, list));
-      showUndo(failure(e));
+      showError(failure(e));
     },
     onSettled: refresh,
   });
@@ -132,7 +132,7 @@ export function useVisitActions({ cancelled }: { cancelled?: string } = {}) {
   const called = useMutation({
     mutationFn: (v: Appointment) => markAppointmentContacted(v.id),
     onSuccess: (_, v) => showUndo(`${v.patient} marked as called`),
-    onError: (e) => showUndo(failure(e)),
+    onError: (e) => showError(failure(e)),
     onSettled: refreshVisits,
   });
   const step = (action: VisitAction) => (v: Appointment) => mutate({ v, action });

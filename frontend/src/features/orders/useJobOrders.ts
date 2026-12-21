@@ -10,7 +10,7 @@ import { branchQuery, useBranch } from '@/features/branches/branchContext';
 import { JOB_NEXT } from '@/features/orders/format';
 import { addDays, manilaToday } from '@/lib/dates';
 import { loadOf, mergeLoads } from '@/lib/load';
-import { showUndo } from '@/lib/undoToast';
+import { showError, showUndo } from '@/lib/undoToast';
 import { useRefresh } from '@/lib/useRefresh';
 import type { JobOrder } from '@/types/clinic';
 
@@ -59,7 +59,7 @@ export function useAdvanceJob() {
   return useMutation({
     mutationFn: advanceJobOrder,
     onSuccess: (_, j) => showUndo(`${j.patient}: ${JOB_NEXT[j.stage]?.done}`),
-    onError: (e) => showUndo(errorMessage(e)),
+    onError: (e) => showError(errorMessage(e)),
     onSettled: refresh,
   });
 }
@@ -71,7 +71,7 @@ export function useMarkJobCalled() {
   const { mutate, isPending } = useMutation({
     mutationFn: (j: JobOrder) => markJobOrderContacted(j.id),
     onSuccess: (_, j) => showUndo(`${j.patient} marked as called`),
-    onError: (e) => showUndo(errorMessage(e)),
+    onError: (e) => showError(errorMessage(e)),
     onSettled: refresh,
   });
   return { markCalled: mutate, isCalling: isPending };

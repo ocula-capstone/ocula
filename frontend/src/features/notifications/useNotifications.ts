@@ -1,7 +1,7 @@
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { errorMessage } from '@/api/client';
 import { countUnread, listNotifications, markAllRead, markRead } from '@/api/notifications';
-import { showUndo } from '@/lib/undoToast';
+import { showError } from '@/lib/undoToast';
 import { useRefresh } from '@/lib/useRefresh';
 
 // The server has no push: the bell and the open list ask again every minute while the tab is open
@@ -24,7 +24,7 @@ export function useNotifications() {
   });
   // After a change, or a failed one, both the list and the bell show the server's state again.
   const settle = {
-    onError: (e: unknown) => showUndo(errorMessage(e)),
+    onError: (e: unknown) => showError(errorMessage(e)),
     onSettled: refresh,
   };
   const readOne = useMutation({ mutationFn: markRead, ...settle });

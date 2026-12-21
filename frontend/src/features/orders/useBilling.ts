@@ -19,7 +19,7 @@ import { branchQuery, useBranch } from '@/features/branches/branchContext';
 import { manilaToday } from '@/lib/dates';
 import { formatPeso } from '@/lib/money';
 import { matchesSearch } from '@/lib/search';
-import { showUndo } from '@/lib/undoToast';
+import { showError, showUndo } from '@/lib/undoToast';
 import { useDebounced } from '@/lib/useDebounced';
 import { useRefresh } from '@/lib/useRefresh';
 import type { Bill } from '@/types/clinic';
@@ -88,7 +88,7 @@ export function useOpenBill() {
       .fetchQuery(billQuery(id))
       .then(
         () => setOpenId(id),
-        (e: unknown) => showUndo(errorMessage(e)),
+        (e: unknown) => showError(errorMessage(e)),
       )
       .finally(() => setOpeningId(null));
   };
@@ -136,11 +136,9 @@ export function useSaveOrder() {
       }
     },
     onSuccess: ({ bill, paymentError }) =>
-      showUndo(
-        paymentError
-          ? `${bill.code} saved, but the down payment was not: ${paymentError}`
-          : `${bill.code} saved for ${bill.patient}`,
-      ),
+      paymentError
+        ? showError(`${bill.code} saved, but the down payment was not: ${paymentError}`)
+        : showUndo(`${bill.code} saved for ${bill.patient}`),
     onSettled: refresh,
   });
 }

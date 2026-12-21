@@ -20,7 +20,7 @@ import { branchQuery, useBranch } from '@/features/branches/branchContext';
 import { fillFromSlip, readingsOf, slipMarks, slipNote } from '@/features/exams/rules';
 import { manilaToday, weekOf } from '@/lib/dates';
 import { loadOf, mergeLoads } from '@/lib/load';
-import { showUndo } from '@/lib/undoToast';
+import { showError, showUndo } from '@/lib/undoToast';
 import { useRefresh } from '@/lib/useRefresh';
 import type { Scan } from '@/types/clinic';
 
@@ -210,7 +210,7 @@ export function useDeleteDraft() {
   return useMutation({
     mutationFn: (scan: Scan) => deleteDraftExam(scan.id),
     onSuccess: (_, scan) => showUndo(`Draft exam deleted for ${scan.patient}`),
-    onError: (e) => showUndo(examError(e)),
+    onError: (e) => showError(examError(e)),
     onSettled: refresh,
   });
 }
@@ -221,7 +221,7 @@ export function useAttachPhoto() {
   return useMutation({
     mutationFn: ({ scan, photo }: { scan: Scan; photo: File }) => attachSlipPhoto(scan.id, photo),
     onSuccess: (_, { scan }) => showUndo(`Slip photo saved for ${scan.patient}`),
-    onError: (e) => showUndo(examError(e)),
+    onError: (e) => showError(examError(e)),
     onSettled: refresh,
   });
 }

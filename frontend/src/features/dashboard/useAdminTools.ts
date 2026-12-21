@@ -3,7 +3,7 @@ import { errorMessage } from '@/api/client';
 import { markNoShows } from '@/api/appointments';
 import { runRecalls } from '@/api/recalls';
 import { plural } from '@/lib/format';
-import { showUndo } from '@/lib/undoToast';
+import { showError, showUndo } from '@/lib/undoToast';
 import { useRefresh } from '@/lib/useRefresh';
 
 // The admin's two tools: the nightly jobs run now (for a missed night, or to see a change at once).
@@ -17,7 +17,7 @@ export function useRunRecalls() {
       showUndo(
         `Recalls updated: ${plural(r.created, 'new checkup')}, ${plural(r.notified, 'patient')} notified`,
       ),
-    onError: (e) => showUndo(errorMessage(e)),
+    onError: (e) => showError(errorMessage(e)),
     onSettled: refresh,
   });
 }
@@ -27,7 +27,7 @@ export function useMarkNoShows() {
   return useMutation({
     mutationFn: markNoShows,
     onSuccess: (r) => showUndo(`${plural(r.marked, 'visit')} marked as no-show`),
-    onError: (e) => showUndo(errorMessage(e)),
+    onError: (e) => showError(errorMessage(e)),
     onSettled: refresh,
   });
 }

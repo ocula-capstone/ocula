@@ -2,7 +2,7 @@ import { useMutation, useQuery } from '@tanstack/react-query';
 import { errorMessage } from '@/api/client';
 import { listDoctors } from '@/api/catalog';
 import { deleteSchedule, listSchedules } from '@/api/schedules';
-import { showUndo } from '@/lib/undoToast';
+import { showError, showUndo } from '@/lib/undoToast';
 import { useRefresh } from '@/lib/useRefresh';
 
 // Every doctor's weekly hours at both branches, kept under 'schedules', and removing one. Hours
@@ -23,7 +23,7 @@ export function useRemoveHours() {
   return useMutation({
     mutationFn: deleteSchedule,
     onSuccess: () => showUndo('Hours removed'),
-    onError: (e) => showUndo(errorMessage(e)),
+    onError: (e) => showError(errorMessage(e)),
     onSettled: refresh,
   });
 }

@@ -1,7 +1,7 @@
 import { keepPreviousData, useMutation, useQuery } from '@tanstack/react-query';
 import { errorMessage } from '@/api/client';
 import { listUsers, resetUserPassword, updateUser } from '@/api/users';
-import { showUndo } from '@/lib/undoToast';
+import { showError, showUndo } from '@/lib/undoToast';
 import { useDebounced } from '@/lib/useDebounced';
 import { useRefresh } from '@/lib/useRefresh';
 import type { StaffAccount } from '@/types/auth';
@@ -35,9 +35,9 @@ export function useSetActive() {
     onSuccess: (_, { user, isActive }) =>
       showUndo(
         `${user.fullName} ${isActive ? 'enabled' : 'disabled'}`,
-        () => void setActive(user, !isActive).catch((e) => showUndo(errorMessage(e))),
+        () => void setActive(user, !isActive).catch((e) => showError(errorMessage(e))),
       ),
-    onError: (e) => showUndo(errorMessage(e)),
+    onError: (e) => showError(errorMessage(e)),
   });
 }
 

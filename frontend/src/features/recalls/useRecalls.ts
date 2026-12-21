@@ -4,7 +4,7 @@ import { countOverdue, dismissRecall, listRecalls, markContacted } from '@/api/r
 import { branchQuery, useBranch } from '@/features/branches/branchContext';
 import { loadOf } from '@/lib/load';
 import { useDebounced } from '@/lib/useDebounced';
-import { showUndo } from '@/lib/undoToast';
+import { showError, showUndo } from '@/lib/undoToast';
 import type { Recall } from '@/types/clinic';
 import { useRefresh } from '@/lib/useRefresh';
 
@@ -47,7 +47,7 @@ export function useRecallActions() {
     mutationFn: (a: Action) =>
       a.kind === 'contacted' ? markContacted(a.r.id) : dismissRecall(a.r.id, a.reason),
     onSuccess: (_, a) => showUndo(DONE[a.kind](a.r)),
-    onError: (e) => showUndo(errorMessage(e)),
+    onError: (e) => showError(errorMessage(e)),
     onSettled: refresh,
   });
   return {
