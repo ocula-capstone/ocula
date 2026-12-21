@@ -187,7 +187,7 @@ export function StaffDashboard() {
 // nothing left to do leaves an empty place, so the rows above and below keep their columns.
 function NextStepButton({ visit }: { visit: Appointment }) {
   const actions = useVisitActions();
-  const next = nextStep(visit.status);
+  const next = nextStep(visit, manilaToday());
   if (!next) return null;
   const run = actions[next.action];
   return (

@@ -1,6 +1,7 @@
 import { Avatar } from '@/components/Avatar';
 import { cancelNote } from '@/features/appointments/format';
 import { canMarkNoShow, isInactive, nextStep } from '@/features/appointments/rules';
+import { manilaToday } from '@/lib/dates';
 import { cn } from '@/lib/utils';
 import type { Appointment, VisitStatus } from '@/types/clinic';
 import { statusTone, TONE_FILL } from '@/components/statusTone';
@@ -124,7 +125,7 @@ function MainAction({
   const actions = useVisitActions();
   const recordsLink = useRecordsLink();
   const hidden = <span className="sr-only"> for {v.patient}</span>;
-  const next = nextStep(v.status);
+  const next = nextStep(v, manilaToday());
   if (next)
     return (
       <button

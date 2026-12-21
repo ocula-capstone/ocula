@@ -38,7 +38,9 @@ const NEXT_STEP: Partial<
   Booked: { label: 'Check in', action: 'checkIn', primary: false },
   'Exam done': { label: 'Complete', action: 'complete', primary: true },
 };
-export const nextStep = (status: VisitStatus) => NEXT_STEP[status] ?? null;
+// Check-in only on the visit's own day: the server refuses it on any other day.
+export const nextStep = (v: Pick<Appointment, 'status' | 'day'>, today: string) =>
+  v.status === 'Booked' && v.day !== today ? null : (NEXT_STEP[v.status] ?? null);
 
 // Cancelled and no-show visits free their time.
 export const isInactive = (v: Appointment): boolean =>
