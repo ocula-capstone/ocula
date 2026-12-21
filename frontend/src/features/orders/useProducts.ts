@@ -2,6 +2,7 @@ import { useQueries } from '@tanstack/react-query';
 import { listProducts } from '@/api/products';
 import { branchQuery, useBranch } from '@/features/branches/branchContext';
 import { isShades } from '@/features/orders/rules';
+import { loadOf, mergeLoads } from '@/lib/load';
 import type { ProductCategory } from '@/types/clinic';
 
 // The products New order picks from (GET /products), with the stock at the branch being worked in.
@@ -24,7 +25,6 @@ export function useKindProducts(kind: ProductCategory) {
       kind === 'frame' || kind === 'shades'
         ? all.filter((p) => isShades(p) === (kind === 'shades'))
         : all,
-    isLoading: results.some((r) => r.isPending),
-    error: results.find((r) => r.error)?.error ?? null,
+    ...mergeLoads(...results.map(loadOf)),
   };
 }

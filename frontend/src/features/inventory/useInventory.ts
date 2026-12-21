@@ -17,6 +17,7 @@ import {
 import { branchQuery, useBranch } from '@/features/branches/branchContext';
 import { stockChangeWords } from '@/features/inventory/format';
 import { keepsStock, type StockChange } from '@/features/inventory/rules';
+import { loadOf } from '@/lib/load';
 import { showUndo } from '@/lib/undoToast';
 import { useRefresh } from '@/lib/useRefresh';
 import type { StockRow } from '@/types/clinic';
@@ -31,9 +32,7 @@ export function useStock() {
   });
   return {
     rows: result.data ?? [],
-    isLoading: result.isPending,
-    error: result.error,
-    retry: () => void result.refetch(),
+    ...loadOf(result),
   };
 }
 
@@ -45,9 +44,7 @@ export function useMovements(row: StockRow) {
   });
   return {
     movements: result.data ?? [],
-    isLoading: result.isPending,
-    error: result.error,
-    retry: () => void result.refetch(),
+    ...loadOf(result),
   };
 }
 

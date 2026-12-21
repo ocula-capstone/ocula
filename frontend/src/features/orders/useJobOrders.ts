@@ -48,9 +48,7 @@ export function useReadyJobOrders() {
   });
   return {
     jobOrders: result.data ?? [],
-    isLoading: result.isPending,
-    error: result.error,
-    retry: () => void result.refetch(),
+    ...loadOf(result),
   };
 }
 
