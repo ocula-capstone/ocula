@@ -1,5 +1,6 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { delay, http } from 'msw';
 import { describe, expect, it } from 'vitest';
 import { configureClient } from '@/api/client';
 import { UsersPage } from '@/features/users/UsersPage';
@@ -8,7 +9,7 @@ import { fakeUser, renderWithProviders } from '@/test/render';
 
 // The fake server's own demo accounts: Ada Admin, Sam Staff (Pasay), Tala Staff (Taguig), Tess Temp
 // and Dr. Theo Temp, among others.
-startFakeServer();
+const server = startFakeServer();
 
 function renderPage() {
   const user = fakeUser({ id: 'u-admin', role: 'admin', fullName: 'Ada Admin' });
@@ -19,6 +20,12 @@ const list = () => screen.getByRole('region', { name: /Accounts/ });
 const row = (name: string) => within(list()).getByText(name).closest('li') as HTMLElement;
 
 describe('UsersPage', () => {
+  it('says the accounts are loading while they come', async () => {
+    server.use(http.get('*/api/users', () => delay('infinite')));
+    renderPage();
+    expect(await within(list()).findByRole('status')).toHaveTextContent('Loading');
+  });
+
   it('lists the clinic accounts with role and branch; the admin can only be edited', async () => {
     renderPage();
     expect(await within(list()).findByText('Sam Staff')).toBeInTheDocument();

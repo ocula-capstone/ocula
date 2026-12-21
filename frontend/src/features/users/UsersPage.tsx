@@ -1,7 +1,7 @@
 import { Plus } from 'lucide-react';
 import { useState } from 'react';
 import { primaryButton, rowAction } from '@/components/buttons';
-import { ErrorState } from '@/components/EmptyState';
+import { ErrorState, Loading } from '@/components/EmptyState';
 import { FilterTabs } from '@/components/FilterTabs';
 import { FormCheck } from '@/components/FormField';
 import { MoreMenu, MoreMenuItem } from '@/components/MoreMenu';
@@ -65,6 +65,7 @@ export function UsersPage() {
         <ErrorState error={error} onRetry={retry} />
       ) : (
         <Panel title="Accounts" count={users.length}>
+          {isLoading && <Loading className="px-2 py-3" />}
           {!isLoading && users.length === 0 && <PanelEmpty>No accounts match.</PanelEmpty>}
           <ul className="divide-y divide-line">
             {users.map((u) => (
