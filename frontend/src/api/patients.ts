@@ -146,6 +146,9 @@ export async function getPatientHistory(id: string): Promise<PatientProfile> {
   };
 }
 
+// The signed-in patient's patient number ("P-000123"), from their own file (GET /me/patient).
+export const getMyPatientCode = () => api<{ code: string }>('/me/patient').then((p) => p.code);
+
 // What staff change on a file. null clears a field; the server checks each one (422 with a message
 // per field).
 interface PatientChanges {

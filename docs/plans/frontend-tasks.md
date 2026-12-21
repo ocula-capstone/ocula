@@ -149,8 +149,9 @@ doctors may list saved days; #41) and the public `GET /catalog/optometrists` (th
 - [x] **19. Outside prescription:** staff and doctors add a prescription brought from another
       clinic (`POST /prescriptions` with `patientId`) from the patient record's Prescriptions card:
       the numbers, glasses or contact lenses, and the expiry when written on it.
-- [ ] **24. My records on real data** (patients): final exams and prescriptions (`/me/exams`,
-      `/me/prescriptions`), expired prescriptions marked.
+- [x] **24. My records on real data** (patients): final exams and prescriptions (`/me/exams`,
+      `/me/prescriptions`), expired prescriptions marked. Done 21 Dec: the record's Prescriptions
+      card (Expired badge from the server's `isExpired`), then each exam with its diagnosis.
 
 ## 5. CRM: keeping patients coming back
 
@@ -301,8 +302,9 @@ scope). A patient with no login gets no message, so staff phone them (#75).
       patients; stat cards in the staff style. Done 15 Dec: Examinations = the doctor's final exams
       Sunday to today (`GET /exams?optometristId&status=final&from&to`, its total); Total records =
       every patient file; Recent patients = `GET /patients?sort=recent`, five.
-- [ ] **23. Patient dashboard on real data:** next visit, total visits, last exam, patient ID
+- [x] **23. Patient dashboard on real data:** next visit, total visits, last exam, patient ID
       (`/me/patient`, `/me/appointments`, `/me/exams`), latest prescription (`/me/prescriptions`).
+      Done 21 Dec: Total visits = final exams on record (`/me/appointments` keeps only 50 past).
 - [ ] **22. The staff dashboard's New menu opens the create forms** (new patient, new appointment, new
       bill, new job order, new exam) instead of only opening those screens, once each form exists.
 - [x] **41. EOD report** (Phase 10). **9 Dec, replaced by the end-of-day revenue report** (design from
@@ -422,8 +424,9 @@ Patients mostly use phones; staff and doctors sometimes do. Every screen must wo
       filters that stack, buttons under the title).
 - [ ] **55. Booking window on phones:** full-screen steps, the calendar and time grid at thumb size,
       the Done and Next buttons always visible.
-- [ ] **56. Patient dashboard and My records on phones:** the prescription table fits 320px; the
-      summary strip stacks.
+- [x] **56. Patient dashboard and My records on phones:** the prescription table fits 320px; the
+      summary strip stacks. Done 21 Dec: below 640px the table shows OD/OS only at body size; the
+      strip stacks below 768px.
 - [x] **57. Patient bottom bar** (done 19 Dec): phone labels "Visits" and "Frames" so all five tabs fit
       on one line; the menu and page titles keep the full names.
 - [ ] **58. Dropdowns and calendars on phones:** filters and the Date calendar open full width and stay

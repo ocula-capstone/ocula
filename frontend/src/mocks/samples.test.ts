@@ -20,11 +20,10 @@ describe('samples', () => {
       s.jobOrders,
       s.stock,
       s.scans,
+      s.myExams,
     ]) {
       expect(rows).toHaveLength(0);
     }
-    expect(s.myExams).toHaveLength(0);
-    expect(s.myPatientNumber).toBeNull();
   });
 
   it('are filled when the mock switch is on', async () => {

@@ -4,16 +4,8 @@
 // through. Each feature phase replaces its block with an api/ call, a query hook and an MSW
 // handler.
 import { buildDemo } from '@/mocks/demo';
-import type {
-  Appointment,
-  Exam,
-  JobOrder,
-  OpenSlot,
-  PatientSummary,
-  Recall,
-  Scan,
-} from '@/types/clinic';
-import type { Receipt, StockItem } from '@/mocks/demo';
+import type { Appointment, JobOrder, OpenSlot, PatientSummary, Recall, Scan } from '@/types/clinic';
+import type { PastExam, Receipt, StockItem } from '@/mocks/demo';
 
 // Fake rows only while developing with mocks on. In a production build `import.meta.env.DEV` is
 // false, so this is always null and the demo module is dropped from the bundle.
@@ -37,6 +29,5 @@ export const scans: Scan[] = demo?.scans ?? [];
 
 export const stock: StockItem[] = demo?.stock ?? [];
 
-// The signed-in patient's own records. null means none yet.
-export const myPatientNumber: string | null = demo?.myPatientNumber ?? null;
-export const myExams: Exam[] = demo?.myExams ?? [];
+// The test patient's past exams, added to the fake server's exams.
+export const myExams: PastExam[] = demo?.myExams ?? [];

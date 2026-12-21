@@ -25,6 +25,7 @@ import {
   agenda,
   doctors,
   jobOrders as seededJobs,
+  myExams,
   receipts,
   recalls as seededRecalls,
   scans,
@@ -1474,6 +1475,7 @@ interface MockExam extends Rx {
   doctor: string;
   // The slip photo's storage path, once attached.
   photo?: string;
+  diagnosis?: string;
 }
 const fromReading = (od: Reading, os: Reading): Rx => {
   const n = (s: string) => (s.trim() === '' ? null : Number(s));
@@ -1491,8 +1493,8 @@ const fromReading = (od: Reading, os: Reading): Rx => {
 };
 // Built when first asked, not on load: tests replace the samples with their own.
 let examList: MockExam[] | null = null;
-const seedExams = (): MockExam[] =>
-  scans.map((s) => ({
+const seedExams = (): MockExam[] => [
+  ...scans.map((s): MockExam => ({
     id: s.id,
     status: s.status === 'Exam done' ? 'final' : 'draft',
     day: manilaToday(),
@@ -1503,7 +1505,15 @@ const seedExams = (): MockExam[] =>
     branch: s.branch,
     doctor: doctors[0] ?? 'Dr. Demo',
     ...fromReading(s.od, s.os),
-  }));
+  })),
+  ...myExams.map(({ od, os, ...e }): MockExam => ({
+    ...e,
+    status: 'final',
+    appointmentId: null,
+    patient: patients.find((p) => p.id === e.patientId)?.name ?? e.patientId,
+    ...fromReading(od, os),
+  })),
+];
 const allExams = () => (examList ??= seedExams());
 const toApiExam = (e: MockExam) => ({
   ...Object.fromEntries(RX.map((k) => [k, e[k]])),
@@ -1516,6 +1526,27 @@ const toApiExam = (e: MockExam) => ({
   optometrist: { id: e.doctor, fullName: e.doctor },
   ocrImagePath: e.photo ?? null,
 });
+// The prescription a final exam stands in for: it expires 12 months after the exam (the server's
+// default) and is expired once that day has passed.
+const prescriptionOf = (e: MockExam) => {
+  const expiresAt = `${Number(e.day.slice(0, 4)) + 1}${e.day.slice(4)}`;
+  return {
+    ...Object.fromEntries(RX.map((k) => [k, e[k]])),
+    id: `rx-${e.id}`,
+    type: 'spectacles',
+    examId: e.id,
+    prescribedBy: { id: e.doctor, fullName: e.doctor },
+    notes: null,
+    issuedAt: instant(e.day, e.time),
+    expiresAt,
+    isExpired: expiresAt < manilaToday(),
+  };
+};
+// The signed-in patient's own final exams, newest first (none for a login without a file).
+const myFinalExams = (patientId: string | undefined) =>
+  allExams()
+    .filter((e) => e.patientId === patientId && e.status === 'final')
+    .sort((a, b) => instant(b.day, b.time).localeCompare(instant(a.day, a.time)));
 // Photos sent to the fake file storage, by path, as links the browser can show.
 const stored = new Map<string, string>();
 // The numbers sent, checked as the server does (422 with a message per field). Missing ones are
@@ -1552,6 +1583,40 @@ const moveVisit = (id: string | null, from: VisitStatus[], to: VisitStatus) => {
 };
 
 const examHandlers = [
+  // The patient's own: final exams with the doctor's notes (no staff or OCR fields), and the
+  // prescriptions naming the doctor only.
+  http.get('*/api/me/exams', async ({ request }) => {
+    await wait();
+    const user = authedUser(request);
+    if (!user) return unauthorized();
+    if (user.role !== 'patient') return error(403, 'forbidden', 'Patients only.');
+    return HttpResponse.json(
+      myFinalExams(user.patientId).map((e) => {
+        const { code, name } = branchRef(e.branch);
+        return {
+          ...Object.fromEntries(RX.map((k) => [k, e[k]])),
+          id: e.id,
+          examinedAt: instant(e.day, e.time),
+          branch: { code, name },
+          optometrist: e.doctor,
+          chiefComplaint: null,
+          odVa: null,
+          osVa: null,
+          diagnosis: e.diagnosis ?? null,
+          recommendations: null,
+        };
+      }),
+    );
+  }),
+  http.get('*/api/me/prescriptions', async ({ request }) => {
+    await wait();
+    const user = authedUser(request);
+    if (!user) return unauthorized();
+    if (user.role !== 'patient') return error(403, 'forbidden', 'Patients only.');
+    return HttpResponse.json(
+      myFinalExams(user.patientId).map((e) => ({ ...prescriptionOf(e), prescribedBy: e.doctor })),
+    );
+  }),
   http.get('*/api/exams', async ({ request }) => {
     await wait();
     if (!authedUser(request)) return unauthorized();
@@ -1844,6 +1909,32 @@ const temporaryPassword = () => `Temp-${Math.random().toString(36).slice(2, 8)}`
 // prescription), and the staff actions on it (edit, give a login, reset its password). Doctors get
 // no orders (null), as on the real server.
 const patientFileHandlers = [
+  // The signed-in patient's own file, without the staff notes; 403 for a login without one.
+  http.get('*/api/me/patient', async ({ request }) => {
+    await wait();
+    const user = authedUser(request);
+    if (!user) return unauthorized();
+    const p = patients.find((x) => x.id === user.patientId);
+    if (user.role !== 'patient' || !p)
+      return error(403, 'forbidden', 'Only patients have a patient file.');
+    const home = branches.find((b) => b.name === p.branch);
+    return HttpResponse.json({
+      id: p.id,
+      code: p.code,
+      fullName: p.name,
+      phone: p.phone,
+      birthDate: null,
+      sex: null,
+      address: null,
+      occupation: null,
+      company: null,
+      companyName: null,
+      homeBranch: home ? { id: home.id, code: home.code, name: home.name } : null,
+      ...patientEdits.get(p.id),
+      notes: null,
+      account: { id: user.id, email: user.email, phone: user.phone, isActive: true },
+    });
+  }),
   http.get('*/api/patients/:id/history', async ({ request, params }) => {
     await wait();
     const user = authedUser(request);
@@ -1853,18 +1944,7 @@ const patientFileHandlers = [
     const mine = (v: { patientId?: string; patient: string }) =>
       v.patientId === p.id || v.patient === p.name;
     const exams = allExams().filter(mine).reverse();
-    const prescriptions = exams
-      .filter((e) => e.status === 'final')
-      .map((e) => ({
-        ...Object.fromEntries(RX.map((k) => [k, e[k]])),
-        id: `rx-${e.id}`,
-        type: 'spectacles',
-        examId: e.id,
-        prescribedBy: { id: e.doctor, fullName: e.doctor },
-        issuedAt: instant(e.day, e.time),
-        expiresAt: null,
-        isExpired: false,
-      }));
+    const prescriptions = exams.filter((e) => e.status === 'final').map(prescriptionOf);
     const seesMoney = user.role !== 'optometrist';
     return HttpResponse.json({
       patient: {

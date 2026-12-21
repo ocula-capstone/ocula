@@ -11,26 +11,31 @@ import {
 } from 'lucide-react';
 import { errorMessage } from '@/api/client';
 import { outlineButton, primaryButton, textLink } from '@/components/buttons';
+import { ErrorState } from '@/components/EmptyState';
+import { AddAndPd } from '@/components/EyeReading';
 import { PageHeader } from '@/components/PageHeader';
-import { Panel } from '@/components/Panel';
+import { Panel, PanelEmpty } from '@/components/Panel';
 import { SelfBookingModal } from '@/features/appointments/SelfBookingModal';
 import { useMyVisits } from '@/features/appointments/useVisits';
 import { useAuth } from '@/features/auth/authContext';
 import { greetingFor } from '@/features/dashboard/format';
+import { useMyRecords } from '@/features/exams/useExams';
+import { formatVisitDate } from '@/features/patients/format';
+import { useMyPatientCode } from '@/features/patients/usePatientProfile';
 import { codePlace } from '@/lib/branchName';
-import { formatLongDay } from '@/lib/dates';
+import { formatLongDay, manilaToday } from '@/lib/dates';
 import { cn } from '@/lib/utils';
-// shortcut: exams and the patient number are demo data (empty on the real site) until task 23
-// reads /me/exams, /me/prescriptions and /me/patient.
-import { myExams, myPatientNumber } from '@/mocks/samples';
-
-const EYE_NAME: Record<string, string> = { OD: 'Right', OS: 'Left' };
 
 // The patient's home, top to bottom: their next visit, three facts about them, and their latest
 // prescription beside their visit history.
 export function PatientDashboard() {
   const { user } = useAuth();
-  const latest = myExams.at(0); // undefined until their first exam
+  const { exams, prescriptions, isLoading, error, retry } = useMyRecords();
+  const code = useMyPatientCode();
+  const today = manilaToday();
+  const lastExam = exams.at(0); // undefined until their first exam
+  const rx = prescriptions.at(0);
+  const wait = isLoading ? '…' : undefined;
 
   return (
     <>
@@ -41,39 +46,50 @@ export function PatientDashboard() {
 
       <NextVisit />
 
+      {error && <ErrorState error={error} onRetry={retry} />}
+
       <section
         aria-label="Your summary"
-        className="grid divide-y divide-line rounded-2xl border border-line bg-surface sm:grid-cols-3 sm:divide-x sm:divide-y-0 sm:py-4"
+        aria-busy={isLoading || code.isPending}
+        className="grid divide-y divide-line rounded-2xl border border-line bg-surface md:grid-cols-3 md:divide-x md:divide-y-0 md:py-4"
       >
         <Fact
           icon={CalendarCheck}
           label="Total visits"
-          value={String(myExams.length)}
+          value={wait ?? String(exams.length)}
           note="Eye exams on record"
         />
         <Fact
           icon={Eye}
           label="Last examination"
-          value={latest?.date ?? 'None yet'}
-          note={latest ? `${latest.branch} branch` : 'Not examined yet'}
+          value={lastExam ? formatVisitDate(lastExam.day, today) : (wait ?? 'None yet')}
+          note={lastExam ? `${codePlace(lastExam.branch)} branch` : 'Not examined yet'}
         />
         <Fact
           icon={IdCard}
           label="Patient ID"
-          value={myPatientNumber ?? 'Pending'}
-          note={myPatientNumber ? 'Give this at the front desk' : 'Given at your first visit'}
+          value={code.data ?? (code.error ? 'Not available' : '…')}
+          note={code.error ? errorMessage(code.error) : 'Give this at the front desk'}
         />
       </section>
 
       <div className="grid items-stretch gap-4 lg:grid-cols-2">
         <Panel title="Latest prescription">
-          {latest ? (
+          {rx ? (
             <>
               <p className="text-sm text-subtle">
-                {latest.date} · {latest.doctor}
+                {[
+                  formatVisitDate(rx.day, today),
+                  rx.doctor ?? 'Outside prescription',
+                  rx.isExpired && 'Expired',
+                ]
+                  .filter(Boolean)
+                  .join(' · ')}
               </p>
               <table className="mt-2 w-full text-right tabular-nums">
-                <caption className="sr-only">Eyeglass prescription, {latest.date}</caption>
+                <caption className="sr-only">
+                  Eyeglass prescription, {formatVisitDate(rx.day, today)}
+                </caption>
                 <thead>
                   <tr className="border-b border-line text-xs text-subtle">
                     <th scope="col" className="pb-2 text-left font-medium">
@@ -91,14 +107,20 @@ export function PatientDashboard() {
                   </tr>
                 </thead>
                 <tbody>
-                  {latest.rx.map(({ eye, reading }) => (
+                  {(
+                    [
+                      ['OD', 'Right', rx.od],
+                      ['OS', 'Left', rx.os],
+                    ] as const
+                  ).map(([eye, name, reading]) => (
                     <tr key={eye} className="border-b border-line last:border-0">
                       <th scope="row" className="py-3 text-left font-semibold text-ink">
-                        {EYE_NAME[eye] ?? eye}{' '}
+                        {/* The eye's name drops on phones so the four columns fit 320px. */}
+                        <span className="hidden sm:inline">{name} </span>
                         <span className="font-normal text-subtle">{eye}</span>
                       </th>
                       {reading.map((value, i) => (
-                        <td key={i} className="py-3 text-lg font-semibold text-ink">
+                        <td key={i} className="py-3 font-semibold text-ink sm:text-lg">
                           {value}
                         </td>
                       ))}
@@ -106,10 +128,10 @@ export function PatientDashboard() {
                   ))}
                 </tbody>
               </table>
-              <p className="mt-2 rounded-xl bg-page px-3.5 py-2.5 text-sm text-ink">
-                Pupillary distance <strong>{latest.pd}</strong>
-              </p>
+              <AddAndPd add={rx.add} pd={rx.pd} />
             </>
+          ) : isLoading ? (
+            <PanelEmpty>Loading your prescription…</PanelEmpty>
           ) : (
             <Empty icon={FileText} title="No prescription yet">
               Your prescription will appear here after your first eye exam.
@@ -120,29 +142,33 @@ export function PatientDashboard() {
         <Panel
           title="Visit history"
           action={
-            myExams.length > 0 && (
+            exams.length > 0 && (
               <Link to="/me/records" className={textLink}>
                 Full history
               </Link>
             )
           }
         >
-          {myExams.length === 0 ? (
+          {isLoading ? (
+            <PanelEmpty>Loading your visits…</PanelEmpty>
+          ) : exams.length === 0 ? (
             <Empty icon={History} title="No visits yet">
               Completed visits will be listed here.
             </Empty>
           ) : (
             <ul>
-              {myExams.slice(0, 4).map((exam) => (
+              {exams.slice(0, 4).map((exam) => (
                 <li
                   key={exam.id}
                   className="flex items-center justify-between gap-3 border-b border-line py-2.5 last:border-0"
                 >
                   <div>
-                    <p className="font-semibold text-ink tabular-nums">{exam.date}</p>
+                    <p className="font-semibold text-ink tabular-nums">
+                      {formatVisitDate(exam.day, today)}
+                    </p>
                     <p className="text-sm text-subtle">Eye exam · {exam.doctor}</p>
                   </div>
-                  <p className="text-sm text-subtle">{exam.branch}</p>
+                  <p className="text-sm text-subtle">{codePlace(exam.branch)}</p>
                 </li>
               ))}
             </ul>
