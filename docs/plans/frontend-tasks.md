@@ -450,8 +450,8 @@ Patients mostly use phones; staff and doctors sometimes do. Every screen must wo
       like "Ready for pickup" wrap onto two lines today).
 - [x] **60. Notifications page on phones:** a full list with the unread dot, tap to open (#31).
       (checked 21 Dec: verified at 320 and 375px, no change needed.)
-- [ ] **61. Staff and doctor phones:** decide whether they keep the slide-out menu or get a bottom bar
-      like patients (suggested 27 Nov, not decided).
+- [x] **61. Staff and doctor phones:** decide whether they keep the slide-out menu or get a bottom bar
+      like patients. Decided 21 Dec: no bottom bar; staff and doctors keep the slide-out menu.
 - [ ] **62. Phone check of every patient screen** before launch, in light and dark mode, plus the PWA
       install on Android and iPhone.
 
