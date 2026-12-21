@@ -6,6 +6,8 @@ import {
   startExam,
   saveExamReadings,
   listExams,
+  listMyExams,
+  listMyPrescriptions,
   readSlip,
   saveFinalPrescription,
   slipPhotoUrl,
@@ -47,6 +49,26 @@ export function useExams() {
     retry: () => {
       void day.refetch();
       void drafts.refetch();
+    },
+  };
+}
+
+// The signed-in patient's final exams and prescriptions, newest first.
+export function useMyRecords() {
+  const [exams, prescriptions] = useQueries({
+    queries: [
+      { queryKey: ['exams', 'mine'], queryFn: listMyExams },
+      { queryKey: ['prescriptions', 'mine'], queryFn: listMyPrescriptions },
+    ],
+  });
+  return {
+    exams: exams.data ?? [],
+    prescriptions: prescriptions.data ?? [],
+    isLoading: exams.isPending || prescriptions.isPending,
+    error: exams.error ?? prescriptions.error,
+    retry: () => {
+      void exams.refetch();
+      void prescriptions.refetch();
     },
   };
 }

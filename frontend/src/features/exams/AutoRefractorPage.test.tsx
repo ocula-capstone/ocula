@@ -21,6 +21,7 @@ vi.mock('@/mocks/samples', () => {
   });
   return {
     openSlots: [],
+    myExams: [],
     doctors: ['Dr. Jun Bueza', 'Dr. Daisie Bueza'],
     // Taken at the other branch: never listed while working in Pasay.
     scans: [

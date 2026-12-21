@@ -1,9 +1,10 @@
 import { api, ApiError, NETWORK_ERROR } from '@/api/client';
 import { formatManilaTime, manilaDayKey } from '@/lib/dates';
-import type { AddPair, Prescription, Reading, Scan } from '@/types/clinic';
+import type { AddPair, Exam, Prescription, Reading, Scan } from '@/types/clinic';
 
 // The exams and prescriptions endpoints, and the one place a server exam becomes the Scan the
-// Auto-refractor draws (and a server prescription the Prescription the patient record draws).
+// Auto-refractor draws (and a server prescription the Prescription the patient record draws), plus
+// the patient's own (GET /me/exams, /me/prescriptions).
 
 type Eye = 'od' | 'os';
 type Numbers = Record<`${Eye}${'Sphere' | 'Cylinder' | 'Axis' | 'Add'}` | 'pd', number | null>;
@@ -64,19 +65,56 @@ export interface ApiPrescription extends Numbers {
   isExpired: boolean;
 }
 
-export const toPrescription = (p: ApiPrescription): Prescription => ({
+// The patient's own copy (GET /me/prescriptions) names the doctor only.
+type ApiMyPrescription = Omit<ApiPrescription, 'prescribedBy'> & { prescribedBy: string | null };
+
+const toMyPrescription = (p: ApiMyPrescription): Prescription => ({
   id: p.id,
   day: manilaDayKey(p.issuedAt),
   expiresOn: p.expiresAt,
   isExpired: p.isExpired,
   outside: p.examId === null,
   contactLens: p.type === 'contact_lens',
-  doctor: p.prescribedBy?.fullName ?? null,
+  doctor: p.prescribedBy,
   od: reading(p, 'od'),
   os: reading(p, 'os'),
   add: [power(p.odAdd), power(p.osAdd)],
   pd: plain(p.pd),
 });
+
+export const toPrescription = (p: ApiPrescription): Prescription =>
+  toMyPrescription({ ...p, prescribedBy: p.prescribedBy?.fullName ?? null });
+
+// The signed-in patient's prescriptions, newest first; the server works out isExpired.
+export const listMyPrescriptions = () =>
+  api<ApiMyPrescription[]>('/me/prescriptions').then((rows) => rows.map(toMyPrescription));
+
+// The patient's own final exams as the server sends them: the result, no staff or OCR fields.
+interface ApiMyExam extends Numbers {
+  id: string;
+  examinedAt: string;
+  branch: { code: string; name: string };
+  optometrist: string;
+  diagnosis: string | null;
+  recommendations: string | null;
+}
+
+// The signed-in patient's final exams, newest first.
+export const listMyExams = () =>
+  api<ApiMyExam[]>('/me/exams').then((rows) =>
+    rows.map((e): Exam => ({
+      id: e.id,
+      day: manilaDayKey(e.examinedAt),
+      doctor: e.optometrist,
+      branch: e.branch.code,
+      diagnosis: e.diagnosis,
+      recommendations: e.recommendations,
+      od: reading(e, 'od'),
+      os: reading(e, 'os'),
+      add: [power(e.odAdd), power(e.osAdd)],
+      pd: plain(e.pd),
+    })),
+  );
 
 // A typed box back to the number the server wants; an empty box is "not measured". The server
 // checks the ranges and steps (sphere ±30 in 0.25 steps, cylinder −10 to 0, axis 1–180 with a

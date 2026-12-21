@@ -23,6 +23,7 @@ vi.mock('@/mocks/samples', () => ({
     },
   ],
   stock: [],
+  myExams: [],
   patients: [
     {
       id: 'uuid-1',
