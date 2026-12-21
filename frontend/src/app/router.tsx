@@ -5,6 +5,7 @@ import { AppointmentsPage } from '@/features/appointments/AppointmentsPage';
 import { DoctorSchedulePage } from '@/features/appointments/DoctorSchedulePage';
 import { BookRedirect } from '@/features/appointments/BookRedirect';
 import { HomePage } from '@/features/home/HomePage';
+import { NotFoundPage } from '@/features/home/NotFoundPage';
 import { MyAppointmentsPage } from '@/features/appointments/MyAppointmentsPage';
 import { MyOrdersPage } from '@/features/orders/MyOrdersPage';
 import { RequireRole } from '@/features/auth/RequireRole';
@@ -146,5 +147,5 @@ export const router = createBrowserRouter([
       },
     ],
   },
-  { path: '*', element: <Placeholder title="Page not found" /> },
+  { path: '*', element: <NotFoundPage /> },
 ]);
