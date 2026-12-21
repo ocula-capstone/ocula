@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   cardValue,
+  deskSummary,
   greeting,
   greetingFor,
   greetingName,
@@ -9,7 +10,7 @@ import {
   unpaidSummary,
 } from '@/features/dashboard/format';
 import { addDays } from '@/lib/dates';
-import type { Bill, StockRow } from '@/types/clinic';
+import type { Appointment, Bill, Recall, StockRow } from '@/types/clinic';
 
 describe('greeting', () => {
   // Manila is UTC+8, so 01:00Z is 9 AM there and 06:00Z is 2 PM.
@@ -126,5 +127,25 @@ describe('cardValue', () => {
     expect(cardValue({ isLoading: true, error: null }, () => '3')).toBe('…');
     expect(cardValue({ isLoading: false, error: new Error('x') }, () => '3')).toBe('—');
     expect(cardValue({ isLoading: false, error: null }, () => '3')).toBe('3');
+  });
+});
+
+describe('deskSummary', () => {
+  it('counts the visits done and left, the next booked, recalls due today and what is owed', () => {
+    const visits = [
+      { id: 'v1', status: 'Completed' },
+      { id: 'v2', status: 'In exam' },
+      { id: 'v3', status: 'Booked' },
+      { id: 'v4', status: 'Booked' },
+    ] as Appointment[];
+    const recalls = [-2, 0, 0, 3].map((daysOverdue) => ({ daysOverdue }) as Recall);
+    expect(deskSummary({ visits, recalls, bills: [bill({ balance: 100, ago: 4 })] }, now)).toEqual({
+      done: 1,
+      left: 3,
+      next: visits[2],
+      dueToday: 2,
+      total: 100,
+      oldest: 4,
+    });
   });
 });
