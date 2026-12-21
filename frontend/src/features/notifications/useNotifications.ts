@@ -1,7 +1,8 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery } from '@tanstack/react-query';
 import { errorMessage } from '@/api/client';
 import { countUnread, listNotifications, markAllRead, markRead } from '@/api/notifications';
 import { showUndo } from '@/lib/undoToast';
+import { useRefresh } from '@/lib/useRefresh';
 
 // The server has no push: the bell and the open list ask again every minute while the tab is open
 // (and when the person comes back to the tab).
@@ -15,7 +16,7 @@ export const useUnreadCount = () =>
   }).data ?? 0;
 
 export function useNotifications() {
-  const queryClient = useQueryClient();
+  const refresh = useRefresh('notifications');
   const list = useQuery({
     queryKey: ['notifications', 'list'],
     queryFn: listNotifications,
@@ -24,7 +25,7 @@ export function useNotifications() {
   // After a change, or a failed one, both the list and the bell show the server's state again.
   const settle = {
     onError: (e: unknown) => showUndo(errorMessage(e)),
-    onSettled: () => queryClient.invalidateQueries({ queryKey: ['notifications'] }),
+    onSettled: refresh,
   };
   const readOne = useMutation({ mutationFn: markRead, ...settle });
   const readAll = useMutation({ mutationFn: markAllRead, ...settle });
