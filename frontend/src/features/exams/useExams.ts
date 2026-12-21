@@ -4,6 +4,7 @@ import {
   addOutsidePrescription,
   attachSlipPhoto,
   countFinalExams,
+  deleteDraftExam,
   startExam,
   saveExamReadings,
   listExams,
@@ -203,6 +204,17 @@ export function useAddOutsidePrescription() {
   return useMutation({
     mutationFn: addOutsidePrescription,
     onSuccess: () => showUndo('Outside prescription added'),
+    onSettled: refresh,
+  });
+}
+
+// Deletes a draft exam started by mistake; the exams list drops it.
+export function useDeleteDraft() {
+  const refresh = useExamRefresh();
+  return useMutation({
+    mutationFn: (scan: Scan) => deleteDraftExam(scan.id),
+    onSuccess: (_, scan) => showUndo(`Draft exam deleted for ${scan.patient}`),
+    onError: (e) => showUndo(examError(e)),
     onSettled: refresh,
   });
 }

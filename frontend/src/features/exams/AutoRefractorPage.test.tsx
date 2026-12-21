@@ -249,6 +249,18 @@ describe('Auto-refractor', () => {
     expect(screen.queryByRole('heading', { name: 'Waiting One' })).toBeNull();
   });
 
+  it('deletes a draft started by mistake, after asking', async () => {
+    renderPage();
+    await userEvent.click(
+      within(await startExam('Waiting Two')).getByRole('button', { name: 'Cancel' }),
+    );
+    const card = await cardOf('Waiting Two');
+    await userEvent.click(within(card).getByRole('button', { name: /Delete draft/ }));
+    const confirm = await screen.findByRole('dialog', { name: 'Delete this draft exam?' });
+    await userEvent.click(within(confirm).getByRole('button', { name: 'Delete draft' }));
+    expect(await screen.findByText('No exams yet today')).toBeInTheDocument();
+  });
+
   it('says it is loading while the exams come', async () => {
     server.use(http.get('*/api/exams', () => delay('infinite')));
     renderPage();

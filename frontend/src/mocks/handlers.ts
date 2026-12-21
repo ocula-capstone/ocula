@@ -1701,6 +1701,19 @@ const examHandlers = [
     if (RX.some((k) => next[k] !== null)) moveVisit(exam.appointmentId, ['Waiting'], 'In exam');
     return HttpResponse.json(toApiExam(next));
   }),
+  // A draft started by mistake is deleted; the visit keeps its status, as on the server.
+  http.delete('*/api/exams/:id', async ({ request, params }) => {
+    await wait();
+    const user = authedUser(request);
+    if (!user) return unauthorized();
+    if (user.role !== 'staff' && user.role !== 'optometrist')
+      return error(403, 'forbidden', 'Staff and optometrists only.');
+    const exam = allExams().find((e) => e.id === params.id);
+    if (!exam) return error(404, 'not_found', 'Exam not found.');
+    if (exam.status === 'final') return error(409, 'exam_final', 'This exam is final.');
+    examList = allExams().filter((e) => e.id !== exam.id);
+    return new HttpResponse(null, { status: 204 });
+  }),
   // Slip photo, step 1: a link to send the photo to (the fake storage below).
   http.post('*/api/exams/:id/image/upload-url', async ({ request, params }) => {
     await wait();
