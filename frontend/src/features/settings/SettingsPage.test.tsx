@@ -43,7 +43,7 @@ describe('SettingsPage', () => {
       }),
     });
     expect(screen.getByText('Sam Staff')).toBeInTheDocument();
-    expect(screen.getByText('+639171234567')).toBeInTheDocument();
+    expect(screen.getByText('0917 123 4567')).toBeInTheDocument();
     expect(screen.getByText('staff@ocula.test')).toBeInTheDocument();
     expect(screen.getByText('MRB Optical Clinic Pasay')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Change password' })).toHaveAttribute(

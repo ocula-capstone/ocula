@@ -10,6 +10,7 @@ import { useBranch } from '@/features/branches/branchContext';
 import { ClinicSettingsPanel } from '@/features/settings/ClinicSettingsPanel';
 import { useMyPatient } from '@/features/patients/usePatientProfile';
 import { useMyDetailsForm } from '@/features/settings/forms';
+import { formatPhone } from '@/lib/phone';
 import { cn } from '@/lib/utils';
 
 // Who you are and your password; a patient's own details; the admin's clinic settings.
@@ -20,7 +21,7 @@ export function SettingsPage() {
 
   const rows: [string, string][] = [
     ['Full name', user.fullName],
-    ['Phone', user.phone ?? 'Not set'],
+    ['Phone', user.phone ? formatPhone(user.phone) : 'Not set'],
     ['Email', user.email ?? 'Not set'],
     ['Role', ROLE_LABEL[user.role]],
   ];
