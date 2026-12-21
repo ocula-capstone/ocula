@@ -44,6 +44,13 @@ export function categoryTotals(items: Item[], gross: number): CategoryTotal[] {
     .sort((a, b) => b.amount - a.amount);
 }
 
+// Nothing to report: no sales, no payments (on older balances too) and no refunds.
+export const isQuietDay = (r: RevenueReport): boolean =>
+  r.items.length === 0 &&
+  r.sales.orders === 0 &&
+  r.collections.count === 0 &&
+  r.sales.refunds.count === 0;
+
 // Discounts as a percentage of gross sales.
 export const discountRate = (sales: RevenueReport['sales']): number =>
   percent(sales.discounts, sales.gross);

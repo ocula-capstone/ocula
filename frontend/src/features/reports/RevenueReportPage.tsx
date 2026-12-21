@@ -9,6 +9,7 @@ import { useBranch } from '@/features/branches/branchContext';
 import { CheckedBar } from '@/features/reports/CheckedBar';
 import { checkedWords } from '@/features/reports/format';
 import { RevenueReport } from '@/features/reports/RevenueReport';
+import { isQuietDay } from '@/features/reports/rules';
 import { useSavedDays } from '@/features/reports/useDayCheck';
 import { useRevenueReport } from '@/features/reports/useRevenueReport';
 import { branchPlace } from '@/lib/branchName';
@@ -64,7 +65,7 @@ export function RevenueReportPage() {
             <ErrorState error={error} onRetry={retry} />
           ) : isLoading || !report ? (
             <p className="text-sm text-subtle">Preparing the report…</p>
-          ) : report.items.length === 0 && report.sales.orders === 0 ? (
+          ) : isQuietDay(report) ? (
             <EmptyState title="No sales on this day" description="Pick another day or branch." />
           ) : (
             <RevenueReport
