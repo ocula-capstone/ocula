@@ -10,7 +10,8 @@ import { useResetUserPassword } from '@/features/users/useUsers';
 import type { StaffAccount } from '@/types/auth';
 
 // The admin's account windows: a new staff member or optometrist (then their one-time password),
-// edit one, and reset one's password. Mount one only while it is open.
+// edit one (the admin account: name, email and phone only), and reset one's password. Mount one
+// only while it is open.
 
 export function UserDialog({ editing, onClose }: { editing?: StaffAccount; onClose: () => void }) {
   const {
@@ -20,6 +21,7 @@ export function UserDialog({ editing, onClose }: { editing?: StaffAccount; onClo
     onSubmit,
     formError,
     created,
+    isAdmin,
     formState: { errors, isSubmitting },
   } = useUserForm(editing, onClose);
   const branches = useBranches().data ?? [];
@@ -61,30 +63,38 @@ export function UserDialog({ editing, onClose }: { editing?: StaffAccount; onClo
             {...register('phone')}
           />
         </div>
-        <FormSelect label="Role" error={errors.role?.message} {...register('role')}>
-          <option value="staff">{ROLE_LABEL.staff}</option>
-          <option value="optometrist">{ROLE_LABEL.optometrist}</option>
-        </FormSelect>
-        <fieldset className="space-y-2">
-          <legend className="mb-2 text-sm text-subtle">Works at</legend>
-          {branches.map((b) => (
-            <FormCheck
-              key={b.id}
-              label={b.name}
-              checked={picked.includes(b.id)}
-              onChange={(on) =>
-                setValue('branchIds', on ? [...picked, b.id] : picked.filter((id) => id !== b.id), {
-                  shouldValidate: true,
-                })
-              }
-            />
-          ))}
-          {errors.branchIds && (
-            <p role="alert" className="text-sm text-destructive">
-              {errors.branchIds.message}
-            </p>
-          )}
-        </fieldset>
+        {!isAdmin && (
+          <>
+            <FormSelect label="Role" error={errors.role?.message} {...register('role')}>
+              <option value="staff">{ROLE_LABEL.staff}</option>
+              <option value="optometrist">{ROLE_LABEL.optometrist}</option>
+            </FormSelect>
+            <fieldset className="space-y-2">
+              <legend className="mb-2 text-sm text-subtle">Works at</legend>
+              {branches.map((b) => (
+                <FormCheck
+                  key={b.id}
+                  label={b.name}
+                  checked={picked.includes(b.id)}
+                  onChange={(on) =>
+                    setValue(
+                      'branchIds',
+                      on ? [...picked, b.id] : picked.filter((id) => id !== b.id),
+                      {
+                        shouldValidate: true,
+                      },
+                    )
+                  }
+                />
+              ))}
+              {errors.branchIds && (
+                <p role="alert" className="text-sm text-danger-ink">
+                  {errors.branchIds.message}
+                </p>
+              )}
+            </fieldset>
+          </>
+        )}
         <ModalFooter>
           <button type="button" onClick={onClose} className={outlineButton}>
             Cancel

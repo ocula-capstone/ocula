@@ -167,6 +167,7 @@ export function ShowToggle({
 interface MobileFieldProps extends ComponentProps<'input'> {
   label: string;
   icon: LucideIcon;
+  iconClassName?: string;
   error?: string;
   helper?: string; // shown in the message line until there is an error
   prefix?: string; // fixed text chip (e.g. "+63") shown in place of the plain icon
@@ -177,6 +178,7 @@ interface MobileFieldProps extends ComponentProps<'input'> {
 export function MobileField({
   label,
   icon: Icon,
+  iconClassName,
   error,
   helper,
   prefix,
@@ -205,7 +207,7 @@ export function MobileField({
             {prefix}
           </span>
         ) : (
-          <Icon size={20} strokeWidth={1.8} aria-hidden className="shrink-0" />
+          <Icon size={20} strokeWidth={1.8} aria-hidden className={cn('shrink-0', iconClassName)} />
         )}
         <input
           id={name}

@@ -1,6 +1,9 @@
 import { useRef } from 'react';
 import { NavLink, useLocation } from 'react-router';
 import { NAV } from '@/app/nav';
+
+// Five tabs share a phone's width: a long label wraps onto two lines (#57).
+const SHORT: Record<string, string> = { 'My appointments': 'Visits', 'Frame finder': 'Frames' };
 import { useSlideTo } from '@/lib/useSlideTo';
 import { cn } from '@/lib/utils';
 
@@ -39,7 +42,7 @@ export function PatientBottomBar() {
           }
         >
           <Icon aria-hidden className="size-5" strokeWidth={1.7} />
-          {label}
+          {SHORT[label] ?? label}
         </NavLink>
       ))}
     </nav>

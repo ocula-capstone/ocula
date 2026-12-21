@@ -128,10 +128,10 @@ function EntryRow({ entry: e }: { entry: AuditEntry }) {
   const link = entryLink(e);
   return (
     <li className="flex flex-wrap items-baseline gap-x-4 gap-y-1 px-2 py-3">
-      <span className="w-36 shrink-0 text-[13px] text-subtle tabular-nums">
+      <span className="w-full shrink-0 text-[13px] text-subtle tabular-nums sm:w-36">
         {formatShortDate(manilaDayKey(e.createdAt))}, {formatManilaTime(e.createdAt)}
       </span>
-      <span className="min-w-0 flex-1 text-sm text-ink">
+      <span className="min-w-0 flex-1 basis-48 text-sm text-ink">
         <span className="font-medium">{e.user?.fullName ?? 'System'}</span>
         {e.user && <span className="text-subtle"> · {ROLE_LABEL[e.user.role]}</span>}
         <span className="block text-[13px] text-subtle">{actionWords(e.action)}</span>

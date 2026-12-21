@@ -19,12 +19,16 @@ const list = () => screen.getByRole('region', { name: /Accounts/ });
 const row = (name: string) => within(list()).getByText(name).closest('li') as HTMLElement;
 
 describe('UsersPage', () => {
-  it('lists the clinic accounts with role and branch; the admin has no actions', async () => {
+  it('lists the clinic accounts with role and branch; the admin can only be edited', async () => {
     renderPage();
     expect(await within(list()).findByText('Sam Staff')).toBeInTheDocument();
     expect(row('Sam Staff')).toHaveTextContent('Clinic staff · MRB Optical Clinic Pasay');
     expect(row('Dr. Theo Temp')).toHaveTextContent('Has not changed the one-time password yet');
-    expect(within(row('Ada Admin')).queryByRole('button')).toBeNull();
+    expect(
+      within(row('Ada Admin'))
+        .getAllByRole('button')
+        .map((b) => b.textContent),
+    ).toEqual(['Edit']);
     // No patients here.
     expect(within(list()).queryByText('Pia Temp')).toBeNull();
 
@@ -86,5 +90,23 @@ describe('UsersPage', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Reset password' }));
     const reset = await screen.findByRole('dialog', { name: 'Password reset' });
     expect(within(reset).getByText(/^Temp-/)).toBeInTheDocument();
+  });
+
+  it("edits the admin's name, email and phone only (no role or branches)", async () => {
+    renderPage();
+    await within(list()).findByText('Ada Admin');
+    await userEvent.click(screen.getByRole('button', { name: 'Edit Ada Admin' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Edit user' });
+    expect(within(dialog).queryByLabelText('Role')).toBeNull();
+    expect(within(dialog).queryByText('Works at')).toBeNull();
+    const email = within(dialog).getByLabelText('Email');
+    await userEvent.clear(email);
+    await userEvent.type(email, 'new.admin@gmail.com');
+    // Every sign-in account needs a mobile number; the demo admin has none yet.
+    await userEvent.type(within(dialog).getByLabelText('Mobile number'), '0917 555 0199');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
+    // The fake server refuses role or branches for the admin (admin_protected), as the real one does.
+    await waitFor(() => expect(row('Ada Admin')).toHaveTextContent('new.admin@gmail.com'));
+    expect(screen.queryByRole('dialog', { name: 'Edit user' })).toBeNull();
   });
 });

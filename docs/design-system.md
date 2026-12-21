@@ -22,7 +22,7 @@ Live values are the `@theme` tokens in `src/index.css`; `.dark` overrides them f
 | `navy-muted` | `#A5B0C9` | Secondary text on navy (8.1:1) |
 | `brand` | `#102B46` | The sidebar's navy and navy accents (avatars, steps); a lighter navy in dark mode, where it would vanish. Hover `#1C4166` |
 | `action` | `#2F4FD8` | Every button: solid buttons and the main "create" button (Book a visit, New patient), the selected tab, page and day; hover `#2541B2`. One exception: on the Job orders board each card's step button takes its column's colour (Send for processing white outlined, Mark ready blue, Hand over green). `action-text` for blue text on outlined and tinted buttons. Dark mode: `#4C66E0`, text `#B9C6F7` |
-| `brand-link`, `brand-text` | `#087E8B` link, `#077A86` text | Teal links, accent text and focus ring. The text shade is a hair darker so it stays above 4.5:1 on Soft Ice. Lighter `#B4C3E3` in dark mode |
+| `brand-link`, `brand-text` | `#077A86` | Teal links, accent text and focus ring: the guide's `#087E8B` a hair darker, so link text stays above 4.5:1 on Soft Ice (`#087E8B` measures 4.48). Lighter `#B4C3E3` in dark mode |
 | `brand-on-dark` | `#39BFC5` | Vision Cyan: accent text and icons on navy |
 | `ink` | `#102B46` | Headings, labels, input text |
 | `muted` | `#566073` | Secondary text (4.5:1 or better on the page and on cards; checked in `src/lib/colorContrast.test.ts`) |

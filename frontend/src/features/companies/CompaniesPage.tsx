@@ -62,7 +62,7 @@ export function CompaniesPage() {
                 onClick={rowClick(() => setOpen({ kind: 'patients', company: c }))}
                 className="flex cursor-pointer flex-wrap items-center gap-x-4 gap-y-2 px-2 py-3 hover:bg-page"
               >
-                <div className="min-w-0 flex-1">
+                <div className="min-w-0 flex-1 basis-56">
                   <button
                     type="button"
                     onClick={() => setOpen({ kind: 'patients', company: c })}

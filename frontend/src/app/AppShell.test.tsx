@@ -325,12 +325,13 @@ describe('AppShell on a phone', () => {
     renderShell(fakeUser({ role: 'patient', branches: [] }), '/me/records');
     const nav = mainNav();
     const links = within(nav).getAllByRole('link');
+    // Short labels: five tabs share a phone's width (#57); the menu and page titles keep the full ones.
     expect(links.map((l) => l.textContent)).toEqual([
       'Dashboard',
-      'My appointments',
+      'Visits',
       'My records',
       'My orders',
-      'Frame finder',
+      'Frames',
     ]);
     expect(within(nav).getByRole('link', { name: 'My records' })).toHaveAttribute(
       'aria-current',

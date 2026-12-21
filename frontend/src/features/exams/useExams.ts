@@ -60,8 +60,9 @@ export const examError = (e: unknown) =>
 export const boxErrors = (e: unknown): Record<string, string> =>
   e instanceof ApiError && e.fields ? e.fields : {};
 
-// The patient's record lists the exam and its prescription.
-const useExamRefresh = () => useRefresh('exams', 'appointments', 'patients');
+// An exam moves its visit (In exam, Exam done): the visit lists, the patient's record and the
+// field-work queue follow.
+const useExamRefresh = () => useRefresh('exams', 'appointments', 'patients', 'field-work');
 
 // How many final exams a doctor did this week (Sunday to today, Manila), under 'exams' so a
 // finalized exam refreshes it.
