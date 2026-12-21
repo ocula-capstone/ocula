@@ -21,6 +21,13 @@ export function useBranch() {
   return ctx;
 }
 
+// placeholderData for a list keyed ['resource', branch, …]: the rows on screen stay while another
+// page or search loads, but one branch's rows never show under another.
+export const keepSameBranch =
+  (branch: string) =>
+  <T>(rows: T | undefined, query?: { queryKey: readonly unknown[] }) =>
+    query?.queryKey[1] === branch ? rows : undefined;
+
 // "Wednesday, November 25 · MRB Optical Clinic Pasay" for page headers; the date alone without a
 // branch.
 export function useTodayLine(): string {

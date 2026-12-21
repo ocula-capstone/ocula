@@ -1,7 +1,7 @@
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { errorMessage } from '@/api/client';
 import { countOverdue, dismissRecall, listRecalls, markContacted } from '@/api/recalls';
-import { useBranch } from '@/features/branches/branchContext';
+import { keepSameBranch, useBranch } from '@/features/branches/branchContext';
 import { useDebounced } from '@/lib/useDebounced';
 import { showUndo } from '@/lib/undoToast';
 import type { Recall } from '@/types/clinic';
@@ -18,7 +18,7 @@ export function useRecalls(search: string) {
     queryKey: ['recalls', current?.id ?? 'all', 'list', searched],
     queryFn: () => listRecalls(current?.id, searched),
     // The rows on screen stay while a search loads.
-    placeholderData: keepPreviousData,
+    placeholderData: keepSameBranch(current?.id ?? 'all'),
   });
   return {
     recalls: result.data ?? [],

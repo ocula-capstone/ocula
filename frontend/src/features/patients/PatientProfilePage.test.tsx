@@ -1,5 +1,6 @@
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { HttpResponse, http } from 'msw';
 import { Route, Routes } from 'react-router';
 import { describe, expect, it, vi } from 'vitest';
 import { configureClient } from '@/api/client';
@@ -110,7 +111,7 @@ vi.mock('@/mocks/samples', () => ({
 
 vi.useFakeTimers({ toFake: ['Date'] });
 vi.setSystemTime(new Date('2026-11-26T07:00:00Z'));
-startFakeServer();
+const server = startFakeServer();
 
 // Signs in as staff, the doctor or the admin (the fake server reads the role from the token), then opens the
 // record.
@@ -205,6 +206,27 @@ describe('Patient record', () => {
     const details = section('Details');
     expect(await within(details).findByText('Teacher')).toBeInTheDocument();
     expect(within(details).getByText('0917 555 0009')).toBeInTheDocument();
+  });
+
+  it('says a phone already registered under the Mobile number box', async () => {
+    server.use(
+      http.post('*/api/patients/:id/portal-access', () =>
+        HttpResponse.json(
+          { error: { code: 'phone_taken', message: 'Mobile number is already registered' } },
+          { status: 409 },
+        ),
+      ),
+    );
+    open('uuid-1');
+    await heading();
+    await userEvent.click(screen.getByRole('button', { name: 'Give app login' }));
+    const dialog = screen.getByRole('dialog', { name: 'Give app login' });
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Create login' }));
+    await vi.waitFor(() =>
+      expect(within(dialog).getByLabelText('Mobile number')).toHaveAccessibleDescription(
+        'Another account already uses this mobile number',
+      ),
+    );
   });
 
   it('gives a login once, showing the one-time password, then offers Reset password', async () => {
