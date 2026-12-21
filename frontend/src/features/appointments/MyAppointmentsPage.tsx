@@ -85,6 +85,7 @@ export function MyAppointmentsPage() {
       {error && upcoming.length + ended.length === 0 && (
         <ErrorState error={error} onRetry={retry} />
       )}
+      {isLoading && <p className="text-sm text-subtle">Loading your visits…</p>}
       {!error && !isLoading && upcoming.length === 0 && past.length === 0 && (
         <EmptyState
           title="No visits yet"

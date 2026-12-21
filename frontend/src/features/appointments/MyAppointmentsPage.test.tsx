@@ -1,5 +1,6 @@
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { delay, http } from 'msw';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MyAppointmentsPage } from '@/features/appointments/MyAppointmentsPage';
 import { currentToast } from '@/lib/undoToast';
@@ -52,7 +53,7 @@ vi.mock('@/mocks/samples', () => {
   };
 });
 
-startFakeServer('u-patient');
+const server = startFakeServer('u-patient');
 const pat = fakeUser({ id: 'u-patient', role: 'patient', fullName: 'Pat Patient' });
 const show = () => renderWithProviders(<MyAppointmentsPage />, { user: pat });
 const open = () => userEvent.click(screen.getByRole('button', { name: /Book an appointment/ }));
@@ -128,5 +129,11 @@ describe('My appointments', () => {
     await userEvent.click(within(dialog).getByRole('button', { name: 'Done' }));
     expect(await screen.findByText(/Mon, Mar 1 · 9:30 AM/)).toBeInTheDocument();
     expect(screen.queryByText(/Mon, Mar 1 · 9:00 AM/)).not.toBeInTheDocument();
+  });
+
+  it('says it is loading while the visits come', async () => {
+    server.use(http.get('*/api/me/appointments', () => delay('infinite')));
+    show();
+    expect(await screen.findByText('Loading your visits…')).toBeInTheDocument();
   });
 });

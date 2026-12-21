@@ -1,5 +1,6 @@
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { delay, http } from 'msw';
 import { describe, expect, it, vi } from 'vitest';
 import { RecallsPage } from '@/features/recalls/RecallsPage';
 import { startFakeServer } from '@/test/fakeServer';
@@ -91,7 +92,7 @@ vi.mock('@/mocks/samples', () => {
 
 vi.useFakeTimers({ toFake: ['Date'] });
 vi.setSystemTime(new Date('2026-11-26T07:00:00Z'));
-startFakeServer();
+const server = startFakeServer();
 
 const renderPage = () =>
   renderWithProviders(<RecallsPage />, {
@@ -201,5 +202,17 @@ describe('Recalls call list', () => {
       route: { pathname: '/staff/recalls', state: { tab: 'Glasses ready' } },
     });
     expect(await screen.findByRole('region', { name: /^Ready for pickup/ })).toBeInTheDocument();
+  });
+
+  it('each tab says it is loading while its list comes', async () => {
+    for (const path of ['recalls', 'appointments', 'job-orders']) {
+      server.use(http.get(`*/api/${path}`, () => delay('infinite')));
+    }
+    renderPage();
+    expect(await screen.findByText('Loading the call list…')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: "Tomorrow's visits" }));
+    expect(await screen.findByText('Loading tomorrow’s visits…')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Glasses ready' }));
+    expect(await screen.findByText('Loading ready orders…')).toBeInTheDocument();
   });
 });
