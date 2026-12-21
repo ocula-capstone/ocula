@@ -69,6 +69,7 @@ export function AutoRefractorPage() {
         <FilterTabs label="Status" options={TABS} value={tab} onChange={setTab} />
       </div>
       {error && exams.length === 0 && <ErrorState error={error} onRetry={retry} />}
+      {isLoading && <p className="text-sm text-subtle">Loading exams…</p>}
       {!error && !isLoading && shown.length === 0 && (
         <EmptyState
           title={exams.length === 0 ? 'No exams yet today' : 'No exams in this tab'}

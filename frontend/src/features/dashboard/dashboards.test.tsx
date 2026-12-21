@@ -1,5 +1,5 @@
 import userEvent from '@testing-library/user-event';
-import { HttpResponse, http } from 'msw';
+import { HttpResponse, delay, http } from 'msw';
 import { screen, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { DoctorDashboard } from '@/features/dashboard/DoctorDashboard';
@@ -29,21 +29,42 @@ const server = startFakeServer('u-patient');
 const myFile = http.get('*/api/me/patient', () => HttpResponse.json({ code: 'P-001013' }));
 
 describe('dashboards with no data yet', () => {
-  it('staff dashboard says there is nothing in the queue or to call', () => {
+  it('staff dashboard says there is nothing in the queue or to call', async () => {
+    // This file signs in as the patient, whom the stock list refuses: answer it as for staff.
+    server.use(http.get('*/api/inventory', () => HttpResponse.json({ items: [] })));
     renderWithProviders(<StaffDashboard />, { user: fakeUser({ role: 'staff' }) });
-    expect(screen.getByText('No visits today')).toBeInTheDocument();
-    expect(screen.getByText('No recalls to call')).toBeInTheDocument();
-    expect(screen.getByText('Nothing needs attention')).toBeInTheDocument();
+    expect(await screen.findByText('No visits today')).toBeInTheDocument();
+    expect(await screen.findByText('No recalls to call')).toBeInTheDocument();
+    expect(await screen.findByText('Nothing needs attention')).toBeInTheDocument();
     expect(screen.getByText('Nothing booked next')).toBeInTheDocument();
   });
 
   it('doctor dashboard says the schedule is empty, with the counts from the server', async () => {
     renderWithProviders(<DoctorDashboard />, { user: fakeUser({ role: 'optometrist' }) });
-    expect(screen.getByText('No visits scheduled today')).toBeInTheDocument();
+    expect(await screen.findByText('No visits scheduled today')).toBeInTheDocument();
     expect(await screen.findByText('No patients yet')).toBeInTheDocument();
     for (const name of ['Examinations', 'Total records']) {
       expect(await within(screen.getByRole('group', { name })).findByText('0')).toBeInTheDocument();
     }
+  });
+
+  it('doctor dashboard says its panels are loading, then shows a failed one with Try again', async () => {
+    server.use(http.get('*/api/appointments', () => delay('infinite')));
+    server.use(http.get('*/api/patients', () => delay('infinite')));
+    const view = renderWithProviders(<DoctorDashboard />, {
+      user: fakeUser({ role: 'optometrist' }),
+    });
+    expect(await screen.findAllByText('Loading…')).toHaveLength(2);
+    view.unmount();
+    server.use(http.get('*/api/appointments', () => HttpResponse.json({}, { status: 500 })));
+    server.use(http.get('*/api/patients', () => HttpResponse.json({}, { status: 500 })));
+    renderWithProviders(<DoctorDashboard />, { user: fakeUser({ role: 'optometrist' }) });
+    for (const name of ['Schedule', 'Recent patients']) {
+      const panel = screen.getByRole('region', { name: new RegExp(`^${name}`) });
+      expect(await within(panel).findByRole('button', { name: 'Try again' })).toBeInTheDocument();
+    }
+    expect(screen.queryByText('No visits scheduled today')).toBeNull();
+    expect(screen.getByRole('group', { name: "Today's patients" })).toHaveTextContent('—');
   });
 
   it('staff and doctors have the EOD report button on their dashboard (it is not in the menu)', () => {

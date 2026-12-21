@@ -53,6 +53,7 @@ function CheckupsDue() {
     <>
       <SearchBox label="Search name or phone" value={query} onChange={setQuery} />
       {error && recalls.length === 0 && <ErrorState error={error} onRetry={retry} />}
+      {isLoading && <p className="text-sm text-subtle">Loading the call list…</p>}
       {!error && !isLoading && recalls.length === 0 && (
         <EmptyState
           title={query ? 'No one matches' : 'No one to call'}
@@ -102,7 +103,7 @@ function TomorrowsVisits() {
   const { visits, isLoading, error, retry } = useTomorrowVisits();
   const { markCalled, isCalling } = useVisitActions();
   if (error) return <ErrorState error={error} onRetry={retry} />;
-  if (isLoading) return null;
+  if (isLoading) return <p className="text-sm text-subtle">Loading tomorrow’s visits…</p>;
   if (visits.length === 0)
     return <EmptyState title="No visits tomorrow" description="Nothing is booked for tomorrow." />;
   return (
@@ -135,7 +136,7 @@ function GlassesReady() {
   const { jobOrders, isLoading, error, retry } = useReadyJobOrders();
   const { markCalled, isCalling } = useMarkJobCalled();
   if (error) return <ErrorState error={error} onRetry={retry} />;
-  if (isLoading) return null;
+  if (isLoading) return <p className="text-sm text-subtle">Loading ready orders…</p>;
   if (jobOrders.length === 0)
     return (
       <EmptyState title="No glasses waiting" description="No job order is ready for pickup." />
