@@ -177,7 +177,7 @@ export function useRegisterForm(company = false) {
         // The schema only lets the form through with the box ticked; walk-ins send no company.
         await signUp({
           fullName,
-          email,
+          ...(email && { email }),
           phone,
           birthDate,
           password,
@@ -329,7 +329,12 @@ export const registerSchema = z
       .trim()
       .min(2, 'Enter your full name')
       .max(100, 'Use 100 characters or fewer'),
-    email,
+    // Optional, as on the server: an empty box sends none.
+    email: z
+      .string()
+      .trim()
+      .transform((v) => v || undefined)
+      .pipe(z.email('Enter a valid email address').optional()),
     // Both layouts show "+63" as a fixed prefix (user types 9XX XXX XXXX). A typed +63 or 0 prefix,
     // with optional spaces/dashes, is also accepted. Always sent as +639XXXXXXXXX.
     phone: z

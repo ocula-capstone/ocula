@@ -7,7 +7,8 @@ import { manilaDayKey } from '@/lib/dates';
 import type { PatientProfile, PatientSummary } from '@/types/clinic';
 
 // GET /patients: the patient list, searched, filtered, sorted and paged by the server. GET
-// /patients/:id/history: one patient's whole file. Staff also edit a file and manage its login.
+// /patients/:id/history: one patient's whole file. Staff also edit a file and manage its login;
+// a patient edits a few details of their own (/me/patient).
 
 export type LastVisitWithin = 'today' | '7d' | '30d';
 export type PatientSort = 'name' | 'recent' | 'balance' | 'next_recall';
@@ -179,3 +180,15 @@ export const resetPatientPassword = (id: string) =>
   api<{ temporaryPassword: string }>(`/patients/${id}/reset-password`, { method: 'POST' }).then(
     (res) => res.temporaryPassword,
   );
+
+// What a patient changes on their own file (GET and PATCH /me/patient); null clears a field. The
+// server takes no email or phone here: those stay with the clinic admin.
+export interface MyDetails {
+  address: string | null;
+  occupation: string | null;
+}
+
+export const getMyDetails = () => api<MyDetails>('/me/patient');
+
+export const updateMyDetails = (changes: MyDetails) =>
+  api<MyDetails>('/me/patient', { method: 'PATCH', body: changes });

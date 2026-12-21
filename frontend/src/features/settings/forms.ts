@@ -3,13 +3,14 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod';
+import { getMyDetails, updateMyDetails, type MyDetails } from '@/api/patients';
 import { getSettings, updateSettings, type ClinicSettings } from '@/api/settings';
 import { handleSubmitError } from '@/lib/formErrors';
 import { showUndo } from '@/lib/undoToast';
 import { useRefresh } from '@/lib/useRefresh';
 
-// The clinic settings form (admin): its checks, with the server's limits and wording, and its
-// submit. The panel in ClinicSettingsPanel only lays it out.
+// The settings forms: the clinic settings (admin; laid out in ClinicSettingsPanel) and a patient's
+// own details, each with the server's limits and its submit.
 
 // The clinic settings, kept under 'settings' (the form below writes the saved ones back there).
 export const useClinicSettings = () => useQuery({ queryKey: ['settings'], queryFn: getSettings });
@@ -56,6 +57,53 @@ export function useSettingsForm(settings: ClinicSettings) {
       showUndo('Clinic settings saved');
     } catch (err) {
       handleSubmitError(err, { setError: form.setError, setFormError, fields: FIELDS });
+    }
+  });
+
+  return { ...form, formError, onSubmit };
+}
+
+// The signed-in patient's own details, under 'patients' so a change to their file refreshes them.
+export const useMyDetails = () => useQuery({ queryKey: ['patients', 'me'], queryFn: getMyDetails });
+
+// Trimmed and empty-to-null, as the server does, within its length limit.
+const optionalText = (max: number) =>
+  z
+    .string()
+    .trim()
+    .max(max, `Use ${max} characters or fewer.`)
+    .transform((v) => v || null);
+
+const myDetailsSchema = z.object({ address: optionalText(300), occupation: optionalText(120) });
+type MyDetailsInput = z.input<typeof myDetailsSchema>;
+const toInput = (d: MyDetails): MyDetailsInput => ({
+  address: d.address ?? '',
+  occupation: d.occupation ?? '',
+});
+
+// Saves a patient's address and occupation (PATCH /me/patient).
+export function useMyDetailsForm(details: MyDetails) {
+  const queryClient = useQueryClient();
+  const [formError, setFormError] = useState('');
+  const form = useForm<MyDetailsInput, unknown, MyDetails>({
+    resolver: zodResolver(myDetailsSchema),
+    mode: 'onTouched',
+    defaultValues: toInput(details),
+  });
+
+  const onSubmit = form.handleSubmit(async (values) => {
+    setFormError('');
+    try {
+      const saved = await updateMyDetails(values);
+      queryClient.setQueryData(['patients', 'me'], saved);
+      form.reset(toInput(saved));
+      showUndo('Your details were saved');
+    } catch (err) {
+      handleSubmitError(err, {
+        setError: form.setError,
+        setFormError,
+        fields: ['address', 'occupation'],
+      });
     }
   });
 

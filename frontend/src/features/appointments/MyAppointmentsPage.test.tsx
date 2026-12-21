@@ -2,6 +2,7 @@ import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MyAppointmentsPage } from '@/features/appointments/MyAppointmentsPage';
+import { currentToast } from '@/lib/undoToast';
 import { startFakeServer } from '@/test/fakeServer';
 import { fakeUser, renderWithProviders } from '@/test/render';
 
@@ -91,6 +92,7 @@ describe('My appointments', () => {
       expect(screen.queryByText('Frame fitting', { selector: 'p' })).not.toBeInTheDocument(),
     );
     expect(screen.queryByText(/2 upcoming visits/)).not.toBeInTheDocument();
+    expect(currentToast()?.message).toBe('Your visit was cancelled');
   });
 
   it('booking sends a request that waits as Pending; passed times cannot be picked', async () => {
