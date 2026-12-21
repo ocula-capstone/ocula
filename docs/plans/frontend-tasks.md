@@ -434,8 +434,11 @@ Patients mostly use phones; staff and doctors sometimes do. Every screen must wo
 - [x] **53. Every new or switched screen gets its phone layout** (cards instead of wide tables,
       filters that stack, buttons under the title). (checked 21 Dec: every page and window swept at
       375px in light and dark mode.)
-- [ ] **55. Booking window on phones:** full-screen steps, the calendar and time grid at thumb size,
-      the Done and Next buttons always visible.
+- [x] **55. Booking window on phones:** full-screen steps, the calendar and time grid at thumb size,
+      the Done and Next buttons always visible. (done 21 Dec: below 768px the booking steps fill the
+      screen, the Date and Time cards lose their frame, calendar days are 44px tall and up to 44px
+      wide (41px at 320px), times stay 44px, and Back/Next (StepWindow) stay pinned to the bottom
+      while the step scrolls. Checked at 320, 375 and 1280px in light and dark; desktop unchanged.)
 - [x] **56. Patient dashboard and My records on phones:** the prescription table fits 320px; the
       summary strip stacks. Done 21 Dec: below 640px the table shows OD/OS only at body size; the
       strip stacks below 768px.

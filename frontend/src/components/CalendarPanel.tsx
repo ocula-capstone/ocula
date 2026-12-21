@@ -19,10 +19,10 @@ const MONTHS_SHORT = monthNames('short');
 const arrow =
   'grid size-10 place-items-center rounded-lg text-subtle outline-none hover:bg-page hover:text-ink focus-visible:ring-2 focus-visible:ring-brand-link disabled:pointer-events-none disabled:opacity-40 lg:size-9';
 
-// Every part of the calendar, styled here (the library's own stylesheet is not used). Days are
-// 36px on the smallest phones (a 320px screen has no room for more), 40px from 360px, 44px from
-// 380px (a comfortable tap) and 40px on desktop.
-const cell = 'size-9 min-[360px]:size-10 min-[380px]:size-11 lg:size-10';
+// Every part of the calendar, styled here (the library's own stylesheet is not used). On phones a
+// day is 44px tall and as wide as its column (up to 44px; about 41px on a 320px screen), a thumb's
+// tap; 40px on desktop.
+const cell = 'h-11 w-full max-w-11 lg:size-10';
 // A picked day, in every calendar: a soft teal tile with a thin teal ring and the number in bold.
 // A range has that tile at both ends and a light teal band between them.
 const picked =

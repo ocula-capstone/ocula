@@ -17,6 +17,9 @@ import { useBranch } from '@/features/branches/branchContext';
 import { formatLongDay, formatWeekday } from '@/lib/dates';
 import { cn } from '@/lib/utils';
 
+const FULL_SCREEN_ON_PHONES =
+  'max-md:top-0 max-md:left-0 max-md:flex max-md:h-dvh max-md:max-h-none max-md:w-screen max-md:max-w-none max-md:translate-none max-md:flex-col max-md:rounded-none max-md:border-0';
+
 // The booking window: books a visit, or moves one (`start.rescheduleId`), in three steps: who and
 // what, which day and time, then a review. Where the times come from and how it saves is
 // `useSource` (StaffBookingModal, SelfBookingModal). Mount it only while open so each opening
@@ -111,7 +114,8 @@ export function BookingModal({
       title={moving ? 'Reschedule appointment' : 'Book an appointment'}
       description={description}
       compact={booked}
-      className={booked ? 'max-w-120' : 'max-w-272'}
+      // The steps fill a phone's screen (a flex column, so Back and Next sit at its bottom).
+      className={booked ? 'max-w-120' : `max-w-272 ${FULL_SCREEN_ON_PHONES}`}
     >
       {booked ? (
         <div aria-live="polite" className="px-6 pt-10 pb-6 md:px-8 md:pb-8">

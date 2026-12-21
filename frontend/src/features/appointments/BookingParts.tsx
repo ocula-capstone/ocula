@@ -90,7 +90,8 @@ function Pane({ label, children }: { label: string; children: ReactNode }) {
   return (
     <section
       aria-label={label}
-      className="flex min-w-0 flex-col gap-5 rounded-xl border border-line p-4 md:p-6"
+      // A card from tablet width; on phones the days and times get the full width instead.
+      className="flex min-w-0 flex-col gap-5 md:rounded-xl md:border md:border-line md:p-6"
     >
       {children}
     </section>
