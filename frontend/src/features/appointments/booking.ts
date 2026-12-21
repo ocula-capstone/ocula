@@ -47,8 +47,7 @@ export interface BookingPick {
 }
 
 // Where a booking window's times come from and how it saves (the server's free times, at the branch
-// staff work in or the one a patient picks). It is a hook the window calls with the visit it opened
-// on and what is picked.
+// staff work in or the one a patient picks), as useSlotBooking gives them to the window.
 export interface BookingSource {
   times: GridTime[];
   // The picked time is no longer free.
@@ -68,4 +67,3 @@ export interface BookingSource {
   // Clears what was saved, for "Book another".
   reset: () => void;
 }
-export type UseBookingSource = (start: BookingStart, pick: BookingPick) => BookingSource;
