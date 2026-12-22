@@ -13,8 +13,7 @@ import {
   transferStock,
 } from '@/api/inventory';
 import { branchQuery, useBranch } from '@/features/branches/branchContext';
-import { stockChangeWords } from '@/features/inventory/format';
-import { keepsStock, type StockChange } from '@/features/inventory/rules';
+import { stockChangeWords, keepsStock, type StockChange } from '@/features/inventory/rules';
 import { loadOf, useRefresh } from '@/lib/useRefresh';
 import { showUndo } from '@/lib/undoToast';
 import type { StockRow } from '@/types/clinic';
