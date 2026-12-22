@@ -22,6 +22,10 @@ const BranchesPublicPage = page(() =>
   import('@/features/home/BranchesPage').then((m) => m.BranchesPage),
 );
 const DoctorsPage = page(() => import('@/features/home/DoctorsPage').then((m) => m.DoctorsPage));
+const AboutPage = page(() => import('@/features/home/ClinicInfoPages').then((m) => m.AboutPage));
+const ContactPage = page(() =>
+  import('@/features/home/ClinicInfoPages').then((m) => m.ContactPage),
+);
 const ServicesPage = page(() => import('@/features/home/ServicesPage').then((m) => m.ServicesPage));
 
 const ChangePasswordPage = page(() =>
@@ -126,6 +130,8 @@ const routes: RouteObject[] = [
       { path: '/services', element: <ServicesPage /> },
       { path: '/branches', element: <BranchesPublicPage /> },
       { path: '/doctors', element: <DoctorsPage /> },
+      { path: '/about', element: <AboutPage /> },
+      { path: '/contact', element: <ContactPage /> },
       // shortcut: the notice's text comes from the team and adviser (never written here); the page
       // is a placeholder until it arrives (#26).
       { path: '/privacy', element: placeholder('Data Privacy Notice') },

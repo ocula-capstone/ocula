@@ -1,9 +1,43 @@
-import { screen } from '@testing-library/react';
+import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Route, Routes } from 'react-router';
 import { expect, it } from 'vitest';
+import { AboutPage, ContactPage } from '@/features/home/ClinicInfoPages';
 import { HomePage } from '@/features/home/HomePage';
 import { renderWithProviders } from '@/test/render';
+
+it('puts the site links in a top bar, above the page', () => {
+  renderWithProviders(<HomePage />);
+  const site = screen.getByRole('navigation', { name: 'Site' });
+  for (const name of ['Home', 'Services', 'Branches', 'Doctors', 'About us', 'Contact']) {
+    expect(within(site).getByRole('link', { name })).toBeInTheDocument();
+  }
+  expect(
+    screen.getByRole('link', { name: 'Log in' }).compareDocumentPosition(screen.getByRole('main')),
+  ).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+  expect(site.compareDocumentPosition(screen.getByRole('main'))).toBe(
+    Node.DOCUMENT_POSITION_FOLLOWING,
+  );
+  expect(within(screen.getByRole('contentinfo')).queryByRole('link', { name: 'Services' })).toBe(
+    null,
+  );
+});
+
+it('opens About us and Contact from the top bar', async () => {
+  renderWithProviders(
+    <Routes>
+      <Route path="/" element={<HomePage />} />
+      <Route path="/about" element={<AboutPage />} />
+      <Route path="/contact" element={<ContactPage />} />
+    </Routes>,
+  );
+  await userEvent.click(screen.getByRole('link', { name: 'About us' }));
+  expect(screen.getByRole('heading', { level: 1, name: 'About us' })).toBeInTheDocument();
+  await userEvent.click(screen.getByRole('link', { name: 'Contact' }));
+  expect(screen.getByRole('heading', { level: 1, name: 'Contact us' })).toBeInTheDocument();
+  // The clinic's own details are never made up here.
+  expect(screen.getByText(/phone, email and address coming soon/i)).toBeInTheDocument();
+});
 
 it('takes clinic staff to their own sign-in with one click', async () => {
   renderWithProviders(
