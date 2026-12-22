@@ -73,6 +73,17 @@ describe('My records', () => {
     expect(await screen.findByText('No records yet')).toBeInTheDocument();
   });
 
+  it('keeps the exams on screen when only the prescriptions fail, with Try again on those', async () => {
+    server.use(http.get('*/api/me/prescriptions', () => HttpResponse.json({}, { status: 500 })));
+    renderWithProviders(<MyRecordsPage />, { user: patient });
+    const rx = within(await screen.findByRole('region', { name: /Prescriptions/ }));
+    expect(
+      within(await rx.findByRole('alert')).getByRole('button', { name: 'Try again' }),
+    ).toBeInTheDocument();
+    expect(await screen.findByText('Mild myopia, stable.')).toBeInTheDocument();
+    expect(screen.queryByText('Loading your records…')).toBeNull();
+  });
+
   it('says when the records could not be loaded, with Try again', async () => {
     server.use(http.get('*/api/me/exams', () => HttpResponse.json({}, { status: 500 })));
     renderWithProviders(<MyRecordsPage />, { user: patient });
