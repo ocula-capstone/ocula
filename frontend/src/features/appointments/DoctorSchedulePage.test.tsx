@@ -6,7 +6,7 @@ import { startFakeServer } from '@/test/fakeServer';
 import { fakeUser, renderWithProviders } from '@/test/render';
 
 // "Now" is Thursday 26 Nov 2026 in Manila. The fake server names each doctor by their name.
-vi.mock('@/mocks/samples', () => {
+vi.mock('@/mocks/demo', () => {
   const v = (id: string, patient: string, status: string, doctor?: string) => ({
     id,
     patient,

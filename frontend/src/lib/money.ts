@@ -6,6 +6,18 @@ const AMOUNT = /^-?\d+(\.\d{1,2})?$/;
 // A peso amount as typed in a box: whole pesos or up to two decimals, never negative.
 export const isAmount = (typed: string) => /^\d+(\.\d{1,2})?$/.test(typed.trim());
 
+// The most an order amount (a price, a discount, a payment) may be on the server.
+export const MAX_MONEY = 9_999_999.99;
+
+// Why a typed peso amount can't be sent, or '' if it can (blank is left to the form).
+export function amountError(typed: string): string {
+  const t = typed.trim();
+  if (t.includes(',')) return 'Type the amount without commas.';
+  if (t.startsWith('-')) return 'Enter an amount of 0 or more.';
+  if (t && !isAmount(t)) return 'Enter an amount like 150 or 150.50.';
+  return Number(t) > MAX_MONEY ? `Enter at most ${formatPeso(MAX_MONEY)}.` : '';
+}
+
 // Accepts a Decimal string from the API ("1234.50") or a number. Throws on anything else.
 export function toCentavos(value: string | number): number {
   // toFixed(2) turns a number like 12.5 into "12.50" so both inputs share one parser.

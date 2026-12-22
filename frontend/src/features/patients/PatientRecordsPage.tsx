@@ -1,14 +1,12 @@
 import { useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
-import { EmptyState, ErrorState, Loading } from '@/components/EmptyState';
-import { FilterField } from '@/components/FilterField';
-import { FilterSearch } from '@/components/SearchBox';
-import { FilterTabs } from '@/components/FilterTabs';
+import { EmptyState, ErrorState, Loading } from '@/components/Panel';
+import { FilterField, FilterTabs, FilterSearch } from '@/components/Filters';
 import { OptionMenu } from '@/components/OptionMenu';
 import { PageHeader, PrimaryAction } from '@/components/PageHeader';
 import { Pagination } from '@/components/Pagination';
 import type { BookingStart } from '@/features/appointments/booking';
-import { StaffBookingModal } from '@/features/appointments/StaffBookingModal';
+import { StaffBookingModal } from '@/features/appointments/BookingModal';
 import { useAuth } from '@/features/auth/authContext';
 import { managesPatients, worksFrontDesk } from '@/features/patients/rules';
 import { PatientCards, PatientTable } from '@/features/patients/PatientList';
@@ -19,9 +17,10 @@ import {
   usePatientCount,
   usePatientList,
 } from '@/features/patients/usePatientList';
-import { useIsTablet } from '@/lib/useMediaQuery';
+import { useIsTablet } from '@/lib/theme';
 import { manilaToday } from '@/lib/dates';
 import { plural } from '@/lib/format';
+import { cardValue } from '@/lib/useRefresh';
 import type { PatientSummary } from '@/types/clinic';
 
 const VIEWS = ['Table', 'Cards'];
@@ -158,7 +157,11 @@ export function PatientRecordsPage() {
         <div className="mt-4 flex items-center justify-between gap-3 border-t border-line pt-3">
           <p className="text-[13px] text-subtle">
             {'Showing '}
-            <b className="font-semibold text-ink">{list.total}</b>
+            <b className="font-semibold text-ink">
+              {cardValue({ ...list, error: list.error && list.shown.length === 0 }, () =>
+                String(list.total),
+              )}
+            </b>
             {count !== undefined && ` of ${plural(count, 'patient')}`}
           </p>
           {filtering && (

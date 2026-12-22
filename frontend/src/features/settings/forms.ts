@@ -5,9 +5,8 @@ import { useForm } from 'react-hook-form';
 import { z } from 'zod';
 import type { MyDetails } from '@/api/patients';
 import { updateSettings, type ClinicSettings } from '@/api/settings';
-import { useSaveMyDetails } from '@/features/patients/usePatientProfile';
-import { handleSubmitError } from '@/lib/formErrors';
-import { optionalText } from '@/lib/formFields';
+import { useSaveMyDetails } from '@/features/patients/usePatientList';
+import { handleSubmitError, optionalText } from '@/lib/formErrors';
 import { showUndo } from '@/lib/undoToast';
 import { useRefresh } from '@/lib/useRefresh';
 

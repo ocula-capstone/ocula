@@ -1,5 +1,14 @@
-import { useLayoutEffect, useSyncExternalStore } from 'react';
+import {
+  useLayoutEffect,
+  useSyncExternalStore,
+  useCallback,
+  useEffect,
+  useState,
+  type CSSProperties,
+  type RefObject,
+} from 'react';
 import { readSaved, writeSaved } from '@/lib/storage';
+import type { MouseEvent } from 'react';
 
 type Theme = 'light' | 'dark';
 
@@ -61,3 +70,77 @@ export function useApplyTheme() {
     };
   }, [theme]);
 }
+
+// True while the screen matches a CSS media query, e.g. '(min-width: 768px)'.
+function useMediaQuery(query: string) {
+  // Stable per query, so React keeps one listener instead of re-subscribing on every render.
+  const subscribe = useCallback(
+    (onChange: () => void) => {
+      const mq = window.matchMedia(query);
+      mq.addEventListener('change', onChange);
+      return () => mq.removeEventListener('change', onChange);
+    },
+    [query],
+  );
+  return useSyncExternalStore(subscribe, () => window.matchMedia(query).matches);
+}
+
+// True from 768px up (Tailwind's md): lists show as a table instead of cards.
+export const useIsTablet = () => useMediaQuery('(min-width: 768px)');
+
+// True from 1024px up: the shell shows the sidebar and the auth pages their two-panel layout.
+export const useIsDesktop = () => useMediaQuery('(min-width: 1024px)');
+
+// Where to draw a highlight so it sits on the selected item inside `ref`, and slides there when the
+// selection changes. `selector` finds the selected item; `deps` are what change when it does.
+// `style` is for an absolutely positioned element in the same container; it stays put (no slide)
+// on the first paint so nothing animates in from the corner.
+export function useSlideTo(
+  ref: RefObject<HTMLElement | null>,
+  selector: string,
+  deps: unknown[],
+): { style: CSSProperties; animate: boolean; found: boolean } {
+  const [box, setBox] = useState<{ x: number; y: number; w: number; h: number } | null>(null);
+  const [animate, setAnimate] = useState(false);
+
+  useLayoutEffect(() => {
+    const root = ref.current;
+    if (!root) return;
+    const measure = () => {
+      const el = root.querySelector<HTMLElement>(selector);
+      setBox(
+        el ? { x: el.offsetLeft, y: el.offsetTop, w: el.offsetWidth, h: el.offsetHeight } : null,
+      );
+    };
+    measure();
+    if (typeof ResizeObserver === 'undefined') return;
+    const watcher = new ResizeObserver(measure);
+    watcher.observe(root);
+    return () => watcher.disconnect();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, deps);
+
+  useEffect(() => {
+    const id = requestAnimationFrame(() => setAnimate(true));
+    return () => cancelAnimationFrame(id);
+  }, []);
+
+  return {
+    found: box !== null,
+    animate,
+    style: box
+      ? { transform: `translate(${box.x}px, ${box.y}px)`, width: box.w, height: box.h }
+      : { opacity: 0 },
+  };
+}
+
+// A click anywhere on a row or card runs `open`, except on its own buttons and links (they do their
+// own thing) and when the user was selecting text. Keyboard users reach the row through the link it
+// still has.
+export const rowClick =
+  (open: () => void) =>
+  (e: MouseEvent<HTMLElement>): void => {
+    if ((e.target as Element).closest('a, button, [role="menuitem"]')) return;
+    if (window.getSelection()?.toString()) return;
+    open();
+  };

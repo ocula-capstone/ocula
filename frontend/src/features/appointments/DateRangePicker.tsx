@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { fieldTrigger, textLink } from '@/components/buttons';
 import { CalendarPanel } from '@/components/CalendarPanel';
 import { FieldTriggerFace } from '@/components/OptionMenu';
-import { rangeFor, type Range, type Tab } from '@/features/appointments/days';
+import { rangeFor, type Range, type Tab } from '@/features/appointments/rules';
 
 export interface DateChoice {
   // The calendar range, if one was picked.

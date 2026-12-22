@@ -62,6 +62,7 @@ export interface ApiPrescription extends Numbers {
   type: 'spectacles' | 'contact_lens';
   examId: string | null;
   prescribedBy: { id: string; fullName: string } | null;
+  notes: string | null;
   issuedAt: string;
   expiresAt: string | null;
   isExpired: boolean;
@@ -83,6 +84,7 @@ const toPrescription = (p: ApiMyPrescription): Prescription => ({
   os: reading(p, 'os'),
   add: [power(p.odAdd), power(p.osAdd)],
   pd: plain(p.pd),
+  notes: p.notes,
 });
 
 // A prescription in a patient's history (GET /patients/:id/history), which sends the doctor whole.

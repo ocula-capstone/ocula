@@ -1,18 +1,15 @@
 import { outlineButton, rowAction, rowActionSolid } from '@/components/buttons';
 import { Panel, PanelEmpty } from '@/components/Panel';
-import { Readings } from '@/components/EyeReading';
-import { RecordItem } from '@/components/RecordItem';
+import { Readings, RecordItem } from '@/components/Prescriptions';
 import { StatusBadge } from '@/components/Status';
-import { statusTone } from '@/components/statusTone';
+import { statusTone, branchPlace, codePlace, formatPhone } from '@/lib/format';
 import type { BookingStart } from '@/features/appointments/booking';
 import { upcomingOf } from '@/features/appointments/rules';
-import { BALANCE_CLASS, formatBirthDate } from '@/features/patients/format';
+import { BALANCE_CLASS, formatBirthDate } from '@/features/patients/rules';
 import { dueWords, reachedWords } from '@/features/recalls/format';
 import { RecallActions } from '@/features/recalls/RecallActions';
-import { branchPlace, codePlace } from '@/lib/branchName';
 import { formatVisitDate } from '@/lib/dates';
 import { formatPeso } from '@/lib/money';
-import { formatPhone } from '@/lib/phone';
 import { cn } from '@/lib/utils';
 import type { Appointment, PatientProfile, Scan } from '@/types/clinic';
 

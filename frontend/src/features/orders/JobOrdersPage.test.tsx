@@ -10,7 +10,7 @@ import { fakeUser, renderWithProviders } from '@/test/render';
 // The job orders live on the fake server. JO-12 belongs
 // to order OR-12 (1,000 pesos, half paid); a job with no order of its own and an odd number is
 // paid.
-vi.mock('@/mocks/samples', () => {
+vi.mock('@/mocks/demo', () => {
   const p = (id: string, name: string, phone: string | null = null) => ({
     id,
     name,
@@ -84,6 +84,13 @@ describe('Job orders', () => {
     });
     await userEvent.click(mark);
     expect(await within(column('Ready')).findByText('Ordered Patient')).toBeInTheDocument();
+  });
+
+  it('a failed board says so with Try again, never "0 orders"', async () => {
+    server.use(http.get('*/api/job-orders', () => HttpResponse.json({}, { status: 500 })));
+    renderPage();
+    expect(await screen.findByRole('button', { name: 'Try again' })).toBeInTheDocument();
+    expect(screen.queryByText(/0 orders/)).toBeNull();
   });
 
   it('says so when the order cannot be loaded, and leaves the buttons working', async () => {

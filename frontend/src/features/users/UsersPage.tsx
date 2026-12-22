@@ -1,21 +1,17 @@
 import { Plus } from 'lucide-react';
 import { useState } from 'react';
 import { primaryButton, rowAction } from '@/components/buttons';
-import { ErrorState, Loading } from '@/components/EmptyState';
-import { FilterTabs } from '@/components/FilterTabs';
+import { ErrorState, Loading, Panel, PanelEmpty } from '@/components/Panel';
+import { FilterTabs, SearchBox } from '@/components/Filters';
 import { FormCheck } from '@/components/FormField';
 import { MoreMenu, MoreMenuItem } from '@/components/MoreMenu';
 import { PageHeader } from '@/components/PageHeader';
-import { Panel, PanelEmpty } from '@/components/Panel';
-import { SearchBox } from '@/components/SearchBox';
 import { useAuth } from '@/features/auth/authContext';
 import { ROLE_LABEL } from '@/app/nav';
-import { lastLoginWords } from '@/features/users/format';
-import { canResetOrDisable, notSignedInYet } from '@/features/users/rules';
+import { lastLoginWords, canResetOrDisable, notSignedInYet } from '@/features/users/rules';
 import { ResetUserPasswordDialog, UserDialog } from '@/features/users/UserDialogs';
 import { useSetActive, useUsers } from '@/features/users/useUsers';
-import { plural } from '@/lib/format';
-import { formatPhone } from '@/lib/phone';
+import { plural, formatPhone } from '@/lib/format';
 import type { StaffAccount } from '@/types/auth';
 
 // The role tabs, named as roles are everywhere else (ROLE_LABEL).
@@ -42,7 +38,7 @@ export function UsersPage() {
     <>
       <PageHeader
         title="Users"
-        description={isLoading ? 'Loading…' : plural(users.length, 'account')}
+        description={isLoading ? 'Loading…' : error ? undefined : plural(users.length, 'account')}
         actions={
           <div className="flex flex-wrap items-center gap-3">
             <SearchBox label="Search name, email or phone" value={query} onChange={setQuery} />

@@ -1,6 +1,6 @@
 import { act, fireEvent } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { IDLE_MS, useIdleLogout } from '@/features/auth/useIdleLogout';
+import { IDLE_MS, useIdleLogout } from '@/features/auth/authContext';
 import { fakeUser, renderWithProviders } from '@/test/render';
 
 function Probe() {

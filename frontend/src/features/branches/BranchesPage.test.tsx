@@ -1,5 +1,6 @@
 import { fireEvent, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { delay, http } from 'msw';
 import { describe, expect, it, vi } from 'vitest';
 import { configureClient } from '@/api/client';
 import { BranchesPage } from '@/features/branches/BranchesPage';
@@ -9,7 +10,7 @@ import { fakeUser, renderWithProviders } from '@/test/render';
 // The fake server's two branches (Pasay closes at 6:30 PM, Taguig at 5:00 PM) and two doctors. On
 // Tuesday 24 Nov 2026 the weekly hours put Dr. Daisie at Taguig 9–5 and Dr. Jun there 3:30–5, and
 // both at Pasay 5–6:30 PM, where each already has a 5:30 PM patient.
-vi.mock('@/mocks/samples', async (importOriginal) => {
+vi.mock('@/mocks/demo', async (importOriginal) => {
   const visit = (id: string, patient: string, branch: string, time: string, doctor: string) => ({
     id,
     patient,
@@ -21,7 +22,7 @@ vi.mock('@/mocks/samples', async (importOriginal) => {
     status: 'Booked',
   });
   return {
-    ...(await importOriginal<typeof import('@/mocks/samples')>()),
+    ...(await importOriginal<typeof import('@/mocks/demo')>()),
     doctors: ['Dr. Jun Bueza', 'Dr. Daisie Bueza'],
     agenda: [
       visit('t1', 'Ana Taguig', 'TAGUIG', '10:00 AM', 'Dr. Daisie Bueza'),
@@ -33,7 +34,7 @@ vi.mock('@/mocks/samples', async (importOriginal) => {
 vi.useFakeTimers({ toFake: ['Date'] });
 vi.setSystemTime(new Date('2026-11-24T02:00:00Z'));
 
-startFakeServer();
+const server = startFakeServer();
 
 function renderPage() {
   const user = fakeUser({ id: 'u-admin', role: 'admin' });
@@ -46,6 +47,13 @@ const row = (name: string) =>
     .closest('li') as HTMLElement;
 
 describe('BranchesPage', () => {
+  it('while loading, the list has no count yet', async () => {
+    server.use(http.get('*/api/branches', () => delay('infinite')));
+    renderPage();
+    expect(await screen.findByText('Loading the branches…')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 2, name: 'Branches' })).toBeInTheDocument();
+  });
+
   it('lists each branch with its booking and closing time', async () => {
     renderPage();
     await screen.findByText(/MRB Optical Clinic Pasay/);

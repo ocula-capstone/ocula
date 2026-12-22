@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatPeso, sumCentavos, toCentavos, formatPesoShort } from '@/lib/money';
+import { amountError, formatPeso, sumCentavos, toCentavos, formatPesoShort } from '@/lib/money';
 
 describe('toCentavos', () => {
   it('parses decimal strings and integers', () => {
@@ -57,5 +57,25 @@ describe('formatPesoShort', () => {
   it('keeps the centavos when there are some', () => {
     expect(formatPesoShort('6450.50')).toBe('₱6,450.50');
     expect(formatPesoShort(0.1 + 0.2)).toBe('₱0.30');
+  });
+});
+
+describe('amountError', () => {
+  it('takes blank, whole pesos and up to 2 decimals, up to the server cap', () => {
+    expect(['', '0', '150', '150.5', '9999999.99'].map((t) => amountError(t))).toEqual([
+      '',
+      '',
+      '',
+      '',
+      '',
+    ]);
+  });
+
+  it('says why letters, commas, negatives, 3 decimals and amounts past the cap are refused', () => {
+    expect(amountError('abc')).toBe('Enter an amount like 150 or 150.50.');
+    expect(amountError('1.005')).toBe('Enter an amount like 150 or 150.50.');
+    expect(amountError('1,000')).toBe('Type the amount without commas.');
+    expect(amountError('-5')).toBe('Enter an amount of 0 or more.');
+    expect(amountError('10000000')).toBe('Enter at most ₱9,999,999.99.');
   });
 });

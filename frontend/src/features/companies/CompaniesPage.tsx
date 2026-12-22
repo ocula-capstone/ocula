@@ -1,11 +1,10 @@
 import { Plus } from 'lucide-react';
 import { useState } from 'react';
 import { primaryButton, rowAction } from '@/components/buttons';
-import { ErrorState, Loading } from '@/components/EmptyState';
+import { ErrorState, Loading, Panel, PanelEmpty } from '@/components/Panel';
 import { MoreMenu, MoreMenuItem } from '@/components/MoreMenu';
 import { PageHeader } from '@/components/PageHeader';
-import { Panel, PanelEmpty } from '@/components/Panel';
-import { SearchBox } from '@/components/SearchBox';
+import { SearchBox } from '@/components/Filters';
 import {
   CompanyNameDialog,
   CompanyPatientsDialog,
@@ -15,7 +14,7 @@ import {
 import { useCompanies } from '@/features/companies/useCompanies';
 import { formatShortDate, manilaDayKey } from '@/lib/dates';
 import { plural } from '@/lib/format';
-import { rowClick } from '@/lib/rowClick';
+import { rowClick } from '@/lib/theme';
 import type { Company } from '@/types/clinic';
 
 // The admin's company list: patients per company (click a row to see them) and who added it. A
@@ -32,7 +31,13 @@ export function CompaniesPage() {
     <>
       <PageHeader
         title="Companies"
-        description={isLoading ? 'Loading…' : plural(companies.length, 'company', 'companies')}
+        description={
+          isLoading
+            ? 'Loading…'
+            : error
+              ? undefined
+              : plural(companies.length, 'company', 'companies')
+        }
         actions={
           <div className="flex flex-wrap items-center gap-3">
             <SearchBox label="Search companies" value={query} onChange={setQuery} />
@@ -50,7 +55,7 @@ export function CompaniesPage() {
       {error ? (
         <ErrorState error={error} onRetry={retry} />
       ) : (
-        <Panel title="Companies" count={companies.length}>
+        <Panel title="Companies" count={isLoading ? undefined : companies.length}>
           {isLoading && <Loading className="px-2 py-3">Loading companies…</Loading>}
           {!isLoading && companies.length === 0 && (
             <PanelEmpty>{query ? 'No companies match.' : 'No companies yet.'}</PanelEmpty>

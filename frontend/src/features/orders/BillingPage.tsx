@@ -1,15 +1,14 @@
 import { useState } from 'react';
 import { textLink } from '@/components/buttons';
 import { DataTable, type Column } from '@/components/DataTable';
-import { FilterTabs } from '@/components/FilterTabs';
+import { FilterTabs, SearchBox } from '@/components/Filters';
 import { PageHeader, PrimaryAction } from '@/components/PageHeader';
-import { SearchBox } from '@/components/SearchBox';
 import { StatusBadge } from '@/components/Status';
-import { statusTone } from '@/components/statusTone';
+import { statusTone } from '@/lib/format';
 import { useBranch } from '@/features/branches/branchContext';
 import { BillModal } from '@/features/orders/BillModal';
 import { NewOrderModal } from '@/features/orders/NewOrderModal';
-import { useBills, useOpenBill, type BillTab } from '@/features/orders/useBilling';
+import { useBills, useOpenBill, type BillTab } from '@/features/orders/useOrders';
 import { formatShortDate } from '@/lib/dates';
 import { formatPeso } from '@/lib/money';
 import type { Bill } from '@/types/clinic';

@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { Avatar } from '@/components/Avatar';
 import { StatusLabel } from '@/components/Status';
-import { statusTone } from '@/components/statusTone';
+import { statusTone } from '@/lib/format';
 import { cn } from '@/lib/utils';
 
 // One row for every list: who, what, when, its state, and the next step.

@@ -1,8 +1,8 @@
 import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { Route, Routes } from 'react-router';
+import { Route, Routes, useLocation } from 'react-router';
 import { describe, expect, it, vi } from 'vitest';
-import { RequireRole } from '@/features/auth/RequireRole';
+import { RequireRole, BookRedirect } from '@/features/auth/RequireRole';
 import { fakeUser, renderWithProviders } from '@/test/render';
 
 // Two guarded areas, each with a home and a change-password page, as in the real router.
@@ -65,5 +65,41 @@ describe('RequireRole when the saved session could not be restored', () => {
     expect(screen.queryByText('login page')).toBeNull();
     await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
     expect(retry).toHaveBeenCalledOnce();
+  });
+});
+
+// Shows where the redirect landed and what it carried.
+function Landing({ name }: { name: string }) {
+  const { state } = useLocation();
+  return (
+    <p>
+      {name} {(state as { from?: string } | null)?.from ?? ''}
+    </p>
+  );
+}
+
+const routes = (
+  <Routes>
+    <Route path="/book" element={<BookRedirect />} />
+    <Route path="/register" element={<Landing name="register" />} />
+    <Route path="/me/appointments" element={<Landing name="my appointments" />} />
+    <Route path="/staff" element={<Landing name="staff home" />} />
+  </Routes>
+);
+
+describe('BookRedirect', () => {
+  it('sends a signed-out visitor to register, and remembers to come back to appointments', () => {
+    renderWithProviders(routes, { route: '/book' });
+    expect(screen.getByText('register /me/appointments')).toBeInTheDocument();
+  });
+
+  it('sends a signed-in patient to their appointments', () => {
+    renderWithProviders(routes, { user: fakeUser({ role: 'patient' }), route: '/book' });
+    expect(screen.getByText('my appointments')).toBeInTheDocument();
+  });
+
+  it('sends staff to their own home, not the patient area', () => {
+    renderWithProviders(routes, { user: fakeUser({ role: 'staff' }), route: '/book' });
+    expect(screen.getByText('staff home')).toBeInTheDocument();
   });
 });

@@ -5,12 +5,13 @@ import {
   isShades,
   jobPlace,
   lawDiscount,
+  orderMoney,
   orderTotals,
   paysFirst,
   type OrderDraft,
+  reviewRows,
 } from '@/features/orders/rules';
-import { reviewRows } from '@/features/orders/format';
-import { REPAIR_SHOP } from '@/api/jobOrders';
+import { REPAIR_SHOP } from '@/api/orders';
 import type { ProductCategory } from '@/types/clinic';
 
 describe('order money', () => {
@@ -151,6 +152,36 @@ describe('the new order', () => {
       job: true,
       lab: REPAIR_SHOP,
     });
+  });
+
+  it('checks the discount as the server does, and a senior or PWD discount never drops to 0', () => {
+    const problem = (over: Partial<OrderDraft>) => orderMoney(draft(over)).discountError;
+    expect(problem({})).toBe('');
+    expect(problem({ discountType: 'senior' })).toBe('');
+    expect(problem({ discountType: 'promo', typedDiscount: '3500.15' })).toBe('');
+    expect(problem({ discountType: 'promo', typedDiscount: 'abc' })).toMatch(/Enter an amount/);
+    expect(problem({ discountType: 'promo', typedDiscount: '1,000' })).toMatch(/commas/);
+    expect(problem({ discountType: 'promo', typedDiscount: '-5' })).toMatch(/0 or more/);
+    expect(problem({ discountType: 'promo', typedDiscount: '3500.16' })).toBe(
+      'The discount is more than the subtotal.',
+    );
+    // The server drops the type of a 0 discount, so a chosen type needs an amount.
+    expect(problem({ discountType: 'senior', typedDiscount: '0' })).toMatch(/above 0/);
+    expect(problem({ discountType: 'pwd', typedDiscount: '' })).toMatch(/above 0/);
+  });
+
+  it('never shows a negative discount in the review', () => {
+    expect(reviewRows(draft({ discountType: 'promo', typedDiscount: '-5' })).at(-1)?.[1]).toBe(
+      '−₱0.00',
+    );
+  });
+
+  it('sends a product picked twice as one line of 2, as the server wants each product once', () => {
+    const solution = product('s1', 'Lens solution', 'solution', 250);
+    expect(buildOrder(draft({ lens: null, extras: [solution, solution] })).order.items).toEqual([
+      { productId: 'f1', quantity: 1 },
+      { productId: 's1', quantity: 2 },
+    ]);
   });
 
   it('lists the review rows, leaving out the ones with nothing to say', () => {

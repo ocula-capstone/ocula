@@ -2,15 +2,17 @@ import { CalendarCheck, Check } from 'lucide-react';
 import { useState } from 'react';
 import { primaryButton, outlineButton } from '@/components/buttons';
 import { Modal } from '@/components/Modal';
-import { StepWindow } from '@/components/StepWindow';
-import { SummaryCard } from '@/components/SummaryCard';
+import { StepWindow, SummaryCard } from '@/components/StepWindow';
 import { DateTimeStep, PatientStep } from '@/features/appointments/BookingParts';
 import { SERVICES, STEPS, type BookingStart } from '@/features/appointments/booking';
 import type { PatientChoice } from '@/features/patients/PatientPicker';
-import { useSlotBooking } from '@/features/appointments/useBooking';
-import { useBranch } from '@/features/branches/branchContext';
-import { formatLongDay, formatWeekday } from '@/lib/dates';
+import { useSlotBooking } from '@/features/appointments/useAppointments';
+import { useBranch, useBranches } from '@/features/branches/branchContext';
+import { formatLongDay, formatWeekday, manilaToday } from '@/lib/dates';
 import { cn } from '@/lib/utils';
+import { ErrorState } from '@/components/Panel';
+import { useAuth } from '@/features/auth/authContext';
+import type { Appointment } from '@/types/clinic';
 
 const FULL_SCREEN_ON_PHONES =
   'max-md:top-0 max-md:left-0 max-md:flex max-md:h-dvh max-md:max-h-none max-md:w-screen max-md:max-w-none max-md:translate-none max-md:flex-col max-md:rounded-none max-md:border-0';
@@ -239,5 +241,71 @@ export function BookingModal({
         </StepWindow>
       )}
     </Modal>
+  );
+}
+
+// A patient booking a new visit for themselves, or moving one of theirs (`visit`), on the server's
+// free times at the branch they choose. The server saves a new booking as pending until the clinic
+// confirms it.
+export function SelfBookingModal({ visit, onClose }: { visit?: Appointment; onClose: () => void }) {
+  const { user } = useAuth();
+  const { data: branches = [], error, refetch } = useBranches();
+  const today = manilaToday();
+  // The window opens on the first branch, so it waits for the list (usually already loaded), and
+  // says so when it cannot be loaded.
+  if (error)
+    return (
+      <Modal onClose={onClose} title="Book an appointment">
+        <ErrorState error={error} onRetry={() => void refetch()} />
+      </Modal>
+    );
+  if (branches.length === 0) return null;
+  const patient = user?.fullName ?? '';
+  // The server books the signed-in patient whatever id is sent; this one only fills the window.
+  const patientId = user?.patientId ?? user?.id ?? '';
+  const start: BookingStart = visit
+    ? {
+        day: visit.day,
+        time: visit.time,
+        patient,
+        patientId,
+        branch: visit.branch,
+        service: visit.service,
+        doctorId: visit.doctorId,
+        rescheduleId: visit.id,
+      }
+    : { patient, patientId, day: today };
+  return (
+    <BookingModal
+      self
+      start={start}
+      today={today}
+      branchChoices={branches}
+      description="The clinic will confirm your visit."
+      onClose={onClose}
+    />
+  );
+}
+
+// Staff or the admin booking or moving a visit, on the doctors' free times from the server
+// (GET /appointments/slots), with a Doctor menu. It starts at the branch being worked in; someone
+// who works at both (the admin, or staff at two branches) can pick the other branch. Saving books
+// (POST) or moves (PATCH) it.
+export function StaffBookingModal({
+  start,
+  onClose,
+}: {
+  start: BookingStart;
+  onClose: () => void;
+}) {
+  const { branches, current } = useBranch();
+  return (
+    <BookingModal
+      start={start}
+      today={manilaToday()}
+      branchChoices={branches.length > 1 ? branches : undefined}
+      fallbackBranchId={current?.id}
+      onClose={onClose}
+    />
   );
 }

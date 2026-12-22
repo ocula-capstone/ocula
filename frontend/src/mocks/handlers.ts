@@ -1,5 +1,12 @@
 import { delay, HttpResponse, http } from 'msw';
-import { users, addRegisteredUser, saveUsers, toApiUser, type MockUser } from '@/mocks/users';
+import {
+  users,
+  addRegisteredUser,
+  saveUsers,
+  toApiUser,
+  type MockUser,
+  branches,
+} from '@/mocks/users';
 import {
   addDays,
   formatManilaTime,
@@ -8,20 +15,12 @@ import {
   manilaMinutes,
   manilaToday,
 } from '@/lib/dates';
-import { toCentavos } from '@/lib/money';
-import { randomId } from '@/lib/randomId';
-import { matchesSearch } from '@/lib/search';
-import { daysSince } from '@/features/patients/format';
-import { patients } from '@/mocks/samples';
-import { formatDocNo } from '@/lib/format';
-import { formatPhone, normalizePhone } from '@/lib/phone';
-import { readSavedList, readSavedListOr, writeSavedList } from '@/mocks/storage';
-import { branches } from '@/mocks/branches';
-import { from24, minutesOf, to24 } from '@/features/appointments/days';
-import { REPAIR_SHOP } from '@/api/jobOrders';
-import { SLOT_LENGTHS } from '@/features/schedules/format';
-import { DISCOUNT, LENS_OPTION } from '@/features/orders/format';
+import { MAX_MONEY, toCentavos } from '@/lib/money';
+import { randomId } from '@/lib/storage';
+import { matchesSearch, formatDocNo, formatPhone, normalizePhone } from '@/lib/format';
+import { daysSince } from '@/features/patients/rules';
 import {
+  patients,
   agenda,
   doctors,
   jobOrders as seededJobs,
@@ -30,7 +29,12 @@ import {
   recalls as seededRecalls,
   scans,
   stock,
-} from '@/mocks/samples';
+} from '@/mocks/demo';
+import { readSavedList, readSavedListOr, writeSavedList } from '@/mocks/storage';
+import { from24, minutesOf, to24 } from '@/features/appointments/rules';
+import { REPAIR_SHOP } from '@/api/orders';
+import { SLOT_LENGTHS } from '@/features/schedules/useDoctorHours';
+import { DISCOUNT, LENS_OPTION } from '@/features/orders/rules';
 import type {
   Appointment,
   Company,
@@ -882,14 +886,31 @@ const companyHandlers = [
     const user = authedUser(request);
     if (!user) return unauthorized();
     if (user.role === 'patient') return error(403, 'forbidden', 'Clinic accounts only.');
-    const companyId = new URL(request.url).searchParams.get('companyId');
-    const company = companies.find((c) => c.id === companyId);
+    const q = new URL(request.url).searchParams;
+    const company = companies.find((c) => c.id === q.get('companyId'));
     if (!company) return validation({ companyId: 'Choose a company from the list.' });
     const today = manilaToday();
+    // As branchFilter: the branch asked for, else all for the admin and their own for the rest.
+    const codes = branches
+      .filter((b) =>
+        q.get('branchId')
+          ? b.id === q.get('branchId')
+          : user.role === 'admin' || user.branchIds.includes(b.id),
+      )
+      .map((b) => b.code);
+    // The latest field visit that day not cancelled, at a branch the person sees.
     const visitOf = (id: string) =>
-      visits.find(
-        (v) => v.patientId === id && v.day === today && fieldVisits.get(v.id) === company.id,
-      );
+      visits
+        .filter(
+          (v) =>
+            v.patientId === id &&
+            v.day === today &&
+            v.status !== 'Cancelled' &&
+            codes.includes(v.branch) &&
+            fieldVisits.get(v.id) === company.id,
+        )
+        .sort((a, b) => Date.parse(instant(a.day, a.time)) - Date.parse(instant(b.day, b.time)))
+        .at(-1);
     const items = patients
       .filter((p) => patientCompany.get(p.id) === company.id || visitOf(p.id))
       .map((p) => {
@@ -1497,6 +1518,7 @@ interface MockExam extends Rx {
   // The slip photo's storage path, once attached.
   photo?: string;
   diagnosis?: string;
+  notes?: string;
 }
 const fromReading = (od: Reading, os: Reading): Rx => {
   const n = (s: string) => (s.trim() === '' ? null : Number(s));
@@ -1557,7 +1579,7 @@ const prescriptionOf = (e: MockExam) => {
     type: 'spectacles',
     examId: e.id,
     prescribedBy: { id: e.doctor, fullName: e.doctor },
-    notes: null,
+    notes: e.notes ?? null,
     issuedAt: instant(e.day, e.time),
     expiresAt,
     isExpired: expiresAt < manilaToday(),
@@ -2264,7 +2286,7 @@ const API_JOB: Record<JobOrder['stage'], string> = {
   Cancelled: 'cancelled',
 };
 // Orders, job orders and stock change together (an order takes stock and makes a job order), so
-// in the browser they are saved after every change (saveMockData, called from browser.ts) and
+// in the browser they are saved after every change (saveMockData, called from main.tsx) and
 // survive a reload: the page reloads after every code change. Job orders point at orders, so the
 // three share one version: bump it to drop saved data when the seeds change. Handlers read the
 // request body before finding what they change, which narrows (not closes) the gap in which
@@ -2491,15 +2513,34 @@ const REFERENCE_FOR: Record<string, string | null> = {
 const DISCOUNT_TYPES = Object.keys(DISCOUNT);
 const LENS_OPTIONS = Object.keys(LENS_OPTION);
 
+// The server's refusal of an amount past its cap (class-validator's @Max wording), or null.
+const overCap = (field: string, amount: unknown) =>
+  typeof amount === 'number' && amount > MAX_MONEY
+    ? error(422, 'validation_failed', 'Please check the highlighted fields.', {
+        [field]: `${field.split('.').pop()} must not be greater than ${MAX_MONEY}`,
+      })
+    : null;
+
 // The discount fields as the server saves them: a discount sent without a type is "other", and no
-// discount keeps no type and no reference; a 422 response for a type it does not know.
-function discountFrom(sent: Record<string, unknown>) {
+// discount keeps no type and no reference; a 422 response for a type it does not know, or a
+// discount below 0, past the cap or more than the items' subtotal.
+function discountFrom(sent: Record<string, unknown>, items: MockItem[]) {
   const discount = Number(sent.discount ?? 0);
   const type =
     typeof sent.discountType === 'string' && sent.discountType ? sent.discountType : null;
   if (type && !DISCOUNT_TYPES.includes(type))
     return error(422, 'validation_failed', 'Please check the highlighted fields.', {
       discountType: 'Choose senior, PWD, promo or other.',
+    });
+  if (discount < 0)
+    return error(422, 'validation_failed', 'Please check the highlighted fields.', {
+      discount: 'discount must not be less than 0',
+    });
+  const capped = overCap('discount', discount);
+  if (capped) return capped;
+  if (toCentavos(discount) > items.reduce((s, i) => s + toCentavos(i.unitPrice) * i.quantity, 0))
+    return error(422, 'validation_failed', 'Please check the highlighted fields.', {
+      discount: 'The discount is more than the subtotal.',
     });
   return discount > 0
     ? {
@@ -2646,8 +2687,8 @@ const completeIfDone = (o: MockOrder) => {
     o.status = 'completed';
 };
 
-// The items sent, priced from the products; a 422 response when the list is empty or names an
-// unknown product.
+// The items sent, priced from the products; a 422 response when the list is empty, names an
+// unknown product or one product twice, or has a typed price past the cap.
 function itemsFrom(sent: unknown): MockItem[] | Response {
   const list = Array.isArray(sent)
     ? (sent as {
@@ -2661,6 +2702,13 @@ function itemsFrom(sent: unknown): MockItem[] | Response {
   if (list.length === 0)
     return error(422, 'validation_failed', 'Add at least one item.', {
       items: 'Add at least one item.',
+    });
+  const capped = list.map((i, n) => overCap(`items.${n}.unitPrice`, i.unitPrice)).find(Boolean);
+  if (capped) return capped;
+  const ids = list.map((i) => i.productId).filter((id) => id != null);
+  if (new Set(ids).size !== ids.length)
+    return error(422, 'validation_failed', 'Please check the highlighted fields.', {
+      items: 'List each product once and set its quantity.',
     });
   const items = list.map((i) => {
     // A line typed in Others: what was done and its amount; a service, no stock.
@@ -3062,7 +3110,7 @@ const orderHandlers = [
     const sent = await body(request);
     const items = itemsFrom(sent.items);
     if (items instanceof Response) return items;
-    const discount = discountFrom(sent);
+    const discount = discountFrom(sent, items);
     if (discount instanceof Response) return discount;
     const patient = patients.find((p) => p.id === sent.patientId);
     const branch = branches.find((b) => b.id === sent.branchId);
@@ -3093,7 +3141,7 @@ const orderHandlers = [
     if (order.status !== 'draft') return error(409, 'order_not_draft', 'Only a draft can change.');
     const items = itemsFrom(sent.items);
     if (items instanceof Response) return items;
-    const discount = discountFrom(sent);
+    const discount = discountFrom(sent, items);
     if (discount instanceof Response) return discount;
     Object.assign(order, {
       items,
@@ -3149,6 +3197,7 @@ const orderHandlers = [
     const ref = typeof reference === 'string' ? reference.trim() : '';
     const fields: Record<string, string> = {};
     if (typeof amount !== 'number' || !(amount > 0)) fields.amount = 'Enter an amount above 0.';
+    else if (amount > MAX_MONEY) fields.amount = `amount must not be greater than ${MAX_MONEY}`;
     const needs = REFERENCE_FOR[String(method)];
     if (needs === undefined) fields.method = 'Choose cash, GCash, card or salary deduction.';
     else if (needs && !ref) fields.reference = needs;

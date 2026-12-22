@@ -1,7 +1,7 @@
 import { useRegisterForm, type RegisterForm } from '@/features/auth/forms';
 import { Navigate, Link, useLocation } from 'react-router';
 import { landingFor, LOGIN_PATH, useAuth, useFromState } from '@/features/auth/authContext';
-import { useIsDesktop } from '@/lib/useMediaQuery';
+import { useIsDesktop } from '@/lib/theme';
 import { useState } from 'react';
 import { Building2, CalendarDays, Check, Lock, Mail, Phone, User } from 'lucide-react';
 import { useWatch } from 'react-hook-form';

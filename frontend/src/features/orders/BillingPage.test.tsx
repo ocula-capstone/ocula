@@ -1,15 +1,15 @@
 import { cleanup, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { http } from 'msw';
+import { http, HttpResponse } from 'msw';
 import { describe, expect, it, vi } from 'vitest';
-import { BranchSwitcher } from '@/app/BranchSwitcher';
+import { BranchSwitcher } from '@/app/Sidebar';
 import { BillingPage } from '@/features/orders/BillingPage';
 import { JobOrdersPage } from '@/features/orders/JobOrdersPage';
 import { startFakeServer } from '@/test/fakeServer';
 import { fakeUser, renderWithProviders } from '@/test/render';
 
 // The fake server's orders come from these receipts.
-vi.mock('@/mocks/samples', () => {
+vi.mock('@/mocks/demo', () => {
   const p = (id: string, name: string, branch = 'MRB Optical Clinic Pasay') => ({
     id,
     name,
@@ -295,6 +295,62 @@ describe('Billing', () => {
     await userEvent.click(within(bill).getByRole('button', { name: 'Confirm order' }));
     expect(await within(bill).findByText('Not enough Lens solution in stock.')).toBeInTheDocument();
   });
+  it('holds a discount or price the server would refuse, and shows a refused item on the review', async () => {
+    renderPage();
+    await userEvent.click(await screen.findByRole('button', { name: 'New order' }));
+    const dialog = await screen.findByRole('dialog');
+    const next = within(dialog).getByRole('button', { name: 'Next' });
+    await userEvent.type(within(dialog).getByLabelText('Search patients'), 'Owes');
+    await userEvent.click(await within(dialog).findByRole('button', { name: /Owes Patient/ }));
+    await userEvent.click(next);
+    await userEvent.click(next);
+    // A typed price past the server's cap cannot be added.
+    await userEvent.type(within(dialog).getByLabelText('What was done'), 'Frame repair');
+    await userEvent.type(within(dialog).getByLabelText('Amount (₱)'), '10000000');
+    expect(within(dialog).getByText('Enter at most ₱9,999,999.99.')).toBeInTheDocument();
+    expect(within(dialog).getByRole('button', { name: 'Add' })).toBeDisabled();
+
+    await addItem(dialog, 'Services', /Eye exam/);
+    await userEvent.selectOptions(within(dialog).getByLabelText('Type'), 'Senior');
+    const discount = within(dialog).getByLabelText('Discount (₱)');
+    for (const [typed, message] of [
+      ['', /above 0/],
+      ['-5', /0 or more/],
+      ['1,000', /commas/],
+      ['600', /more than the subtotal/],
+    ] as const) {
+      await userEvent.clear(discount);
+      if (typed) await userEvent.type(discount, typed);
+      expect(within(dialog).getByText(message)).toBeInTheDocument();
+      expect(next).toBeDisabled();
+    }
+    await userEvent.clear(discount);
+    await userEvent.type(discount, '100');
+    expect(next).toBeEnabled();
+    await userEvent.click(next);
+    expect(within(dialog).getByText('−₱100.00')).toBeInTheDocument();
+
+    // A refusal for an earlier step's field shows here, where the desk is.
+    server.use(
+      http.post('*/api/orders', () =>
+        HttpResponse.json(
+          {
+            error: {
+              code: 'validation_failed',
+              message: 'Please check the highlighted fields.',
+              fields: { items: 'List each product once and set its quantity.' },
+            },
+          },
+          { status: 422 },
+        ),
+      ),
+    );
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Save order' }));
+    expect(
+      await within(dialog).findByText('List each product once and set its quantity.'),
+    ).toBeInTheDocument();
+  });
+
   it('cancels a draft refused for stock when the order goes to another patient instead', async () => {
     renderPage();
     await userEvent.click(await screen.findByRole('button', { name: 'New order' }));

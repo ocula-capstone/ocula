@@ -1,7 +1,17 @@
-import type { VisitAction } from '@/api/appointments';
-import { minutesOf } from '@/features/appointments/days';
-import { manilaMinutes, manilaToday } from '@/lib/dates';
+import type { VisitAction, QueueStatus } from '@/api/appointments';
+import {
+  manilaMinutes,
+  manilaToday,
+  formatShortDate,
+  formatWeekday,
+  addDays,
+  dateToDay,
+  dayToDate,
+  weekOf,
+} from '@/lib/dates';
 import type { Appointment, OpenSlot, Slot, VisitStatus } from '@/types/clinic';
+import type { StatusTone } from '@/lib/format';
+import { plural } from '@/lib/format';
 
 // The appointment rules, as pure functions of a list of visits or the server's free slots: no
 // state, no I/O. The screens use them to show what is free, and the tests call them directly.
@@ -179,3 +189,94 @@ export function canMarkNoShow(v: Appointment, now: Date = new Date()): boolean {
   if (v.day !== today) return v.day < today;
   return manilaMinutes(now) >= minutesOf(v.time) + 15;
 }
+
+// How the appointment screens say things: the list's summary line, a cancelled visit's note, a day
+// in words.
+
+// "Showing all 11 visits today, plus 2 that did not happen." The second part only when some did
+// not. `when` finishes the sentence: "today", or "on Fri, Nov 27".
+export const summaryLine = (shown: number, away: number, when: string): string =>
+  shown === 0
+    ? `${plural(away, 'visit')} did not happen ${when}.`
+    : `Showing all ${plural(shown, 'visit')} ${when}${away > 0 ? `, plus ${away} that did not happen` : ''}.`;
+
+const WHO = { patient: ' by patient', clinic: ' by clinic', other: '' } as const;
+
+// "Cancelled by patient, Nov 25".
+export function cancelNote(v: Appointment): string {
+  const who = v.cancelledBy ? WHO[v.cancelledBy] : '';
+  const when = v.cancelledOn ? `, ${formatShortDate(v.cancelledOn)}` : '';
+  return `Cancelled${who}${when}`;
+}
+
+// "today" for today, else "on Fri, Nov 27".
+export const dayWords = (day: string, today: string): string =>
+  day === today ? 'today' : `on ${formatWeekday(day)}`;
+
+// "4 registered · 1 waiting · 0 in exam · 2 done": a field-work queue at a glance.
+export const queueWords = (c: Record<'registered' | 'waiting' | 'in_exam' | 'done', number>) =>
+  `${c.registered} registered · ${c.waiting} waiting · ${c.in_exam} in exam · ${c.done} done`;
+
+export const QUEUE_TONE: Record<QueueStatus, StatusTone> = {
+  Registered: 'neutral',
+  Waiting: 'warning',
+  'In exam': 'info',
+  Done: 'success',
+};
+
+// The Appointments page's date ranges (Day, Week, Month, the next 7 days) and its clock times.
+
+export type Tab = 'Day' | 'Week' | 'Month';
+export interface Range {
+  from: string;
+  to: string;
+}
+
+// The days a tab covers around `anchor`: that day, its week, or its calendar month.
+export function rangeFor(tab: Tab, anchor: string): Range {
+  if (tab === 'Day') return { from: anchor, to: anchor };
+  if (tab === 'Week') {
+    const w = weekOf(anchor);
+    return { from: w[0], to: w[6] };
+  }
+  const d = dayToDate(anchor);
+  return {
+    from: dateToDay(new Date(d.getFullYear(), d.getMonth(), 1)),
+    to: dateToDay(new Date(d.getFullYear(), d.getMonth() + 1, 0)),
+  };
+}
+
+// What the staff list shows while no date is picked: today and the six days after it.
+export const nextSevenDays = (today: string): Range => ({ from: today, to: addDays(today, 6) });
+
+// Every day from `from` to `to`, both included, oldest first.
+export function daysIn({ from, to }: Range): string[] {
+  const days: string[] = [];
+  for (let d = from; d <= to && days.length < 400; d = addDays(d, 1)) days.push(d);
+  return days;
+}
+
+// "Wed, Nov 25" for one day, "Nov 23 – Nov 29" for a span.
+export const formatRange = ({ from, to }: Range): string =>
+  from === to ? formatWeekday(from) : `${formatShortDate(from)} – ${formatShortDate(to)}`;
+
+// "4:30 PM" <-> "16:30", the value of <input type="time">.
+export function to24(time: string): string {
+  const [, h, m, ap] = /(\d+):(\d+)\s*(AM|PM)/i.exec(time) ?? [];
+  if (!h) return '';
+  return `${String((Number(h) % 12) + (ap.toUpperCase() === 'PM' ? 12 : 0)).padStart(2, '0')}:${m}`;
+}
+export function from24(value: string): string {
+  const [h, m] = value.split(':').map(Number);
+  return `${h % 12 || 12}:${String(m).padStart(2, '0')} ${h >= 12 ? 'PM' : 'AM'}`;
+}
+// Minutes since midnight, so visits and open slots sort into one timeline.
+export const minutesOf = (time: string): number => {
+  const [h, m] = to24(time).split(':').map(Number);
+  return h * 60 + m;
+};
+// "9:00 AM" plus 120 minutes is "11:00 AM".
+export const addMinutes = (time: string, n: number): string => {
+  const m = minutesOf(time) + n;
+  return from24(`${Math.floor(m / 60)}:${m % 60}`);
+};

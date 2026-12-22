@@ -2,11 +2,9 @@ import { useMutation, useQuery } from '@tanstack/react-query';
 import { errorMessage } from '@/api/client';
 import { countOverdue, dismissRecall, listRecalls, markContacted } from '@/api/recalls';
 import { branchQuery, useBranch } from '@/features/branches/branchContext';
-import { loadOf } from '@/lib/load';
-import { useDebounced } from '@/lib/useDebounced';
+import { loadOf, useRefresh, useDebounced } from '@/lib/useRefresh';
 import { showError, showUndo } from '@/lib/undoToast';
 import type { Recall } from '@/types/clinic';
-import { useRefresh } from '@/lib/useRefresh';
 
 // The recalls call list at the branch being worked in (GET /recalls) and its actions. Every list is
 // refetched after a change, and after a booking (useSaveVisit), since booking marks a recall

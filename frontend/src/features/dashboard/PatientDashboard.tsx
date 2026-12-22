@@ -11,16 +11,17 @@ import {
 } from 'lucide-react';
 import { errorMessage } from '@/api/client';
 import { outlineButton, primaryButton, textLink } from '@/components/buttons';
-import { AddAndPd } from '@/components/EyeReading';
+import { AddAndPd } from '@/components/Prescriptions';
 import { PageHeader } from '@/components/PageHeader';
 import { Panel, PanelData } from '@/components/Panel';
-import { SelfBookingModal } from '@/features/appointments/SelfBookingModal';
-import { useMyVisits } from '@/features/appointments/useVisits';
+import { SelfBookingModal } from '@/features/appointments/BookingModal';
+import { useMyVisits } from '@/features/appointments/useAppointments';
 import { useAuth } from '@/features/auth/authContext';
-import { cardValue, greetingFor } from '@/features/dashboard/format';
+import { greetingFor } from '@/features/dashboard/format';
+import { cardValue } from '@/lib/useRefresh';
 import { useMyExams, useMyPrescriptions } from '@/features/exams/useExams';
-import { useMyPatient } from '@/features/patients/usePatientProfile';
-import { codePlace } from '@/lib/branchName';
+import { useMyPatient } from '@/features/patients/usePatientList';
+import { codePlace } from '@/lib/format';
 import { formatLongDay, formatVisitDate, manilaToday } from '@/lib/dates';
 import { cn } from '@/lib/utils';
 
@@ -136,7 +137,7 @@ export function PatientDashboard() {
                     ))}
                   </tbody>
                 </table>
-                <AddAndPd add={rx.add} pd={rx.pd} />
+                <AddAndPd add={rx.add} pd={rx.pd} notes={rx.notes} />
               </>
             ) : (
               <Empty icon={FileText} title="No prescription yet">

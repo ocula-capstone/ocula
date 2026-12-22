@@ -425,7 +425,8 @@ until the functionality above is done.
       `/services` lists the booking's services, each linking to `/book` (which cannot carry the
       service yet); `/branches` names each branch from the doctors list with its doctors. The
       public Frames page was removed on the user's call (22 Dec). Every
-      public page shares the footer (site links, clinic sign-in) and links to `/book`.
+      public page shares the top bar (the site links, Log in) and the footer (only the clinic
+      staff sign-in), and links to `/book`.
       ⏳ From the team: Home welcome text, FAQs, service descriptions and prices, each branch's
       address, hours and map, doctor bios or photos (none invented), the privacy text (#80); each is
       a marked "coming soon" note now. Public pages stay light (dark mode is the signed-in shell's).

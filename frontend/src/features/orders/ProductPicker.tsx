@@ -1,8 +1,8 @@
 import type { ReactNode } from 'react';
 import { errorMessage } from '@/api/client';
 import { FormSelect } from '@/components/FormField';
-import { stockWords } from '@/features/orders/format';
-import { useKindProducts } from '@/features/orders/useProducts';
+import { stockWords } from '@/features/orders/rules';
+import { useKindProducts } from '@/features/orders/useOrders';
 import { formatPeso } from '@/lib/money';
 import type { ProductCategory, ProductChoice } from '@/types/clinic';
 

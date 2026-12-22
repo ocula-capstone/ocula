@@ -10,7 +10,7 @@ import { fakeUser, renderWithProviders } from '@/test/render';
 
 // Test-only stock on the fake server: one healthy frame, one low, one out of stock, and one lens
 // (lenses are made for each order, so Inventory leaves them out).
-vi.mock('@/mocks/samples', () => ({
+vi.mock('@/mocks/demo', () => ({
   agenda: [],
   doctors: [],
   jobOrders: [],
@@ -239,7 +239,8 @@ describe('InventoryPage', () => {
     await userEvent.click(within(dialog).getByRole('button', { name: 'Remove item' }));
     const confirm = await screen.findByRole('dialog', { name: 'Remove this item?' });
     await userEvent.click(within(confirm).getByRole('button', { name: 'Remove' }));
-    expect(await within(dialog).findByRole('alert')).toHaveTextContent(
+    // Shown in the confirm, next to Remove: the top of the item form is off screen on a phone.
+    expect(await within(confirm).findByRole('alert')).toHaveTextContent(
       'This item is on an open order',
     );
   });

@@ -2,12 +2,15 @@ import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { HttpResponse, delay, http } from 'msw';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { useLocation } from 'react-router';
 import { AutoRefractorPage } from '@/features/exams/AutoRefractorPage';
+import { PASAY } from '@/mocks/users';
 import { startFakeServer } from '@/test/fakeServer';
 import { fakeUser, renderWithProviders } from '@/test/render';
+import { currentToast } from '@/lib/undoToast';
 
 // "Now" is Thursday 26 Nov 2026 in Manila. Visits and exams come from the fake server.
-vi.mock('@/mocks/samples', () => {
+vi.mock('@/mocks/demo', () => {
   const v = (id: string, patient: string, status: string, doctor = 'Dr. Jun Bueza') => ({
     id,
     patient,
@@ -286,6 +289,27 @@ describe('Auto-refractor', () => {
     );
   });
 
+  it('a double-click on Delete draft sends one delete and says it worked', async () => {
+    let deletes = 0;
+    server.events.on('request:start', ({ request }) => {
+      if (request.method === 'DELETE') deletes += 1;
+    });
+    renderPage();
+    const card = await cardOf('Loose Draft');
+    await userEvent.click(within(card).getByRole('button', { name: /Delete draft/ }));
+    const confirm = await screen.findByRole('dialog', { name: 'Delete this draft exam?' });
+    // No pause between the two clicks, as a real double-click lands before the page re-renders.
+    await userEvent
+      .setup({ delay: null })
+      .dblClick(within(confirm).getByRole('button', { name: 'Delete draft' }));
+    await vi.waitFor(() =>
+      expect(screen.queryByRole('heading', { name: 'Loose Draft' })).toBeNull(),
+    );
+    server.events.removeAllListeners();
+    expect(deletes).toBe(1);
+    expect(currentToast()?.message).toBe('Draft exam deleted for Loose Draft');
+  });
+
   it('the fake server refuses to delete a final exam (409 exam_final), as the server does', async () => {
     const res = await fetch('http://localhost/api/exams/t1', {
       method: 'DELETE',
@@ -295,9 +319,45 @@ describe('Auto-refractor', () => {
     expect((await res.json()).error.code).toBe('exam_final');
   });
 
+  it("shows a failed drafts list with Try again, even with today's exams on screen", async () => {
+    server.use(
+      http.get('*/api/exams', ({ request }) =>
+        new URL(request.url).searchParams.get('status') === 'draft'
+          ? HttpResponse.json({}, { status: 500 })
+          : undefined,
+      ),
+    );
+    renderPage();
+    expect(await screen.findByRole('heading', { name: 'Loose Draft' })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Try again' })).toBeInTheDocument();
+  });
+
+  it('clears the Start exam hand-off but keeps the query string', async () => {
+    renderWithProviders(
+      <>
+        <AutoRefractorPage />
+        <Where />
+      </>,
+      {
+        user: fakeUser({ role: 'staff', branches: [PASAY] }),
+        route: { pathname: '/staff/auto-refractor', search: '?tab=x', state: { starting: true } },
+      },
+    );
+    expect(await screen.findByRole('dialog', { name: 'Start exam' })).toBeInTheDocument();
+    await vi.waitFor(() =>
+      expect(screen.getByTestId('where')).toHaveTextContent('/staff/auto-refractor?tab=x none'),
+    );
+  });
+
   it('says it is loading while the exams come', async () => {
     server.use(http.get('*/api/exams', () => delay('infinite')));
     renderPage();
     expect(await screen.findByText('Loading exams…')).toBeInTheDocument();
   });
 });
+
+// Where the page is, and what its history entry carries (a reload replays it).
+function Where() {
+  const { pathname, search, state } = useLocation();
+  return <p data-testid="where">{`${pathname}${search} ${state == null ? 'none' : 'state'}`}</p>;
+}

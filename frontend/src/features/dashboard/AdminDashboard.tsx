@@ -5,21 +5,26 @@ import { NAV } from '@/app/nav';
 import { outlineButton, statLink } from '@/components/buttons';
 import { ConfirmDialog } from '@/components/Modal';
 import { PageHeader } from '@/components/PageHeader';
-import { Panel } from '@/components/Panel';
+import { ErrorState, Panel } from '@/components/Panel';
 import { StatCard } from '@/components/StatCard';
-import { useTodayVisits } from '@/features/appointments/useVisits';
+import { useTodayVisits } from '@/features/appointments/useAppointments';
 import { useAuth } from '@/features/auth/authContext';
 import { useBranch, useTodayLine } from '@/features/branches/branchContext';
-import { cardValue, greetingFor, unpaidSummary } from '@/features/dashboard/format';
-import { useMarkNoShows, useRunRecalls } from '@/features/dashboard/useAdminTools';
+import { greetingFor, unpaidSummary } from '@/features/dashboard/format';
 import { stockLevel } from '@/features/inventory/rules';
 import { useStock } from '@/features/inventory/useInventory';
-import { useBills } from '@/features/orders/useBilling';
+import { useBills } from '@/features/orders/useOrders';
 import { useOverdueCount } from '@/features/recalls/useRecalls';
 import { useRevenueReport } from '@/features/reports/useRevenueReport';
 import { manilaToday } from '@/lib/dates';
 import { plural } from '@/lib/format';
 import { formatPesoShort } from '@/lib/money';
+import { useMutation } from '@tanstack/react-query';
+import { errorMessage } from '@/api/client';
+import { markNoShows } from '@/api/appointments';
+import { runRecalls } from '@/api/recalls';
+import { showError, showUndo } from '@/lib/undoToast';
+import { cardValue, loaded, mergeLoads, useRefresh } from '@/lib/useRefresh';
 
 // The two jobs that also run every night, with what each does, for the confirm.
 const TOOLS = {
@@ -54,21 +59,17 @@ export function AdminDashboard() {
   const noShows = useMarkNoShows();
   const [asking, setAsking] = useState<keyof typeof TOOLS | null>(null);
   const run = { recalls, noShows };
+  const cards = mergeLoads(revenue, today, overdue, stockList, unpaid);
 
   return (
     <>
       <PageHeader title={greetingFor(user?.fullName ?? '')} description={todayLine} />
+      {cards.error && <ErrorState error={cards.error} onRetry={cards.retry} />}
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-5 lg:gap-4">
         <StatCard
           label="Collected today"
           icon={Banknote}
-          value={
-            revenue.error
-              ? '—'
-              : revenue.report
-                ? formatPesoShort(revenue.report.collections.total)
-                : '…'
-          }
+          value={cardValue(revenue, () => formatPesoShort(revenue.report!.collections.total))}
           inlineNote={revenue.report && `${formatPesoShort(revenue.report.sales.net)} sales`}
           footer={
             <Link to="/admin/reports" className={statLink}>
@@ -80,7 +81,7 @@ export function AdminDashboard() {
           label="Today's visits"
           icon={CalendarDays}
           value={cardValue(today, () => String(visits.length))}
-          inlineNote={`${done} done`}
+          inlineNote={loaded(today) ? `${done} done` : undefined}
         />
         <StatCard
           warm={!!overdue.count}
@@ -93,7 +94,7 @@ export function AdminDashboard() {
           label="Low stock"
           icon={Boxes}
           value={cardValue(stockList, () => String(low))}
-          inlineNote={low === 1 ? 'item' : 'items'}
+          inlineNote={loaded(stockList) ? (low === 1 ? 'item' : 'items') : undefined}
           footer={
             <Link to="/admin/inventory" className={statLink}>
               Open inventory
@@ -104,7 +105,9 @@ export function AdminDashboard() {
           label="Unpaid balances"
           icon={Wallet}
           value={cardValue(unpaid, () => formatPesoShort(owedTotal))}
-          footer={<span className="text-subtle">{plural(owed.length, 'order')}</span>}
+          footer={
+            loaded(unpaid) && <span className="text-subtle">{plural(owed.length, 'order')}</span>
+          }
         />
       </div>
       <div className="grid items-start gap-4 lg:grid-cols-2">
@@ -155,4 +158,30 @@ export function AdminDashboard() {
       )}
     </>
   );
+}
+
+// The admin's two tools: the nightly jobs run now (for a missed night, or to see a change at once).
+// Each says what it did and refreshes the lists it changes.
+
+function useRunRecalls() {
+  const refresh = useRefresh('recall');
+  return useMutation({
+    mutationFn: runRecalls,
+    onSuccess: (r) =>
+      showUndo(
+        `Recalls updated: ${plural(r.created, 'new checkup')}, ${plural(r.notified, 'patient')} notified`,
+      ),
+    onError: (e) => showError(errorMessage(e)),
+    onSettled: refresh,
+  });
+}
+
+function useMarkNoShows() {
+  const refresh = useRefresh('noShows');
+  return useMutation({
+    mutationFn: markNoShows,
+    onSuccess: (r) => showUndo(`${plural(r.marked, 'visit')} marked as no-show`),
+    onError: (e) => showError(errorMessage(e)),
+    onSettled: refresh,
+  });
 }

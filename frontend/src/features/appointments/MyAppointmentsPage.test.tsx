@@ -9,7 +9,7 @@ import { fakeUser, renderWithProviders } from '@/test/render';
 
 // Pat Patient (P-001013, the fake server's patient@ocula.test) on the fake server, with 2 upcoming
 // visits: at the limit.
-vi.mock('@/mocks/samples', () => {
+vi.mock('@/mocks/demo', () => {
   const v = (
     id: string,
     day: string,

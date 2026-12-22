@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import {
-  cardValue,
   deskSummary,
   greeting,
   greetingFor,
@@ -110,14 +109,6 @@ describe('unpaidSummary', () => {
     const owed = [bill({ balance: 0.1, ago: 2 }), bill({ id: 'o2', balance: 0.2, ago: 7 })];
     expect(unpaidSummary(owed, now)).toEqual({ total: 0.3, oldest: 7 });
     expect(unpaidSummary([], now)).toEqual({ total: 0, oldest: 0 });
-  });
-});
-
-describe('cardValue', () => {
-  it('shows … while loading, — when it failed, else the number', () => {
-    expect(cardValue({ isLoading: true, error: null }, () => '3')).toBe('…');
-    expect(cardValue({ isLoading: false, error: new Error('x') }, () => '3')).toBe('—');
-    expect(cardValue({ isLoading: false, error: null }, () => '3')).toBe('3');
   });
 });
 

@@ -3,18 +3,19 @@ import { Link } from 'react-router';
 import { outlineButton, textLink } from '@/components/buttons';
 import { ListRow } from '@/components/ListRow';
 import { PageHeader } from '@/components/PageHeader';
-import { Panel, PanelData, PanelEmpty } from '@/components/Panel';
+import { ErrorState, Panel, PanelData, PanelEmpty } from '@/components/Panel';
 import { StatCard } from '@/components/StatCard';
 import { doctorsVisits } from '@/features/appointments/rules';
-import { useTodayVisits } from '@/features/appointments/useVisits';
+import { useTodayVisits } from '@/features/appointments/useAppointments';
 import { useAuth } from '@/features/auth/authContext';
 import { PrintEodButton } from '@/features/reports/PrintEodButton';
-import { cardValue, greetingFor } from '@/features/dashboard/format';
-import { formatLastVisit } from '@/features/patients/format';
+import { greetingFor } from '@/features/dashboard/format';
+import { formatLastVisit } from '@/features/patients/rules';
 import { manilaToday } from '@/lib/dates';
 import { useTodayLine } from '@/features/branches/branchContext';
 import { useExamsThisWeek } from '@/features/exams/useExams';
 import { usePatientCount, useRecentPatients } from '@/features/patients/usePatientList';
+import { cardValue, loaded, loadOf, mergeLoads } from '@/lib/useRefresh';
 
 // The optometrist's day: the schedule, with the patient being seen now outlined; their final exams
 // this week, every patient file, and the patients seen most recently.
@@ -29,6 +30,8 @@ export function DoctorDashboard() {
   const records = usePatientCount();
   const recentList = useRecentPatients();
   const recent = recentList.patients;
+  // The cards with no panel below to retry them.
+  const cards = mergeLoads(loadOf(examsThisWeek), loadOf(records));
 
   return (
     <>
@@ -37,12 +40,13 @@ export function DoctorDashboard() {
         description={todayLine}
         actions={<PrintEodButton className={outlineButton} />}
       />
+      {cards.error && <ErrorState error={cards.error} onRetry={cards.retry} />}
       <div className="grid gap-3 sm:grid-cols-3 lg:gap-4">
         <StatCard
           label="Today's patients"
           icon={Users}
           value={cardValue(todayVisits, () => String(doctorSchedule.length))}
-          inlineNote={`${done} completed`}
+          inlineNote={loaded(todayVisits) ? `${done} completed` : undefined}
         />
         <StatCard
           label="Examinations"
@@ -60,7 +64,7 @@ export function DoctorDashboard() {
       <div className="grid items-start gap-4 lg:grid-cols-5">
         <Panel
           title="Schedule"
-          count={doctorSchedule.length}
+          count={loaded(todayVisits) ? doctorSchedule.length : undefined}
           action={
             <Link to="/doctor/schedule" className={textLink}>
               Full schedule

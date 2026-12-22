@@ -4,19 +4,25 @@ import { ApiError, errorMessage, fieldErrors } from '@/api/client';
 import { outlineButton, primaryButton } from '@/components/buttons';
 import { FormCheck, FormError, FormField, FormSelect } from '@/components/FormField';
 import { Modal } from '@/components/Modal';
-import { StepWindow } from '@/components/StepWindow';
-import { SummaryCard } from '@/components/SummaryCard';
+import { StepWindow, SummaryCard } from '@/components/StepWindow';
 import { PatientPicker, type PatientChoice } from '@/features/patients/PatientPicker';
 import { useBranch } from '@/features/branches/branchContext';
-import { DISCOUNT, LENS_OPTION, ORDER_STEPS, reviewRows } from '@/features/orders/format';
+import {
+  DISCOUNT,
+  LENS_OPTION,
+  ORDER_STEPS,
+  reviewRows,
+  buildOrder,
+  orderMoney,
+  type OrderDraft,
+} from '@/features/orders/rules';
 import { PaymentFields, type PaymentDraft } from '@/features/orders/PaymentFields';
 import { PickedProduct, ProductSelect } from '@/features/orders/ProductPicker';
-import { buildOrder, orderMoney, type OrderDraft } from '@/features/orders/rules';
-import { useSaveOrder } from '@/features/orders/useBilling';
-import { usePatientProfile } from '@/features/patients/usePatientProfile';
+import { useSaveOrder } from '@/features/orders/useOrders';
+import { usePatientProfile } from '@/features/patients/usePatientList';
 import { formatShortDate } from '@/lib/dates';
-import { formatPeso, isAmount } from '@/lib/money';
-import { randomId } from '@/lib/randomId';
+import { amountError, formatPeso, isAmount } from '@/lib/money';
+import { randomId } from '@/lib/storage';
 import { cn } from '@/lib/utils';
 import type { DiscountType, LensOption, ProductChoice } from '@/types/clinic';
 
@@ -43,7 +49,8 @@ const OTHER_KINDS = [
 function OthersField({ onAdd }: { onAdd: (p: ProductChoice) => void }) {
   const [what, setWhat] = useState('');
   const [amount, setAmount] = useState('');
-  const ok = what.trim().length >= 3 && isAmount(amount) && Number(amount) > 0;
+  const problem = amountError(amount);
+  const ok = what.trim().length >= 3 && isAmount(amount) && Number(amount) > 0 && !problem;
   return (
     <Group title="Others">
       <div className="grid gap-4 sm:grid-cols-[1fr_10rem_auto] sm:items-end">
@@ -58,6 +65,7 @@ function OthersField({ onAdd }: { onAdd: (p: ProductChoice) => void }) {
           name="order-other-amount"
           inputMode="decimal"
           value={amount}
+          error={problem}
           onChange={(e) => setAmount(e.target.value)}
         />
         <button
@@ -135,8 +143,18 @@ export function NewOrderModal({
     rxId,
     rx,
   };
-  const { items, discount, subtotal, total } = orderMoney(draft);
-  const canGo = [Boolean(patient), true, items.length > 0, !save.isPending][step];
+  const { items, discount, subtotal, total, discountError } = orderMoney(draft);
+  const payError = amountError(payNow.amount);
+  const canGo = [
+    Boolean(patient),
+    true,
+    items.length > 0 && !discountError,
+    !save.isPending && !discountError && !payError,
+  ][step];
+  // A refused field this step does not show (an item, or the discount from the review) is said at the top.
+  const unseen = Object.entries(fields)
+    .filter(([k]) => step !== 2 || !k.startsWith('discount'))
+    .map(([, m]) => m);
   const hint =
     step === 0 && !patient
       ? 'Choose a patient to continue.'
@@ -192,7 +210,9 @@ export function NewOrderModal({
         onCancel={onClose}
         onFinish={finish}
       >
-        <FormError message={problem ? errorMessage(problem) : ''} />
+        <FormError
+          message={!problem ? '' : unseen.length ? unseen.join(' ') : errorMessage(problem)}
+        />
 
         {step === 0 && (
           <PatientPicker
@@ -336,7 +356,7 @@ export function NewOrderModal({
                     name="order-discount"
                     inputMode="decimal"
                     value={discount}
-                    error={fields.discount}
+                    error={discountError || fields.discount}
                     onChange={(e) => setTypedDiscount(e.target.value)}
                   />
                 )}
@@ -368,7 +388,12 @@ export function NewOrderModal({
             rows={reviewRows(draft)}
           >
             <Group title="Down payment (optional)">
-              <PaymentFields name="order-pay" value={payNow} onChange={setPayNow} />
+              <PaymentFields
+                name="order-pay"
+                value={payNow}
+                errors={{ amount: payError }}
+                onChange={setPayNow}
+              />
             </Group>
             <div className="grid w-full grid-cols-2 gap-2">
               <button

@@ -77,7 +77,3 @@ export function deskSummary(
     ...unpaidSummary(data.bills, now),
   };
 }
-
-// A stat card's number: "…" while it loads, "—" when it could not be loaded.
-export const cardValue = (q: { isLoading: boolean; error: unknown }, value: () => string) =>
-  q.error ? '—' : q.isLoading ? '…' : value();

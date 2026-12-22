@@ -2,16 +2,14 @@ import { useState } from 'react';
 import { useLocation } from 'react-router';
 import { outlineButton } from '@/components/buttons';
 import { CallLink } from '@/components/CallLink';
-import { EmptyState, ErrorState, Loading } from '@/components/EmptyState';
-import { FilterTabs } from '@/components/FilterTabs';
+import { EmptyState, ErrorState, Loading, Panel, PanelEmpty } from '@/components/Panel';
+import { FilterTabs, SearchBox } from '@/components/Filters';
 import { ListRow } from '@/components/ListRow';
 import { PageHeader } from '@/components/PageHeader';
-import { Panel, PanelEmpty } from '@/components/Panel';
-import { SearchBox } from '@/components/SearchBox';
 import type { BookingStart } from '@/features/appointments/booking';
-import { StaffBookingModal } from '@/features/appointments/StaffBookingModal';
-import { useTomorrowVisits, useVisitActions } from '@/features/appointments/useVisits';
-import { useMarkJobCalled, useReadyJobOrders } from '@/features/orders/useJobOrders';
+import { StaffBookingModal } from '@/features/appointments/BookingModal';
+import { useTomorrowVisits, useVisitActions } from '@/features/appointments/useAppointments';
+import { useMarkJobCalled, useReadyJobOrders } from '@/features/orders/useOrders';
 import {
   callWords,
   dueWords,

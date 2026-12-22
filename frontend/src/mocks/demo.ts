@@ -46,13 +46,15 @@ export interface PastExam {
   diagnosis: string;
   od: Reading;
   os: Reading;
+  // The doctor's instructions on its prescription.
+  notes?: string;
 }
 
 // The demo patients' home branch, by place.
 type Branch = 'Pasay' | 'Taguig';
 
 // Made-up people and records for trying the screens: every name and number here is invented. It is
-// used only when the dev server runs with the mock switch on (see samples.ts); a real build never
+// used only when the dev server runs with the mock switch on (the rows below); a real build never
 // includes it. Every date is counted from today, so the screens look current whenever they open.
 
 const JUN = 'Dr. Jun Bueza';
@@ -335,6 +337,7 @@ export function buildDemo(now: Date = new Date()) {
       diagnosis: DIAGNOSES[k % DIAGNOSES.length],
       od,
       os,
+      notes: k === 0 ? 'Wear full time, including for reading.' : undefined,
     };
   });
 
@@ -350,3 +353,34 @@ export function buildDemo(now: Date = new Date()) {
     myExams,
   };
 }
+
+// shortcut: the data each screen shows until its API exists. It is empty in a real build. Run the
+// dev server with VITE_USE_MOCKS=true (the same switch as the mock API) and demo.ts fills every
+// screen with made-up patients, visits, bills, job orders, stock and scans you can filter and click
+// through. Each feature phase replaces its block with an api/ call, a query hook and an MSW
+// handler.
+
+// Fake rows only while developing with mocks on. In a production build `import.meta.env.DEV` is
+// false, so this is always null and the demo module is dropped from the bundle.
+const demo = import.meta.env.DEV && import.meta.env.VITE_USE_MOCKS === 'true' ? buildDemo() : null;
+
+export const recalls: Recall[] = demo?.recalls ?? [];
+
+export const patients: PatientSummary[] = demo?.patients ?? [];
+
+// Appointments page: every booked visit (each carries its own day) and the free gaps between them.
+export const agenda: Appointment[] = demo?.agenda ?? [];
+export const openSlots: OpenSlot[] = demo?.openSlots ?? [];
+// The optometrists who can be booked, by full name.
+export const doctors: string[] = ['Dr. Jun Bueza', 'Dr. Daisie Bueza'];
+
+export const receipts: Receipt[] = demo?.receipts ?? [];
+
+export const jobOrders: JobOrder[] = demo?.jobOrders ?? [];
+
+export const scans: Scan[] = demo?.scans ?? [];
+
+export const stock: StockItem[] = demo?.stock ?? [];
+
+// The test patient's past exams, added to the fake server's exams.
+export const myExams: PastExam[] = demo?.myExams ?? [];

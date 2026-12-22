@@ -10,7 +10,7 @@ import { fakeUser, renderWithProviders } from '@/test/render';
 
 // "Now" is Thursday 26 Nov 2026 in Manila. Ana has a final exam today (so a current prescription)
 // and a draft, a visit next week, a cancelled one later, a past one and an open recall.
-vi.mock('@/mocks/samples', () => ({
+vi.mock('@/mocks/demo', () => ({
   receipts: [
     {
       id: 'OR-7',

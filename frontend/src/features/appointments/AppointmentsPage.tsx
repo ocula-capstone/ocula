@@ -1,12 +1,10 @@
-import { useState } from 'react';
-import { EmptyState, ErrorState, Loading } from '@/components/EmptyState';
-import { FilterField } from '@/components/FilterField';
-import { FilterSearch } from '@/components/SearchBox';
-import { FilterTabs } from '@/components/FilterTabs';
+import { useEffect, useState } from 'react';
+import { EmptyState, ErrorState, Loading } from '@/components/Panel';
+import { FilterField, FilterTabs, FilterSearch } from '@/components/Filters';
 import { OptionMenu } from '@/components/OptionMenu';
 import { PageHeader, PrimaryAction } from '@/components/PageHeader';
 import type { BookingStart } from '@/features/appointments/booking';
-import { StaffBookingModal } from '@/features/appointments/StaffBookingModal';
+import { StaffBookingModal } from '@/features/appointments/BookingModal';
 import { DateRangePicker, type DateChoice } from '@/features/appointments/DateRangePicker';
 import { FieldWorkTab } from '@/features/appointments/FieldWorkTab';
 import { VisitTable } from '@/features/appointments/VisitTable';
@@ -16,14 +14,14 @@ import {
   nextSevenDays,
   rangeFor,
   type Tab,
-} from '@/features/appointments/days';
-import { isInactive, openStretches } from '@/features/appointments/rules';
-import { useSlotTimes } from '@/features/appointments/useBooking';
-import { useVisits } from '@/features/appointments/useVisits';
+  isInactive,
+  openStretches,
+} from '@/features/appointments/rules';
+import { useSlotTimes, useVisits } from '@/features/appointments/useAppointments';
 import { useBranch } from '@/features/branches/branchContext';
 import { formatWeekday, manilaToday } from '@/lib/dates';
-import { plural } from '@/lib/format';
-import { matchesSearch } from '@/lib/search';
+import { plural, matchesSearch } from '@/lib/format';
+import { cardValue, loaded } from '@/lib/useRefresh';
 import type { VisitStatus } from '@/types/clinic';
 
 const TABS: Tab[] = ['Day', 'Week', 'Month'];
@@ -50,7 +48,8 @@ const summaryOf = (picked: string[], noun: string) =>
 // Cancelled and missed visits are listed too, in their own group under the others.
 export function AppointmentsPage() {
   const { current } = useBranch();
-  const today = manilaToday();
+  const now = useNow();
+  const today = manilaToday(new Date(now));
   const [date, setDate] = useState<DateChoice>(NO_DATE);
   const [doctor, setDoctor] = useState<string[]>([]);
   const [status, setStatus] = useState<string[]>([]);
@@ -200,8 +199,10 @@ export function AppointmentsPage() {
               <div className="order-last flex basis-full items-center justify-between gap-3 border-t border-line pt-3 lg:order-2 lg:ml-auto lg:basis-auto lg:justify-end lg:border-0 lg:pt-0">
                 <p className="text-[13px] text-subtle" aria-live="polite">
                   {'Showing '}
-                  <b className="font-semibold text-ink">{shown.length}</b>
-                  {` of ${plural(visits.length, 'visit')}`}
+                  <b className="font-semibold text-ink">
+                    {cardValue({ isLoading, error: failed }, () => String(shown.length))}
+                  </b>
+                  {loaded({ isLoading, error: failed }) && ` of ${plural(visits.length, 'visit')}`}
                   {!dateChanged && ' (next 7 days)'}
                 </p>
               </div>
@@ -230,6 +231,7 @@ export function AppointmentsPage() {
                     key={d}
                     day={d}
                     today={today}
+                    now={now}
                     title={single ? undefined : formatWeekday(d) + (d === today ? ' · Today' : '')}
                     visits={dayVisits}
                     history={visits}
@@ -268,4 +270,15 @@ export function AppointmentsPage() {
       {booking && <StaffBookingModal start={booking} onClose={() => setBooking(null)} />}
     </>
   );
+}
+
+// The current time, refreshed every `everyMs`: Today moves at Manila midnight, and No-show appears
+// in the menu once a visit is late.
+function useNow(everyMs = 30_000): number {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const id = setInterval(() => setNow(Date.now()), everyMs);
+    return () => clearInterval(id);
+  }, [everyMs]);
+  return now;
 }

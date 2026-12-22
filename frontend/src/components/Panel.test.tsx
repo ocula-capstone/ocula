@@ -1,7 +1,7 @@
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { ApiError, NETWORK_ERROR, NO_ACCESS } from '@/api/client';
-import { ErrorState } from '@/components/EmptyState';
+import { ErrorState } from '@/components/Panel';
 
 describe('ErrorState', () => {
   it("shows the server's message with Try again", () => {

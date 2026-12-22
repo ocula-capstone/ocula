@@ -2,14 +2,14 @@ import { Camera } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router';
 import { outlineButton } from '@/components/buttons';
-import { EmptyState, ErrorState, Loading } from '@/components/EmptyState';
-import { AddAndPd, EyeReading } from '@/components/EyeReading';
-import { FilterTabs } from '@/components/FilterTabs';
+import { EmptyState, ErrorState, Loading } from '@/components/Panel';
+import { AddAndPd, EyeReading } from '@/components/Prescriptions';
+import { FilterTabs } from '@/components/Filters';
 import { ConfirmDialog } from '@/components/Modal';
 import { PageHeader, PrimaryAction } from '@/components/PageHeader';
 import { StatusBadge } from '@/components/Status';
-import { statusTone } from '@/components/statusTone';
-import { useVisits } from '@/features/appointments/useVisits';
+import { statusTone } from '@/lib/format';
+import { useVisits } from '@/features/appointments/useAppointments';
 import {
   ExamReadingsModal,
   FinalPrescriptionModal,
@@ -34,14 +34,14 @@ export function AutoRefractorPage() {
   const { exams, isLoading, error, retry } = useExams();
   const [tab, setTab] = useState('All');
   // The staff dashboard's New menu opens this screen with Start exam open.
-  const { state, pathname } = useLocation();
+  const { state, pathname, search } = useLocation();
   const navigate = useNavigate();
   const [starting, setStarting] = useState(
     Boolean((state as { starting?: boolean } | null)?.starting),
   );
   // The dashboard's "Start exam" is used once: clear it, or a reload would open the window again.
   useEffect(() => {
-    if (starting) navigate(pathname, { replace: true, state: null });
+    if (starting) navigate({ pathname, search }, { replace: true, state: null });
     // eslint-disable-next-line react-hooks/exhaustive-deps -- only on arrival
   }, []);
   const [finishing, setFinishing] = useState<Scan | null>(null);
@@ -72,7 +72,8 @@ export function AutoRefractorPage() {
       <div className="flex flex-wrap items-center gap-3">
         <FilterTabs label="Status" options={TABS} value={tab} onChange={setTab} />
       </div>
-      {error && exams.length === 0 && <ErrorState error={error} onRetry={retry} />}
+      {/* Even with rows: they may be only one of the two lists (today's, earlier drafts). */}
+      {error && <ErrorState error={error} onRetry={retry} />}
       {isLoading && <Loading>Loading exams…</Loading>}
       {!error && !isLoading && shown.length === 0 && (
         <EmptyState
@@ -149,8 +150,11 @@ export function AutoRefractorPage() {
           description={`${deleting.patient}'s readings and slip photo are removed.`}
           keepLabel="Keep draft"
           confirmLabel="Delete draft"
-          disabled={deleteDraft.isPending}
-          onConfirm={() => deleteDraft.mutate(deleting, { onSettled: () => setDeleting(null) })}
+          // Closed at once: isPending comes a tick late, so a double-click would send two deletes.
+          onConfirm={() => {
+            setDeleting(null);
+            deleteDraft.mutate(deleting);
+          }}
           onClose={() => setDeleting(null)}
         />
       )}

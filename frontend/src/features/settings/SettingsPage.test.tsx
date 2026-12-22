@@ -12,8 +12,8 @@ import { fakeUser, renderWithProviders } from '@/test/render';
 const PASAY = { id: 'b-pasay', code: 'PASAY', name: 'MRB Optical Clinic Pasay' };
 
 // The demo patient's file (Pat Patient), which GET /me/patient reads.
-vi.mock('@/mocks/samples', async (original) => ({
-  ...(await original<typeof import('@/mocks/samples')>()),
+vi.mock('@/mocks/demo', async (original) => ({
+  ...(await original<typeof import('@/mocks/demo')>()),
   patients: [
     {
       id: 'P-001013',

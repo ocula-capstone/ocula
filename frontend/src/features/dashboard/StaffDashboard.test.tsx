@@ -1,17 +1,17 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { delay, http, HttpResponse } from 'msw';
 import { Route, Routes, useLocation } from 'react-router';
 import { describe, expect, it, vi } from 'vitest';
 import { StaffDashboard } from '@/features/dashboard/StaffDashboard';
 import { AutoRefractorPage } from '@/features/exams/AutoRefractorPage';
-import { PASAY } from '@/mocks/branches';
-import { jobOrders } from '@/mocks/samples';
+import { PASAY } from '@/mocks/users';
+import { jobOrders } from '@/mocks/demo';
 import { startFakeServer } from '@/test/fakeServer';
 import { fakeUser, renderWithProviders } from '@/test/render';
 
 // Test-only rows, in the order the comp shows them. The numbers below follow from these.
-vi.mock('@/mocks/samples', () => {
+vi.mock('@/mocks/demo', () => {
   const rc = (
     id: string,
     patient: string,
@@ -180,6 +180,23 @@ describe('StaffDashboard header', () => {
     await userEvent.setup().click(screen.getByRole('button', { name: /^New/ }));
     await userEvent.setup().click(await screen.findByRole('menuitem', { name: choice }));
     expect(await screen.findByRole('dialog', { name: window })).toBeInTheDocument();
+  });
+
+  it('New menu: a double click on a choice leaves its window open', async () => {
+    renderPage();
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('button', { name: /^New/ }));
+    await user.dblClick(await screen.findByRole('menuitem', { name: 'New patient' }));
+    const dialog = await screen.findByRole('dialog', { name: 'New patient' });
+    // In a browser the second click lands on the dimmed page that just opened under the pointer.
+    const backdrop = document.querySelector('[role="presentation"]')!;
+    for (const type of ['pointerdown', 'mousedown', 'pointerup', 'mouseup', 'click'])
+      fireEvent(backdrop, new MouseEvent(type, { bubbles: true, detail: 2 }));
+    await new Promise((r) => setTimeout(r, 50));
+    expect(dialog).toBeInTheDocument();
+    // A single click outside still closes it.
+    await user.click(backdrop);
+    await waitFor(() => expect(dialog).not.toBeInTheDocument());
   });
 
   it('New menu: Start exam opens the Start exam window on the exams screen', async () => {
@@ -369,7 +386,7 @@ describe('StaffDashboard side panels', () => {
 describe('StaffDashboard loading and errors', () => {
   const lists = ['appointments', 'recalls', 'inventory', 'orders', 'job-orders'];
   // Counts the cards would make up from an empty list.
-  const madeUp = [/0 done/, 'Nothing booked next', /0 waiting/, /due today/];
+  const madeUp = [/0 done/, 'Nothing booked next', /0 waiting/, /due today/, /0 invoices/];
 
   it('says the panels are loading, with no numbers yet', async () => {
     for (const path of lists) server.use(http.get(`*/api/${path}`, () => delay('infinite')));
@@ -401,5 +418,7 @@ describe('StaffDashboard loading and errors', () => {
     expect(
       within(screen.getByRole('group', { name: 'Unpaid balances' })).getByText('—'),
     ).toBeVisible();
+    // The cards with no panel below (overdue count, glasses ready) get their own Try again.
+    expect(screen.getAllByRole('button', { name: 'Try again' })).toHaveLength(4);
   });
 });

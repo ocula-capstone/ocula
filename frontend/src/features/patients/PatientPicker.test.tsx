@@ -6,7 +6,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { PatientPicker, type PatientChoice } from '@/features/patients/PatientPicker';
 import { startFakeServer } from '@/test/fakeServer';
 
-vi.mock('@/mocks/samples', () => ({
+vi.mock('@/mocks/demo', () => ({
   agenda: [],
   doctors: [],
   patients: [{ id: 'p1', code: 'P-000001', name: 'Ana Reyes', phone: null, branch: null }],

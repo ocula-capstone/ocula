@@ -4,14 +4,14 @@ import {
   createScheduleChange,
   deleteScheduleChange,
   listScheduleChanges,
-} from '@/api/scheduleChanges';
-import { listSchedules, type Doctor } from '@/api/schedules';
+  listSchedules,
+  type Doctor,
+} from '@/api/schedules';
 import { allDoctors, branchesOf } from '@/features/branches/rules';
 import { useDoctorHours } from '@/features/schedules/useDoctorHours';
 import { dayToDate } from '@/lib/dates';
 import { plural } from '@/lib/format';
-import { loadOf, mergeLoads } from '@/lib/load';
-import { useRefresh } from '@/lib/useRefresh';
+import { loadOf, mergeLoads, useRefresh } from '@/lib/useRefresh';
 
 // Who is in on a day (weekly hours plus that day's changes), and setting it; a change moves visits.
 

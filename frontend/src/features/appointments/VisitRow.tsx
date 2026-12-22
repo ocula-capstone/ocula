@@ -1,15 +1,13 @@
 import { Avatar } from '@/components/Avatar';
-import { cancelNote } from '@/features/appointments/format';
-import { canMarkNoShow, isInactive, nextStep } from '@/features/appointments/rules';
+import { cancelNote, canMarkNoShow, isInactive, nextStep } from '@/features/appointments/rules';
 import { manilaToday } from '@/lib/dates';
 import { cn } from '@/lib/utils';
 import type { Appointment, VisitStatus } from '@/types/clinic';
-import { statusTone, TONE_FILL } from '@/components/statusTone';
+import { statusTone, TONE_FILL } from '@/lib/format';
 import { Link } from 'react-router';
 import { tableAction, tableActionQuiet, tableActionSolid } from '@/components/buttons';
 import { MoreMenu, MoreMenuItem, MoreMenuSeparator } from '@/components/MoreMenu';
-import { useVisitActions } from '@/features/appointments/useVisits';
-import { ROW } from '@/features/appointments/grid';
+import { useVisitActions } from '@/features/appointments/useAppointments';
 import { ROLE_HOME, useAuth } from '@/features/auth/authContext';
 
 // One visit as a row of the table: time, patient, doctor, status, the main action and the menu.
@@ -70,7 +68,7 @@ export function VisitRow({
         <VisitStatusPill status={v.status} />
       </div>
       <div role="cell" className="order-5 flex-1 md:order-0 md:flex-none">
-        <MainAction visit={v} onRebook={onRebook} />
+        <MainAction visit={v} now={now} onRebook={onRebook} />
       </div>
       <div role="cell" className="order-6 md:order-0">
         <VisitMenu
@@ -117,15 +115,17 @@ function useRecordsLink() {
 // The main action of a row: one button, in the same column on every row.
 function MainAction({
   visit: v,
+  now,
   onRebook,
 }: {
   visit: Appointment;
+  now: number;
   onRebook: (v: Appointment) => void;
 }) {
   const actions = useVisitActions();
   const recordsLink = useRecordsLink();
   const hidden = <span className="sr-only"> for {v.patient}</span>;
-  const next = nextStep(v, manilaToday());
+  const next = nextStep(v, manilaToday(new Date(now)));
   if (next)
     return (
       <button
@@ -213,3 +213,10 @@ function VisitMenu({
     </MoreMenu>
   );
 }
+
+// Every row of the visit table is one grid: time | patient | doctor | status | action | menu. On a
+// phone the same cells wrap into a small card instead (time and status on the first line, then
+// patient, doctor, action).
+export const GRID =
+  'md:grid md:grid-cols-[96px_minmax(0,2.4fr)_minmax(0,1.4fr)_180px_140px_44px] md:items-center md:gap-4 md:px-6';
+export const ROW = `flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-line/60 px-4 py-3 md:min-h-[68px] md:py-2.5 ${GRID}`;

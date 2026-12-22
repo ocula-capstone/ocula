@@ -10,13 +10,13 @@ import {
   formatLastVisit,
   recallClass,
   recallStatus,
-} from '@/features/patients/format';
-import { branchPlace } from '@/lib/branchName';
-import { rowClick } from '@/lib/rowClick';
+} from '@/features/patients/rules';
+import { branchPlace, formatPhone } from '@/lib/format';
+import { rowClick } from '@/lib/theme';
 import { formatPesoShort } from '@/lib/money';
-import { formatPhone } from '@/lib/phone';
 import type { PatientSummary } from '@/types/clinic';
-import { StatusBadge, type StatusTone } from '@/components/Status';
+import { StatusBadge } from '@/components/Status';
+import type { StatusTone } from '@/lib/format';
 import { cn } from '@/lib/utils';
 
 // A patient's name opens their record (patients/:id); so does a click anywhere on the row or card.

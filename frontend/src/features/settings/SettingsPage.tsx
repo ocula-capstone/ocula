@@ -2,16 +2,17 @@ import { Link } from 'react-router';
 import { ROLE_LABEL } from '@/app/nav';
 import type { MyDetails } from '@/api/patients';
 import { outlineButton, primaryButton } from '@/components/buttons';
-import { FormError, FormField } from '@/components/FormField';
+import { FormError, FormField, FormCheck, FormSelect } from '@/components/FormField';
 import { PageHeader } from '@/components/PageHeader';
-import { Panel, PanelData } from '@/components/Panel';
+import { Panel, PanelData, ErrorState, Loading } from '@/components/Panel';
 import { changePasswordPath, useAuth } from '@/features/auth/authContext';
 import { useBranch } from '@/features/branches/branchContext';
-import { ClinicSettingsPanel } from '@/features/settings/ClinicSettingsPanel';
-import { useMyPatient } from '@/features/patients/usePatientProfile';
-import { useMyDetailsForm } from '@/features/settings/forms';
-import { formatPhone } from '@/lib/phone';
+import { useMyPatient } from '@/features/patients/usePatientList';
+import { useMyDetailsForm, useSettingsForm } from '@/features/settings/forms';
+import { formatPhone } from '@/lib/format';
 import { cn } from '@/lib/utils';
+import { useQuery } from '@tanstack/react-query';
+import { getSettings, type ClinicSettings } from '@/api/settings';
 
 // Who you are and your password; a patient's own details; the admin's clinic settings.
 export function SettingsPage() {
@@ -49,7 +50,6 @@ export function SettingsPage() {
             To change your name, phone number or email, ask the clinic admin.
           </p>
         </Panel>
-        {user.role === 'patient' && <MyDetailsPanel />}
         <Panel title="Password" className="lg:col-span-2">
           <p className="text-sm text-subtle">
             Choose a new password. You stay signed in on this device.
@@ -61,6 +61,8 @@ export function SettingsPage() {
             Change password
           </Link>
         </Panel>
+        {/* After Password, so Password sits beside Profile (3 + 2 of the 5 columns). */}
+        {user.role === 'patient' && <MyDetailsPanel />}
         {user.role === 'admin' && <ClinicSettingsPanel />}
       </div>
     </>
@@ -98,6 +100,85 @@ function MyDetailsForm({ details }: { details: MyDetails }) {
         autoComplete="organization-title"
         error={errors.occupation?.message}
         {...register('occupation')}
+      />
+      <div className="flex justify-end">
+        <button type="submit" disabled={isSubmitting || !isDirty} className={primaryButton}>
+          {isSubmitting ? 'Saving…' : 'Save'}
+        </button>
+      </div>
+    </form>
+  );
+}
+
+// The clinic settings, kept under 'settings' (useSettingsForm writes the saved ones back there).
+const useClinicSettings = () => useQuery({ queryKey: ['settings'], queryFn: getSettings });
+
+// The clinic-wide settings, for the admin: when patients are due for a checkup and how far ahead
+// the call list looks, the default low-stock level, whether a one-time password must be changed,
+// and the doctors' travel time between the branches.
+function ClinicSettingsPanel() {
+  const { data, error, refetch } = useClinicSettings();
+  return (
+    <Panel title="Clinic settings" className="lg:col-span-5">
+      {error ? (
+        <ErrorState error={error} onRetry={() => void refetch()} />
+      ) : data ? (
+        <SettingsForm settings={data} />
+      ) : (
+        <Loading className="px-2 py-3">Loading the settings…</Loading>
+      )}
+    </Panel>
+  );
+}
+
+function SettingsForm({ settings }: { settings: ClinicSettings }) {
+  const {
+    register,
+    watch,
+    setValue,
+    onSubmit,
+    formError,
+    formState: { errors, isSubmitting, isDirty },
+  } = useSettingsForm(settings);
+  return (
+    <form onSubmit={onSubmit} noValidate className="space-y-4 px-2 py-2">
+      <FormError message={formError} />
+      <div className="grid gap-4 sm:grid-cols-2">
+        <FormSelect
+          label="Checkup reminder after the last exam"
+          error={errors.recallIntervalMonths?.message}
+          {...register('recallIntervalMonths')}
+        >
+          <option value={6}>6 months</option>
+          <option value={12}>12 months</option>
+          <option value={24}>24 months</option>
+        </FormSelect>
+        <FormField
+          label="Call list shows checkups due within (days)"
+          type="number"
+          inputMode="numeric"
+          error={errors.recallWindowDays?.message}
+          {...register('recallWindowDays')}
+        />
+        <FormField
+          label="Low stock at (items with no reorder level of their own)"
+          type="number"
+          inputMode="numeric"
+          error={errors.lowStockThreshold?.message}
+          {...register('lowStockThreshold')}
+        />
+        <FormField
+          label="Travel time between branches (minutes)"
+          type="number"
+          inputMode="numeric"
+          error={errors.travelMinutes?.message}
+          {...register('travelMinutes')}
+        />
+      </div>
+      <FormCheck
+        label="New staff accounts must change their one-time password"
+        checked={watch('forcePasswordChange')}
+        onChange={(on) => setValue('forcePasswordChange', on, { shouldDirty: true })}
       />
       <div className="flex justify-end">
         <button type="submit" disabled={isSubmitting || !isDirty} className={primaryButton}>

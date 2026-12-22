@@ -18,12 +18,12 @@ import {
 } from '@/components/buttons';
 import { PageHeader } from '@/components/PageHeader';
 import { StatCard } from '@/components/StatCard';
-import { useTodayVisits, useVisitActions } from '@/features/appointments/useVisits';
-import { StaffBookingModal } from '@/features/appointments/StaffBookingModal';
+import { useTodayVisits, useVisitActions } from '@/features/appointments/useAppointments';
+import { StaffBookingModal } from '@/features/appointments/BookingModal';
 import { WalkInModal } from '@/features/appointments/WalkInModal';
 import { useAuth } from '@/features/auth/authContext';
 import { PrintEodButton } from '@/features/reports/PrintEodButton';
-import { cardValue, deskSummary, greetingFor, needsAttention } from '@/features/dashboard/format';
+import { deskSummary, greetingFor, needsAttention } from '@/features/dashboard/format';
 import { formatManilaTodayShort, manilaToday } from '@/lib/dates';
 import { plural } from '@/lib/format';
 import { formatPesoShort } from '@/lib/money';
@@ -31,17 +31,15 @@ import { cn } from '@/lib/utils';
 import { dueWords, recallGroup } from '@/features/recalls/format';
 import { useOverdueCount, useRecalls } from '@/features/recalls/useRecalls';
 import { useState } from 'react';
-import { from24 } from '@/features/appointments/days';
-import { nextStep } from '@/features/appointments/rules';
+import { from24, nextStep } from '@/features/appointments/rules';
 import { useClosingTime } from '@/features/branches/branchContext';
 import { useStock } from '@/features/inventory/useInventory';
 import { NewOrderModal } from '@/features/orders/NewOrderModal';
-import { useBills } from '@/features/orders/useBilling';
-import { useReadyJobOrders } from '@/features/orders/useJobOrders';
-import { FilterTabs } from '@/components/FilterTabs';
+import { useBills, useReadyJobOrders } from '@/features/orders/useOrders';
+import { FilterTabs } from '@/components/Filters';
 import { ListRow } from '@/components/ListRow';
-import { Panel, PanelData, PanelEmpty } from '@/components/Panel';
-import { loaded, mergeLoads, type LoadState } from '@/lib/load';
+import { ErrorState, Panel, PanelData, PanelEmpty } from '@/components/Panel';
+import { cardValue, loaded, mergeLoads, type LoadState } from '@/lib/useRefresh';
 import type { Appointment, Recall } from '@/types/clinic';
 import {
   DropdownMenu,
@@ -54,7 +52,8 @@ import { NewPatientDialog } from '@/features/patients/PatientDialogs';
 
 // The header's two buttons share one size: smaller than a form button, so they sit beside the
 // greeting without crowding it.
-const headerButton = 'min-h-10 px-3.5 text-[13px]';
+// Labels stay on one line; at 320px the row wraps instead.
+const headerButton = 'min-h-10 px-3.5 text-[13px] whitespace-nowrap';
 
 // The front desk's day, as designed: four numbers that point at the next job, today's queue,
 // and what needs attention. Staff see balances owed but no revenue, by decision.
@@ -80,6 +79,8 @@ export function StaffDashboard() {
   const stockList = useStock();
   const desk = deskSummary({ visits: todayQueue, recalls: recallList.recalls, bills: owed });
   const closes = useClosingTime();
+  // The cards with no panel below to retry them.
+  const cards = mergeLoads(overdueCount, readyList);
 
   return (
     <>
@@ -89,7 +90,7 @@ export function StaffDashboard() {
           .filter(Boolean)
           .join(' · ')}
         actions={
-          <div className="flex items-center gap-3">
+          <div className="flex flex-wrap items-center gap-3">
             <button
               type="button"
               onClick={() => setOpen('walkIn')}
@@ -103,6 +104,7 @@ export function StaffDashboard() {
         }
       />
 
+      {cards.error && <ErrorState error={cards.error} onRetry={cards.retry} />}
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4">
         <StatCard
           label="Today's visits"
@@ -139,7 +141,7 @@ export function StaffDashboard() {
           label="Ready for pickup"
           icon={PackageCheck}
           value={cardValue(readyList, () => String(ready))}
-          inlineNote={ready === 1 ? 'job order' : 'job orders'}
+          inlineNote={loaded(readyList) ? (ready === 1 ? 'job order' : 'job orders') : undefined}
           footer={
             // No texting (SMS is out of scope): the call list's Glasses ready tab.
             <Link to="/staff/recalls" state={{ tab: 'Glasses ready' }} className={statLink}>
@@ -152,10 +154,12 @@ export function StaffDashboard() {
           icon={Wallet}
           value={cardValue(unpaid, () => formatPesoShort(desk.total))}
           footer={
-            <span className="text-subtle">
-              {plural(owed.length, 'invoice')}
-              {owed.length > 0 && ` · oldest ${plural(desk.oldest, 'day')}`}
-            </span>
+            loaded(unpaid) && (
+              <span className="text-subtle">
+                {plural(owed.length, 'invoice')}
+                {owed.length > 0 && ` · oldest ${plural(desk.oldest, 'day')}`}
+              </span>
+            )
           }
         />
       </div>

@@ -1,15 +1,14 @@
 import { useState } from 'react';
 import { primaryButton, rowAction } from '@/components/buttons';
 import { CopyButton } from '@/components/CopyButton';
-import { EmptyState, ErrorState, Loading } from '@/components/EmptyState';
+import { EmptyState, ErrorState, Loading, Panel, PanelEmpty } from '@/components/Panel';
 import { FormSelect } from '@/components/FormField';
-import { Panel, PanelEmpty } from '@/components/Panel';
 import { StatusBadge } from '@/components/Status';
-import { QUEUE_TONE, queueWords } from '@/features/appointments/format';
-import { useFieldCheckIn, useFieldQueue } from '@/features/appointments/useFieldWork';
+import { QUEUE_TONE, queueWords } from '@/features/appointments/rules';
+import { useFieldCheckIn, useFieldQueue } from '@/features/appointments/useAppointments';
 import { useCompanies } from '@/features/companies/useCompanies';
 import { NewPatientDialog } from '@/features/patients/PatientDialogs';
-import { formatPhone } from '@/lib/phone';
+import { formatPhone } from '@/lib/format';
 
 // The Field work tab on Appointments: pick the company being visited to see today's queue
 // (registered, waiting, in exam, done) and check people in. Someone without a file is registered

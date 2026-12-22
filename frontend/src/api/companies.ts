@@ -22,3 +22,8 @@ export const mergeCompany = (id: string, intoId: string) =>
   api<Company>(`/companies/${id}/merge`, { method: 'POST', body: { intoId } });
 
 export const removeCompany = (id: string) => api<void>(`/companies/${id}`, { method: 'DELETE' });
+
+// /register/company: up to 5 companies whose name has the text (3+ letters), names starting with it
+// first. No sign-in; 429 too_many_attempts after many searches from one network.
+export const searchCompanies = (search: string) =>
+  api<{ id: string; name: string }[]>(`/catalog/companies?${new URLSearchParams({ search })}`);
