@@ -2,7 +2,9 @@ import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { HttpResponse, delay, http } from 'msw';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { useLocation } from 'react-router';
 import { AutoRefractorPage } from '@/features/exams/AutoRefractorPage';
+import { PASAY } from '@/mocks/users';
 import { startFakeServer } from '@/test/fakeServer';
 import { fakeUser, renderWithProviders } from '@/test/render';
 
@@ -295,9 +297,45 @@ describe('Auto-refractor', () => {
     expect((await res.json()).error.code).toBe('exam_final');
   });
 
+  it("shows a failed drafts list with Try again, even with today's exams on screen", async () => {
+    server.use(
+      http.get('*/api/exams', ({ request }) =>
+        new URL(request.url).searchParams.get('status') === 'draft'
+          ? HttpResponse.json({}, { status: 500 })
+          : undefined,
+      ),
+    );
+    renderPage();
+    expect(await screen.findByRole('heading', { name: 'Loose Draft' })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Try again' })).toBeInTheDocument();
+  });
+
+  it('clears the Start exam hand-off but keeps the query string', async () => {
+    renderWithProviders(
+      <>
+        <AutoRefractorPage />
+        <Where />
+      </>,
+      {
+        user: fakeUser({ role: 'staff', branches: [PASAY] }),
+        route: { pathname: '/staff/auto-refractor', search: '?tab=x', state: { starting: true } },
+      },
+    );
+    expect(await screen.findByRole('dialog', { name: 'Start exam' })).toBeInTheDocument();
+    await vi.waitFor(() =>
+      expect(screen.getByTestId('where')).toHaveTextContent('/staff/auto-refractor?tab=x none'),
+    );
+  });
+
   it('says it is loading while the exams come', async () => {
     server.use(http.get('*/api/exams', () => delay('infinite')));
     renderPage();
     expect(await screen.findByText('Loading exams…')).toBeInTheDocument();
   });
 });
+
+// Where the page is, and what its history entry carries (a reload replays it).
+function Where() {
+  const { pathname, search, state } = useLocation();
+  return <p data-testid="where">{`${pathname}${search} ${state == null ? 'none' : 'state'}`}</p>;
+}
