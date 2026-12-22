@@ -52,7 +52,8 @@ import { NewPatientDialog } from '@/features/patients/PatientDialogs';
 
 // The header's two buttons share one size: smaller than a form button, so they sit beside the
 // greeting without crowding it.
-const headerButton = 'min-h-10 px-3.5 text-[13px]';
+// Labels stay on one line; at 320px the row wraps instead.
+const headerButton = 'min-h-10 px-3.5 text-[13px] whitespace-nowrap';
 
 // The front desk's day, as designed: four numbers that point at the next job, today's queue,
 // and what needs attention. Staff see balances owed but no revenue, by decision.
@@ -87,7 +88,7 @@ export function StaffDashboard() {
           .filter(Boolean)
           .join(' · ')}
         actions={
-          <div className="flex items-center gap-3">
+          <div className="flex flex-wrap items-center gap-3">
             <button
               type="button"
               onClick={() => setOpen('walkIn')}
