@@ -241,8 +241,9 @@ scope). A patient with no login gets no message, so staff phone them (#75).
       "View ready orders", opening the Glasses ready tab (#75).
 - [x] **76. Fake server hours match staging** (9 Dec): added Dr. Jun at Taguig Tue/Thu 3:30–5:00 PM (Renz's
       seed of 8 Dec). The other rows already match.
-- [ ] **38. Settings notification switches** are kept for one visit only and no settings API is
-      planned: save them in the browser or remove them.
+- [x] **38. Settings notification switches** are kept for one visit only and no settings API is
+      planned: save them in the browser or remove them. (done 21 Dec: removed; they controlled
+      nothing and no settings API is planned)
 
 ## 6. Orders, billing, glasses and stock
 
@@ -386,8 +387,14 @@ scope). A patient with no login gets no message, so staff phone them (#75).
       balance is due, Manila time near midnight on the real appointments, "phone already registered"
       on the staff new-patient form.
 - [ ] **66. Remove each fake-server handler** once its screen switches; finally the mock switch itself.
-- [ ] **63. Content-Security-Policy header** in `frontend/vercel.json` (the refresh token sits in
-      `localStorage`; the other security headers already exist).
+- [x] **63. Content-Security-Policy header** in `frontend/vercel.json` (the refresh token sits in
+      `localStorage`; the other security headers already exist). (done 21 Dec: scripts and styles
+      from the app only (no inline, no eval; zod set to jitless), Google Fonts, images incl. `data:`,
+      `blob:` and `*.supabase.co`, API calls to the app, `ocula-mu.vercel.app` and `*.supabase.co`
+      (slip uploads), workers and manifest from the app; no frames, plugins, other form targets or
+      base. Checked by serving the build with the header in Chromium: public pages, a mock-server
+      sign-in and staff pages, with no CSP violations; Inter, `sw.js`, `mockServiceWorker.js` and
+      the manifest load. Add the production API origin to `connect-src` at launch, #68.)
 - [x] **67. Quality pass for ISO/IEC 25010:** accessibility (contrast, keyboard, focus), performance
       (the 500 kB chunk warning), PWA install and offline reload. (checked 21 Dec: PWA install and
       offline reload checked, no bugs found; nothing built.)
@@ -427,8 +434,11 @@ Patients mostly use phones; staff and doctors sometimes do. Every screen must wo
 - [x] **53. Every new or switched screen gets its phone layout** (cards instead of wide tables,
       filters that stack, buttons under the title). (checked 21 Dec: every page and window swept at
       375px in light and dark mode.)
-- [ ] **55. Booking window on phones:** full-screen steps, the calendar and time grid at thumb size,
-      the Done and Next buttons always visible.
+- [x] **55. Booking window on phones:** full-screen steps, the calendar and time grid at thumb size,
+      the Done and Next buttons always visible. (done 21 Dec: below 768px the booking steps fill the
+      screen, the Date and Time cards lose their frame, calendar days are 44px tall and up to 44px
+      wide (41px at 320px), times stay 44px, and Back/Next (StepWindow) stay pinned to the bottom
+      while the step scrolls. Checked at 320, 375 and 1280px in light and dark; desktop unchanged.)
 - [x] **56. Patient dashboard and My records on phones:** the prescription table fits 320px; the
       summary strip stacks. Done 21 Dec: below 640px the table shows OD/OS only at body size; the
       strip stacks below 768px.
@@ -440,8 +450,8 @@ Patients mostly use phones; staff and doctors sometimes do. Every screen must wo
       like "Ready for pickup" wrap onto two lines today).
 - [x] **60. Notifications page on phones:** a full list with the unread dot, tap to open (#31).
       (checked 21 Dec: verified at 320 and 375px, no change needed.)
-- [ ] **61. Staff and doctor phones:** decide whether they keep the slide-out menu or get a bottom bar
-      like patients (suggested 27 Nov, not decided).
+- [x] **61. Staff and doctor phones:** decide whether they keep the slide-out menu or get a bottom bar
+      like patients. Decided 21 Dec: no bottom bar; staff and doctors keep the slide-out menu.
 - [ ] **62. Phone check of every patient screen** before launch, in light and dark mode, plus the PWA
       install on Android and iPhone.
 

@@ -71,7 +71,7 @@ export function AppointmentsPage() {
   // The one day's free times for any doctor; nothing is asked while several days are listed.
   const { times } = useSlotTimes(single ? current?.id : undefined, days[0] ?? today, null, '');
   const booked = visits.filter((v) => v.day === days[0] && !isInactive(v)).map((v) => v.time);
-  const openSlots = openStretches(times, booked, current?.id ?? '', days[0] ?? today);
+  const openSlots = openStretches(times, booked, days[0] ?? today);
 
   // The doctors with visits in the loaded days (the server's schedules decide who works where).
   const doctorNames = [...new Set(visits.flatMap((v) => v.doctor ?? []))];

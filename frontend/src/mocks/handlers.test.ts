@@ -1,12 +1,38 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { branches } from '@/mocks/branches';
-import { authedUser, MOCK_CODE } from '@/mocks/handlers';
+import { authedUser, MOCK_CODE, resetMockData } from '@/mocks/handlers';
 import { startFakeServer } from '@/test/fakeServer';
 
 // Two patient rows for GET /patients; the demo data is off in tests.
 vi.mock('@/mocks/samples', () => ({
   doctors: ['Dr. Jun Bueza', 'Dr. Daisie Bueza'],
-  recalls: [],
+  // Ana's checkup is due; Ben's too, so his stays open when only Ana books.
+  recalls: [
+    {
+      id: 'r-ana',
+      patientId: 'P-1',
+      patient: 'Ana Reyes',
+      phone: null,
+      hasAccount: false,
+      reason: 'Yearly eye exam',
+      dueDate: '2026-11-20',
+      daysOverdue: 6,
+      state: 'pending',
+      lastContactedOn: null,
+    },
+    {
+      id: 'r-ben',
+      patientId: 'P-2',
+      patient: 'Ben Cruz',
+      phone: '+639175550102',
+      hasAccount: false,
+      reason: 'Yearly eye exam',
+      dueDate: '2026-11-20',
+      daysOverdue: 6,
+      state: 'notified',
+      lastContactedOn: null,
+    },
+  ],
   agenda: [
     {
       id: 'a-pending',
@@ -276,6 +302,12 @@ describe('change and reset password', () => {
     const again = await loginAs('doctor.temp@ocula.test', 'new-pass-123');
     expect(again.status).toBe(200);
     expect(again.json.user.mustChangePassword).toBe(false);
+
+    // The next test gets the seeded account back, whatever order the tests run in.
+    resetMockData();
+    const restored = await loginAs('doctor.temp@ocula.test');
+    expect(restored.status).toBe(200);
+    expect(restored.json.user.mustChangePassword).toBe(true);
   });
 
   it('change-password needs a signed-in user', async () => {
@@ -459,5 +491,64 @@ describe('appointments (fake server)', () => {
     expect(clash.json.error.code).toBe('slot_taken');
     // The same patient cannot hold two visits at one time.
     expect((await book('b-taguig', '09:00')).json.error.code).toBe('patient_busy');
+  });
+
+  it("a booking closes the patient's open recalls, as the server does", async () => {
+    const open = async () =>
+      (
+        await (
+          await fetch('http://localhost/api/recalls?pageSize=100', {
+            headers: { Authorization: 'Bearer access-u-staff' },
+          })
+        ).json()
+      ).items.map((r: { id: string }) => r.id);
+    expect(await open()).toEqual(['r-ana', 'r-ben']);
+    expect((await book('b-pasay', '17:00')).status).toBe(201);
+    expect(await open()).toEqual(['r-ben']);
+  });
+});
+
+describe('roles (fake server, as the controllers’ @Roles)', () => {
+  const status = async (user: string, path: string, method = 'GET', body: unknown = {}) =>
+    (
+      await fetch(`http://localhost/api${path}`, {
+        method,
+        headers: { Authorization: `Bearer access-${user}`, 'Content-Type': 'application/json' },
+        body: method === 'GET' ? undefined : JSON.stringify(body),
+      })
+    ).status;
+
+  it('keeps patients out of the clinic lists', async () => {
+    for (const path of [
+      '/settings',
+      '/recalls',
+      '/patients',
+      '/patients/P-1/history',
+      '/schedules',
+      '/reports/eod',
+    ])
+      expect(await status('u-patient', path), path).toBe(403);
+    expect(await status('u-patient', '/patients', 'POST', { fullName: 'X Y' })).toBe(403);
+    expect(await status('u-patient', '/patients/P-1', 'PATCH', { fullName: 'X Y' })).toBe(403);
+  });
+
+  it('a doctor adds and edits patient files, but logins and recall calls are the desk’s', async () => {
+    expect(await status('u-doctor', '/patients', 'POST', { fullName: 'New Person' })).toBe(201);
+    expect(await status('u-doctor', '/patients/P-1', 'PATCH', { fullName: 'Ana Reyes' })).toBe(200);
+    for (const path of [
+      '/patients/P-2/portal-access',
+      '/patients/P-2/reset-password',
+      '/recalls/r-ana/contacted',
+      '/recalls/r-ana/dismiss',
+    ])
+      expect(await status('u-doctor', path, 'POST'), path).toBe(403);
+  });
+
+  it('saves a day only for today or earlier, at a branch the person works at', async () => {
+    const save = (user: string, branchId: string, date: string) =>
+      status(user, '/reports/eod', 'POST', { branchId, date });
+    expect(await save('u-staff', 'b-pasay', '2999-01-01')).toBe(422);
+    expect(await save('u-staff', 'b-taguig', '2026-12-01')).toBe(403);
+    expect(await save('u-staff', 'b-pasay', '2026-12-01')).toBe(201);
   });
 });

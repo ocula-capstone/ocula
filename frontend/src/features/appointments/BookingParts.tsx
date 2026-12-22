@@ -7,14 +7,13 @@ import { OptionMenu } from '@/components/OptionMenu';
 import { PatientPicker, type PatientChoice } from '@/features/patients/PatientPicker';
 import { CalendarPanel } from '@/components/CalendarPanel';
 import { TimeGrid } from '@/features/appointments/TimeGrid';
-import { from24 } from '@/features/appointments/days';
 import type { GridTime } from '@/features/appointments/rules';
 
 function Label({ children }: { children: ReactNode }) {
   return <span className="text-sm font-semibold text-ink">{children}</span>;
 }
 
-// Step 1 of booking: who the appointment is for, the branch (patients only) and the service.
+// Step 1 of booking: who the appointment is for, the branch (when there is a choice) and the service.
 export function PatientStep({
   patient,
   onPatient,
@@ -90,7 +89,8 @@ function Pane({ label, children }: { label: string; children: ReactNode }) {
   return (
     <section
       aria-label={label}
-      className="flex min-w-0 flex-col gap-5 rounded-xl border border-line p-4 md:p-6"
+      // A card from tablet width; on phones the days and times get the full width instead.
+      className="flex min-w-0 flex-col gap-5 md:rounded-xl md:border md:border-line md:p-6"
     >
       {children}
     </section>
@@ -118,11 +118,11 @@ export function DateTimeStep({
   today: string;
   day: string;
   onDay: (day: string) => void;
-  // Under a calendar day: "Full" or "N left" (patient side only).
+  // A day that cannot be picked (before today).
   isDisabled: (day: string) => boolean;
   times: GridTime[];
   notice?: string;
-  // "HH:MM", or '' while no time is picked.
+  // "9:30 AM", or '' while no time is picked.
   time: string;
   onTime: (time: string) => void;
   doctors?: { id: string; name: string }[];
@@ -191,7 +191,7 @@ export function DateTimeStep({
               className="mt-px size-5 shrink-0 text-warning"
             />
             <span>
-              <strong className="font-bold">{from24(time)} is taken.</strong> Pick another time.
+              <strong className="font-bold">{time} is taken.</strong> Pick another time.
             </span>
           </p>
         )}

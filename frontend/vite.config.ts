@@ -13,6 +13,8 @@ export default defineConfig({
     tailwindcss(),
     VitePWA({
   registerType: 'autoUpdate',
+  // public/ copies the fake server's worker into every build; production never uses it.
+  workbox: { globIgnores: ['**/mockServiceWorker.js'] },
   manifest: {
     name: 'OCULA',
     short_name: 'OCULA',

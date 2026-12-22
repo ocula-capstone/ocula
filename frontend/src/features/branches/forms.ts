@@ -27,7 +27,7 @@ const FIELDS = Object.keys(branchSchema.shape) as (keyof BranchInput)[];
 // Saves the branch (PATCH /branches/:id), refreshes every screen that lists branches, then
 // `onSaved`.
 export function useBranchForm(branch: Branch, onSaved: () => void) {
-  const refresh = useRefresh('branches');
+  const refresh = useRefresh('branch');
   const [formError, setFormError] = useState('');
   const form = useForm<BranchInput, unknown, BranchValues>({
     resolver: zodResolver(branchSchema),

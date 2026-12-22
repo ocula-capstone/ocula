@@ -1,11 +1,11 @@
 import { useRef } from 'react';
 import { NavLink, useLocation } from 'react-router';
 import { NAV } from '@/app/nav';
+import { useSlideTo } from '@/lib/useSlideTo';
+import { cn } from '@/lib/utils';
 
 // Five tabs share a phone's width: a long label wraps onto two lines (#57).
 const SHORT: Record<string, string> = { 'My appointments': 'Visits', 'Frame finder': 'Frames' };
-import { useSlideTo } from '@/lib/useSlideTo';
-import { cn } from '@/lib/utils';
 
 // Patients mostly use phones: their menu sits at the bottom, within thumb reach.
 export function PatientBottomBar() {

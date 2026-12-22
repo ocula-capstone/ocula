@@ -38,7 +38,6 @@ export function RecallActions({
               patient: recall.patient,
               patientId: recall.patientId,
               service: recall.reason,
-              recallId: recall.id,
             })
           }
         >

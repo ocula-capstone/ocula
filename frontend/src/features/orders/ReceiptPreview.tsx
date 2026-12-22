@@ -26,6 +26,24 @@ export function AmountRow({
   );
 }
 
+// The order's total, after the subtotal and discount when there is one (the receipt and the order
+// window).
+export function Totals({ bill }: { bill: Bill }) {
+  return (
+    <>
+      {bill.discount > 0 && (
+        <>
+          <AmountRow label="Subtotal">{formatPeso(bill.subtotal)}</AmountRow>
+          <AmountRow label={discountWords(bill)}>−{formatPeso(bill.discount)}</AmountRow>
+        </>
+      )}
+      <AmountRow label="Total" strong>
+        {formatPeso(bill.total)}
+      </AmountRow>
+    </>
+  );
+}
+
 // The order's receipt (for staff and for the patient's own orders), previewed before "Print or save
 // PDF": the branch, the order number and day, what was bought (with each lens item's options), the
 // totals with the discount type, every payment and refund, the balance and the notes. Not a BIR
@@ -81,15 +99,7 @@ export function ReceiptPreview({ bill, onClose }: { bill: Bill; onClose: () => v
           </table>
 
           <div className="flex flex-col gap-1 border-b border-line py-4">
-            {bill.discount > 0 && (
-              <>
-                <AmountRow label="Subtotal">{formatPeso(bill.subtotal)}</AmountRow>
-                <AmountRow label={discountWords(bill)}>−{formatPeso(bill.discount)}</AmountRow>
-              </>
-            )}
-            <AmountRow label="Total" strong>
-              {formatPeso(bill.total)}
-            </AmountRow>
+            <Totals bill={bill} />
           </div>
 
           <div className="flex flex-col gap-1 border-b border-line py-4">

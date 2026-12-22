@@ -95,9 +95,6 @@ export function usePatientList(q: string) {
   const pickedSorts = sorts.filter((v): v is PatientSort => Object.hasOwn(SORT_LABELS, v));
   // Both picked is the same as neither: no limit.
   const hasAccount = login.picked.length === 1 ? login.picked[0] === 'yes' : undefined;
-  // shortcut: the API takes one homeBranchId, so both branches sends none and patients with no home
-  // branch show too; send both once GET /patients accepts several.
-  const homeBranchId = branch.picked.length === 1 ? branch.picked[0] : undefined;
   // The Company filter shows on the Company tab only; one company at a time, as the API takes.
   const { companies } = useCompanies('');
   const companyId =
@@ -105,7 +102,7 @@ export function usePatientList(q: string) {
 
   const query: PatientQuery = {
     search: searched || undefined,
-    homeBranchId,
+    homeBranchId: branch.picked.length ? branch.picked : undefined,
     lastVisit: widestVisit(visit.picked),
     status: status.picked.length ? status.picked : undefined,
     // Newest visit first until a sort is picked.

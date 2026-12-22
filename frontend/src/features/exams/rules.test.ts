@@ -7,6 +7,7 @@ import {
   MAX_POWER,
   photoProblem,
   slipMarks,
+  slipNote,
   toSaved,
 } from '@/features/exams/rules';
 
@@ -121,5 +122,18 @@ describe('reading the slip', () => {
       pd: '64',
     };
     expect(slipMarks(fillFromSlip(typed, exam, filled), exam, filled)).toEqual([]);
+  });
+});
+
+describe('slipNote', () => {
+  const note = (over: Partial<Parameters<typeof slipNote>[0]>) =>
+    slipNote({ pending: false, failed: false, landed: null, idleNote: 'Idle', ...over });
+
+  it('says how the reading went, and nothing beside an error', () => {
+    expect(note({})).toBe('Idle');
+    expect(note({ pending: true })).toBe('This takes a few seconds.');
+    expect(note({ failed: true, landed: 2 })).toBe('');
+    expect(note({ landed: 0 })).toMatch(/^Nothing new to fill/);
+    expect(note({ landed: 3 })).toBe('Check the boxes marked "From slip" against the photo.');
   });
 });

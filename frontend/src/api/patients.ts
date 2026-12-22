@@ -16,7 +16,8 @@ export type PatientStatus = 'has_balance' | 'overdue_recall' | 'due_today';
 
 export interface PatientQuery {
   search?: string;
-  homeBranchId?: string;
+  // Any of these home branches; files with no home branch are left out.
+  homeBranchId?: string[];
   lastVisit?: LastVisitWithin;
   // Any of these (the server matches a patient that fits at least one).
   status?: PatientStatus[];
@@ -72,7 +73,7 @@ export async function listPatients(query: PatientQuery): Promise<PatientPage> {
     pageSize: String(query.pageSize),
   });
   if (query.search) params.set('search', query.search);
-  if (query.homeBranchId) params.set('homeBranchId', query.homeBranchId);
+  if (query.homeBranchId?.length) params.set('homeBranchId', query.homeBranchId.join(','));
   if (query.lastVisit) params.set('lastVisit', query.lastVisit);
   if (query.status?.length) params.set('status', query.status.join(','));
   if (query.sort) params.set('sort', query.sort);

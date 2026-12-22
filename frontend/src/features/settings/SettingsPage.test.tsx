@@ -43,7 +43,7 @@ describe('SettingsPage', () => {
       }),
     });
     expect(screen.getByText('Sam Staff')).toBeInTheDocument();
-    expect(screen.getByText('+639171234567')).toBeInTheDocument();
+    expect(screen.getByText('0917 123 4567')).toBeInTheDocument();
     expect(screen.getByText('staff@ocula.test')).toBeInTheDocument();
     expect(screen.getByText('MRB Optical Clinic Pasay')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Change password' })).toHaveAttribute(
@@ -55,6 +55,12 @@ describe('SettingsPage', () => {
   it('patients have no branches row', () => {
     renderWithProviders(<SettingsPage />, { user: fakeUser({ role: 'patient' }) });
     expect(screen.queryByText('Branches')).toBeNull();
+  });
+
+  it('has no notification switches: they saved nothing and no settings API is planned', () => {
+    renderWithProviders(<SettingsPage />, { user: fakeUser({ role: 'staff' }) });
+    expect(screen.queryByRole('region', { name: 'Notifications' })).toBeNull();
+    expect(screen.queryByRole('checkbox')).toBeNull();
   });
 
   it('the dashboard and Settings share the patient file: the ID survives a save', async () => {

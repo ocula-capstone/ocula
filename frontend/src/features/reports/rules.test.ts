@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { changeWords, checkedWords, formatPercent, quantityWords } from '@/features/reports/format';
-import { categoryTotals, discountRate, percent, savesDayCheck } from '@/features/reports/rules';
+import {
+  categoryTotals,
+  discountRate,
+  isQuietDay,
+  percent,
+  savesDayCheck,
+} from '@/features/reports/rules';
+import type { RevenueReport } from '@/types/clinic';
 
 const item = (
   name: string,
@@ -81,6 +88,22 @@ describe('revenue report rules', () => {
   it('signs a change over the day both ways', () => {
     expect(changeWords(2700)).toBe('+₱2,700');
     expect(changeWords(-1500)).toBe('−₱1,500');
+  });
+});
+
+describe('isQuietDay', () => {
+  const day = (orders: number, collected: number, refunds: number) =>
+    ({
+      items: [],
+      sales: { orders, refunds: { count: refunds, amount: refunds * 100 } },
+      collections: { count: collected, total: collected * 100 },
+    }) as unknown as RevenueReport;
+  it('is quiet only with no sales, no payments and no refunds', () => {
+    expect(isQuietDay(day(0, 0, 0))).toBe(true);
+    expect(isQuietDay(day(1, 0, 0))).toBe(false);
+    // A payment on an older balance, or a refund, still makes a report worth showing.
+    expect(isQuietDay(day(0, 1, 0))).toBe(false);
+    expect(isQuietDay(day(0, 0, 1))).toBe(false);
   });
 });
 

@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { CalendarPlus } from 'lucide-react';
 import { Link, useNavigate } from 'react-router';
 import { Avatar } from '@/components/Avatar';
+import { CallLink } from '@/components/CallLink';
 import { iconOutlineButton, outlineButton } from '@/components/buttons';
 import { DataTable, type Column } from '@/components/DataTable';
 import {
@@ -22,8 +23,8 @@ import { cn } from '@/lib/utils';
 const NAME_LINK =
   'block rounded text-sm font-semibold text-ink underline-offset-4 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-brand-link';
 
-// The columns of the patient table. Staff also get a button at the end of each row; the Company tab
-// adds each patient's employer.
+// The columns of the patient table. Each row ends with a call button when the patient has a phone,
+// and staff also get a book button; the Company tab adds each patient's employer.
 function patientColumns(
   today: string,
   onBook?: (p: PatientSummary) => void,
@@ -76,24 +77,27 @@ function patientColumns(
   ];
   if (showCompany)
     columns.splice(1, 0, { key: 'company', header: 'Company', cell: (p) => p.company ?? '—' });
-  if (onBook) {
-    columns.push({
-      key: 'book',
-      header: 'Actions',
-      hideHeader: true,
-      className: 'w-20 text-right',
-      cell: (p) => (
-        <button
-          type="button"
-          onClick={() => onBook(p)}
-          aria-label={`Book an appointment for ${p.name}`}
-          className={iconOutlineButton}
-        >
-          <CalendarPlus aria-hidden className="size-[18px]" strokeWidth={1.8} />
-        </button>
-      ),
-    });
-  }
+  columns.push({
+    key: 'actions',
+    header: 'Actions',
+    hideHeader: true,
+    className: 'w-28 text-right',
+    cell: (p) => (
+      <span className="flex items-center justify-end gap-2">
+        {p.phone && <CallLink variant="icon" phone={p.phone} name={p.name} />}
+        {onBook && (
+          <button
+            type="button"
+            onClick={() => onBook(p)}
+            aria-label={`Book an appointment for ${p.name}`}
+            className={iconOutlineButton}
+          >
+            <CalendarPlus aria-hidden className="size-[18px]" strokeWidth={1.8} />
+          </button>
+        )}
+      </span>
+    ),
+  });
   return columns;
 }
 
@@ -115,8 +119,9 @@ function Detail({ label, children }: { label: string; children: ReactNode }) {
   );
 }
 
-// The patients as cards, three across on a wide screen: initials, name and ID, a status badge, then
-// branch, phone, last visit, total visits, next recall and balance. With `onBook` (staff) each card
+// The patients as cards, three across on a wide screen: initials, name and ID, a status badge and a
+// call button (with a phone), then branch, phone, last visit, total visits, next recall and
+// balance. With `onBook` (staff) each card
 // has Book an appointment, which opens the booking window for that patient.
 export function PatientCards({
   patients,
@@ -145,12 +150,13 @@ export function PatientCards({
             <div className="flex items-start gap-3">
               <Avatar name={p.name} className="size-11" />
               <div className="min-w-0 flex-1">
-                <Link to={p.id} className={cn(NAME_LINK, 'truncate text-base')}>
+                <Link to={p.id} className={cn(NAME_LINK, 'line-clamp-2 text-base break-words')}>
                   {p.name}
                 </Link>
                 <p className="text-[13px] text-subtle tabular-nums">{p.code}</p>
               </div>
               <StatusBadge tone={badge.tone}>{badge.text}</StatusBadge>
+              {p.phone && <CallLink variant="icon" phone={p.phone} name={p.name} />}
             </div>
             <div className="grid grid-cols-1 gap-x-4 gap-y-2 min-[360px]:grid-cols-2">
               {p.company && <Detail label="Company">{p.company}</Detail>}

@@ -19,7 +19,7 @@ import { branchQuery, useBranch } from '@/features/branches/branchContext';
 import { manilaToday } from '@/lib/dates';
 import { formatPeso } from '@/lib/money';
 import { matchesSearch } from '@/lib/search';
-import { showUndo } from '@/lib/undoToast';
+import { showError, showUndo } from '@/lib/undoToast';
 import { useDebounced } from '@/lib/useDebounced';
 import { useRefresh } from '@/lib/useRefresh';
 import type { Bill } from '@/types/clinic';
@@ -88,16 +88,12 @@ export function useOpenBill() {
       .fetchQuery(billQuery(id))
       .then(
         () => setOpenId(id),
-        (e: unknown) => showUndo(errorMessage(e)),
+        (e: unknown) => showError(errorMessage(e)),
       )
       .finally(() => setOpeningId(null));
   };
   return { bill, openingId, openBill, closeBill: () => setOpenId('') };
 }
-
-// After an order changes: the order lists, the patient's record (its balance) and the job orders
-// (pickup waits on the balance; picking up completes the order).
-export const useOrdersRefresh = () => useRefresh('orders', 'patients', 'job-orders');
 
 // The amount as typed, sent as a number.
 const toPayment = (d: PaymentDraft) => ({ ...d, amount: Number(d.amount) });
@@ -107,7 +103,7 @@ const toPayment = (d: PaymentDraft) => ({ ...d, amount: Number(d.amount) });
 // another; if the patient changed, the old draft is cancelled first. A refused down payment leaves
 // the order saved: the toast says so, and the payment is taken from the order later.
 export function useSaveOrder() {
-  const refresh = useOrdersRefresh();
+  const refresh = useRefresh('order');
   const draft = useRef<{ id: string; patientId: string } | null>(null);
   return useMutation({
     mutationFn: async ({
@@ -140,17 +136,15 @@ export function useSaveOrder() {
       }
     },
     onSuccess: ({ bill, paymentError }) =>
-      showUndo(
-        paymentError
-          ? `${bill.code} saved, but the down payment was not: ${paymentError}`
-          : `${bill.code} saved for ${bill.patient}`,
-      ),
+      paymentError
+        ? showError(`${bill.code} saved, but the down payment was not: ${paymentError}`)
+        : showUndo(`${bill.code} saved for ${bill.patient}`),
     onSettled: refresh,
   });
 }
 
 export function useRecordPayment() {
-  const refresh = useOrdersRefresh();
+  const refresh = useRefresh('order');
   return useMutation({
     mutationFn: ({ bill, payment }: { bill: Bill; payment: PaymentDraft }) =>
       recordPayment(bill.id, toPayment(payment)),
@@ -163,7 +157,7 @@ export function useRecordPayment() {
 // Confirms an order left as a draft (its stock was short when it was made), with a job order for
 // the lab when it has glasses to make. 409 insufficient_stock while the stock is still short.
 export function useConfirmOrder() {
-  const refresh = useOrdersRefresh();
+  const refresh = useRefresh('order');
   return useMutation({
     mutationFn: ({ bill, job }: { bill: Bill; job: boolean }) =>
       confirmOrder(bill.id, job, jobPlace(bill.items)),
@@ -174,7 +168,7 @@ export function useConfirmOrder() {
 
 // Money given back on a confirmed order, the amount as typed.
 export function useRefundOrder() {
-  const refresh = useOrdersRefresh();
+  const refresh = useRefresh('order');
   return useMutation({
     mutationFn: ({ bill, refund, reason }: { bill: Bill; refund: PaymentDraft; reason: string }) =>
       refundOrder(bill.id, { ...toPayment(refund), reason }),
@@ -186,7 +180,7 @@ export function useRefundOrder() {
 
 // Cancels an order; what was paid is refunded in the same step the way `refund` says.
 export function useCancelOrder() {
-  const refresh = useOrdersRefresh();
+  const refresh = useRefresh('order');
   return useMutation({
     mutationFn: ({
       bill,

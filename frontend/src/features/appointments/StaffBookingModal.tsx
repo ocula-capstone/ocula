@@ -1,6 +1,5 @@
 import { BookingModal } from '@/features/appointments/BookingModal';
-import type { BookingPick, BookingStart } from '@/features/appointments/booking';
-import { useSlotBooking } from '@/features/appointments/useBooking';
+import type { BookingStart } from '@/features/appointments/booking';
 import { useBranch } from '@/features/branches/branchContext';
 import { manilaToday } from '@/lib/dates';
 
@@ -15,21 +14,14 @@ export function StaffBookingModal({
   start: BookingStart;
   onClose: () => void;
 }) {
-  const { branches } = useBranch();
+  const { branches, current } = useBranch();
   return (
     <BookingModal
       start={start}
       today={manilaToday()}
       branchChoices={branches.length > 1 ? branches : undefined}
-      useSource={useBranchSlots}
+      fallbackBranchId={current?.id}
       onClose={onClose}
     />
   );
-}
-
-// The free times at the branch picked (the branch being worked in until another is picked).
-function useBranchSlots(start: BookingStart, pick: BookingPick) {
-  const { branches, current } = useBranch();
-  const branchId = branches.find((b) => b.code === pick.branch)?.id ?? current?.id;
-  return useSlotBooking(branchId, start, pick);
 }

@@ -22,7 +22,7 @@ export interface SavedDay {
 export const listSavedDays = (branchId: string, from: string, to: string) =>
   api<SavedDay[]>(`/reports/eod?${new URLSearchParams({ branchId, from, to })}`);
 
-// Saves the day (admin, staff). Saving again replaces it and clears its check.
+// Saves the day (admin, staff). Saving again replaces it and keeps its check.
 export const saveDay = (branchId: string, date: string) =>
   api<SavedDay>('/reports/eod', { method: 'POST', body: { branchId, date } });
 

@@ -8,14 +8,14 @@ import { fakeUser, renderWithProviders } from '@/test/render';
 
 // "Now" is Thursday 26 Nov 2026 in Manila. Visits and exams come from the fake server.
 vi.mock('@/mocks/samples', () => {
-  const v = (id: string, patient: string, status: string) => ({
+  const v = (id: string, patient: string, status: string, doctor = 'Dr. Jun Bueza') => ({
     id,
     patient,
     branch: 'PASAY',
     day: '2026-11-26',
     time: '10:00 AM',
     service: 'Eye exam',
-    doctor: 'Dr. Jun Bueza',
+    doctor,
     status,
   });
   return {
@@ -33,11 +33,23 @@ vi.mock('@/mocks/samples', () => {
         os: ['-1.00', '0.00', '0'],
         status: 'Exam done',
       },
+      // A draft with no visit (an outside walk-up), the only kind that can be deleted.
+      {
+        id: 'loose',
+        patient: 'Loose Draft',
+        branch: 'PASAY',
+        time: '8:00 AM',
+        od: ['', '', ''],
+        os: ['', '', ''],
+        status: 'Needs review',
+      },
     ],
     patients: [],
     agenda: [
       v('w1', 'Waiting One', 'Waiting'),
       v('w2', 'Waiting Two', 'Waiting'),
+      // Booked for any doctor: Start exam fills in the first listed one.
+      v('w3', 'Waiting Three', 'Waiting', ''),
       v('b1', 'Booked One', 'Booked'),
       v('d1', 'Done One', 'Exam done'),
     ],
@@ -90,7 +102,7 @@ const cardOf = async (name: string) =>
 describe('Auto-refractor', () => {
   it("lists only this branch's exams", async () => {
     renderPage();
-    expect(await screen.findByText('No exams yet today')).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Loose Draft' })).toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: 'Taguig Scan' })).toBeNull();
   });
 
@@ -106,6 +118,13 @@ describe('Auto-refractor', () => {
     expect(screen.queryByRole('menuitemradio', { name: /Done One/ })).toBeNull();
     await userEvent.click(screen.getByRole('menuitemradio', { name: /Waiting One/ }));
     // The visit's own doctor is filled in, and that is all Start exam needs.
+    expect(
+      within(dialog).getByRole('button', { name: /^Doctor: Dr. Jun Bueza/ }),
+    ).toBeInTheDocument();
+    expect(within(dialog).getByRole('button', { name: 'Start exam' })).toBeEnabled();
+    // A visit with no doctor of its own starts with the first listed doctor.
+    await userEvent.click(within(dialog).getByRole('button', { name: /^Checked-in patient:/ }));
+    await userEvent.click(await screen.findByRole('menuitemradio', { name: /Waiting Three/ }));
     expect(
       within(dialog).getByRole('button', { name: /^Doctor: Dr. Jun Bueza/ }),
     ).toBeInTheDocument();
@@ -247,6 +266,33 @@ describe('Auto-refractor', () => {
     const card = await cardOf('Waiting Two');
     expect(within(card).getByText(/Thu, Nov 26/)).toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: 'Waiting One' })).toBeNull();
+  });
+
+  it('deletes a draft with no visit, after asking; a visit’s draft cannot be deleted', async () => {
+    renderPage();
+    await userEvent.click(
+      within(await startExam('Waiting Two')).getByRole('button', { name: 'Cancel' }),
+    );
+    // Deleting it would leave the visit stuck In exam (the server does not move it back).
+    expect(
+      within(await cardOf('Waiting Two')).queryByRole('button', { name: /Delete draft/ }),
+    ).toBeNull();
+    const card = await cardOf('Loose Draft');
+    await userEvent.click(within(card).getByRole('button', { name: /Delete draft/ }));
+    const confirm = await screen.findByRole('dialog', { name: 'Delete this draft exam?' });
+    await userEvent.click(within(confirm).getByRole('button', { name: 'Delete draft' }));
+    await vi.waitFor(() =>
+      expect(screen.queryByRole('heading', { name: 'Loose Draft' })).toBeNull(),
+    );
+  });
+
+  it('the fake server refuses to delete a final exam (409 exam_final), as the server does', async () => {
+    const res = await fetch('http://localhost/api/exams/t1', {
+      method: 'DELETE',
+      headers: { Authorization: 'Bearer access-u-staff' },
+    });
+    expect(res.status).toBe(409);
+    expect((await res.json()).error.code).toBe('exam_final');
   });
 
   it('says it is loading while the exams come', async () => {

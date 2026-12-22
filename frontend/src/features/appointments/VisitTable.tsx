@@ -252,7 +252,7 @@ function NoShowDialog({ visit, onClose }: { visit: Appointment; onClose: () => v
   );
 }
 
-// The current time, refreshed every `everyMs` so live wait times keep counting.
+// The current time, refreshed every `everyMs`, so No-show appears in the menu once a visit is late.
 function useNow(everyMs = 30_000): number {
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {

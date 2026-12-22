@@ -2,7 +2,7 @@ import { act, screen, waitFor } from '@testing-library/react';
 import { useEffect } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import * as branchesApi from '@/api/branches';
-import { useBranch, type BranchContextValue } from '@/features/branches/branchContext';
+import { branchQuery, useBranch, type BranchContextValue } from '@/features/branches/branchContext';
 import { fakeUser, renderWithProviders } from '@/test/render';
 import type { Branch } from '@/types/branch';
 
@@ -71,5 +71,16 @@ describe('BranchProvider', () => {
     renderWithProviders(<Probe />, { user: fakeUser({ role: 'admin', branches: [] }) });
     await waitFor(() => expect(ctx.branches).toHaveLength(2));
     expect(screen.getByText('Pasay')).toBeTruthy();
+  });
+});
+
+describe('branchQuery', () => {
+  it("keeps a branch's rows while its next list loads, never under another branch", () => {
+    const { queryKey, placeholderData } = branchQuery('exams', undefined, 'drafts');
+    expect(queryKey).toEqual(['exams', 'all', 'drafts']);
+    const keep = branchQuery('exams', 'b-pasay', 'today').placeholderData;
+    expect(keep(['row'], { queryKey: ['exams', 'b-pasay', 'drafts'] })).toEqual(['row']);
+    expect(keep(['row'], { queryKey: ['exams', 'b-taguig', 'drafts'] })).toBeUndefined();
+    expect(placeholderData(['row'], { queryKey: ['exams', 'all'] })).toEqual(['row']);
   });
 });

@@ -67,7 +67,7 @@ const detailsOf = (p: PatientDetails): DetailsInput => ({
 
 // Saves the edited file (PATCH /patients/:id), refreshes the record and the list, then `onSaved`.
 export function useEditDetailsForm(patient: PatientDetails, onSaved: () => void) {
-  const refresh = useRefresh('patients');
+  const refresh = useRefresh('patient');
   const [formError, setFormError] = useState('');
   const form = useForm<DetailsInput, unknown, DetailsValues>({
     resolver: zodResolver(detailsSchema),
@@ -94,7 +94,7 @@ export function useEditDetailsForm(patient: PatientDetails, onSaved: () => void)
 // `onCreated` with the new file's id and name (the screen opens its record, or picks it).
 // `company`: filled in for the patient (Field work), instead of typed.
 export function useNewPatientForm(onCreated: (id: string, name: string) => void, company = '') {
-  const refresh = useRefresh('patients');
+  const refresh = useRefresh('patient');
   const { current } = useBranch();
   const [formError, setFormError] = useState('');
   const form = useForm<DetailsInput, unknown, NewPatientValues>({
@@ -144,7 +144,7 @@ const LOGIN_TAKEN = {
 // Gives a file its login (POST /patients/:id/portal-access). On success `password` holds the
 // one-time password to hand to the patient, shown once.
 export function useGiveLoginForm(patient: PatientDetails) {
-  const refresh = useRefresh('patients');
+  const refresh = useRefresh('patient');
   const [formError, setFormError] = useState('');
   const [password, setPassword] = useState<string | null>(null);
   const form = useForm<LoginInput, unknown, LoginValues>({

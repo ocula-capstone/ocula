@@ -1,4 +1,5 @@
 import { api } from '@/api/client';
+import { productName } from '@/api/products';
 import type { ProductCategory, StockRow } from '@/types/clinic';
 
 // The inventory endpoints: each product's stock at a branch (services have none).
@@ -21,7 +22,7 @@ interface ApiStock {
 const toStockRow = (s: ApiStock): StockRow => ({
   productId: s.product.id,
   sku: s.product.sku,
-  name: s.product.brand ? `${s.product.brand} ${s.product.name}` : s.product.name,
+  name: productName(s.product.brand, s.product.name),
   category: s.product.category,
   price: s.product.price,
   branchId: s.branch.id,

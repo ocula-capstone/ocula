@@ -7,9 +7,9 @@ import {
   lawDiscount,
   orderTotals,
   paysFirst,
-  reviewRows,
   type OrderDraft,
 } from '@/features/orders/rules';
+import { reviewRows } from '@/features/orders/format';
 import { REPAIR_SHOP } from '@/api/jobOrders';
 import type { ProductCategory } from '@/types/clinic';
 

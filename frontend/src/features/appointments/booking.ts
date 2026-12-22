@@ -32,8 +32,6 @@ export interface BookingStart {
   time?: string;
   // Set when an existing visit is being moved.
   rescheduleId?: string;
-  // Booked from this recall: saving the visit also closes it as booked.
-  recallId?: string;
 }
 
 // What the booking window has picked so far, handed to its source.
@@ -47,8 +45,7 @@ export interface BookingPick {
 }
 
 // Where a booking window's times come from and how it saves (the server's free times, at the branch
-// staff work in or the one a patient picks). It is a hook the window calls with the visit it opened
-// on and what is picked.
+// staff work in or the one a patient picks), as useSlotBooking gives them to the window.
 export interface BookingSource {
   times: GridTime[];
   // The picked time is no longer free.
@@ -68,4 +65,3 @@ export interface BookingSource {
   // Clears what was saved, for "Book another".
   reset: () => void;
 }
-export type UseBookingSource = (start: BookingStart, pick: BookingPick) => BookingSource;

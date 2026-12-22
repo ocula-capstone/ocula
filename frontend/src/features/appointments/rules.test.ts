@@ -97,7 +97,7 @@ describe('openStretches (free rows in the one-day list)', () => {
       { time: '11:00 AM', taken: false },
       { time: '5:00 PM', taken: false },
     ];
-    expect(openStretches(times, [], 'b-1', '2026-12-07').map((s) => [s.time, s.minutes])).toEqual([
+    expect(openStretches(times, [], '2026-12-07').map((s) => [s.time, s.minutes])).toEqual([
       ['9:30 AM', 60],
       ['11:00 AM', 30],
       ['5:00 PM', 30],
@@ -109,12 +109,12 @@ describe('openStretches (free rows in the one-day list)', () => {
       time,
       taken: false,
     }));
-    expect(
-      openStretches(free, ['10:00 AM'], 'b-1', '2026-12-07').map((s) => [s.time, s.minutes]),
-    ).toEqual([
-      ['9:00 AM', 60],
-      ['10:30 AM', 60],
-    ]);
+    expect(openStretches(free, ['10:00 AM'], '2026-12-07').map((s) => [s.time, s.minutes])).toEqual(
+      [
+        ['9:00 AM', 60],
+        ['10:30 AM', 60],
+      ],
+    );
   });
 });
 
@@ -250,11 +250,21 @@ describe('groupVisits with open slots', () => {
 });
 
 describe('nextStep', () => {
+  const on = (status: VisitStatus, day = TODAY) => nextStep({ status, day }, TODAY);
   it('names the desk’s next button for a visit, primary where it is the main job', () => {
-    expect(nextStep('Pending')).toEqual({ label: 'Confirm', action: 'confirm', primary: true });
-    expect(nextStep('Booked')).toEqual({ label: 'Check in', action: 'checkIn', primary: false });
-    expect(nextStep('Exam done')).toEqual({ label: 'Complete', action: 'complete', primary: true });
+    expect(on('Pending')).toEqual({ label: 'Confirm', action: 'confirm', primary: true });
+    expect(on('Booked')).toEqual({ label: 'Check in', action: 'checkIn', primary: false });
+    expect(on('Exam done')).toEqual({ label: 'Complete', action: 'complete', primary: true });
     for (const status of ['Waiting', 'In exam', 'Completed', 'Cancelled', 'No-show'] as const)
-      expect(nextStep(status)).toBeNull();
+      expect(on(status)).toBeNull();
+  });
+
+  it('offers check-in only on the visit’s own day (the server refuses any other day)', () => {
+    expect(on('Booked', '2099-01-01')).toBeNull();
+    expect(on('Pending', '2099-01-01')).toEqual({
+      label: 'Confirm',
+      action: 'confirm',
+      primary: true,
+    });
   });
 });

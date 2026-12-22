@@ -1,6 +1,8 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it, vi } from 'vitest';
+import { HttpResponse, http } from 'msw';
+import { describe, expect, it, onTestFinished, vi } from 'vitest';
+import { configureClient } from '@/api/client';
 import { InventoryPage } from '@/features/inventory/InventoryPage';
 import { currentToast } from '@/lib/undoToast';
 import { startFakeServer } from '@/test/fakeServer';
@@ -24,7 +26,7 @@ vi.mock('@/mocks/samples', () => ({
   ],
 }));
 
-startFakeServer();
+const server = startFakeServer();
 
 const renderPage = () =>
   renderWithProviders(<InventoryPage />, {
@@ -204,9 +206,74 @@ describe('InventoryPage', () => {
     );
     dialog = await screen.findByRole('dialog', { name: 'Edit item' });
     expect(await within(dialog).findByLabelText('Colour')).toHaveValue('Tortoise');
+    // One tap only asks; Keep leaves the item on sale.
     await userEvent.click(within(dialog).getByRole('button', { name: 'Remove item' }));
+    let confirm = await screen.findByRole('dialog', { name: 'Remove this item?' });
+    await userEvent.click(within(confirm).getByRole('button', { name: 'Keep' }));
+    await waitFor(() => expect(confirm).not.toBeInTheDocument());
+    expect(table).toHaveTextContent('Acetate frame, round, tortoise');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Remove item' }));
+    confirm = await screen.findByRole('dialog', { name: 'Remove this item?' });
+    await userEvent.click(within(confirm).getByRole('button', { name: 'Remove' }));
     await waitFor(() => expect(table).not.toHaveTextContent('Acetate frame, round, tortoise'));
     expect(currentToast()?.message).toBe('Acetate frame, round, tortoise removed');
     expect(currentToast()?.undo).toBeTypeOf('function');
+  });
+
+  it('says why an item could not be removed', async () => {
+    server.use(
+      http.patch('*/api/products/:id', () =>
+        HttpResponse.json(
+          { error: { code: 'conflict', message: 'This item is on an open order' } },
+          { status: 409 },
+        ),
+      ),
+    );
+    renderPage();
+    const table = await screen.findByRole('table', { name: 'Inventory' });
+    await userEvent.click(
+      await within(table).findByRole('button', { name: 'Edit Acetate frame, round, tortoise' }),
+    );
+    const dialog = await screen.findByRole('dialog', { name: 'Edit item' });
+    await within(dialog).findByLabelText('Colour');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Remove item' }));
+    const confirm = await screen.findByRole('dialog', { name: 'Remove this item?' });
+    await userEvent.click(within(confirm).getByRole('button', { name: 'Remove' }));
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent(
+      'This item is on an open order',
+    );
+  });
+
+  it('an admin can clear an item’s cost', async () => {
+    // Signed in to the fake server as the admin for this test only.
+    const as = (id: string) =>
+      configureClient({ getAccessToken: () => `access-${id}`, refresh: async () => null });
+    as('u-admin');
+    onTestFinished(() => as('u-staff'));
+    renderWithProviders(<InventoryPage />, {
+      user: fakeUser({
+        role: 'admin',
+        branches: [{ id: 'b-pasay', code: 'PASAY', name: 'MRB Optical Clinic Pasay' }],
+      }),
+    });
+    const table = await screen.findByRole('table', { name: 'Inventory' });
+    const edit = async () => {
+      await userEvent.click(
+        await within(table).findByRole('button', { name: 'Edit Metal frame, rectangle, black' }),
+      );
+      const dialog = await screen.findByRole('dialog', { name: 'Edit item' });
+      return { dialog, cost: await within(dialog).findByLabelText('Cost (₱, optional)') };
+    };
+    let { dialog, cost } = await edit();
+    await userEvent.type(cost, '500');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    ({ dialog, cost } = await edit());
+    await waitFor(() => expect(cost).toHaveValue('500'));
+    await userEvent.clear(cost);
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    ({ cost } = await edit());
+    await waitFor(() => expect(cost).toHaveValue(''));
   });
 });

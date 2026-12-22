@@ -2,7 +2,7 @@ import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { UndoToastHost } from '@/components/UndoToast';
-import { dismissUndo, showUndo } from '@/lib/undoToast';
+import { dismissUndo, showError, showUndo } from '@/lib/undoToast';
 
 afterEach(() => act(() => dismissUndo()));
 
@@ -24,6 +24,15 @@ describe('UndoToastHost', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
     expect(undo).toHaveBeenCalledOnce();
     expect(screen.queryByRole('status')).toBeNull();
+  });
+
+  it('a failure shows an alert mark in danger ink instead of the done mark', () => {
+    render(<UndoToastHost />);
+    act(() => showError('Could not save. Try again.'));
+    const toast = screen.getByRole('status');
+    expect(toast).toHaveTextContent('Could not save. Try again.');
+    expect(toast.querySelector('.lucide-circle-alert')).toHaveClass('text-danger-ink');
+    expect(toast.querySelector('.lucide-circle-check')).toBeNull();
   });
 
   it('a plain message offers no Undo', () => {

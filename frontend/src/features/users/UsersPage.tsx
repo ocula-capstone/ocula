@@ -1,7 +1,7 @@
 import { Plus } from 'lucide-react';
 import { useState } from 'react';
 import { primaryButton, rowAction } from '@/components/buttons';
-import { ErrorState } from '@/components/EmptyState';
+import { ErrorState, Loading } from '@/components/EmptyState';
 import { FilterTabs } from '@/components/FilterTabs';
 import { FormCheck } from '@/components/FormField';
 import { MoreMenu, MoreMenuItem } from '@/components/MoreMenu';
@@ -11,7 +11,7 @@ import { SearchBox } from '@/components/SearchBox';
 import { useAuth } from '@/features/auth/authContext';
 import { ROLE_LABEL } from '@/app/nav';
 import { lastLoginWords } from '@/features/users/format';
-import { notSignedInYet } from '@/features/users/rules';
+import { canResetOrDisable, notSignedInYet } from '@/features/users/rules';
 import { ResetUserPasswordDialog, UserDialog } from '@/features/users/UserDialogs';
 import { useSetActive, useUsers } from '@/features/users/useUsers';
 import { plural } from '@/lib/format';
@@ -64,7 +64,8 @@ export function UsersPage() {
       {error ? (
         <ErrorState error={error} onRetry={retry} />
       ) : (
-        <Panel title="Accounts" count={users.length}>
+        <Panel title="Accounts" count={isLoading ? undefined : users.length}>
+          {isLoading && <Loading className="px-2 py-3" />}
           {!isLoading && users.length === 0 && <PanelEmpty>No accounts match.</PanelEmpty>}
           <ul className="divide-y divide-line">
             {users.map((u) => (
@@ -133,7 +134,7 @@ function UserRow({
         >
           Edit
         </button>
-        {user.role !== 'admin' && (
+        {canResetOrDisable(user) && (
           <MoreMenu label={`More for ${user.fullName}`}>
             <MoreMenuItem onClick={onReset}>Reset password</MoreMenuItem>
             {user.id !== me?.id && (

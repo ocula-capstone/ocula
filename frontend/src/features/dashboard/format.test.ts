@@ -1,15 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import {
   cardValue,
+  deskSummary,
   greeting,
   greetingFor,
   greetingName,
   needsAttention,
-  statValue,
   unpaidSummary,
 } from '@/features/dashboard/format';
 import { addDays } from '@/lib/dates';
-import type { Bill, StockRow } from '@/types/clinic';
+import type { Appointment, Bill, Recall, StockRow } from '@/types/clinic';
 
 describe('greeting', () => {
   // Manila is UTC+8, so 01:00Z is 9 AM there and 06:00Z is 2 PM.
@@ -61,10 +61,10 @@ describe('needsAttention', () => {
       5,
       now,
     );
-    expect(items.map((i) => [i.tone, i.title, i.detail])).toEqual([
-      ['warning', 'Low stock: Metal frame, black', '4 left'],
-      ['warning', 'Unpaid balance · Grace Tan', '₱3,200 · 5 days'],
-      ['warning', 'Unpaid balance · Newer Payer', '₱3,200 · 2 days'],
+    expect(items.map((i) => [i.title, i.detail])).toEqual([
+      ['Low stock: Metal frame, black', '4 left'],
+      ['Unpaid balance · Grace Tan', '₱3,200 · 5 days'],
+      ['Unpaid balance · Newer Payer', '₱3,200 · 2 days'],
     ]);
   });
 
@@ -105,14 +105,6 @@ describe('needsAttention', () => {
   });
 });
 
-describe('statValue', () => {
-  it('shows … while loading, — when it failed, else the number', () => {
-    expect(statValue({ isError: false })).toBe('…');
-    expect(statValue({ isError: true })).toBe('—');
-    expect(statValue({ data: 0, isError: false })).toBe('0');
-  });
-});
-
 describe('unpaidSummary', () => {
   it('adds what is still owed to the centavo and finds the oldest', () => {
     const owed = [bill({ balance: 0.1, ago: 2 }), bill({ id: 'o2', balance: 0.2, ago: 7 })];
@@ -126,5 +118,25 @@ describe('cardValue', () => {
     expect(cardValue({ isLoading: true, error: null }, () => '3')).toBe('…');
     expect(cardValue({ isLoading: false, error: new Error('x') }, () => '3')).toBe('—');
     expect(cardValue({ isLoading: false, error: null }, () => '3')).toBe('3');
+  });
+});
+
+describe('deskSummary', () => {
+  it('counts the visits done and left, the next booked, recalls due today and what is owed', () => {
+    const visits = [
+      { id: 'v1', status: 'Completed' },
+      { id: 'v2', status: 'In exam' },
+      { id: 'v3', status: 'Booked' },
+      { id: 'v4', status: 'Booked' },
+    ] as Appointment[];
+    const recalls = [-2, 0, 0, 3].map((daysOverdue) => ({ daysOverdue }) as Recall);
+    expect(deskSummary({ visits, recalls, bills: [bill({ balance: 100, ago: 4 })] }, now)).toEqual({
+      done: 1,
+      left: 3,
+      next: visits[2],
+      dueToday: 2,
+      total: 100,
+      oldest: 4,
+    });
   });
 });

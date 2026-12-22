@@ -9,7 +9,6 @@ import {
   type NewAppointment,
 } from '@/api/appointments';
 import { errorMessage } from '@/api/client';
-import { markBooked } from '@/api/recalls';
 import type { BookingPick, BookingSource, BookingStart } from '@/features/appointments/booking';
 import { pickSlot, slotGridTimes } from '@/features/appointments/rules';
 import { failure } from '@/features/appointments/useVisits';
@@ -36,18 +35,6 @@ export function useSlotTimes(
     queryFn: () => listSlots(branchId ?? '', day),
     enabled: Boolean(branchId),
   });
-  // The next days' times load in the background, so picking another day shows them at once.
-  const queryClient = useQueryClient();
-  useEffect(() => {
-    if (!branchId) return;
-    for (let i = 1; i <= 6; i++) {
-      const next = addDays(day, i);
-      void queryClient.prefetchQuery({
-        queryKey: ['slots', branchId, next],
-        queryFn: () => listSlots(branchId, next),
-      });
-    }
-  }, [queryClient, branchId, day]);
   const slots = result.data ?? [];
   const doctors = [...new Map(slots.map((s) => [s.doctorId, s.doctor]))].map(([id, name]) => ({
     id,
@@ -77,22 +64,13 @@ export function useSlotTimes(
 // lists and the free times. The caller shows the outcome (the booking window's done card, or its
 // error).
 export function useSaveVisit() {
-  // A booking from a recall closes it; the patient's record lists the visit.
-  const refresh = useRefresh('appointments', 'slots', 'recalls', 'patients');
+  const refresh = useRefresh('booking');
   return useMutation({
-    mutationFn: async ({
-      rescheduleId,
-      recallId,
-      ...input
-    }: NewAppointment & { rescheduleId?: string; recallId?: string }) => {
-      if (rescheduleId)
-        return rescheduleAppointment(rescheduleId, input.startsAt, input.optometristId);
-      const visit = await bookAppointment(input);
-      // The server does not close the recall on a booking (only its nightly job does). If this
-      // fails the visit is still booked, and that job closes the recall tonight.
-      if (recallId) await markBooked(recallId).catch(() => undefined);
-      return visit;
-    },
+    // The server closes the patient's open recalls on a booking.
+    mutationFn: ({ rescheduleId, ...input }: NewAppointment & { rescheduleId?: string }) =>
+      rescheduleId
+        ? rescheduleAppointment(rescheduleId, input.startsAt, input.optometristId)
+        : bookAppointment(input),
     onSettled: refresh,
   });
 }
@@ -107,6 +85,18 @@ export function useSlotBooking(
 ): BookingSource {
   const [doctorId, setDoctorId] = useState<string | null>(start.doctorId ?? null);
   const slots = useSlotTimes(branchId, pick.day, doctorId, pick.time);
+  // The next days' times load in the background, so picking another day shows them at once.
+  const queryClient = useQueryClient();
+  useEffect(() => {
+    if (!branchId) return;
+    for (let i = 1; i <= 6; i++) {
+      const next = addDays(pick.day, i);
+      void queryClient.prefetchQuery({
+        queryKey: ['slots', branchId, next],
+        queryFn: () => listSlots(branchId, next),
+      });
+    }
+  }, [queryClient, branchId, pick.day]);
   const saving = useSaveVisit();
   return {
     times: slots.times,
@@ -125,7 +115,6 @@ export function useSlotBooking(
       try {
         await saving.mutateAsync({
           rescheduleId: start.rescheduleId,
-          recallId: start.recallId,
           patientId: patient.id,
           branchId,
           startsAt: slot.startsAt,
@@ -144,7 +133,7 @@ export function useSlotBooking(
 // Add walk-in: books the visit for now and checks the patient in, so they join today's queue as
 // Waiting. If the check-in fails the visit stays Booked, and the desk checks them in from the list.
 export function useWalkIn() {
-  const refresh = useRefresh('appointments', 'patients');
+  const refresh = useRefresh('walkIn');
   return useMutation({
     mutationFn: async (visit: Parameters<typeof bookWalkIn>[0]) => {
       const booked = await bookWalkIn(visit);

@@ -1,6 +1,7 @@
 import type { DoctorChange } from '@/api/scheduleChanges';
 import type { Doctor, DoctorHours } from '@/api/schedules';
 import { from24 } from '@/features/appointments/days';
+import type { Role } from '@/types/auth';
 
 interface DoctorIn {
   // Who the weekly hours put at the branch that day, and when ("9:00 AM – 5:00 PM").
@@ -48,3 +49,6 @@ export const allDoctors = (hours: DoctorHours[]): Doctor[] =>
   [...new Map(hours.map((h) => [h.optometrist.id, h.optometrist])).values()].sort((a, b) =>
     a.fullName.localeCompare(b.fullName),
   );
+
+// Staff and doctors work inside a branch; the admin sees every branch and patients pick per visit.
+export const worksInBranch = (role: Role) => role === 'staff' || role === 'optometrist';

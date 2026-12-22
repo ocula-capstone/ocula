@@ -38,18 +38,23 @@ const NEXT_STEP: Partial<
   Booked: { label: 'Check in', action: 'checkIn', primary: false },
   'Exam done': { label: 'Complete', action: 'complete', primary: true },
 };
-export const nextStep = (status: VisitStatus) => NEXT_STEP[status] ?? null;
+// Check-in only on the visit's own day: the server refuses it on any other day.
+export const nextStep = (v: Pick<Appointment, 'status' | 'day'>, today: string) =>
+  v.status === 'Booked' && v.day !== today ? null : (NEXT_STEP[v.status] ?? null);
 
 // Cancelled and no-show visits free their time.
 export const isInactive = (v: Appointment): boolean =>
   v.status === 'Cancelled' || v.status === 'No-show';
+
+// Earliest first.
+export const byTime = (a: Appointment, b: Appointment) => minutesOf(a.time) - minutesOf(b.time);
 
 // A doctor's own visits, plus those booked for any doctor (someone must still see them), in time
 // order and without the cancelled or missed ones; every doctor's with `doctorId` null.
 export const doctorsVisits = (visits: Appointment[], doctorId: string | null): Appointment[] =>
   visits
     .filter((v) => !isInactive(v) && (!doctorId || !v.doctorId || v.doctorId === doctorId))
-    .sort((a, b) => minutesOf(a.time) - minutesOf(b.time));
+    .sort(byTime);
 
 // The visits still ahead: today or later, and not finished, cancelled or missed (a patient's own
 // list holds only their visits).
@@ -84,12 +89,7 @@ export function slotGridTimes(slots: Slot[], doctorId: string | null, now: Date)
 // join into one row (free from 9:00 until 11:00 AM), so a quiet day is not 16 rows. A stretch stops
 // at any visit on the list (`booked`, its start times) even when another doctor is still free then,
 // so the list reads in time order; the booking window shows every free time.
-export function openStretches(
-  times: GridTime[],
-  booked: string[],
-  branch: string,
-  day: string,
-): OpenSlot[] {
+export function openStretches(times: GridTime[], booked: string[], day: string): OpenSlot[] {
   const out: OpenSlot[] = [];
   let prev = -1;
   for (const t of times) {
@@ -97,14 +97,7 @@ export function openStretches(
     const m = minutesOf(t.time);
     const last = out[out.length - 1];
     if (last && m - prev === VISIT_MINUTES) last.minutes += VISIT_MINUTES;
-    else
-      out.push({
-        id: `${branch}-${day}-${t.time}`,
-        branch,
-        day,
-        time: t.time,
-        minutes: VISIT_MINUTES,
-      });
+    else out.push({ id: `${day}-${t.time}`, day, time: t.time, minutes: VISIT_MINUTES });
     prev = m;
   }
   return out;
@@ -119,8 +112,6 @@ export interface VisitGroup {
   title: string;
   visits: Appointment[];
 }
-
-const byTime = (a: Appointment, b: Appointment) => minutesOf(a.time) - minutesOf(b.time);
 
 // One day's visits in seven groups, each in its own order: who needs attention now (patients who
 // are waiting, by appointment time), which online bookings still need confirming, who is ready to

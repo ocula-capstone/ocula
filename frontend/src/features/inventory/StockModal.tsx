@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ApiError, errorMessage } from '@/api/client';
+import { errorMessage, fieldErrors } from '@/api/client';
 import { ErrorState, Loading } from '@/components/EmptyState';
 import { primaryButton } from '@/components/buttons';
 import { FilterTabs } from '@/components/FilterTabs';
@@ -56,7 +56,7 @@ export function StockModal({ row, onClose }: { row: StockRow; onClose: () => voi
   const [toBranchId, setToBranchId] = useState('');
   const branches = (useBranches().data ?? []).filter((b) => b.id !== row.branchId);
   const change = useStockChange(row);
-  const fields = change.error instanceof ApiError ? (change.error.fields ?? {}) : {};
+  const fields = fieldErrors(change.error);
   const toBranch = branches.find((b) => b.id === toBranchId);
 
   const n = wholeOf(tab === 'Count' ? count : tab === 'Reorder level' ? reorder : quantity);

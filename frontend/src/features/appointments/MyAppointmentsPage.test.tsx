@@ -122,7 +122,10 @@ describe('My appointments', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'More actions for Eye exam' }));
     await userEvent.click(await screen.findByRole('menuitem', { name: 'Reschedule' }));
     const dialog = screen.getByRole('dialog');
-    await userEvent.click(await within(dialog).findByRole('button', { name: '9:30 AM' }));
+    await within(dialog).findByRole('button', { name: '9:30 AM' });
+    // The visit's own time is not pre-picked, so it is not flagged as taken.
+    expect(within(dialog).queryByRole('alert')).toBeNull();
+    await userEvent.click(within(dialog).getByRole('button', { name: '9:30 AM' }));
     await userEvent.click(within(dialog).getByRole('button', { name: 'Next' }));
     await userEvent.click(within(dialog).getByRole('button', { name: /^Save new time/ }));
     expect(

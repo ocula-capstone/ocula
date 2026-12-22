@@ -6,12 +6,11 @@ import {
   markJobOrderContacted,
   advanceJobOrder,
 } from '@/api/jobOrders';
-import { useBranch } from '@/features/branches/branchContext';
+import { branchQuery, useBranch } from '@/features/branches/branchContext';
 import { JOB_NEXT } from '@/features/orders/format';
-import { useOrdersRefresh } from '@/features/orders/useBilling';
 import { addDays, manilaToday } from '@/lib/dates';
 import { loadOf, mergeLoads } from '@/lib/load';
-import { showUndo } from '@/lib/undoToast';
+import { showError, showUndo } from '@/lib/undoToast';
 import { useRefresh } from '@/lib/useRefresh';
 import type { JobOrder } from '@/types/clinic';
 
@@ -28,7 +27,7 @@ export function useJobBoard() {
     queries: BOARD_STATUSES.map((status) => {
       const from = status === 'released' ? since : undefined;
       return {
-        queryKey: ['job-orders', current?.id ?? 'all', status, from ?? ''],
+        ...branchQuery('job-orders', current?.id, status, from ?? ''),
         queryFn: () => listJobOrders(status, current?.id, from),
       };
     }),
@@ -43,14 +42,12 @@ export function useJobBoard() {
 export function useReadyJobOrders() {
   const { current } = useBranch();
   const result = useQuery({
-    queryKey: ['job-orders', current?.id ?? 'all', 'ready'],
+    ...branchQuery('job-orders', current?.id, 'ready'),
     queryFn: () => listJobOrders('ready', current?.id),
   });
   return {
     jobOrders: result.data ?? [],
-    isLoading: result.isPending,
-    error: result.error,
-    retry: () => void result.refetch(),
+    ...loadOf(result),
   };
 }
 
@@ -58,11 +55,11 @@ export function useReadyJobOrders() {
 // refusal (money still owed, or moved meanwhile) shows in the toast, and the board refreshes either
 // way.
 export function useAdvanceJob() {
-  const refresh = useOrdersRefresh();
+  const refresh = useRefresh('order');
   return useMutation({
     mutationFn: advanceJobOrder,
     onSuccess: (_, j) => showUndo(`${j.patient}: ${JOB_NEXT[j.stage]?.done}`),
-    onError: (e) => showUndo(errorMessage(e)),
+    onError: (e) => showError(errorMessage(e)),
     onSettled: refresh,
   });
 }
@@ -70,11 +67,11 @@ export function useAdvanceJob() {
 // "Mark called" on a job order; a 409 (picked up or cancelled meanwhile) shows in the toast, and
 // the list refreshes either way.
 export function useMarkJobCalled() {
-  const refresh = useRefresh('job-orders');
+  const refresh = useRefresh('job');
   const { mutate, isPending } = useMutation({
     mutationFn: (j: JobOrder) => markJobOrderContacted(j.id),
     onSuccess: (_, j) => showUndo(`${j.patient} marked as called`),
-    onError: (e) => showUndo(errorMessage(e)),
+    onError: (e) => showError(errorMessage(e)),
     onSettled: refresh,
   });
   return { markCalled: mutate, isCalling: isPending };
