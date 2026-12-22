@@ -1,6 +1,5 @@
 import { lazy, Suspense, type ComponentType } from 'react';
 import { Loading } from '@/components/EmptyState';
-import { Placeholder } from '@/components/PageHeader';
 import { createBrowserRouter, Outlet, type RouteObject } from 'react-router';
 import { AppShell } from '@/app/AppShell';
 import { BookRedirect } from '@/features/appointments/BookRedirect';
@@ -12,6 +11,9 @@ import { LOGIN_PATH } from '@/features/auth/authContext';
 
 // A page's code downloads the first time its route opens (AppShell, or the public routes' Suspense
 // below, shows the wait), so the first visit loads only the home page and the app frame.
+// A screen that is not built yet: just its title (a plain function, as this file exports the router).
+const placeholder = (title: string) => <h1 className="p-6 text-2xl font-semibold">{title}</h1>;
+
 function page<P extends object>(load: () => Promise<ComponentType<P>>) {
   return lazy(() => load().then((Page) => ({ default: Page })));
 }
@@ -115,13 +117,13 @@ const routes: RouteObject[] = [
     ),
     children: [
       { path: '/', element: <HomePage /> },
-      { path: '/services', element: <Placeholder title="Services" /> },
-      { path: '/frames', element: <Placeholder title="Frames" /> },
-      { path: '/branches', element: <Placeholder title="Branches" /> },
-      { path: '/doctors', element: <Placeholder title="Doctors" /> },
+      { path: '/services', element: placeholder('Services') },
+      { path: '/frames', element: placeholder('Frames') },
+      { path: '/branches', element: placeholder('Branches') },
+      { path: '/doctors', element: placeholder('Doctors') },
       // shortcut: the notice's text comes from the team and adviser (never written here); the page
       // is a placeholder until it arrives (#26).
-      { path: '/privacy', element: <Placeholder title="Data Privacy Notice" /> },
+      { path: '/privacy', element: placeholder('Data Privacy Notice') },
       { path: '/book', element: <BookRedirect /> },
       { path: LOGIN_PATH.patient, element: <LoginPage portal="patient" /> },
       { path: LOGIN_PATH.clinic, element: <LoginPage portal="clinic" /> },
