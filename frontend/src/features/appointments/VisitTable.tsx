@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { primaryButton } from '@/components/buttons';
 import { GRID, ROW, VisitRow } from '@/features/appointments/VisitRow';
 import {
@@ -28,6 +28,7 @@ type Entry = { kind: 'visit'; v: Appointment } | { kind: 'slot'; s: OpenSlot };
 export function VisitTable({
   day,
   today,
+  now,
   title,
   visits,
   history,
@@ -40,6 +41,8 @@ export function VisitTable({
 }: {
   day: string;
   today: string;
+  // The page's clock (ms), so Today, No-show and Check in all move on together.
+  now: number;
   title?: string;
   visits: Appointment[];
   // Every visit loaded for the range, for counting a patient's earlier no-shows.
@@ -52,7 +55,6 @@ export function VisitTable({
   onReschedule: (v: Appointment) => void;
   onRebook: (v: Appointment) => void;
 }) {
-  const now = useNow();
   const [showDone, setShowDone] = useState(false);
   const [cancelling, setCancelling] = useState<Appointment | null>(null);
   const [noShowing, setNoShowing] = useState<Appointment | null>(null);
@@ -251,14 +253,4 @@ function NoShowDialog({ visit, onClose }: { visit: Appointment; onClose: () => v
       onClose={onClose}
     />
   );
-}
-
-// The current time, refreshed every `everyMs`, so No-show appears in the menu once a visit is late.
-function useNow(everyMs = 30_000): number {
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    const id = setInterval(() => setNow(Date.now()), everyMs);
-    return () => clearInterval(id);
-  }, [everyMs]);
-  return now;
 }

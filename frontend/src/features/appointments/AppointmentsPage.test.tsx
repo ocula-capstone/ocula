@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { delay, http, HttpResponse } from 'msw';
 import { Route, Routes } from 'react-router';
@@ -239,7 +239,12 @@ describe('When the server refuses a step', () => {
     server.use(
       http.post('*/api/appointments/:id/check-in', () =>
         HttpResponse.json(
-          { error: { code: 'invalid_status', message: 'Wrong step' } },
+          {
+            error: {
+              code: 'invalid_status',
+              message: 'Only pending or confirmed appointments can be checked in.',
+            },
+          },
           { status: 409 },
         ),
       ),
@@ -248,6 +253,38 @@ describe('When the server refuses a step', () => {
     await click(/Check in/, row('Menu Booked'));
     expect(await screen.findByRole('status')).toHaveTextContent(/That visit has changed/);
     expect(within(row('Menu Booked')).getByText('Booked')).toBeInTheDocument();
+  });
+
+  it('gives the server’s own reason when the visit has not changed (the day rule)', async () => {
+    const reason = 'Check-in is only possible on the day of the appointment.';
+    server.use(
+      http.post('*/api/appointments/:id/check-in', () =>
+        HttpResponse.json(
+          { error: { code: 'invalid_status', message: reason } },
+          { status: 409 },
+        ),
+      ),
+    );
+    await renderPage();
+    await click(/Check in/, row('Menu Booked'));
+    expect(await screen.findByRole('status')).toHaveTextContent(reason);
+  });
+});
+
+describe('When the day rolls over with the page open', () => {
+  it('moves Today and Later today to the new Manila day', async () => {
+    // 11:59 PM Thursday in Manila; the page's clock ticks every 30 seconds.
+    vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] });
+    vi.setSystemTime(new Date('2026-11-26T15:59:00Z'));
+    await renderPage();
+    expect(screen.getByRole('heading', { name: 'Thu, Nov 26 · Today' })).toBeInTheDocument();
+    vi.setSystemTime(new Date('2026-11-26T16:01:00Z'));
+    act(() => vi.advanceTimersByTime(30_000));
+    expect(
+      await screen.findByRole('heading', { name: 'Fri, Nov 27 · Today' }),
+    ).toBeInTheDocument();
+    const friday = screen.getByRole('table', { name: 'Fri, Nov 27 · Today' });
+    expect(within(friday).getByText(/^Later today · \d+$/)).toBeInTheDocument();
   });
 });
 

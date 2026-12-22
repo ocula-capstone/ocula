@@ -11,6 +11,7 @@ const renderEmpty = (day: string, filtering = false) => {
     <VisitTable
       day={day}
       today={TODAY}
+      now={Date.now()}
       visits={[]}
       history={[]}
       slots={[]}
