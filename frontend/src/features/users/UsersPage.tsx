@@ -14,8 +14,7 @@ import { lastLoginWords } from '@/features/users/format';
 import { canResetOrDisable, notSignedInYet } from '@/features/users/rules';
 import { ResetUserPasswordDialog, UserDialog } from '@/features/users/UserDialogs';
 import { useSetActive, useUsers } from '@/features/users/useUsers';
-import { plural } from '@/lib/format';
-import { formatPhone } from '@/lib/phone';
+import { plural, formatPhone } from '@/lib/format';
 import type { StaffAccount } from '@/types/auth';
 
 // The role tabs, named as roles are everywhere else (ROLE_LABEL).

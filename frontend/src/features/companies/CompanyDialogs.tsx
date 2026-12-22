@@ -3,7 +3,7 @@ import { Link } from 'react-router';
 import { errorMessage } from '@/api/client';
 import { outlineButton, primaryButton, textLink } from '@/components/buttons';
 import { ErrorState } from '@/components/EmptyState';
-import { formatPhone } from '@/lib/phone';
+import { formatPhone, plural } from '@/lib/format';
 import { FormError, FormField, FormSelect } from '@/components/FormField';
 import { ConfirmDialog, Modal, ModalFooter } from '@/components/Modal';
 import { useCompanyNameForm } from '@/features/companies/forms';
@@ -13,7 +13,6 @@ import {
   useMergeCompany,
   useRemoveCompany,
 } from '@/features/companies/useCompanies';
-import { plural } from '@/lib/format';
 import type { Company } from '@/types/clinic';
 
 // The admin's company windows: add or rename one, merge a duplicate into another, remove one.

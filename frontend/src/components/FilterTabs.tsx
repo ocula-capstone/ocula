@@ -1,5 +1,5 @@
 import { Fragment, useRef } from 'react';
-import { useSlideTo } from '@/lib/useSlideTo';
+import { useSlideTo } from '@/lib/theme';
 import { cn } from '@/lib/utils';
 
 // A row of tabs such as All / Pasay / Taguig. Scrolls sideways on narrow phones.

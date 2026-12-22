@@ -16,7 +16,7 @@ import { useSaveOrder } from '@/features/orders/useBilling';
 import { usePatientProfile } from '@/features/patients/usePatientProfile';
 import { formatShortDate } from '@/lib/dates';
 import { formatPeso, isAmount } from '@/lib/money';
-import { randomId } from '@/lib/randomId';
+import { randomId } from '@/lib/storage';
 import { cn } from '@/lib/utils';
 import type { DiscountType, LensOption, ProductChoice } from '@/types/clinic';
 

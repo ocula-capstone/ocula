@@ -20,7 +20,7 @@ import { useAuth } from '@/features/auth/authContext';
 import { cardValue, greetingFor } from '@/features/dashboard/format';
 import { useMyExams, useMyPrescriptions } from '@/features/exams/useExams';
 import { useMyPatient } from '@/features/patients/usePatientProfile';
-import { codePlace } from '@/lib/branchName';
+import { codePlace } from '@/lib/format';
 import { formatLongDay, formatVisitDate, manilaToday } from '@/lib/dates';
 import { cn } from '@/lib/utils';
 

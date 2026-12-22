@@ -5,15 +5,13 @@ import { FilterTabs } from '@/components/FilterTabs';
 import { PageHeader, PrimaryAction } from '@/components/PageHeader';
 import { SearchBox } from '@/components/SearchBox';
 import { StatusBadge } from '@/components/Status';
-import { statusTone } from '@/components/statusTone';
+import { statusTone, CATEGORY_LABEL, plural, matchesSearch } from '@/lib/format';
 import { useBranch } from '@/features/branches/branchContext';
 import { EditItemModal, ItemModal } from '@/features/inventory/ItemModal';
 import { stockLevel } from '@/features/inventory/rules';
 import { StockModal } from '@/features/inventory/StockModal';
 import { useStock } from '@/features/inventory/useInventory';
-import { CATEGORY_LABEL, plural } from '@/lib/format';
 import { formatPeso } from '@/lib/money';
-import { matchesSearch } from '@/lib/search';
 import { cn } from '@/lib/utils';
 import type { ProductCategory, StockRow } from '@/types/clinic';
 

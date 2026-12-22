@@ -19,9 +19,8 @@ import { ApiError, errorMessage, fieldErrors } from '@/api/client';
 import { branchQuery, useBranch } from '@/features/branches/branchContext';
 import { fillFromSlip, readingsOf, slipMarks, slipNote } from '@/features/exams/rules';
 import { manilaToday, weekOf } from '@/lib/dates';
-import { loadOf, mergeLoads } from '@/lib/load';
+import { loadOf, mergeLoads, useRefresh } from '@/lib/useRefresh';
 import { showError, showUndo } from '@/lib/undoToast';
-import { useRefresh } from '@/lib/useRefresh';
 import type { Scan } from '@/types/clinic';
 
 // The exams at the branch being worked in (GET /exams), and the changes that move a visit on:

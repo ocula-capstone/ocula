@@ -4,7 +4,7 @@ import { useForm } from 'react-hook-form';
 import { z } from 'zod';
 import { createUser, updateUser } from '@/api/users';
 import { ACCOUNT_TAKEN, handleSubmitError } from '@/lib/formErrors';
-import { formatPhone, normalizePhone } from '@/lib/phone';
+import { formatPhone, normalizePhone } from '@/lib/format';
 import { showUndo } from '@/lib/undoToast';
 import type { StaffAccount } from '@/types/auth';
 import { useRefresh } from '@/lib/useRefresh';

@@ -1,5 +1,5 @@
 import { useBranch } from '@/features/branches/branchContext';
-import { shortBranchName } from '@/lib/branchName';
+import { shortBranchName } from '@/lib/format';
 import { cn } from '@/lib/utils';
 
 // A picker for people who work at several branches. With one branch there is no choice to make,

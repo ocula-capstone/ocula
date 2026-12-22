@@ -10,7 +10,7 @@ import { useBranch } from '@/features/branches/branchContext';
 import { ClinicSettingsPanel } from '@/features/settings/ClinicSettingsPanel';
 import { useMyPatient } from '@/features/patients/usePatientProfile';
 import { useMyDetailsForm } from '@/features/settings/forms';
-import { formatPhone } from '@/lib/phone';
+import { formatPhone } from '@/lib/format';
 import { cn } from '@/lib/utils';
 
 // Who you are and your password; a patient's own details; the admin's clinic settings.

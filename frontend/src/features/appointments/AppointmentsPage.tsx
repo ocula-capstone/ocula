@@ -22,8 +22,7 @@ import { useSlotTimes } from '@/features/appointments/useBooking';
 import { useVisits } from '@/features/appointments/useVisits';
 import { useBranch } from '@/features/branches/branchContext';
 import { formatWeekday, manilaToday } from '@/lib/dates';
-import { plural } from '@/lib/format';
-import { matchesSearch } from '@/lib/search';
+import { plural, matchesSearch } from '@/lib/format';
 import type { VisitStatus } from '@/types/clinic';
 
 const TABS: Tab[] = ['Day', 'Week', 'Month'];

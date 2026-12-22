@@ -9,7 +9,7 @@ import { QUEUE_TONE, queueWords } from '@/features/appointments/format';
 import { useFieldCheckIn, useFieldQueue } from '@/features/appointments/useFieldWork';
 import { useCompanies } from '@/features/companies/useCompanies';
 import { NewPatientDialog } from '@/features/patients/PatientDialogs';
-import { formatPhone } from '@/lib/phone';
+import { formatPhone } from '@/lib/format';
 
 // The Field work tab on Appointments: pick the company being visited to see today's queue
 // (registered, waiting, in exam, done) and check people in. Someone without a file is registered

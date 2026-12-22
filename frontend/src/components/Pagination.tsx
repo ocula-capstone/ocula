@@ -1,7 +1,7 @@
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { FilterField } from '@/components/FilterField';
 import { OptionMenu } from '@/components/OptionMenu';
-import { pageItems } from '@/lib/pagination';
+import { pageItems } from '@/lib/format';
 import { cn } from '@/lib/utils';
 
 // Built like the filters above a list: soft grey fields and buttons, 48px tall, the name written

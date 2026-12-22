@@ -4,7 +4,7 @@ import { canMarkNoShow, isInactive, nextStep } from '@/features/appointments/rul
 import { manilaToday } from '@/lib/dates';
 import { cn } from '@/lib/utils';
 import type { Appointment, VisitStatus } from '@/types/clinic';
-import { statusTone, TONE_FILL } from '@/components/statusTone';
+import { statusTone, TONE_FILL } from '@/lib/format';
 import { Link } from 'react-router';
 import { tableAction, tableActionQuiet, tableActionSolid } from '@/components/buttons';
 import { MoreMenu, MoreMenuItem, MoreMenuSeparator } from '@/components/MoreMenu';

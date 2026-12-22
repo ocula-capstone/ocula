@@ -18,10 +18,9 @@ import { jobPlace, isOrderNo } from '@/features/orders/rules';
 import { branchQuery, useBranch } from '@/features/branches/branchContext';
 import { manilaToday } from '@/lib/dates';
 import { formatPeso } from '@/lib/money';
-import { matchesSearch } from '@/lib/search';
+import { matchesSearch } from '@/lib/format';
 import { showError, showUndo } from '@/lib/undoToast';
-import { useDebounced } from '@/lib/useDebounced';
-import { useRefresh } from '@/lib/useRefresh';
+import { useDebounced, useRefresh } from '@/lib/useRefresh';
 import type { Bill } from '@/types/clinic';
 
 // Orders, kept under 'orders': Billing's lists at the branch being worked in (GET /orders), one

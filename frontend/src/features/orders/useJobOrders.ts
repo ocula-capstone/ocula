@@ -9,9 +9,8 @@ import {
 import { branchQuery, useBranch } from '@/features/branches/branchContext';
 import { JOB_NEXT } from '@/features/orders/format';
 import { addDays, manilaToday } from '@/lib/dates';
-import { loadOf, mergeLoads } from '@/lib/load';
+import { loadOf, mergeLoads, useRefresh } from '@/lib/useRefresh';
 import { showError, showUndo } from '@/lib/undoToast';
-import { useRefresh } from '@/lib/useRefresh';
 import type { JobOrder } from '@/types/clinic';
 
 // Job orders at the branch being worked in (GET /job-orders), kept under 'job-orders', one list per

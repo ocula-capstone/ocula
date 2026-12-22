@@ -5,7 +5,7 @@ import { FilterTabs } from '@/components/FilterTabs';
 import { PageHeader, PrimaryAction } from '@/components/PageHeader';
 import { SearchBox } from '@/components/SearchBox';
 import { StatusBadge } from '@/components/Status';
-import { statusTone } from '@/components/statusTone';
+import { statusTone } from '@/lib/format';
 import { useBranch } from '@/features/branches/branchContext';
 import { BillModal } from '@/features/orders/BillModal';
 import { NewOrderModal } from '@/features/orders/NewOrderModal';

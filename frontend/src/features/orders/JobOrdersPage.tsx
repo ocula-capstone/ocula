@@ -10,9 +10,8 @@ import { JOB_NEXT, jobKindWords, jobTimeWords, STAGE_TITLE } from '@/features/or
 import { paysFirst } from '@/features/orders/rules';
 import { useOpenBill } from '@/features/orders/useBilling';
 import { useAdvanceJob, useJobBoard } from '@/features/orders/useJobOrders';
-import { plural } from '@/lib/format';
+import { plural, matchesSearch } from '@/lib/format';
 import { formatPeso } from '@/lib/money';
-import { matchesSearch } from '@/lib/search';
 import { cn } from '@/lib/utils';
 import type { JobOrder, JobStage } from '@/types/clinic';
 

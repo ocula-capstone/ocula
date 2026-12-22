@@ -12,7 +12,7 @@ import { RevenueReport } from '@/features/reports/RevenueReport';
 import { isQuietDay } from '@/features/reports/rules';
 import { useSavedDays } from '@/features/reports/useDayCheck';
 import { useRevenueReport } from '@/features/reports/useRevenueReport';
-import { branchPlace } from '@/lib/branchName';
+import { branchPlace } from '@/lib/format';
 import { addDays, formatWeekday, manilaToday } from '@/lib/dates';
 import { cn } from '@/lib/utils';
 

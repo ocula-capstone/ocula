@@ -9,19 +9,11 @@ import {
   manilaToday,
 } from '@/lib/dates';
 import { toCentavos } from '@/lib/money';
-import { randomId } from '@/lib/randomId';
-import { matchesSearch } from '@/lib/search';
+import { randomId } from '@/lib/storage';
+import { matchesSearch, formatDocNo, formatPhone, normalizePhone } from '@/lib/format';
 import { daysSince } from '@/features/patients/format';
-import { patients } from '@/mocks/samples';
-import { formatDocNo } from '@/lib/format';
-import { formatPhone, normalizePhone } from '@/lib/phone';
-import { readSavedList, readSavedListOr, writeSavedList } from '@/mocks/storage';
-import { branches } from '@/mocks/branches';
-import { from24, minutesOf, to24 } from '@/features/appointments/days';
-import { REPAIR_SHOP } from '@/api/jobOrders';
-import { SLOT_LENGTHS } from '@/features/schedules/format';
-import { DISCOUNT, LENS_OPTION } from '@/features/orders/format';
 import {
+  patients,
   agenda,
   doctors,
   jobOrders as seededJobs,
@@ -31,6 +23,12 @@ import {
   scans,
   stock,
 } from '@/mocks/samples';
+import { readSavedList, readSavedListOr, writeSavedList } from '@/mocks/storage';
+import { branches } from '@/mocks/branches';
+import { from24, minutesOf, to24 } from '@/features/appointments/days';
+import { REPAIR_SHOP } from '@/api/jobOrders';
+import { SLOT_LENGTHS } from '@/features/schedules/format';
+import { DISCOUNT, LENS_OPTION } from '@/features/orders/format';
 import type {
   Appointment,
   Company,

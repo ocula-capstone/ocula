@@ -1,6 +1,6 @@
 import { useId, type ReactNode } from 'react';
 import { ErrorState, Loading } from '@/components/EmptyState';
-import type { LoadState } from '@/lib/load';
+import type { LoadState } from '@/lib/useRefresh';
 import { cn } from '@/lib/utils';
 
 // A white card with a title, an optional count and an optional link such as "View all".

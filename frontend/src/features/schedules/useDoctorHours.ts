@@ -3,8 +3,7 @@ import { errorMessage } from '@/api/client';
 import { listDoctors } from '@/api/catalog';
 import { deleteSchedule, listSchedules } from '@/api/schedules';
 import { showError, showUndo } from '@/lib/undoToast';
-import { useRefresh } from '@/lib/useRefresh';
-import { loadOf } from '@/lib/load';
+import { useRefresh, loadOf } from '@/lib/useRefresh';
 
 // Every doctor's weekly hours at both branches, kept under 'schedules', and removing one. Hours
 // decide the free booking times, so the slots refresh too.

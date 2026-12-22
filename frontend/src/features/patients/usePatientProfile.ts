@@ -6,7 +6,7 @@ import {
   updateMyDetails,
   type MyDetails,
 } from '@/api/patients';
-import { loadOf } from '@/lib/load';
+import { loadOf } from '@/lib/useRefresh';
 
 // One patient's record. Under ['patients'], so every save that touches a patient (an edit, a
 // booking, a recall, a final exam) refreshes it along with the patient list.

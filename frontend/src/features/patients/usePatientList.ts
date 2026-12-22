@@ -10,10 +10,9 @@ import {
 import { useBranches } from '@/features/branches/branchContext';
 import { useCompanies } from '@/features/companies/useCompanies';
 import { allOrSome, groupRows, thenBy, widestVisit } from '@/features/patients/rules';
-import { branchPlace } from '@/lib/branchName';
+import { branchPlace } from '@/lib/format';
 import { manilaToday } from '@/lib/dates';
-import { loadOf } from '@/lib/load';
-import { useDebounced } from '@/lib/useDebounced';
+import { loadOf, useDebounced } from '@/lib/useRefresh';
 
 export const PAGE_SIZES = [10, 25, 50, 100];
 // Walk-in: no company on the file (front desk or online sign-up); Company: an employer's patient

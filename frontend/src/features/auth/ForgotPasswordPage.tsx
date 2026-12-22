@@ -5,7 +5,7 @@ import { LOGIN_PATH } from '@/features/auth/authContext';
 import { AuthField, MobileSubmitButton } from '@/features/auth/AuthFields';
 import { AuthFooter, AuthFrame, AuthMessages } from '@/features/auth/AuthLayout';
 import { useForgotPasswordForm } from '@/features/auth/forms';
-import { useIsDesktop } from '@/lib/useMediaQuery';
+import { useIsDesktop } from '@/lib/theme';
 
 // Asks for a reset link by email. "Back to sign in" returns to the page that sent them here (patient
 // or clinic sign-in), and the emailed link remembers it.

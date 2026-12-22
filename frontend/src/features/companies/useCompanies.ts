@@ -3,10 +3,8 @@ import { searchCompanies } from '@/api/catalog';
 import { listCompanies, mergeCompany, removeCompany } from '@/api/companies';
 import { listPatients } from '@/api/patients';
 import { showUndo } from '@/lib/undoToast';
-import { useDebounced } from '@/lib/useDebounced';
-import { useRefresh } from '@/lib/useRefresh';
+import { useDebounced, useRefresh, loadOf } from '@/lib/useRefresh';
 import type { Company } from '@/types/clinic';
-import { loadOf } from '@/lib/load';
 
 // The company list, kept under 'companies'; merging (which also moves patients) and removing one.
 

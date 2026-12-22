@@ -1,5 +1,5 @@
 import type { QueueStatus } from '@/api/fieldWork';
-import type { StatusTone } from '@/components/Status';
+import type { StatusTone } from '@/lib/format';
 import { formatShortDate, formatWeekday } from '@/lib/dates';
 import { plural } from '@/lib/format';
 import type { Appointment } from '@/types/clinic';

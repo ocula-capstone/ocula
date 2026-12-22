@@ -2,9 +2,9 @@ import { Fragment, useRef } from 'react';
 import { NavLink, useLocation } from 'react-router';
 import { NAV } from '@/app/nav';
 import { BranchSwitcher } from '@/app/BranchSwitcher';
-import { useSlideTo } from '@/lib/useSlideTo';
+import { useSlideTo } from '@/lib/theme';
 import { useBranch } from '@/features/branches/branchContext';
-import { branchCardText } from '@/lib/branchName';
+import { branchCardText } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import type { Role } from '@/types/auth';
 

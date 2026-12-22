@@ -8,7 +8,7 @@ import { FilterTabs } from '@/components/FilterTabs';
 import { ConfirmDialog } from '@/components/Modal';
 import { PageHeader, PrimaryAction } from '@/components/PageHeader';
 import { StatusBadge } from '@/components/Status';
-import { statusTone } from '@/components/statusTone';
+import { statusTone } from '@/lib/format';
 import { useVisits } from '@/features/appointments/useVisits';
 import {
   ExamReadingsModal,

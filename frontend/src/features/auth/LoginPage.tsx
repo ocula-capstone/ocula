@@ -5,7 +5,7 @@ import { landingFor, LOGIN_PATH, useAuth, useFromState } from '@/features/auth/a
 import { textLink } from '@/components/buttons';
 import { cn } from '@/lib/utils';
 import type { LoginPortal } from '@/types/auth';
-import { useIsDesktop } from '@/lib/useMediaQuery';
+import { useIsDesktop } from '@/lib/theme';
 import { useState } from 'react';
 import { KeyRound, Lock, Mail } from 'lucide-react';
 import { AuthFooter, AuthFrame, AuthMessages } from '@/features/auth/AuthLayout';

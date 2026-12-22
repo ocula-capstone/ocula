@@ -15,7 +15,7 @@ import {
 import { useCompanies } from '@/features/companies/useCompanies';
 import { formatShortDate, manilaDayKey } from '@/lib/dates';
 import { plural } from '@/lib/format';
-import { rowClick } from '@/lib/rowClick';
+import { rowClick } from '@/lib/theme';
 import type { Company } from '@/types/clinic';
 
 // The admin's company list: patients per company (click a row to see them) and who added it. A

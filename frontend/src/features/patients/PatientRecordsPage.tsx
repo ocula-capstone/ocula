@@ -19,7 +19,7 @@ import {
   usePatientCount,
   usePatientList,
 } from '@/features/patients/usePatientList';
-import { useIsTablet } from '@/lib/useMediaQuery';
+import { useIsTablet } from '@/lib/theme';
 import { manilaToday } from '@/lib/dates';
 import { plural } from '@/lib/format';
 import type { PatientSummary } from '@/types/clinic';

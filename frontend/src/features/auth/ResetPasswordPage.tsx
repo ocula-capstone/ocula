@@ -5,7 +5,7 @@ import { AuthField, MobileSubmitButton } from '@/features/auth/AuthFields';
 import { AuthFooter, AuthFrame, AuthMessages } from '@/features/auth/AuthLayout';
 import { useResetPasswordForm } from '@/features/auth/forms';
 import { resetFrom } from '@/features/auth/savedLogin';
-import { useIsDesktop } from '@/lib/useMediaQuery';
+import { useIsDesktop } from '@/lib/theme';
 
 // The emailed reset link: a new password, then "Go to sign in" (the page the link was asked from).
 export function ResetPasswordPage() {

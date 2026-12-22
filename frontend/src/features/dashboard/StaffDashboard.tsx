@@ -41,7 +41,7 @@ import { useReadyJobOrders } from '@/features/orders/useJobOrders';
 import { FilterTabs } from '@/components/FilterTabs';
 import { ListRow } from '@/components/ListRow';
 import { Panel, PanelData, PanelEmpty } from '@/components/Panel';
-import { loaded, mergeLoads, type LoadState } from '@/lib/load';
+import { loaded, mergeLoads, type LoadState } from '@/lib/useRefresh';
 import type { Appointment, Recall } from '@/types/clinic';
 import {
   DropdownMenu,
