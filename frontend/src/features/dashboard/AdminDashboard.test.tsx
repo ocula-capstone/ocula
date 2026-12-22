@@ -66,7 +66,10 @@ describe('AdminDashboard', () => {
     for (const path of ['appointments', 'recalls', 'inventory', 'orders', 'reports/revenue'])
       server.use(http.get(`*/api/${path}`, () => HttpResponse.json({}, { status: 500 })));
     renderPage();
-    expect(await screen.findByRole('button', { name: 'Try again' })).toBeInTheDocument();
+    expect(
+      // Five failing requests behind the fake server's delay: slower on CI than locally.
+      await screen.findByRole('button', { name: 'Try again' }, { timeout: 5000 }),
+    ).toBeInTheDocument();
     for (const name of ["Today's visits", 'Low stock', 'Unpaid balances', 'Collected today'])
       await vi.waitFor(() => expect(screen.getByRole('group', { name })).toHaveTextContent('—'));
     for (const made of [/0 done/, /0 orders/, /items/]) expect(screen.queryByText(made)).toBeNull();
