@@ -419,13 +419,12 @@ until the functionality above is done.
 - [x] Shared design pieces: status badges, toasts, page header, calendars, menus and icons (PR #63).
 - [x] **47. Admin dashboard:** done 15 Dec: today's visits, overdue recalls, low stock, unpaid
       balances at the branch picked; links to every admin page; the Tools (#46).
-- [ ] **49. Public site** (Phase 12): Home, Services, Frames (`/catalog/products`), Branches, Doctors,
+- [ ] **49. Public site** (Phase 12): Home, Services, Branches, Doctors,
       Book (steps, then register or log in), FAQs, Privacy Policy link (#26). Content from the team.
-      Done 22 Dec (current look, signed out, 320/375/1280): `/frames` lists real frames from
-      `GET /catalog/products` (search by name or brand, filter by shape, colour and branch, price,
-      "In stock at Pasay/Taguig"); `/doctors` lists `GET /catalog/optometrists` with their branches;
+      Done 22 Dec (current look, signed out, 320/375/1280): `/doctors` lists `GET /catalog/optometrists` with their branches;
       `/services` lists the booking's services, each linking to `/book` (which cannot carry the
-      service yet); `/branches` names each branch from those two routes with its doctors. Every
+      service yet); `/branches` names each branch from the doctors list with its doctors. The
+      public Frames page was removed on the user's call (22 Dec). Every
       public page shares the footer (site links, clinic sign-in) and links to `/book`.
       ⏳ From the team: Home welcome text, FAQs, service descriptions and prices, each branch's
       address, hours and map, doctor bios or photos (none invented), the privacy text (#80); each is

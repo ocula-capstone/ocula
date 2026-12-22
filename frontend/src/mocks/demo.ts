@@ -32,8 +32,6 @@ export interface StockItem {
   qty: number;
   // At or below this count the item needs restocking.
   min: number;
-  // A frame's details as staff type them (frameShape, frameColor, ...), for the public Frames page.
-  details?: Record<string, string>;
 }
 
 // One of the test patient's past final exams, which the fake server adds to its exams.
@@ -267,23 +265,11 @@ export function buildDemo(now: Date = new Date()) {
     stage,
   }));
 
-  const frame = (frameShape: string, frameColor: string, frameMaterial: string) => ({
-    frameShape,
-    frameColor,
-    frameMaterial,
-  });
   const stock: StockItem[] = [
-    ['FR-1001', 'Acetate round frame, black', 'Frames', 24, 10, frame('Round', 'Black', 'Acetate')],
-    ['FR-1002', 'Metal aviator frame, gold', 'Frames', 15, 8, frame('Aviator', 'Gold', 'Metal')],
-    [
-      'FR-1003',
-      'Titanium rimless frame, silver',
-      'Frames',
-      4,
-      6,
-      frame('Rimless', 'Silver', 'Titanium'),
-    ],
-    ['FR-1004', 'Kids flexible frame, blue', 'Frames', 0, 8, frame('Rectangle', 'Blue', 'TR90')],
+    ['FR-1001', 'Acetate round frame, black', 'Frames', 24, 10],
+    ['FR-1002', 'Metal aviator frame, gold', 'Frames', 15, 8],
+    ['FR-1003', 'Titanium rimless frame, silver', 'Frames', 4, 6],
+    ['FR-1004', 'Kids flexible frame, blue', 'Frames', 0, 8],
     // Plain shades, sold and handed over at once (the server's shades category).
     ['SH-1005', 'Polarized shades, black', 'Shades', 10, 4],
     ['SH-1006', 'Aviator shades, brown', 'Shades', 6, 4],
@@ -295,10 +281,7 @@ export function buildDemo(now: Date = new Date()) {
     ['CL-3003', 'Toric monthly contact lens', 'Contact lenses', 0, 4],
     ['SO-4001', 'Multi-purpose solution, 360 ml', 'Solutions', 26, 8],
     ['SO-4002', 'Saline solution, 120 ml', 'Solutions', 9, 6],
-  ].map(
-    ([sku, item, category, qty, min, details]) =>
-      ({ sku, item, category, qty, min, details }) as StockItem,
-  );
+  ].map(([sku, item, category, qty, min]) => ({ sku, item, category, qty, min }) as StockItem);
 
   const reading = (s: string, c: string, a: string): Reading => [s, c, a];
   const READINGS: [Reading, Reading][] = [

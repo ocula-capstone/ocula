@@ -3,29 +3,22 @@ import { primaryButton } from '@/components/buttons';
 import { EmptyState } from '@/components/EmptyState';
 import { Panel, PanelData } from '@/components/Panel';
 import { PublicPage, TeamNote } from '@/features/home/PublicPage';
-import { useDoctors, useFrames } from '@/features/home/useCatalog';
-import { mergeLoads } from '@/lib/load';
+import { useDoctors } from '@/features/home/useCatalog';
 
-// The branches, as the public catalog names them (the branch list itself needs a sign-in), each
-// with the doctors who work there. Address, hours and map wait on the clinic.
+// The branches, as the public doctors list names them (the branch list itself needs a sign-in),
+// each with the doctors who work there. Address, hours and map wait on the clinic.
 export function BranchesPage() {
-  const { doctors, ...doctorLoad } = useDoctors();
-  const { frames, ...frameLoad } = useFrames();
-  const branches = [
-    ...new Map(
-      [...frames.flatMap((f) => f.branches), ...doctors.flatMap((d) => d.branches)].map((b) => [
-        b.id,
-        b.name,
-      ]),
-    ),
-  ].sort(([, a], [, b]) => a.localeCompare(b));
+  const { doctors, ...load } = useDoctors();
+  const branches = [...new Map(doctors.flatMap((d) => d.branches).map((b) => [b.id, b.name]))].sort(
+    ([, a], [, b]) => a.localeCompare(b),
+  );
 
   return (
     <PublicPage title="Branches" description="Where to find us, and who sees patients there.">
       <Link to="/book" className={primaryButton}>
         Book an eye exam
       </Link>
-      <PanelData {...mergeLoads(doctorLoad, frameLoad)}>
+      <PanelData {...load}>
         {branches.length === 0 ? (
           <EmptyState title="No branches listed yet" />
         ) : (

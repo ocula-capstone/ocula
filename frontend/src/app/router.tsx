@@ -22,7 +22,6 @@ const BranchesPublicPage = page(() =>
   import('@/features/home/BranchesPage').then((m) => m.BranchesPage),
 );
 const DoctorsPage = page(() => import('@/features/home/DoctorsPage').then((m) => m.DoctorsPage));
-const FramesPage = page(() => import('@/features/home/FramesPage').then((m) => m.FramesPage));
 const ServicesPage = page(() => import('@/features/home/ServicesPage').then((m) => m.ServicesPage));
 
 const ChangePasswordPage = page(() =>
@@ -125,7 +124,6 @@ const routes: RouteObject[] = [
     children: [
       { path: '/', element: <HomePage /> },
       { path: '/services', element: <ServicesPage /> },
-      { path: '/frames', element: <FramesPage /> },
       { path: '/branches', element: <BranchesPublicPage /> },
       { path: '/doctors', element: <DoctorsPage /> },
       // shortcut: the notice's text comes from the team and adviser (never written here); the page

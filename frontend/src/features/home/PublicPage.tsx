@@ -6,7 +6,6 @@ import { LOGIN_PATH } from '@/features/auth/authContext';
 const SITE = [
   { to: '/', label: 'Home' },
   { to: '/services', label: 'Services' },
-  { to: '/frames', label: 'Frames' },
   { to: '/branches', label: 'Branches' },
   { to: '/doctors', label: 'Doctors' },
 ];

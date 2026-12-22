@@ -36,7 +36,7 @@ Every route these `api/` files call exists on the backend.
 | Companies (admin), Patient records Company tab | `companies.ts`, `patients.ts` | `/companies` list/create/rename/merge/remove; `GET /patients?companyId=&hasCompany=` |
 | Field work (Appointments tab) | `fieldWork.ts` | `GET /field-work/queue`, `POST /field-work/check-in` |
 | Company sign-up (`/register/company`) | `catalog.ts`, `auth.ts` | `GET /catalog/companies`; `POST /auth/register` with `companyId` |
-| Public `/frames`, `/doctors`, `/branches` (no sign-in) | `catalog.ts` | `GET /catalog/products?category=frame`; `GET /catalog/optometrists` |
+| Public `/doctors`, `/branches` (no sign-in) | `catalog.ts` | `GET /catalog/optometrists` |
 
 ## Screens with no server data
 
@@ -52,6 +52,7 @@ Every route these `api/` files call exists on the backend.
 - `GET /patients/:id`, `POST /patients/:id/consent`
 - `GET /appointments/:id`
 - `POST /orders/:id/job-order`, `GET /job-orders/:id`, `PATCH /job-orders/:id`
+- `GET /catalog/products` (the public Frames page was removed)
 - `GET /reports/eod/preview`, `GET /reports/eod/:id`
 - `GET /companies/:id`
 - `GET /users/:id`
