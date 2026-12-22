@@ -61,6 +61,10 @@ describe('registerSchema', () => {
     ).toEqual(['privacyConsent']);
   });
 
+  it('takes no email, as the server does, and drops an empty box', () => {
+    expect(registerSchema.parse({ ...validRegister, email: ' ' }).email).toBeUndefined();
+  });
+
   it('refuses a bad email and a too-short name', () => {
     const result = registerSchema.safeParse({ ...validRegister, email: 'nope', fullName: 'M' });
     expect(failedFields(result).sort()).toEqual(['email', 'fullName']);

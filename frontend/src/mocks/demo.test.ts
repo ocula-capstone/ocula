@@ -27,7 +27,7 @@ describe('demo data: enough to fill every screen', () => {
 
   it('gives every patient a total visit count, and the test patient one per exam on file', () => {
     expect(demo.patients.every((x) => Number.isInteger(x.visits) && x.visits >= 1)).toBe(true);
-    const mine = demo.patients.find((x) => x.id === demo.myPatientNumber)!;
+    const mine = demo.patients.find((x) => x.id === demo.myExams[0].patientId)!;
     expect(mine.visits).toBe(demo.myExams.length);
   });
 

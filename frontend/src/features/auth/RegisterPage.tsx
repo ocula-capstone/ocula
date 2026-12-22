@@ -85,7 +85,7 @@ export function RegisterScreen({ form, desktop }: { form: RegisterForm; desktop:
           {...register('fullName')}
         />
         <Field
-          label="Email Address"
+          label="Email Address (optional)"
           icon={Mail}
           type="email"
           autoComplete="email"

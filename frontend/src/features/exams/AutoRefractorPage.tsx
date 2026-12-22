@@ -1,5 +1,6 @@
 import { Camera } from 'lucide-react';
 import { useState } from 'react';
+import { useLocation } from 'react-router';
 import { outlineButton } from '@/components/buttons';
 import { EmptyState, ErrorState } from '@/components/EmptyState';
 import { AddAndPd, EyeReading } from '@/components/EyeReading';
@@ -31,7 +32,10 @@ export function AutoRefractorPage() {
   const { visits } = useVisits({ from: today, to: today });
   const { exams, isLoading, error, retry } = useExams();
   const [tab, setTab] = useState('All');
-  const [starting, setStarting] = useState(false);
+  // The staff dashboard's New menu opens this screen with Start exam open.
+  const [starting, setStarting] = useState(
+    Boolean((useLocation().state as { starting?: boolean } | null)?.starting),
+  );
   const [finishing, setFinishing] = useState<Scan | null>(null);
   // The draft whose readings are open: its slip photo and numbers.
   const [readingsOf, setReadingsOf] = useState<Scan | null>(null);

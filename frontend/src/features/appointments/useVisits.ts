@@ -1,4 +1,4 @@
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   cancelAppointment,
   listAppointments,
@@ -11,7 +11,8 @@ import {
 import { ApiError, errorMessage } from '@/api/client';
 import { minutesOf } from '@/features/appointments/days';
 import { isInactive, STEP_TO } from '@/features/appointments/rules';
-import { useBranch } from '@/features/branches/branchContext';
+import { useAuth } from '@/features/auth/authContext';
+import { keepSameBranch, useBranch } from '@/features/branches/branchContext';
 import { addDays, manilaToday } from '@/lib/dates';
 import { showUndo } from '@/lib/undoToast';
 import type { Appointment } from '@/types/clinic';
@@ -34,7 +35,7 @@ export function useVisits(range: VisitRange) {
     queryKey: ['appointments', current?.id ?? 'all', range.from, range.to, range.open ?? false],
     queryFn: () => listAppointments({ ...range, branchId: current?.id }),
     // The rows already on screen stay while another range loads.
-    placeholderData: keepPreviousData,
+    placeholderData: keepSameBranch(current?.id ?? 'all'),
   });
   return {
     visits: result.data ?? [],
@@ -100,6 +101,8 @@ type StepInput = { v: Appointment; action: VisitAction | 'cancel'; by?: Cancelle
 // allowed: a refused one (409 invalid_status) puts every list back as it was.
 export function useVisitActions() {
   const queryClient = useQueryClient();
+  // A patient's only step is cancelling their own visit, so the toast speaks to them.
+  const isPatient = useAuth().user?.role === 'patient';
   const { mutate } = useMutation({
     mutationFn: ({ v, action, by }: StepInput) =>
       action === 'cancel' ? cancelAppointment(v.id, by ?? 'clinic') : stepAppointment(v.id, action),
@@ -117,7 +120,8 @@ export function useVisitActions() {
       );
       return { before };
     },
-    onSuccess: (_, { v, action }) => showUndo(DONE[action](v)),
+    onSuccess: (_, { v, action }) =>
+      showUndo(isPatient ? 'Your visit was cancelled' : DONE[action](v)),
     onError: (e, _, ctx) => {
       ctx?.before.forEach(([key, list]) => queryClient.setQueryData(key, list));
       showUndo(failure(e));

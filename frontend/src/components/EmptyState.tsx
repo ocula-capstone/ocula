@@ -1,14 +1,24 @@
 import { Inbox, CircleAlert } from 'lucide-react';
+import type { ReactNode } from 'react';
 import { ApiError, errorMessage } from '@/api/client';
 import { outlineButton } from '@/components/buttons';
 
-// "Nothing here yet", with a line on what to do next.
-export function EmptyState({ title, description }: { title: string; description?: string }) {
+// "Nothing here yet", with a line on what to do next and, when there is one, the action to take.
+export function EmptyState({
+  title,
+  description,
+  action,
+}: {
+  title: string;
+  description?: string;
+  action?: ReactNode;
+}) {
   return (
     <div className="flex flex-col items-center gap-2 rounded-2xl border border-line bg-surface px-6 py-12 text-center">
       <Inbox aria-hidden className="size-8 text-icon" strokeWidth={1.7} />
       <p className="font-semibold text-ink">{title}</p>
       {description && <p className="max-w-sm text-sm text-subtle">{description}</p>}
+      {action && <div className="mt-2">{action}</div>}
     </div>
   );
 }

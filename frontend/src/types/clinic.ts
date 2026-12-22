@@ -314,13 +314,18 @@ export interface Scan {
   hasPhoto?: boolean;
 }
 
+// One of the signed-in patient's final exams (GET /me/exams): the Manila day, the branch code and
+// the doctor's notes for them.
 export interface Exam {
   id: string;
-  date: string;
+  day: string;
   doctor: string;
   branch: string;
-  diagnosis: string;
-  rx: { eye: string; reading: Reading }[];
+  diagnosis: string | null;
+  recommendations: string | null;
+  od: Reading;
+  os: Reading;
+  add: AddPair;
   pd: string;
 }
 

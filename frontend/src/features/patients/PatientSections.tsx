@@ -13,7 +13,14 @@ import { branchPlace, codePlace } from '@/lib/branchName';
 import { formatPeso } from '@/lib/money';
 import { formatPhone } from '@/lib/phone';
 import { cn } from '@/lib/utils';
-import type { AddPair, Appointment, PatientProfile, Reading, Scan } from '@/types/clinic';
+import type {
+  AddPair,
+  Appointment,
+  PatientProfile,
+  Prescription,
+  Reading,
+  Scan,
+} from '@/types/clinic';
 
 // The sections of the patient record, each from GET /patients/:id/history. They only show; an
 // action appears when the page passes its handler (the page decides who may do what).
@@ -61,16 +68,17 @@ function Item({
 // The current prescription first, then the rest newest first; expired ones are marked. `onAdd` puts
 // Add outside prescription in the corner.
 export function Prescriptions({
-  profile,
+  prescriptions,
+  current,
   today,
   onAdd,
 }: {
-  profile: PatientProfile;
+  prescriptions: Prescription[];
+  current?: string | null;
   today: string;
   onAdd?: () => void;
 }) {
-  const current = profile.summary.currentPrescriptionId;
-  const list = [...profile.prescriptions].sort(
+  const list = [...prescriptions].sort(
     (a, b) => Number(b.id === current) - Number(a.id === current),
   );
   return (

@@ -50,6 +50,29 @@ describe('appointments api', () => {
     });
   });
 
+  it('files a visit near midnight under its Manila day, not the UTC one', async () => {
+    const at = (id: string, startsAt: string) => row({ id, startsAt });
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () =>
+        Response.json({
+          items: [
+            // 11:30 PM on 25 Nov in Manila, 15:30 UTC the same day.
+            at('late', '2026-11-25T15:30:00.000Z'),
+            // 00:30 on 26 Nov in Manila, still 25 Nov in UTC.
+            at('early', '2026-11-25T16:30:00.000Z'),
+          ],
+          total: 2,
+        }),
+      ),
+    );
+    const visits = await listAppointments({ from: '2026-11-25', to: '2026-11-26' });
+    expect(visits.map(({ id, day, time }) => ({ id, day, time }))).toEqual([
+      { id: 'late', day: '2026-11-25', time: '11:30 PM' },
+      { id: 'early', day: '2026-11-26', time: '12:30 AM' },
+    ]);
+  });
+
   it('keeps the To call details: phone, login, and the last call (Manila day)', async () => {
     const fetch = vi.fn(async () =>
       Response.json(

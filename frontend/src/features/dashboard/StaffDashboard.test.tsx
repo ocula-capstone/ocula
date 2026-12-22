@@ -1,7 +1,9 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { Route, Routes } from 'react-router';
 import { describe, expect, it, vi } from 'vitest';
 import { StaffDashboard } from '@/features/dashboard/StaffDashboard';
+import { AutoRefractorPage } from '@/features/exams/AutoRefractorPage';
 import { forgetMockData } from '@/mocks/handlers';
 import { PASAY } from '@/mocks/branches';
 import { jobOrders } from '@/mocks/samples';
@@ -131,6 +133,8 @@ vi.mock('@/mocks/samples', () => {
         ageDays: 9,
       },
     ],
+    // For the exams screen the New menu's Start exam opens.
+    scans: [],
     stock: [{ sku: 'FR-1', item: 'Metal frame, black', category: 'Frames', qty: 4, min: 8 }],
   };
 });
@@ -160,28 +164,37 @@ describe('StaffDashboard header', () => {
     expect(await screen.findByText(/Clinic open until 6:30 PM/)).toBeInTheDocument();
   });
 
-  it('Add walk-in opens the walk-in window; the New menu leads to each create page', async () => {
+  it('Add walk-in opens the walk-in window', async () => {
     renderPage();
     await userEvent.setup().click(screen.getByRole('button', { name: 'Add walk-in' }));
     expect(await screen.findByRole('dialog', { name: 'Add walk-in' })).toBeInTheDocument();
-    await userEvent.setup().keyboard('{Escape}');
+  });
+
+  it.each([
+    ['New patient', 'New patient'],
+    ['Book an appointment', 'Book an appointment'],
+    ['New bill', 'New order'],
+    ['New job order', 'New order'],
+  ])('New menu: %s opens the %s window on the dashboard', async (choice, window) => {
+    renderPage();
     await userEvent.setup().click(screen.getByRole('button', { name: /^New/ }));
-    expect(await screen.findByRole('menuitem', { name: 'New patient' })).toHaveAttribute(
-      'href',
-      '/staff/patients',
+    await userEvent.setup().click(await screen.findByRole('menuitem', { name: choice }));
+    expect(await screen.findByRole('dialog', { name: window })).toBeInTheDocument();
+  });
+
+  it('New menu: Start exam opens the Start exam window on the exams screen', async () => {
+    renderWithProviders(
+      <Routes>
+        <Route path="/staff" element={<StaffDashboard />} />
+        <Route path="/staff/auto-refractor" element={<AutoRefractorPage />} />
+      </Routes>,
+      { user: fakeUser({ role: 'staff', branches: [PASAY] }), route: '/staff' },
     );
-    expect(screen.getByRole('menuitem', { name: 'Book an appointment' })).toHaveAttribute(
-      'href',
-      '/staff/appointments',
-    );
-    expect(screen.getByRole('menuitem', { name: 'New bill' })).toHaveAttribute(
-      'href',
-      '/staff/billing',
-    );
-    expect(screen.getByRole('menuitem', { name: 'New job order' })).toHaveAttribute(
-      'href',
-      '/staff/job-orders',
-    );
+    await userEvent.setup().click(screen.getByRole('button', { name: /^New/ }));
+    await userEvent.setup().click(await screen.findByRole('menuitem', { name: 'Start exam' }));
+    expect(await screen.findByRole('dialog', { name: 'Start exam' })).toBeInTheDocument();
+    // The window hides the page behind it from the accessibility tree.
+    expect(screen.getByRole('heading', { name: 'Eye exams', hidden: true })).toBeInTheDocument();
   });
 });
 

@@ -96,7 +96,8 @@ export function PatientProfilePage() {
       <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
         <div className="flex min-w-0 flex-col gap-4">
           <Prescriptions
-            profile={data}
+            prescriptions={data.prescriptions}
+            current={data.summary.currentPrescriptionId}
             today={today}
             onAdd={isStaff || isDoctor ? () => setOpen({ kind: 'outside' }) : undefined}
           />
