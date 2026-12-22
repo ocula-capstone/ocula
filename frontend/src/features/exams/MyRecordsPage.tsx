@@ -11,21 +11,24 @@ import { mergeLoads } from '@/lib/useRefresh';
 export function MyRecordsPage() {
   const { exams, ...examLoad } = useMyExams();
   const { prescriptions, ...rxLoad } = useMyPrescriptions();
-  const { isLoading, error, retry } = mergeLoads(examLoad, rxLoad);
+  const { isLoading, error } = mergeLoads(examLoad, rxLoad);
   const today = manilaToday();
 
+  // Each half shows its own loading and error, so a retry in one never hides the other.
   return (
     <>
       <PageHeader title="My records" description="Your eye exams and prescriptions, newest first" />
-      {error && <ErrorState error={error} onRetry={retry} />}
-      {isLoading && <Loading>Loading your records…</Loading>}
+      {examLoad.error && <ErrorState error={examLoad.error} onRetry={examLoad.retry} />}
+      {examLoad.isLoading && <Loading>Loading your exams…</Loading>}
       {!isLoading && !error && exams.length === 0 && prescriptions.length === 0 && (
         <EmptyState
           title="No records yet"
           description="Your exams will appear here after your first visit."
         />
       )}
-      {prescriptions.length > 0 && <Prescriptions prescriptions={prescriptions} today={today} />}
+      {(prescriptions.length > 0 || rxLoad.error || rxLoad.isLoading) && (
+        <Prescriptions prescriptions={prescriptions} today={today} load={rxLoad} />
+      )}
       <ol className="space-y-4">
         {exams.map((exam, index) => (
           <li key={exam.id}>

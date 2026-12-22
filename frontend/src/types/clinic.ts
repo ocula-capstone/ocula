@@ -165,6 +165,8 @@ export interface Prescription {
   os: Reading;
   add: AddPair;
   pd: string;
+  // The doctor's instructions for the patient.
+  notes: string | null;
 }
 
 export interface PatientOrder {
