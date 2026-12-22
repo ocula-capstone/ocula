@@ -193,6 +193,17 @@ export interface StockRow {
   low: boolean;
 }
 
+// A frame as the public Frames page shows it: whether each branch has any in stock.
+export interface PublicFrame {
+  id: string;
+  name: string;
+  price: number;
+  shape: string | null;
+  color: string | null;
+  material: string | null;
+  branches: { id: string; name: string; inStock: boolean }[];
+}
+
 // A product as an order picks it: its price and the stock at the branch.
 export interface ProductChoice {
   id: string;

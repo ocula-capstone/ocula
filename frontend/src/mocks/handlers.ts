@@ -2415,7 +2415,15 @@ const allProducts = () =>
       const [category, price] = KIND[s.category];
       // Lenses are made for each order: priced, never stocked (as the server will treat them).
       const qty = category === 'lens' ? null : s.qty;
-      return { id: s.sku, name: s.item, category, price, qty, reorderLevel: s.min };
+      return {
+        id: s.sku,
+        name: s.item,
+        category,
+        price,
+        qty,
+        reorderLevel: s.min,
+        details: s.details,
+      };
     }),
     {
       id: 'SVC-EXAM',
@@ -2994,6 +3002,55 @@ const productHandlers = [
           p.qty === null ? [] : branches.map((b) => ({ branch: { id: b.id }, quantity: p.qty })),
       }));
     return HttpResponse.json({ items, total: items.length, page: 1, pageSize });
+  }),
+  // The public site's catalog (no sign-in, as on the server): active products by name, no cost, and
+  // per branch whether any are in stock; branchId keeps those in stock there (and the unstocked).
+  http.get('*/api/catalog/products', async ({ request }) => {
+    await wait();
+    const q = new URL(request.url).searchParams;
+    const category = q.get('category');
+    const branchId = q.get('branchId');
+    const page = Number(q.get('page')) || 1;
+    const pageSize = Number(q.get('pageSize')) || 20;
+    const matching = allProducts()
+      .filter(
+        (p) =>
+          p.active !== false &&
+          (!category || p.category === category) &&
+          (!branchId || p.qty === null || p.qty > 0) &&
+          matchesSearch(
+            q.get('search') ?? '',
+            p.name,
+            String(p.details?.brand ?? ''),
+            String(p.details?.frameModel ?? ''),
+          ),
+      )
+      .sort((a, b) => a.name.localeCompare(b.name));
+    const items = matching.slice((page - 1) * pageSize, page * pageSize).map((p) => {
+      const d = p.details ?? {};
+      return {
+        id: p.id,
+        sku: p.id,
+        name: p.name,
+        category: p.category,
+        brand: d.brand ?? null,
+        price: p.price,
+        description: null,
+        frame:
+          p.category === 'frame' || p.category === 'shades'
+            ? Object.fromEntries(FRAME_KEYS.map((k) => [k, (d[k] as string | null) ?? null]))
+            : null,
+        stocked: p.qty !== null,
+        availability:
+          p.qty === null
+            ? []
+            : branches.map((b) => ({
+                branch: { id: b.id, code: b.code, name: b.name },
+                inStock: (p.qty ?? 0) > 0,
+              })),
+      };
+    });
+    return HttpResponse.json({ items, total: matching.length, page, pageSize });
   }),
 ];
 

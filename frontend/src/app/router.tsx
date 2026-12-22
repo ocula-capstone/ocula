@@ -18,6 +18,13 @@ function page<P extends object>(load: () => Promise<ComponentType<P>>) {
   return lazy(() => load().then((Page) => ({ default: Page })));
 }
 
+const BranchesPublicPage = page(() =>
+  import('@/features/home/BranchesPage').then((m) => m.BranchesPage),
+);
+const DoctorsPage = page(() => import('@/features/home/DoctorsPage').then((m) => m.DoctorsPage));
+const FramesPage = page(() => import('@/features/home/FramesPage').then((m) => m.FramesPage));
+const ServicesPage = page(() => import('@/features/home/ServicesPage').then((m) => m.ServicesPage));
+
 const ChangePasswordPage = page(() =>
   import('@/features/auth/ChangePasswordPage').then((m) => m.ChangePasswordPage),
 );
@@ -117,10 +124,10 @@ const routes: RouteObject[] = [
     ),
     children: [
       { path: '/', element: <HomePage /> },
-      { path: '/services', element: placeholder('Services') },
-      { path: '/frames', element: placeholder('Frames') },
-      { path: '/branches', element: placeholder('Branches') },
-      { path: '/doctors', element: placeholder('Doctors') },
+      { path: '/services', element: <ServicesPage /> },
+      { path: '/frames', element: <FramesPage /> },
+      { path: '/branches', element: <BranchesPublicPage /> },
+      { path: '/doctors', element: <DoctorsPage /> },
       // shortcut: the notice's text comes from the team and adviser (never written here); the page
       // is a placeholder until it arrives (#26).
       { path: '/privacy', element: placeholder('Data Privacy Notice') },
