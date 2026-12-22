@@ -2,11 +2,10 @@ import { lazy, Suspense, type ComponentType } from 'react';
 import { Loading } from '@/components/Panel';
 import { createBrowserRouter, Outlet, type RouteObject } from 'react-router';
 import { AppShell } from '@/app/AppShell';
-import { BookRedirect } from '@/features/appointments/BookRedirect';
+import { BookRedirect, RequireRole } from '@/features/auth/RequireRole';
 import { CrashPage } from '@/features/home/CrashPage';
 import { HomePage } from '@/features/home/HomePage';
 import { NotFoundPage } from '@/features/home/NotFoundPage';
-import { RequireRole } from '@/features/auth/RequireRole';
 import { LOGIN_PATH } from '@/features/auth/authContext';
 
 // A page's code downloads the first time its route opens (AppShell, or the public routes' Suspense
