@@ -1045,15 +1045,17 @@ const patientHandlers = [
           (statuses.includes('overdue_recall') && r.nextRecall && r.nextRecall < today) ||
           (statuses.includes('due_today') && r.nextRecall === today),
       );
-    rows.sort((a, b) =>
-      sort === 'balance'
-        ? b.balance - a.balance
-        : sort === 'recent'
-          ? (b.lastVisit ?? '').localeCompare(a.lastVisit ?? '')
-          : sort === 'next_recall'
-            ? // Soonest first; patients with no recall go last.
-              (a.nextRecall ?? '9999').localeCompare(b.nextRecall ?? '9999')
-            : a.fullName.localeCompare(b.fullName),
+    // Ties go by name, as on the real server.
+    rows.sort(
+      (a, b) =>
+        (sort === 'balance'
+          ? b.balance - a.balance
+          : sort === 'recent'
+            ? (b.lastVisit ?? '').localeCompare(a.lastVisit ?? '')
+            : sort === 'next_recall'
+              ? // Soonest first; patients with no recall go last.
+                (a.nextRecall ?? '9999').localeCompare(b.nextRecall ?? '9999')
+              : 0) || a.fullName.localeCompare(b.fullName),
     );
     const page = Math.max(1, Number(q.get('page') ?? 1));
     const pageSize = Math.min(100, Math.max(1, Number(q.get('pageSize') ?? 20)));
