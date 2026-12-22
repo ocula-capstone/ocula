@@ -15,7 +15,7 @@ import {
   manilaMinutes,
   manilaToday,
 } from '@/lib/dates';
-import { toCentavos } from '@/lib/money';
+import { MAX_MONEY, toCentavos } from '@/lib/money';
 import { randomId } from '@/lib/storage';
 import { matchesSearch, formatDocNo, formatPhone, normalizePhone } from '@/lib/format';
 import { daysSince } from '@/features/patients/rules';
@@ -2495,15 +2495,34 @@ const REFERENCE_FOR: Record<string, string | null> = {
 const DISCOUNT_TYPES = Object.keys(DISCOUNT);
 const LENS_OPTIONS = Object.keys(LENS_OPTION);
 
+// The server's refusal of an amount past its cap (class-validator's @Max wording), or null.
+const overCap = (field: string, amount: unknown) =>
+  typeof amount === 'number' && amount > MAX_MONEY
+    ? error(422, 'validation_failed', 'Please check the highlighted fields.', {
+        [field]: `${field.split('.').pop()} must not be greater than ${MAX_MONEY}`,
+      })
+    : null;
+
 // The discount fields as the server saves them: a discount sent without a type is "other", and no
-// discount keeps no type and no reference; a 422 response for a type it does not know.
-function discountFrom(sent: Record<string, unknown>) {
+// discount keeps no type and no reference; a 422 response for a type it does not know, or a
+// discount below 0, past the cap or more than the items' subtotal.
+function discountFrom(sent: Record<string, unknown>, items: MockItem[]) {
   const discount = Number(sent.discount ?? 0);
   const type =
     typeof sent.discountType === 'string' && sent.discountType ? sent.discountType : null;
   if (type && !DISCOUNT_TYPES.includes(type))
     return error(422, 'validation_failed', 'Please check the highlighted fields.', {
       discountType: 'Choose senior, PWD, promo or other.',
+    });
+  if (discount < 0)
+    return error(422, 'validation_failed', 'Please check the highlighted fields.', {
+      discount: 'discount must not be less than 0',
+    });
+  const capped = overCap('discount', discount);
+  if (capped) return capped;
+  if (toCentavos(discount) > items.reduce((s, i) => s + toCentavos(i.unitPrice) * i.quantity, 0))
+    return error(422, 'validation_failed', 'Please check the highlighted fields.', {
+      discount: 'The discount is more than the subtotal.',
     });
   return discount > 0
     ? {
@@ -2650,8 +2669,8 @@ const completeIfDone = (o: MockOrder) => {
     o.status = 'completed';
 };
 
-// The items sent, priced from the products; a 422 response when the list is empty or names an
-// unknown product.
+// The items sent, priced from the products; a 422 response when the list is empty, names an
+// unknown product or one product twice, or has a typed price past the cap.
 function itemsFrom(sent: unknown): MockItem[] | Response {
   const list = Array.isArray(sent)
     ? (sent as {
@@ -2665,6 +2684,13 @@ function itemsFrom(sent: unknown): MockItem[] | Response {
   if (list.length === 0)
     return error(422, 'validation_failed', 'Add at least one item.', {
       items: 'Add at least one item.',
+    });
+  const capped = list.map((i, n) => overCap(`items.${n}.unitPrice`, i.unitPrice)).find(Boolean);
+  if (capped) return capped;
+  const ids = list.map((i) => i.productId).filter((id) => id != null);
+  if (new Set(ids).size !== ids.length)
+    return error(422, 'validation_failed', 'Please check the highlighted fields.', {
+      items: 'List each product once and set its quantity.',
     });
   const items = list.map((i) => {
     // A line typed in Others: what was done and its amount; a service, no stock.
@@ -3066,7 +3092,7 @@ const orderHandlers = [
     const sent = await body(request);
     const items = itemsFrom(sent.items);
     if (items instanceof Response) return items;
-    const discount = discountFrom(sent);
+    const discount = discountFrom(sent, items);
     if (discount instanceof Response) return discount;
     const patient = patients.find((p) => p.id === sent.patientId);
     const branch = branches.find((b) => b.id === sent.branchId);
@@ -3097,7 +3123,7 @@ const orderHandlers = [
     if (order.status !== 'draft') return error(409, 'order_not_draft', 'Only a draft can change.');
     const items = itemsFrom(sent.items);
     if (items instanceof Response) return items;
-    const discount = discountFrom(sent);
+    const discount = discountFrom(sent, items);
     if (discount instanceof Response) return discount;
     Object.assign(order, {
       items,
@@ -3153,6 +3179,7 @@ const orderHandlers = [
     const ref = typeof reference === 'string' ? reference.trim() : '';
     const fields: Record<string, string> = {};
     if (typeof amount !== 'number' || !(amount > 0)) fields.amount = 'Enter an amount above 0.';
+    else if (amount > MAX_MONEY) fields.amount = `amount must not be greater than ${MAX_MONEY}`;
     const needs = REFERENCE_FOR[String(method)];
     if (needs === undefined) fields.method = 'Choose cash, GCash, card or salary deduction.';
     else if (needs && !ref) fields.reference = needs;

@@ -6,6 +6,8 @@ import { startFakeServer } from '@/test/fakeServer';
 // Two patient rows for GET /patients; the demo data is off in tests.
 vi.mock('@/mocks/demo', () => ({
   doctors: ['Dr. Jun Bueza', 'Dr. Daisie Bueza'],
+  stock: [],
+  receipts: [],
   // Ana's checkup is due; Ben's too, so his stays open when only Ana books.
   recalls: [
     {
@@ -505,6 +507,63 @@ describe('appointments (fake server)', () => {
     expect(await open()).toEqual(['r-ana', 'r-ben']);
     expect((await book('b-pasay', '17:00')).status).toBe(201);
     expect(await open()).toEqual(['r-ben']);
+  });
+});
+
+describe('orders (fake server, as orders.dto.ts and orders.service.ts)', () => {
+  const post = async (path: string, sent: Record<string, unknown>) => {
+    const res = await fetch(`http://localhost/api/orders${path}`, {
+      method: 'POST',
+      headers: { Authorization: 'Bearer access-u-staff', 'Content-Type': 'application/json' },
+      body: JSON.stringify(sent),
+    });
+    return { status: res.status, json: await res.json() };
+  };
+  const order = (over: Record<string, unknown> = {}) => ({
+    patientId: 'P-1',
+    branchId: 'b-pasay',
+    items: [{ productId: 'SVC-EXAM', quantity: 1 }],
+    ...over,
+  });
+  const fields = async (sent: Record<string, unknown>) => {
+    const res = await post('', order(sent));
+    expect(res.status).toBe(422);
+    return res.json.error.fields;
+  };
+
+  it('refuses a negative, over-cap or over-subtotal discount, a product twice and a price past the cap', async () => {
+    expect(await fields({ discount: -1 })).toEqual({
+      discount: 'discount must not be less than 0',
+    });
+    expect(await fields({ discount: 501 })).toEqual({
+      discount: 'The discount is more than the subtotal.',
+    });
+    expect(await fields({ discount: 10_000_000 })).toEqual({
+      discount: 'discount must not be greater than 9999999.99',
+    });
+    expect(
+      await fields({
+        items: [
+          { productId: 'SVC-EXAM', quantity: 1 },
+          { productId: 'SVC-EXAM', quantity: 1 },
+        ],
+      }),
+    ).toEqual({ items: 'List each product once and set its quantity.' });
+    expect(
+      await fields({
+        items: [{ description: 'Frame repair', unitPrice: 10_000_000, quantity: 1 }],
+      }),
+    ).toEqual({ 'items.0.unitPrice': 'unitPrice must not be greater than 9999999.99' });
+    expect((await post('', order({ discount: 500 }))).status).toBe(201);
+  });
+
+  it('refuses a payment past the cap', async () => {
+    const { json } = await post('', order());
+    await post(`/${json.id}/confirm`, {});
+    const paid = await post(`/${json.id}/payments`, { amount: 10_000_000, method: 'cash' });
+    expect(paid.json.error.fields).toEqual({
+      amount: 'amount must not be greater than 9999999.99',
+    });
   });
 });
 

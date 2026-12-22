@@ -1,6 +1,6 @@
 import { REPAIR_SHOP } from '@/api/orders';
 import type { NewOrder } from '@/api/orders';
-import { toCentavos, formatPeso } from '@/lib/money';
+import { amountError, formatPeso, isAmount, toCentavos } from '@/lib/money';
 import type {
   Bill,
   DiscountType,
@@ -16,14 +16,8 @@ import { METHOD } from '@/lib/format';
 // An order's money, worked out in centavos so the pesos add up exactly, and the rules for what goes
 // where on an order.
 
-// What a typed amount is worth in centavos; text that is not an amount yet ("1.", "abc") is 0.
-const centavosOf = (typed: string) => {
-  try {
-    return toCentavos(typed || 0);
-  } catch {
-    return 0;
-  }
-};
+// What a typed amount is worth in centavos; text that is not an amount yet ("1.", "abc", "-5") is 0.
+const centavosOf = (typed: string) => (isAmount(typed) ? toCentavos(typed.trim()) : 0);
 
 // The subtotal, the discount as typed (text that is not an amount is 0) and the total after it
 // (never below zero), in pesos.
@@ -93,7 +87,7 @@ export interface OrderDraft {
 
 // The items bought (a frame the patient brought is not), the discount as shown in its box, and the
 // money: seniors and PWDs get the 20% the law gives, until the desk types another amount; with no
-// discount type nothing is off.
+// discount type nothing is off. `discountError` holds the order back as the server would refuse it.
 export function orderMoney(d: OrderDraft) {
   const bought = d.ownFrame ? null : d.frame;
   const items = [bought, d.shades, d.lens, ...d.extras].filter((p): p is ProductChoice => !!p);
@@ -104,22 +98,33 @@ export function orderMoney(d: OrderDraft) {
     ? ''
     : (d.typedDiscount ?? (lawful ? lawDiscount(subtotal) : ''));
   const { discount: off, total } = orderTotals(prices, discount);
-  return { bought, items, discount, subtotal, off, total };
+  const discountError = !d.discountType
+    ? ''
+    : amountError(discount) ||
+      (off > subtotal
+        ? 'The discount is more than the subtotal.'
+        : // The server drops the type of a 0 discount, so a chosen type needs an amount.
+          off === 0
+          ? 'Type a discount above 0, or choose No discount.'
+          : '');
+  return { bought, items, discount, subtotal, off, total, discountError };
 }
 
 // What Save order sends: the order, whether it makes a job order, and where that work goes.
 export function buildOrder(d: OrderDraft) {
   const { bought, items, off, total } = orderMoney(d);
+  // The server takes each product once: one picked twice is one line of 2.
+  const count = (id: string) => items.filter((p) => p.id === id).length;
   const order: NewOrder = {
     patientId: d.patient?.id ?? '',
     branchId: d.branchId,
     prescriptionId: d.lens && d.rxId ? d.rxId : null,
-    items: items.map((p) =>
+    items: [...new Map(items.map((p) => [p.id, p])).values()].map((p) =>
       p.typed
         ? { description: p.name, unitPrice: p.price, quantity: 1 }
         : {
             productId: p.id,
-            quantity: 1,
+            quantity: count(p.id),
             ...(p === d.lens && d.lensOptions.length > 0 && { lensOptions: d.lensOptions }),
           },
     ),
