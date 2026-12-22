@@ -3,9 +3,11 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod';
-import { updateMyDetails, type MyDetails } from '@/api/patients';
+import type { MyDetails } from '@/api/patients';
 import { getSettings, updateSettings, type ClinicSettings } from '@/api/settings';
+import { useSaveMyDetails } from '@/features/patients/usePatientProfile';
 import { handleSubmitError } from '@/lib/formErrors';
+import { optionalText } from '@/lib/formFields';
 import { showUndo } from '@/lib/undoToast';
 import { useRefresh } from '@/lib/useRefresh';
 
@@ -63,14 +65,6 @@ export function useSettingsForm(settings: ClinicSettings) {
   return { ...form, formError, onSubmit };
 }
 
-// Trimmed and empty-to-null, as the server does, within its length limit.
-const optionalText = (max: number) =>
-  z
-    .string()
-    .trim()
-    .max(max, `Use ${max} characters or fewer.`)
-    .transform((v) => v || null);
-
 const myDetailsSchema = z.object({ address: optionalText(300), occupation: optionalText(120) });
 type MyDetailsInput = z.input<typeof myDetailsSchema>;
 const toInput = (d: MyDetails): MyDetailsInput => ({
@@ -80,7 +74,7 @@ const toInput = (d: MyDetails): MyDetailsInput => ({
 
 // Saves a patient's address and occupation (PATCH /me/patient).
 export function useMyDetailsForm(details: MyDetails) {
-  const queryClient = useQueryClient();
+  const save = useSaveMyDetails();
   const [formError, setFormError] = useState('');
   const form = useForm<MyDetailsInput, unknown, MyDetails>({
     resolver: zodResolver(myDetailsSchema),
@@ -91,9 +85,7 @@ export function useMyDetailsForm(details: MyDetails) {
   const onSubmit = form.handleSubmit(async (values) => {
     setFormError('');
     try {
-      const saved = await updateMyDetails(values);
-      // Merged: the saved details keep the rest of the file (the patient number).
-      queryClient.setQueryData<MyDetails>(['patients', 'me'], (old) => old && { ...old, ...saved });
+      const saved = await save.mutateAsync(values);
       form.reset(toInput(saved));
       showUndo('Your details were saved');
     } catch (err) {

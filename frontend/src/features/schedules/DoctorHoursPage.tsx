@@ -2,7 +2,7 @@ import { Plus } from 'lucide-react';
 import { useState } from 'react';
 import type { DoctorHours } from '@/api/schedules';
 import { outlineButton, primaryButton, rowAction } from '@/components/buttons';
-import { ErrorState } from '@/components/EmptyState';
+import { ErrorState, Loading } from '@/components/EmptyState';
 import { FormError, FormField, FormSelect } from '@/components/FormField';
 import { ConfirmDialog, Modal, ModalFooter } from '@/components/Modal';
 import { PageHeader } from '@/components/PageHeader';
@@ -51,14 +51,14 @@ export function DoctorHoursPage() {
           }}
         />
       ) : branchList.isPending ? (
-        <p className="text-sm text-subtle">Loading the branches…</p>
+        <Loading>Loading the branches…</Loading>
       ) : (
         <div className="grid items-start gap-4 lg:grid-cols-2">
           {branches.map((b) => {
             const rows = sorted.filter((h) => h.branch.id === b.id);
             return (
               <Panel key={b.id} title={b.name} count={rows.length}>
-                {isLoading && <PanelEmpty>Loading the hours…</PanelEmpty>}
+                {isLoading && <Loading className="px-2 py-3">Loading the hours…</Loading>}
                 {!isLoading && rows.length === 0 && <PanelEmpty>No hours yet.</PanelEmpty>}
                 <ul className="divide-y divide-line">
                   {rows.map((h) => (

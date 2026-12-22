@@ -1,6 +1,6 @@
 import { useNavigate } from 'react-router';
 import { outlineButton } from '@/components/buttons';
-import { EmptyState, ErrorState } from '@/components/EmptyState';
+import { EmptyState, ErrorState, Loading } from '@/components/EmptyState';
 import { PageHeader } from '@/components/PageHeader';
 import { useAuth } from '@/features/auth/authContext';
 import { useNotifications } from '@/features/notifications/useNotifications';
@@ -67,7 +67,7 @@ export function NotificationsPage() {
       {error ? (
         <ErrorState error={error} onRetry={retry} />
       ) : isLoading ? (
-        <p className="text-sm text-subtle">Loading notifications…</p>
+        <Loading>Loading notifications…</Loading>
       ) : notices.length === 0 ? (
         <EmptyState
           title="No notifications"

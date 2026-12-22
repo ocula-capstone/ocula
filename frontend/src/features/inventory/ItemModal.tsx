@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { ApiError, errorMessage } from '@/api/client';
 import type { NewProduct, ProductDetails } from '@/api/products';
 import { outlineButton, primaryButton } from '@/components/buttons';
-import { ErrorState } from '@/components/EmptyState';
+import { ErrorState, Loading } from '@/components/EmptyState';
 import { FormError, FormField, FormSelect } from '@/components/FormField';
 import { Modal, ModalFooter } from '@/components/Modal';
 import { useAuth } from '@/features/auth/authContext';
@@ -44,7 +44,7 @@ export function EditItemModal({ productId, onClose }: { productId: string; onClo
       {error ? (
         <ErrorState error={error} onRetry={() => void refetch()} />
       ) : (
-        <p className="text-sm text-subtle">Loading the item…</p>
+        <Loading>Loading the item…</Loading>
       )}
     </Modal>
   );

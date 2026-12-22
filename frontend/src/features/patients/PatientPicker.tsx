@@ -92,7 +92,7 @@ export function PatientPicker({
                         phone: p.phone ? formatPhone(p.phone) : undefined,
                       })
                     }
-                    className="flex min-h-14 w-full items-center gap-3 px-4 py-2.5 text-left outline-none hover:bg-page focus-visible:bg-page"
+                    className="flex min-h-14 w-full items-center gap-3 px-4 py-2.5 text-left outline-none hover:bg-page focus-visible:bg-page focus-visible:ring-2 focus-visible:ring-brand-link focus-visible:ring-inset"
                   >
                     <Avatar name={p.name} />
                     <span className="min-w-0">

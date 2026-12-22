@@ -35,3 +35,26 @@ export function AddAndPd({ add, pd }: { add?: AddPair; pd?: string }) {
     <p className="mt-3 text-sm text-subtle tabular-nums">{parts.join(' · ')}</p>
   ) : null;
 }
+
+// Both eyes, then the add and PD.
+export function Readings({
+  od,
+  os,
+  add,
+  pd,
+}: {
+  od: Reading;
+  os: Reading;
+  add?: AddPair;
+  pd?: string;
+}) {
+  return (
+    <div className="mt-3">
+      <div className="grid gap-3 sm:grid-cols-2">
+        <EyeReading label="OD" reading={od} />
+        <EyeReading label="OS" reading={os} />
+      </div>
+      <AddAndPd add={add} pd={pd} />
+    </div>
+  );
+}

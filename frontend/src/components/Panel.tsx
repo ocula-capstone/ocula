@@ -1,4 +1,6 @@
 import { useId, type ReactNode } from 'react';
+import { ErrorState, Loading } from '@/components/EmptyState';
+import type { LoadState } from '@/lib/load';
 import { cn } from '@/lib/utils';
 
 // A white card with a title, an optional count and an optional link such as "View all".
@@ -40,4 +42,17 @@ export function Panel({
 // What a panel shows when it has nothing to list, e.g. "No visits today".
 export function PanelEmpty({ children }: { children: ReactNode }) {
   return <p className="px-2 py-3 text-sm text-subtle">{children}</p>;
+}
+
+// A panel's list once its data is in; until then "Loading…", or the error with Try again, so a
+// failed list never reads as an empty one.
+export function PanelData({
+  isLoading,
+  error,
+  retry,
+  children,
+}: LoadState & { children: ReactNode }) {
+  if (error) return <ErrorState error={error} onRetry={retry} />;
+  if (isLoading) return <Loading className="px-2 py-3" />;
+  return children;
 }

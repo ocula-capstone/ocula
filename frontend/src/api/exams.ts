@@ -68,7 +68,8 @@ export interface ApiPrescription extends Numbers {
 // The patient's own copy (GET /me/prescriptions) names the doctor only.
 type ApiMyPrescription = Omit<ApiPrescription, 'prescribedBy'> & { prescribedBy: string | null };
 
-const toMyPrescription = (p: ApiMyPrescription): Prescription => ({
+// Any prescription, once its doctor is just a name.
+const toPrescription = (p: ApiMyPrescription): Prescription => ({
   id: p.id,
   day: manilaDayKey(p.issuedAt),
   expiresOn: p.expiresAt,
@@ -82,12 +83,13 @@ const toMyPrescription = (p: ApiMyPrescription): Prescription => ({
   pd: plain(p.pd),
 });
 
-export const toPrescription = (p: ApiPrescription): Prescription =>
-  toMyPrescription({ ...p, prescribedBy: p.prescribedBy?.fullName ?? null });
+// A prescription in a patient's history (GET /patients/:id/history), which sends the doctor whole.
+export const toHistoryPrescription = (p: ApiPrescription): Prescription =>
+  toPrescription({ ...p, prescribedBy: p.prescribedBy?.fullName ?? null });
 
 // The signed-in patient's prescriptions, newest first; the server works out isExpired.
 export const listMyPrescriptions = () =>
-  api<ApiMyPrescription[]>('/me/prescriptions').then((rows) => rows.map(toMyPrescription));
+  api<ApiMyPrescription[]>('/me/prescriptions').then((rows) => rows.map(toPrescription));
 
 // The patient's own final exams as the server sends them: the result, no staff or OCR fields.
 interface ApiMyExam extends Numbers {
@@ -99,22 +101,21 @@ interface ApiMyExam extends Numbers {
   recommendations: string | null;
 }
 
+const toMyExam = (e: ApiMyExam): Exam => ({
+  id: e.id,
+  day: manilaDayKey(e.examinedAt),
+  doctor: e.optometrist,
+  branch: e.branch.code,
+  diagnosis: e.diagnosis,
+  recommendations: e.recommendations,
+  od: reading(e, 'od'),
+  os: reading(e, 'os'),
+  add: [power(e.odAdd), power(e.osAdd)],
+  pd: plain(e.pd),
+});
+
 // The signed-in patient's final exams, newest first.
-export const listMyExams = () =>
-  api<ApiMyExam[]>('/me/exams').then((rows) =>
-    rows.map((e): Exam => ({
-      id: e.id,
-      day: manilaDayKey(e.examinedAt),
-      doctor: e.optometrist,
-      branch: e.branch.code,
-      diagnosis: e.diagnosis,
-      recommendations: e.recommendations,
-      od: reading(e, 'od'),
-      os: reading(e, 'os'),
-      add: [power(e.odAdd), power(e.osAdd)],
-      pd: plain(e.pd),
-    })),
-  );
+export const listMyExams = () => api<ApiMyExam[]>('/me/exams').then((rows) => rows.map(toMyExam));
 
 // A typed box back to the number the server wants; an empty box is "not measured". The server
 // checks the ranges and steps (sphere ±30 in 0.25 steps, cylinder −10 to 0, axis 1–180 with a

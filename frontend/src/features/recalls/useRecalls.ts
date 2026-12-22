@@ -1,7 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { errorMessage } from '@/api/client';
 import { countOverdue, dismissRecall, listRecalls, markContacted } from '@/api/recalls';
-import { keepSameBranch, useBranch } from '@/features/branches/branchContext';
+import { branchQuery, useBranch } from '@/features/branches/branchContext';
+import { loadOf } from '@/lib/load';
 import { useDebounced } from '@/lib/useDebounced';
 import { showUndo } from '@/lib/undoToast';
 import type { Recall } from '@/types/clinic';
@@ -15,27 +16,22 @@ export function useRecalls(search: string) {
   // The server searches once typing pauses, not on every key.
   const searched = useDebounced(search.trim(), 300);
   const result = useQuery({
-    queryKey: ['recalls', current?.id ?? 'all', 'list', searched],
-    queryFn: () => listRecalls(current?.id, searched),
     // The rows on screen stay while a search loads.
-    placeholderData: keepSameBranch(current?.id ?? 'all'),
+    ...branchQuery('recalls', current?.id, 'list', searched),
+    queryFn: () => listRecalls(current?.id, searched),
   });
-  return {
-    recalls: result.data ?? [],
-    isLoading: result.isPending,
-    error: result.error,
-    retry: () => void result.refetch(),
-  };
+  return { recalls: result.data ?? [], ...loadOf(result) };
 }
 
 // How many open recalls are overdue here: the menu badge and the staff dashboard.
 export function useOverdueCount(enabled = true) {
   const { current } = useBranch();
-  return useQuery({
-    queryKey: ['recalls', current?.id ?? 'all', 'overdue'],
+  const result = useQuery({
+    ...branchQuery('recalls', current?.id, 'overdue'),
     queryFn: () => countOverdue(current?.id),
     enabled,
-  }).data;
+  });
+  return { count: result.data, ...loadOf(result) };
 }
 
 type Action = { r: Recall } & ({ kind: 'contacted' } | { kind: 'dismiss'; reason: string });

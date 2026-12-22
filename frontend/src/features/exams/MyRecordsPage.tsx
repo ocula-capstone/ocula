@@ -1,12 +1,11 @@
-import { EmptyState, ErrorState } from '@/components/EmptyState';
-import { AddAndPd, EyeReading } from '@/components/EyeReading';
+import { EmptyState, ErrorState, Loading } from '@/components/EmptyState';
+import { Readings } from '@/components/EyeReading';
 import { PageHeader } from '@/components/PageHeader';
 import { Panel } from '@/components/Panel';
+import { Prescriptions } from '@/components/Prescriptions';
 import { useMyRecords } from '@/features/exams/useExams';
-import { formatVisitDate } from '@/features/patients/format';
-import { Prescriptions } from '@/features/patients/PatientSections';
 import { codePlace } from '@/lib/branchName';
-import { manilaToday } from '@/lib/dates';
+import { formatVisitDate, manilaToday } from '@/lib/dates';
 
 // The patient's prescriptions (expired ones marked), then their final exams with the doctor's
 // notes, newest first.
@@ -18,7 +17,7 @@ export function MyRecordsPage() {
     <>
       <PageHeader title="My records" description="Your eye exams and prescriptions, newest first" />
       {error && <ErrorState error={error} onRetry={retry} />}
-      {isLoading && <p className="text-sm text-subtle">Loading your records…</p>}
+      {isLoading && <Loading>Loading your records…</Loading>}
       {!isLoading && !error && exams.length === 0 && prescriptions.length === 0 && (
         <EmptyState
           title="No records yet"
@@ -38,11 +37,7 @@ export function MyRecordsPage() {
               {exam.recommendations && (
                 <p className="mt-1 text-sm text-ink">{exam.recommendations}</p>
               )}
-              <div className="mt-3 grid gap-3 sm:grid-cols-2">
-                <EyeReading label="OD" reading={exam.od} />
-                <EyeReading label="OS" reading={exam.os} />
-              </div>
-              <AddAndPd add={exam.add} pd={exam.pd} />
+              <Readings od={exam.od} os={exam.os} add={exam.add} pd={exam.pd} />
             </Panel>
           </li>
         ))}

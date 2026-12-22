@@ -15,7 +15,7 @@ import {
 } from '@/api/orders';
 import type { PaymentDraft } from '@/features/orders/PaymentFields';
 import { jobPlace, isOrderNo } from '@/features/orders/rules';
-import { keepSameBranch, useBranch } from '@/features/branches/branchContext';
+import { branchQuery, useBranch } from '@/features/branches/branchContext';
 import { manilaToday } from '@/lib/dates';
 import { formatPeso } from '@/lib/money';
 import { matchesSearch } from '@/lib/search';
@@ -38,7 +38,7 @@ export function useBills(tab: BillTab, query: string) {
   const today = manilaToday();
   const orderNo = useDebounced(isOrderNo(query.trim()) ? query.trim() : '', 300);
   const result = useQuery({
-    queryKey: ['orders', current?.id ?? 'all', orderNo || (tab === 'Today' ? today : tab)],
+    ...branchQuery('orders', current?.id, orderNo || (tab === 'Today' ? today : tab)),
     queryFn: () =>
       orderNo
         ? listBills(current?.id, { search: orderNo })
@@ -50,7 +50,6 @@ export function useBills(tab: BillTab, query: string) {
                 ? { paid: true }
                 : { withBalance: true },
           ),
-    placeholderData: keepSameBranch(current?.id ?? 'all'),
   });
   const bills = result.data ?? [];
   return {

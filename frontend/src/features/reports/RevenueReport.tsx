@@ -34,7 +34,7 @@ export function RevenueReport({ report: r, actions }: { report: Report; actions?
           <p className="text-xs text-subtle">
             {r.branch.name} · {r.reportNo}
           </p>
-          <h1 className="text-2xl font-bold tracking-tight">End-of-day revenue report</h1>
+          <h2 className="text-2xl font-bold tracking-tight">End-of-day revenue report</h2>
           <p className="text-sm text-subtle">
             {fullDay.format(dayToDate(r.date))} · Generated {formatManilaTime(r.generatedAt)}
             {r.generatedBy ? ` by ${r.generatedBy}` : ' by the nightly job'}

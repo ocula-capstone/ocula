@@ -532,3 +532,28 @@ describe('Appointments search and filter card', () => {
     expect(screen.queryByRole('button', { name: 'Clear all' })).toBeNull();
   });
 });
+
+describe('Appointments loading and errors', () => {
+  const render = () =>
+    renderWithProviders(<AppointmentsPage />, {
+      user: fakeUser({
+        role: 'staff',
+        branches: [{ id: 'b-pasay', code: 'PASAY', name: 'MRB Optical Clinic Pasay' }],
+      }),
+    });
+
+  it('says it is loading while the visits come', async () => {
+    server.use(http.get('*/api/appointments', () => delay('infinite')));
+    render();
+    expect(await screen.findByText('Loading visits…')).toBeInTheDocument();
+  });
+
+  it('a failed load shows the error, never an empty day', async () => {
+    server.use(http.get('*/api/appointments', () => HttpResponse.json({}, { status: 500 })));
+    render();
+    await userEvent.click(screen.getByRole('button', { name: 'Day' }));
+    expect(await screen.findByRole('alert')).toBeInTheDocument();
+    expect(screen.queryByText(/No visits/)).toBeNull();
+    expect(screen.queryByRole('table')).toBeNull();
+  });
+});

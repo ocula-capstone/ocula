@@ -1,6 +1,7 @@
 import { Camera } from 'lucide-react';
 import { useState } from 'react';
 import { outlineButton, primaryButton } from '@/components/buttons';
+import { Loading } from '@/components/EmptyState';
 import { FormField, FormSelect } from '@/components/FormField';
 import { Modal, ModalFooter } from '@/components/Modal';
 import { OptionMenu } from '@/components/OptionMenu';
@@ -364,7 +365,7 @@ export function FinalPrescriptionModal({
           {photoUrl ? (
             <img src={photoUrl} alt={`Machine slip for ${scan.patient}`} className="w-full" />
           ) : (
-            <p className="p-4 text-sm text-subtle">Loading the slip photo…</p>
+            <Loading className="p-4">Loading the slip photo…</Loading>
           )}
           <div className="flex flex-wrap items-center gap-3 border-t border-line bg-surface p-3">
             <button

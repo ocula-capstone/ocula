@@ -46,7 +46,7 @@ export function UserMenu() {
           className="hidden size-4 text-subtle transition-transform group-aria-expanded:rotate-180 motion-reduce:transition-none lg:block"
         />
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-80 p-0">
+      <DropdownMenuContent align="end" className="w-80 max-w-[calc(100vw-1rem)] p-0">
         <div className="flex items-center gap-4 rounded-t-lg bg-page/60 p-5">
           <Avatar name={user.fullName} tone="solid" className="size-14 text-lg" />
           <div className="min-w-0">

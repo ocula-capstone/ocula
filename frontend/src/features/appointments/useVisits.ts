@@ -11,8 +11,7 @@ import {
 import { ApiError, errorMessage } from '@/api/client';
 import { minutesOf } from '@/features/appointments/days';
 import { isInactive, STEP_TO } from '@/features/appointments/rules';
-import { useAuth } from '@/features/auth/authContext';
-import { keepSameBranch, useBranch } from '@/features/branches/branchContext';
+import { branchQuery, useBranch } from '@/features/branches/branchContext';
 import { addDays, manilaToday } from '@/lib/dates';
 import { showUndo } from '@/lib/undoToast';
 import type { Appointment } from '@/types/clinic';
@@ -32,10 +31,9 @@ interface VisitRange {
 export function useVisits(range: VisitRange) {
   const { current } = useBranch();
   const result = useQuery({
-    queryKey: ['appointments', current?.id ?? 'all', range.from, range.to, range.open ?? false],
-    queryFn: () => listAppointments({ ...range, branchId: current?.id }),
     // The rows already on screen stay while another range loads.
-    placeholderData: keepSameBranch(current?.id ?? 'all'),
+    ...branchQuery('appointments', current?.id, range.from, range.to, range.open ?? false),
+    queryFn: () => listAppointments({ ...range, branchId: current?.id }),
   });
   return {
     visits: result.data ?? [],
@@ -98,11 +96,10 @@ type StepInput = { v: Appointment; action: VisitAction | 'cancel'; by?: Cancelle
 
 // The step buttons: the row moves to its new status at once, while one POST tells the server; then
 // the toast says what happened and the list is refreshed. The server decides whether the step is
-// allowed: a refused one (409 invalid_status) puts every list back as it was.
-export function useVisitActions() {
+// allowed: a refused one (409 invalid_status) puts every list back as it was. `cancelled` is the
+// caller's own cancel toast (the patient's page speaks to them).
+export function useVisitActions({ cancelled }: { cancelled?: string } = {}) {
   const queryClient = useQueryClient();
-  // A patient's only step is cancelling their own visit, so the toast speaks to them.
-  const isPatient = useAuth().user?.role === 'patient';
   const { mutate } = useMutation({
     mutationFn: ({ v, action, by }: StepInput) =>
       action === 'cancel' ? cancelAppointment(v.id, by ?? 'clinic') : stepAppointment(v.id, action),
@@ -121,7 +118,7 @@ export function useVisitActions() {
       return { before };
     },
     onSuccess: (_, { v, action }) =>
-      showUndo(isPatient ? 'Your visit was cancelled' : DONE[action](v)),
+      showUndo(action === 'cancel' && cancelled ? cancelled : DONE[action](v)),
     onError: (e, _, ctx) => {
       ctx?.before.forEach(([key, list]) => queryClient.setQueryData(key, list));
       showUndo(failure(e));

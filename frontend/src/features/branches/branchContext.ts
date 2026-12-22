@@ -23,10 +23,20 @@ export function useBranch() {
 
 // placeholderData for a list keyed ['resource', branch, …]: the rows on screen stay while another
 // page or search loads, but one branch's rows never show under another.
-export const keepSameBranch =
+const keepSameBranch =
   (branch: string) =>
   <T>(rows: T | undefined, query?: { queryKey: readonly unknown[] }) =>
     query?.queryKey[1] === branch ? rows : undefined;
+
+// A branch list's query key, ['resource', branch or 'all', …rest], with keepSameBranch to match.
+export const branchQuery = (
+  resource: string,
+  branchId: string | undefined,
+  ...rest: unknown[]
+) => ({
+  queryKey: [resource, branchId ?? 'all', ...rest],
+  placeholderData: keepSameBranch(branchId ?? 'all'),
+});
 
 // "Wednesday, November 25 · MRB Optical Clinic Pasay" for page headers; the date alone without a
 // branch.

@@ -41,7 +41,7 @@ doctors may list saved days; #41) and the public `GET /catalog/optometrists` (th
 - [x] **1. Two tabs can sign the user out.** The refresh is shared between tabs (`navigator.locks`).
 - [x] **2. Signing out in one tab signs out the others** (`storage` event).
 - [x] **3. Any code error showed "You're offline".** A failed `fetch` is its own network error.
-- [ ] **25. Register: email optional**, matching the backend and our decision.
+- [x] **25. Register: email optional**, matching the backend and our decision.
 - [x] **26. Consent checkbox** on Register and on the staff new-patient form (#20), and a **Privacy
       Policy page** linked from both. Text from the team and adviser (placeholder until supplied).
       Register done 14 Dec: required box, sends `privacyConsent: true` (Renz's next merge requires
@@ -52,7 +52,8 @@ doctors may list saved days; #41) and the public `GET /catalog/optometrists` (th
       to it, #26). ⏳ The user gets the text from the team and adviser (what is collected, why, who
       sees it, how long it is kept, the patient's rights under the Data Privacy Act), reviewed by
       the clinic; never written by us. Then: a page with the text, and its version.
-- [ ] **29. Patients edit their own details** (address, occupation, email) in Settings
+- [x] **29. Patients edit their own details** (done 21 Dec: address and occupation; email waits on
+      Renz, `PATCH /me/patient` takes no email) in Settings
       (`PATCH /me/patient`). Settings now says to ask the clinic admin.
 - [x] **64. 30-minute idle logout** for admin, staff and doctors (not patients). Done 15 Dec: no
       click, key, scroll or touch for 30 minutes (shared across tabs) signs out; the login page says why.
@@ -99,7 +100,7 @@ doctors may list saved days; #41) and the public `GET /catalog/optometrists` (th
 - [x] **12. Patient booking and My appointments on the real API** (5 Dec): `POST /appointments`,
       `/me/appointments`, Pending pill, "The clinic will confirm your visit", server errors
       `slot_taken`, `patient_busy`, `booking_disabled`, `too_many_upcoming`.
-- [ ] **27. Patient cancel toast wording:** "Your visit was cancelled" for patients.
+- [x] **27. Patient cancel toast wording:** "Your visit was cancelled" for patients.
 - [x] **35. Optometrist schedules** (done 15 Dec: admin Doctor hours page, `/admin/doctor-hours`, add, edit and remove each doctor's weekly hours per branch; plus Doctors in on Branches) (admin and staff, new screen): each doctor's weekly hours per
       branch and slot length (`/schedules`, `409 schedule_overlap`). Free booking times come from these.
       Also the "Doctor today" picker once Renz adds per-date changes.
@@ -305,8 +306,9 @@ scope). A patient with no login gets no message, so staff phone them (#75).
 - [x] **23. Patient dashboard on real data:** next visit, total visits, last exam, patient ID
       (`/me/patient`, `/me/appointments`, `/me/exams`), latest prescription (`/me/prescriptions`).
       Done 21 Dec: Total visits = final exams on record (`/me/appointments` keeps only 50 past).
-- [ ] **22. The staff dashboard's New menu opens the create forms** (new patient, new appointment, new
+- [x] **22. The staff dashboard's New menu opens the create forms** (new patient, new appointment, new
       bill, new job order, new exam) instead of only opening those screens, once each form exists.
+      New job order opens New order (a job order comes from an order with glasses).
 - [x] **41. EOD report** (Phase 10). **9 Dec, replaced by the end-of-day revenue report** (design from
       the design terminal): one report for admin, staff and doctors (not patients): summary cards, sales
       by category and by item, discounts by type (senior / PWD separate for BIR), collections by
@@ -377,17 +379,18 @@ scope). A patient with no login gets no message, so staff phone them (#75).
 
 ## 9. Quality and launch
 
-- [ ] **54. Loading, empty and error states on every switched screen** (skeleton while loading, a
+- [x] **54. Loading, empty and error states on every switched screen** (skeleton while loading, a
       clear empty message, the offline message with Try again), the way Patients does it.
-- [ ] **65. The five review-focus tests** (roadmap): wrong branch (switching branch refetches, never
+- [x] **65. The five review-focus tests** (roadmap): wrong branch (switching branch refetches, never
       shows the other branch's rows), money rounding on orders and balances, release blocked while a
       balance is due, Manila time near midnight on the real appointments, "phone already registered"
       on the staff new-patient form.
 - [ ] **66. Remove each fake-server handler** once its screen switches; finally the mock switch itself.
 - [ ] **63. Content-Security-Policy header** in `frontend/vercel.json` (the refresh token sits in
       `localStorage`; the other security headers already exist).
-- [ ] **67. Quality pass for ISO/IEC 25010:** accessibility (contrast, keyboard, focus), performance
-      (the 500 kB chunk warning), PWA install and offline reload.
+- [x] **67. Quality pass for ISO/IEC 25010:** accessibility (contrast, keyboard, focus), performance
+      (the 500 kB chunk warning), PWA install and offline reload. (checked 21 Dec: PWA install and
+      offline reload checked, no bugs found; nothing built.)
 - [ ] **68. Production launch** (Phase 15): production backend and database with backups (Renz),
       production env vars, real admin account and branch details, smoke test, first `develop` → `main`
       promotion about 28 Dec.
@@ -398,7 +401,7 @@ scope). A patient with no login gets no message, so staff phone them (#75).
 - [x] **72. CI:** actions moved to `checkout@v7` / `setup-node@v7` (Node 24 runtime) on 21 Dec. The
       ruleset's "require branches to be up to date" (`strict_required_status_checks_policy`) is off.
 - [x] **73. Remove the unused `@fontsource-variable/geist` package** (already gone in `fa285fb`).
-- [ ] **74. Merge the split test files** (`money-short`, `dates-short`, `AuthProvider.*`) into one
+- [x] **74. Merge the split test files** (`money-short`, `dates-short`, `AuthProvider.*`) into one
       test file per source file, as `CLAUDE.md` asks.
 
 ## Set aside: UI and design (after the functionality)
@@ -412,7 +415,7 @@ until the functionality above is done.
 - [ ] **49. Public site** (Phase 12): Home, Services, Frames (`/catalog/products`), Branches, Doctors,
       Book (steps, then register or log in), FAQs, Privacy Policy link (#26). Content from the team.
       ⏳ The Doctors page needs a public optometrists list (no endpoint yet; ask Renz).
-- [ ] **50. Page not found** page (placeholder now).
+- [x] **50. Page not found** page (placeholder now).
 - [ ] **71. Colours:** match the In exam / Exam done pills and dark mode to the Clinical Vision guide;
       update the old auth-page shadow and `docs/design-system.md` hexes.
 
@@ -421,8 +424,9 @@ until the functionality above is done.
 Patients mostly use phones; staff and doctors sometimes do. Every screen must work at 390px wide (and
 320px for the smallest phones) with 44px tap targets and no sideways scrolling.
 
-- [ ] **53. Every new or switched screen gets its phone layout** (cards instead of wide tables,
-      filters that stack, buttons under the title).
+- [x] **53. Every new or switched screen gets its phone layout** (cards instead of wide tables,
+      filters that stack, buttons under the title). (checked 21 Dec: every page and window swept at
+      375px in light and dark mode.)
 - [ ] **55. Booking window on phones:** full-screen steps, the calendar and time grid at thumb size,
       the Done and Next buttons always visible.
 - [x] **56. Patient dashboard and My records on phones:** the prescription table fits 320px; the
@@ -430,11 +434,12 @@ Patients mostly use phones; staff and doctors sometimes do. Every screen must wo
       strip stacks below 768px.
 - [x] **57. Patient bottom bar** (done 19 Dec): phone labels "Visits" and "Frames" so all five tabs fit
       on one line; the menu and page titles keep the full names.
-- [ ] **58. Dropdowns and calendars on phones:** filters and the Date calendar open full width and stay
-      on screen; checked at 320px.
-- [ ] **59. Staff dashboard on phones:** the four stat cards in two columns read cleanly (long labels
+- [x] **58. Dropdowns and calendars on phones:** filters and the Date calendar open full width and stay
+      on screen; checked at 320px. (checked 21 Dec: verified at 320 and 375px, no change needed.)
+- [x] **59. Staff dashboard on phones:** the four stat cards in two columns read cleanly (long labels
       like "Ready for pickup" wrap onto two lines today).
-- [ ] **60. Notifications page on phones:** a full list with the unread dot, tap to open (#31).
+- [x] **60. Notifications page on phones:** a full list with the unread dot, tap to open (#31).
+      (checked 21 Dec: verified at 320 and 375px, no change needed.)
 - [ ] **61. Staff and doctor phones:** decide whether they keep the slide-out menu or get a bottom bar
       like patients (suggested 27 Nov, not decided).
 - [ ] **62. Phone check of every patient screen** before launch, in light and dark mode, plus the PWA

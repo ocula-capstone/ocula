@@ -3,13 +3,13 @@ import { Link } from 'react-router';
 import { outlineButton, textLink } from '@/components/buttons';
 import { ListRow } from '@/components/ListRow';
 import { PageHeader } from '@/components/PageHeader';
-import { Panel, PanelEmpty } from '@/components/Panel';
+import { Panel, PanelData, PanelEmpty } from '@/components/Panel';
 import { StatCard } from '@/components/StatCard';
 import { doctorsVisits } from '@/features/appointments/rules';
 import { useTodayVisits } from '@/features/appointments/useVisits';
 import { useAuth } from '@/features/auth/authContext';
 import { PrintEodButton } from '@/features/reports/PrintEodButton';
-import { greetingFor, statValue } from '@/features/dashboard/format';
+import { cardValue, greetingFor, statValue } from '@/features/dashboard/format';
 import { formatLastVisit } from '@/features/patients/format';
 import { manilaToday } from '@/lib/dates';
 import { useTodayLine } from '@/features/branches/branchContext';
@@ -22,12 +22,13 @@ export function DoctorDashboard() {
   const { user } = useAuth();
   const todayLine = useTodayLine();
   const today = manilaToday();
-  const { visits } = useTodayVisits();
-  const doctorSchedule = doctorsVisits(visits, user?.id ?? '');
+  const todayVisits = useTodayVisits();
+  const doctorSchedule = doctorsVisits(todayVisits.visits, user?.id ?? '');
   const done = doctorSchedule.filter((v) => v.status === 'Completed').length;
   const examsThisWeek = useExamsThisWeek(user?.id ?? '');
   const records = usePatientCount();
-  const { data: recent, isError: recentFailed } = useRecentPatients();
+  const recentList = useRecentPatients();
+  const recent = recentList.patients;
 
   return (
     <>
@@ -40,7 +41,7 @@ export function DoctorDashboard() {
         <StatCard
           label="Today's patients"
           icon={Users}
-          value={String(doctorSchedule.length)}
+          value={cardValue(todayVisits, () => String(doctorSchedule.length))}
           inlineNote={`${done} completed`}
         />
         <StatCard
@@ -67,19 +68,21 @@ export function DoctorDashboard() {
           }
           className="lg:col-span-3"
         >
-          {doctorSchedule.length === 0 && <PanelEmpty>No visits scheduled today</PanelEmpty>}
-          <ol>
-            {doctorSchedule.map((v) => (
-              <ListRow
-                key={v.id}
-                name={v.patient}
-                detail={v.service}
-                time={v.time}
-                status={v.status}
-                current={v.status === 'In exam'}
-              />
-            ))}
-          </ol>
+          <PanelData {...todayVisits}>
+            {doctorSchedule.length === 0 && <PanelEmpty>No visits scheduled today</PanelEmpty>}
+            <ol>
+              {doctorSchedule.map((v) => (
+                <ListRow
+                  key={v.id}
+                  name={v.patient}
+                  detail={v.service}
+                  time={v.time}
+                  status={v.status}
+                  current={v.status === 'In exam'}
+                />
+              ))}
+            </ol>
+          </PanelData>
         </Panel>
         <Panel
           title="Recent patients"
@@ -90,17 +93,18 @@ export function DoctorDashboard() {
           }
           className="lg:col-span-2"
         >
-          {recentFailed && <PanelEmpty>Could not load recent patients.</PanelEmpty>}
-          {recent?.length === 0 && <PanelEmpty>No patients yet</PanelEmpty>}
-          <ul>
-            {recent?.map((p) => (
-              <ListRow
-                key={p.id}
-                name={p.name}
-                detail={`${p.code} · last visit ${formatLastVisit(p.lastVisit, today)}`}
-              />
-            ))}
-          </ul>
+          <PanelData {...recentList}>
+            {recent?.length === 0 && <PanelEmpty>No patients yet</PanelEmpty>}
+            <ul>
+              {recent?.map((p) => (
+                <ListRow
+                  key={p.id}
+                  name={p.name}
+                  detail={`${p.code} · last visit ${formatLastVisit(p.lastVisit, today)}`}
+                />
+              ))}
+            </ul>
+          </PanelData>
         </Panel>
       </div>
     </>

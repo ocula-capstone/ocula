@@ -3,10 +3,9 @@ import { Link } from 'react-router';
 import { ROLE_LABEL } from '@/app/nav';
 import type { MyDetails } from '@/api/patients';
 import { outlineButton, primaryButton } from '@/components/buttons';
-import { ErrorState } from '@/components/EmptyState';
 import { FormError, FormField } from '@/components/FormField';
 import { PageHeader } from '@/components/PageHeader';
-import { Panel, PanelEmpty } from '@/components/Panel';
+import { Panel, PanelData } from '@/components/Panel';
 import { changePasswordPath, useAuth } from '@/features/auth/authContext';
 import { useBranch } from '@/features/branches/branchContext';
 import { ClinicSettingsPanel } from '@/features/settings/ClinicSettingsPanel';
@@ -123,16 +122,10 @@ export function SettingsPage() {
 
 // A patient's own address and occupation, saved to their file.
 function MyDetailsPanel() {
-  const { data, error, refetch } = useMyPatient();
+  const { patient, ...load } = useMyPatient();
   return (
     <Panel title="Your details" className="lg:col-span-3">
-      {error ? (
-        <ErrorState error={error} onRetry={() => void refetch()} />
-      ) : data ? (
-        <MyDetailsForm details={data} />
-      ) : (
-        <PanelEmpty>Loading your details…</PanelEmpty>
-      )}
+      <PanelData {...load}>{patient && <MyDetailsForm details={patient} />}</PanelData>
     </Panel>
   );
 }

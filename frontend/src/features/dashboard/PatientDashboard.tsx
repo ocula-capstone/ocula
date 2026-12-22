@@ -11,31 +11,28 @@ import {
 } from 'lucide-react';
 import { errorMessage } from '@/api/client';
 import { outlineButton, primaryButton, textLink } from '@/components/buttons';
-import { ErrorState } from '@/components/EmptyState';
 import { AddAndPd } from '@/components/EyeReading';
 import { PageHeader } from '@/components/PageHeader';
-import { Panel, PanelEmpty } from '@/components/Panel';
+import { Panel, PanelData } from '@/components/Panel';
 import { SelfBookingModal } from '@/features/appointments/SelfBookingModal';
 import { useMyVisits } from '@/features/appointments/useVisits';
 import { useAuth } from '@/features/auth/authContext';
-import { greetingFor } from '@/features/dashboard/format';
+import { cardValue, greetingFor } from '@/features/dashboard/format';
 import { useMyRecords } from '@/features/exams/useExams';
-import { formatVisitDate } from '@/features/patients/format';
 import { useMyPatient } from '@/features/patients/usePatientProfile';
 import { codePlace } from '@/lib/branchName';
-import { formatLongDay, manilaToday } from '@/lib/dates';
+import { formatLongDay, formatVisitDate, manilaToday } from '@/lib/dates';
 import { cn } from '@/lib/utils';
 
 // The patient's home, top to bottom: their next visit, three facts about them, and their latest
 // prescription beside their visit history.
 export function PatientDashboard() {
   const { user } = useAuth();
-  const { exams, prescriptions, isLoading, error, retry } = useMyRecords();
+  const { exams, prescriptions, ...load } = useMyRecords();
   const me = useMyPatient();
   const today = manilaToday();
   const lastExam = exams.at(0); // undefined until their first exam
   const rx = prescriptions.at(0);
-  const wait = isLoading ? '…' : undefined;
 
   return (
     <>
@@ -46,97 +43,104 @@ export function PatientDashboard() {
 
       <NextVisit />
 
-      {error && <ErrorState error={error} onRetry={retry} />}
-
       <section
         aria-label="Your summary"
-        aria-busy={isLoading || me.isPending}
+        aria-busy={load.isLoading || me.isLoading}
         className="grid divide-y divide-line rounded-2xl border border-line bg-surface md:grid-cols-3 md:divide-x md:divide-y-0 md:py-4"
       >
         <Fact
           icon={CalendarCheck}
           label="Total visits"
-          value={wait ?? String(exams.length)}
+          value={cardValue(load, () => String(exams.length))}
           note="Eye exams on record"
         />
         <Fact
           icon={Eye}
           label="Last examination"
-          value={lastExam ? formatVisitDate(lastExam.day, today) : (wait ?? 'None yet')}
-          note={lastExam ? `${codePlace(lastExam.branch)} branch` : 'Not examined yet'}
+          value={cardValue(load, () =>
+            lastExam ? formatVisitDate(lastExam.day, today) : 'None yet',
+          )}
+          note={
+            lastExam
+              ? `${codePlace(lastExam.branch)} branch`
+              : load.error
+                ? 'Not available'
+                : 'Not examined yet'
+          }
         />
         <Fact
           icon={IdCard}
           label="Patient ID"
-          value={me.data?.code ?? (me.error ? 'Not available' : '…')}
+          value={me.patient?.code ?? (me.error ? 'Not available' : '…')}
           note={me.error ? errorMessage(me.error) : 'Give this at the front desk'}
         />
       </section>
 
       <div className="grid items-stretch gap-4 lg:grid-cols-2">
         <Panel title="Latest prescription">
-          {rx ? (
-            <>
-              <p className="text-sm text-subtle">
-                {[
-                  formatVisitDate(rx.day, today),
-                  rx.doctor ?? 'Outside prescription',
-                  rx.isExpired && 'Expired',
-                ]
-                  .filter(Boolean)
-                  .join(' · ')}
-              </p>
-              <table className="mt-2 w-full text-right tabular-nums">
-                <caption className="sr-only">
-                  Eyeglass prescription, {formatVisitDate(rx.day, today)}
-                </caption>
-                <thead>
-                  <tr className="border-b border-line text-xs text-subtle">
-                    <th scope="col" className="pb-2 text-left font-medium">
-                      Eye
-                    </th>
-                    <th scope="col" className="pb-2 font-medium">
-                      Sphere
-                    </th>
-                    <th scope="col" className="pb-2 font-medium">
-                      Cylinder
-                    </th>
-                    <th scope="col" className="pb-2 font-medium">
-                      Axis
-                    </th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {(
-                    [
-                      ['OD', 'Right', rx.od],
-                      ['OS', 'Left', rx.os],
-                    ] as const
-                  ).map(([eye, name, reading]) => (
-                    <tr key={eye} className="border-b border-line last:border-0">
-                      <th scope="row" className="py-3 text-left font-semibold text-ink">
-                        {/* The eye's name drops on phones so the four columns fit 320px. */}
-                        <span className="hidden sm:inline">{name} </span>
-                        <span className="font-normal text-subtle">{eye}</span>
+          <PanelData {...load}>
+            {rx ? (
+              <>
+                <p className="text-sm text-subtle">
+                  {[
+                    formatVisitDate(rx.day, today),
+                    rx.doctor ?? 'Outside prescription',
+                    rx.isExpired && 'Expired',
+                  ]
+                    .filter(Boolean)
+                    .join(' · ')}
+                </p>
+                <table className="mt-2 w-full text-right tabular-nums">
+                  <caption className="sr-only">
+                    {rx.contactLens ? 'Contact lens' : 'Eyeglass'} prescription,{' '}
+                    {formatVisitDate(rx.day, today)}
+                  </caption>
+                  <thead>
+                    <tr className="border-b border-line text-xs text-subtle">
+                      <th scope="col" className="pb-2 text-left font-medium">
+                        Eye
                       </th>
-                      {reading.map((value, i) => (
-                        <td key={i} className="py-3 font-semibold text-ink sm:text-lg">
-                          {value}
-                        </td>
-                      ))}
+                      <th scope="col" className="pb-2 font-medium">
+                        Sphere
+                      </th>
+                      <th scope="col" className="pb-2 font-medium">
+                        Cylinder
+                      </th>
+                      <th scope="col" className="pb-2 font-medium">
+                        Axis
+                      </th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-              <AddAndPd add={rx.add} pd={rx.pd} />
-            </>
-          ) : isLoading ? (
-            <PanelEmpty>Loading your prescription…</PanelEmpty>
-          ) : (
-            <Empty icon={FileText} title="No prescription yet">
-              Your prescription will appear here after your first eye exam.
-            </Empty>
-          )}
+                  </thead>
+                  <tbody>
+                    {(
+                      [
+                        ['OD', 'Right', rx.od],
+                        ['OS', 'Left', rx.os],
+                      ] as const
+                    ).map(([eye, name, reading]) => (
+                      <tr key={eye} className="border-b border-line last:border-0">
+                        <th scope="row" className="py-3 text-left font-semibold text-ink">
+                          {/* The eye's name drops on phones so the four columns fit 320px. */}
+                          <span className="hidden sm:inline">{name} </span>
+                          <span className="font-normal text-subtle">{eye}</span>
+                        </th>
+                        {reading.map((value, i) => (
+                          <td key={i} className="py-3 font-semibold text-ink sm:text-lg">
+                            {value}
+                          </td>
+                        ))}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+                <AddAndPd add={rx.add} pd={rx.pd} />
+              </>
+            ) : (
+              <Empty icon={FileText} title="No prescription yet">
+                Your prescription will appear here after your first eye exam.
+              </Empty>
+            )}
+          </PanelData>
         </Panel>
 
         <Panel
@@ -149,30 +153,30 @@ export function PatientDashboard() {
             )
           }
         >
-          {isLoading ? (
-            <PanelEmpty>Loading your visits…</PanelEmpty>
-          ) : exams.length === 0 ? (
-            <Empty icon={History} title="No visits yet">
-              Completed visits will be listed here.
-            </Empty>
-          ) : (
-            <ul>
-              {exams.slice(0, 4).map((exam) => (
-                <li
-                  key={exam.id}
-                  className="flex items-center justify-between gap-3 border-b border-line py-2.5 last:border-0"
-                >
-                  <div>
-                    <p className="font-semibold text-ink tabular-nums">
-                      {formatVisitDate(exam.day, today)}
-                    </p>
-                    <p className="text-sm text-subtle">Eye exam · {exam.doctor}</p>
-                  </div>
-                  <p className="text-sm text-subtle">{codePlace(exam.branch)}</p>
-                </li>
-              ))}
-            </ul>
-          )}
+          <PanelData {...load}>
+            {exams.length === 0 ? (
+              <Empty icon={History} title="No visits yet">
+                Completed visits will be listed here.
+              </Empty>
+            ) : (
+              <ul>
+                {exams.slice(0, 4).map((exam) => (
+                  <li
+                    key={exam.id}
+                    className="flex items-center justify-between gap-3 border-b border-line py-2.5 last:border-0"
+                  >
+                    <div>
+                      <p className="font-semibold text-ink tabular-nums">
+                        {formatVisitDate(exam.day, today)}
+                      </p>
+                      <p className="text-sm text-subtle">Eye exam · {exam.doctor}</p>
+                    </div>
+                    <p className="text-sm text-subtle">{codePlace(exam.branch)}</p>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </PanelData>
         </Panel>
       </div>
     </>

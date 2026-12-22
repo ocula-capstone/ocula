@@ -1,5 +1,6 @@
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { HttpResponse, http } from 'msw';
 import { describe, expect, it } from 'vitest';
 import { configureClient } from '@/api/client';
 import { UndoToastHost } from '@/components/UndoToast';
@@ -7,7 +8,7 @@ import { AdminDashboard } from '@/features/dashboard/AdminDashboard';
 import { startFakeServer } from '@/test/fakeServer';
 import { fakeUser, renderWithProviders } from '@/test/render';
 
-startFakeServer();
+const server = startFakeServer();
 
 function renderPage() {
   const admin = fakeUser({ id: 'u-admin', role: 'admin', fullName: 'Ada Admin' });
@@ -48,5 +49,12 @@ describe('AdminDashboard', () => {
     const ask = await screen.findByRole('dialog', { name: 'Mark no-shows now?' });
     await userEvent.click(within(ask).getByRole('button', { name: 'Run now' }));
     expect(await screen.findByRole('status')).toHaveTextContent(/marked as no-show/);
+  });
+
+  it('shows the overdue recalls card as failed, not as zero, when the count cannot load', async () => {
+    server.use(http.get('*/api/recalls', () => HttpResponse.json({}, { status: 500 })));
+    renderPage();
+    const card = screen.getByRole('group', { name: 'Overdue recalls' });
+    expect(await within(card).findByText('—')).toBeInTheDocument();
   });
 });

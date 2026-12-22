@@ -157,6 +157,11 @@ const longFormat = new Intl.DateTimeFormat('en-US', {
 export const formatWeekday = (day: string): string => weekdayFormat.format(dayToDate(day));
 // "Nov 25"
 export const formatShortDate = (day: string): string => shortFormat.format(dayToDate(day));
+// "Nov 20" (this year) or "Oct 14, 2025" (an earlier year).
+export const formatVisitDate = (day: string, today: string): string =>
+  day.slice(0, 4) === today.slice(0, 4)
+    ? formatShortDate(day)
+    : `${formatShortDate(day)}, ${day.slice(0, 4)}`;
 // "Wednesday, Nov 25"
 export const formatLongDay = (day: string): string => longFormat.format(dayToDate(day));
 const monthYearFormat = new Intl.DateTimeFormat('en-US', { month: 'short', year: 'numeric' });

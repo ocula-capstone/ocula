@@ -2,7 +2,7 @@ import { Check } from 'lucide-react';
 import { useState } from 'react';
 import { JOB_STAGES } from '@/api/jobOrders';
 import { outlineButton } from '@/components/buttons';
-import { EmptyState, ErrorState } from '@/components/EmptyState';
+import { EmptyState, ErrorState, Loading } from '@/components/EmptyState';
 import { PageHeader } from '@/components/PageHeader';
 import { StatusBadge } from '@/components/Status';
 import { statusTone } from '@/components/statusTone';
@@ -58,7 +58,7 @@ export function MyOrdersPage() {
     <>
       <PageHeader title="My orders" description="Your glasses, payments and receipts" />
       {error && <ErrorState error={error} onRetry={() => void refetch()} />}
-      {isPending && <p className="text-sm text-subtle">Loading your orders…</p>}
+      {isPending && <Loading>Loading your orders…</Loading>}
       {data && orders.length === 0 && (
         <EmptyState
           title="No orders yet"
