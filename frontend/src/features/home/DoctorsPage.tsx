@@ -2,7 +2,7 @@ import { Link } from 'react-router';
 import { primaryButton } from '@/components/buttons';
 import { EmptyState, PanelData } from '@/components/Panel';
 import { PublicPage } from '@/features/home/PublicPage';
-import { useDoctors } from '@/features/home/useCatalog';
+import { useDoctors } from '@/features/schedules/useDoctorHours';
 import { branchPlace } from '@/lib/format';
 
 // The clinic's optometrists and their branches: names only, as the server lists them (no bios,

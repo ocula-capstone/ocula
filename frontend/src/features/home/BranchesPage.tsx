@@ -2,7 +2,7 @@ import { Link } from 'react-router';
 import { primaryButton } from '@/components/buttons';
 import { EmptyState, Panel, PanelData } from '@/components/Panel';
 import { PublicPage, TeamNote } from '@/features/home/PublicPage';
-import { useDoctors } from '@/features/home/useCatalog';
+import { useDoctors } from '@/features/schedules/useDoctorHours';
 
 // The branches, as the public doctors list names them (the branch list itself needs a sign-in),
 // each with the doctors who work there. Address, hours and map wait on the clinic.
