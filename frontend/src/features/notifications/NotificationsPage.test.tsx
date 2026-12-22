@@ -7,11 +7,12 @@ import { NotificationsPage } from '@/features/notifications/NotificationsPage';
 import { startFakeServer } from '@/test/fakeServer';
 import { fakeUser, renderWithProviders } from '@/test/render';
 
-// Pat Patient on the fake server: three unread notifications and one read. Reads stay on the server
-// for the whole file, so the tests run in order.
+// Pat Patient on the fake server: three unread notifications and one read.
 startFakeServer('u-patient');
 
 function renderPage() {
+  // The staff tests below sign in as Sam Staff.
+  configureClient({ getAccessToken: () => 'access-u-patient', refresh: async () => null });
   return renderWithProviders(
     <Routes>
       <Route path="/me/notifications" element={<NotificationsPage />} />

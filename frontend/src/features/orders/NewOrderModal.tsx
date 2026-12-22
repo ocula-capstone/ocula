@@ -11,7 +11,7 @@ import { useBranch } from '@/features/branches/branchContext';
 import { DISCOUNT, LENS_OPTION, ORDER_STEPS } from '@/features/orders/format';
 import { PaymentFields, type PaymentDraft } from '@/features/orders/PaymentFields';
 import { PickedProduct, ProductSelect } from '@/features/orders/ProductPicker';
-import { isRepair, jobPlace, lawDiscount, orderTotals } from '@/features/orders/rules';
+import { buildOrder, orderMoney, reviewRows, type OrderDraft } from '@/features/orders/rules';
 import { useSaveOrder } from '@/features/orders/useBilling';
 import { usePatientProfile } from '@/features/patients/usePatientProfile';
 import { formatShortDate } from '@/lib/dates';
@@ -120,14 +120,22 @@ export function NewOrderModal({
   const rxId = prescriptionId ?? profile?.summary.currentPrescriptionId ?? '';
   const rx = prescriptions.find((p) => p.id === rxId);
   const fields = problem instanceof ApiError ? (problem.fields ?? {}) : {};
-  const bought = ownFrame ? null : frame;
-  const items = [bought, shades, lens, ...extras].filter((p): p is ProductChoice => p !== null);
-  const prices = items.map((p) => p.price);
-  const { subtotal } = orderTotals(prices, '');
-  // Seniors and PWDs get the 20% the law gives, until the desk types another amount.
-  const lawful = discountType === 'senior' || discountType === 'pwd';
-  const discount = typedDiscount ?? (lawful ? lawDiscount(subtotal) : '');
-  const { discount: off, total } = orderTotals(prices, discount);
+  const draft: OrderDraft = {
+    patient,
+    branchId: current?.id ?? '',
+    frame,
+    ownFrame,
+    shades,
+    lens,
+    lensOptions,
+    extras,
+    discountType,
+    discountReference,
+    typedDiscount,
+    rxId,
+    rx,
+  };
+  const { items, discount, subtotal, total } = orderMoney(draft);
   const canGo = [Boolean(patient), true, items.length > 0, !save.isPending][step];
   const hint =
     step === 0 && !patient
@@ -135,52 +143,16 @@ export function NewOrderModal({
       : step === 2 && items.length === 0
         ? 'Add the frame, the lenses or another item.'
         : '';
-  // The review's rows; a row with nothing to say is left out.
-  const reviewRows = (
-    [
-      ['Patient', patient?.name],
-      ['Frame', ownFrame ? 'Own frame' : (frame?.name ?? 'None')],
-      ['Shades', shades?.name],
-      ['Lenses', lens ? [lens.name, ...lensOptions.map((o) => LENS_OPTION[o])].join(', ') : 'None'],
-      ['Prescription', lens && rx && `${formatShortDate(rx.day)} · ${rx.doctor ?? 'Outside'}`],
-      ['Other items', extras.map((p) => p.name).join(', ')],
-      [
-        discountType &&
-          `Discount (${[DISCOUNT[discountType], discountReference.trim()].filter(Boolean).join(' · ')})`,
-        discountType && `−${formatPeso(off)}`,
-      ],
-    ] as [string, string | null | undefined][]
-  ).filter((row): row is [string, string] => Boolean(row[1]));
 
   const finish = () => {
     if (!patient?.id || !current) return;
     setProblem(null);
+    const { order, job, lab } = buildOrder(draft);
     save.mutate(
       {
-        order: {
-          patientId: patient.id,
-          branchId: current.id,
-          prescriptionId: lens && rxId ? rxId : null,
-          items: items.map((p) =>
-            p.typed
-              ? { description: p.name, unitPrice: p.price, quantity: 1 }
-              : {
-                  productId: p.id,
-                  quantity: 1,
-                  ...(p === lens && lensOptions.length > 0 && { lensOptions }),
-                },
-          ),
-          discount: discountType ? off : 0,
-          discountType: discountType || null,
-          discountReference: (discountType && discountReference.trim()) || null,
-          // The one thing the server has no field for.
-          notes: ownFrame ? 'Own frame (patient brought it)' : null,
-        },
-        // A frame (the lab cuts the lenses to fit it) or lenses, which also makes graded shades;
-        // or a repair, which goes to the repair shop. Plain shades and other items are handed
-        // over at once.
-        job: Boolean(bought || lens || items.some(isRepair)),
-        lab: jobPlace(items),
+        order,
+        job,
+        lab,
         downPayment: payNow.amount.trim() ? payNow : null,
       },
       {
@@ -393,7 +365,7 @@ export function NewOrderModal({
             icon={<ReceiptText aria-hidden className="size-7" strokeWidth={2} />}
             title="Review and pay"
             subtitle={`Total ${formatPeso(total)}`}
-            rows={reviewRows}
+            rows={reviewRows(draft)}
           >
             <Group title="Down payment (optional)">
               <PaymentFields name="order-pay" value={payNow} onChange={setPayNow} />

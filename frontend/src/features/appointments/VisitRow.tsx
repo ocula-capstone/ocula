@@ -1,7 +1,6 @@
 import { Avatar } from '@/components/Avatar';
 import { cancelNote } from '@/features/appointments/format';
-import { canMarkNoShow } from '@/features/appointments/rules';
-import { isInactive } from '@/features/appointments/rules';
+import { canMarkNoShow, isInactive, nextStep } from '@/features/appointments/rules';
 import { cn } from '@/lib/utils';
 import type { Appointment, VisitStatus } from '@/types/clinic';
 import { statusTone, TONE_FILL } from '@/components/statusTone';
@@ -122,28 +121,21 @@ function MainAction({
   visit: Appointment;
   onRebook: (v: Appointment) => void;
 }) {
-  const { confirm, checkIn, complete } = useVisitActions();
+  const actions = useVisitActions();
   const recordsLink = useRecordsLink();
   const hidden = <span className="sr-only"> for {v.patient}</span>;
+  const next = nextStep(v.status);
+  if (next)
+    return (
+      <button
+        type="button"
+        className={next.primary ? tableActionSolid : tableAction}
+        onClick={() => actions[next.action](v)}
+      >
+        {next.label} {hidden}
+      </button>
+    );
   switch (v.status) {
-    case 'Pending':
-      return (
-        <button type="button" className={tableActionSolid} onClick={() => confirm(v)}>
-          Confirm {hidden}
-        </button>
-      );
-    case 'Booked':
-      return (
-        <button type="button" className={tableAction} onClick={() => checkIn(v)}>
-          Check in {hidden}
-        </button>
-      );
-    case 'Exam done':
-      return (
-        <button type="button" className={tableActionSolid} onClick={() => complete(v)}>
-          Complete {hidden}
-        </button>
-      );
     case 'Waiting':
     case 'In exam':
     case 'Completed':

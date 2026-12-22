@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery } from '@tanstack/react-query';
 import { errorMessage } from '@/api/client';
 import { countOverdue, dismissRecall, listRecalls, markContacted } from '@/api/recalls';
 import { branchQuery, useBranch } from '@/features/branches/branchContext';
@@ -6,6 +6,7 @@ import { loadOf } from '@/lib/load';
 import { useDebounced } from '@/lib/useDebounced';
 import { showUndo } from '@/lib/undoToast';
 import type { Recall } from '@/types/clinic';
+import { useRefresh } from '@/lib/useRefresh';
 
 // The recalls call list at the branch being worked in (GET /recalls) and its actions. Every list is
 // refetched after a change, and after a booking (useSaveVisit), since booking marks a recall
@@ -41,18 +42,14 @@ const DONE: Record<Action['kind'], (r: Recall) => string> = {
 };
 
 export function useRecallActions() {
-  const queryClient = useQueryClient();
+  // The patient's record and list show the recall too.
+  const refresh = useRefresh('recalls', 'patients');
   const { mutate, isPending } = useMutation({
     mutationFn: (a: Action) =>
       a.kind === 'contacted' ? markContacted(a.r.id) : dismissRecall(a.r.id, a.reason),
     onSuccess: (_, a) => showUndo(DONE[a.kind](a.r)),
     onError: (e) => showUndo(errorMessage(e)),
-    onSettled: () =>
-      Promise.all([
-        queryClient.invalidateQueries({ queryKey: ['recalls'] }),
-        // The patient's record and list show the recall too.
-        queryClient.invalidateQueries({ queryKey: ['patients'] }),
-      ]),
+    onSettled: refresh,
   });
   return {
     contacted: (r: Recall) => mutate({ r, kind: 'contacted' }),

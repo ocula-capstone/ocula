@@ -1,5 +1,4 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useForm, type FieldErrors, type UseFormRegister } from 'react-hook-form';
 import { z } from 'zod';
@@ -11,6 +10,7 @@ import { optionalText } from '@/lib/formFields';
 import { formatPhone, normalizePhone } from '@/lib/phone';
 import { showUndo } from '@/lib/undoToast';
 import type { PatientDetails } from '@/types/clinic';
+import { useRefresh } from '@/lib/useRefresh';
 
 // The patient forms (new patient, edit details, give a login): their checks, with the server's
 // limits and wording, and their submit. The dialogs in PatientDialogs only lay them out.
@@ -67,7 +67,7 @@ const detailsOf = (p: PatientDetails): DetailsInput => ({
 
 // Saves the edited file (PATCH /patients/:id), refreshes the record and the list, then `onSaved`.
 export function useEditDetailsForm(patient: PatientDetails, onSaved: () => void) {
-  const queryClient = useQueryClient();
+  const refresh = useRefresh('patients');
   const [formError, setFormError] = useState('');
   const form = useForm<DetailsInput, unknown, DetailsValues>({
     resolver: zodResolver(detailsSchema),
@@ -79,7 +79,7 @@ export function useEditDetailsForm(patient: PatientDetails, onSaved: () => void)
     setFormError('');
     try {
       await updatePatient(patient.id, changes);
-      await queryClient.invalidateQueries({ queryKey: ['patients'] });
+      await refresh();
       showUndo(`${changes.fullName}'s details saved`);
       onSaved();
     } catch (err) {
@@ -94,7 +94,7 @@ export function useEditDetailsForm(patient: PatientDetails, onSaved: () => void)
 // `onCreated` with the new file's id and name (the screen opens its record, or picks it).
 // `company`: filled in for the patient (Field work), instead of typed.
 export function useNewPatientForm(onCreated: (id: string, name: string) => void, company = '') {
-  const queryClient = useQueryClient();
+  const refresh = useRefresh('patients');
   const { current } = useBranch();
   const [formError, setFormError] = useState('');
   const form = useForm<DetailsInput, unknown, NewPatientValues>({
@@ -110,7 +110,7 @@ export function useNewPatientForm(onCreated: (id: string, name: string) => void,
     setFormError('');
     try {
       const id = await createPatient({ ...values, homeBranchId: current?.id ?? null });
-      await queryClient.invalidateQueries({ queryKey: ['patients'] });
+      await refresh();
       showUndo(`${values.fullName}'s file created`);
       onCreated(id, values.fullName);
     } catch (err) {
@@ -144,7 +144,7 @@ const LOGIN_TAKEN = {
 // Gives a file its login (POST /patients/:id/portal-access). On success `password` holds the
 // one-time password to hand to the patient, shown once.
 export function useGiveLoginForm(patient: PatientDetails) {
-  const queryClient = useQueryClient();
+  const refresh = useRefresh('patients');
   const [formError, setFormError] = useState('');
   const [password, setPassword] = useState<string | null>(null);
   const form = useForm<LoginInput, unknown, LoginValues>({
@@ -157,7 +157,7 @@ export function useGiveLoginForm(patient: PatientDetails) {
     setFormError('');
     try {
       setPassword(await givePortalAccess(patient.id, login));
-      void queryClient.invalidateQueries({ queryKey: ['patients'] });
+      void refresh();
     } catch (err) {
       handleSubmitError(err, {
         setError: form.setError,

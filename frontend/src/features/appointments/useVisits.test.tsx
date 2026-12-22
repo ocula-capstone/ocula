@@ -1,5 +1,6 @@
 import userEvent from '@testing-library/user-event';
 import { screen } from '@testing-library/react';
+import { QueryClient } from '@tanstack/react-query';
 import { HttpResponse, http } from 'msw';
 import { describe, expect, it, vi } from 'vitest';
 import { useVisitActions } from '@/features/appointments/useVisits';
@@ -51,5 +52,16 @@ describe('useVisitActions', () => {
     renderWithProviders(<Confirm />, { user: fakeUser({ role: 'patient' }) });
     await userEvent.click(screen.getByRole('button', { name: 'Confirm' }));
     await vi.waitFor(() => expect(currentToast()?.message).toBe("Pat Patient's visit confirmed"));
+  });
+
+  it("reloads the field-work queue too: a company visit's step moves it there", async () => {
+    const reload = vi.spyOn(QueryClient.prototype, 'invalidateQueries');
+    server.use(http.post('*/api/appointments/a1/confirm', () => HttpResponse.json({})));
+    renderWithProviders(<Confirm />, { user: fakeUser({ role: 'staff' }) });
+    await userEvent.click(screen.getByRole('button', { name: 'Confirm' }));
+    await vi.waitFor(() =>
+      expect(reload.mock.calls.map(([filters]) => filters?.queryKey?.[0])).toContain('field-work'),
+    );
+    reload.mockRestore();
   });
 });

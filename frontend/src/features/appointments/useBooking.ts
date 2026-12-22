@@ -15,6 +15,7 @@ import { pickSlot, slotGridTimes } from '@/features/appointments/rules';
 import { failure } from '@/features/appointments/useVisits';
 import { addDays } from '@/lib/dates';
 import { showUndo } from '@/lib/undoToast';
+import { useRefresh } from '@/lib/useRefresh';
 
 // Booking on the server: the doctors' free times, saving or moving a visit (the booking window),
 // and Add walk-in. Every save refreshes the visit lists and the free times.
@@ -76,7 +77,8 @@ export function useSlotTimes(
 // lists and the free times. The caller shows the outcome (the booking window's done card, or its
 // error).
 export function useSaveVisit() {
-  const queryClient = useQueryClient();
+  // A booking from a recall closes it; the patient's record lists the visit.
+  const refresh = useRefresh('appointments', 'slots', 'recalls', 'patients');
   return useMutation({
     mutationFn: async ({
       rescheduleId,
@@ -91,15 +93,7 @@ export function useSaveVisit() {
       if (recallId) await markBooked(recallId).catch(() => undefined);
       return visit;
     },
-    onSettled: () =>
-      Promise.all([
-        queryClient.invalidateQueries({ queryKey: ['appointments'] }),
-        queryClient.invalidateQueries({ queryKey: ['slots'] }),
-        // A booking from a recall closes it.
-        queryClient.invalidateQueries({ queryKey: ['recalls'] }),
-        // The patient's record lists the visit.
-        queryClient.invalidateQueries({ queryKey: ['patients'] }),
-      ]),
+    onSettled: refresh,
   });
 }
 
@@ -150,7 +144,7 @@ export function useSlotBooking(
 // Add walk-in: books the visit for now and checks the patient in, so they join today's queue as
 // Waiting. If the check-in fails the visit stays Booked, and the desk checks them in from the list.
 export function useWalkIn() {
-  const queryClient = useQueryClient();
+  const refresh = useRefresh('appointments', 'patients');
   return useMutation({
     mutationFn: async (visit: Parameters<typeof bookWalkIn>[0]) => {
       const booked = await bookWalkIn(visit);
@@ -166,10 +160,6 @@ export function useWalkIn() {
           ? `${booked.patient} checked in as a walk-in`
           : `${booked.patient} booked as a walk-in; check them in from the list`,
       ),
-    onSettled: () =>
-      Promise.all([
-        queryClient.invalidateQueries({ queryKey: ['appointments'] }),
-        queryClient.invalidateQueries({ queryKey: ['patients'] }),
-      ]),
+    onSettled: refresh,
   });
 }

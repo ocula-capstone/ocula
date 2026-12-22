@@ -15,6 +15,7 @@ import { branchQuery, useBranch } from '@/features/branches/branchContext';
 import { addDays, manilaToday } from '@/lib/dates';
 import { showUndo } from '@/lib/undoToast';
 import type { Appointment } from '@/types/clinic';
+import { useRefresh } from '@/lib/useRefresh';
 
 // The visits on the server: the lists (GET /appointments, the patient's own) and the step buttons
 // (one POST each, shown at once). Booking lives in useBooking. Lists are refetched after every
@@ -100,6 +101,9 @@ type StepInput = { v: Appointment; action: VisitAction | 'cancel'; by?: Cancelle
 // caller's own cancel toast (the patient's page speaks to them).
 export function useVisitActions({ cancelled }: { cancelled?: string } = {}) {
   const queryClient = useQueryClient();
+  // The patient's record lists the visit, and a company visit's step moves it in field work.
+  const refresh = useRefresh('appointments', 'patients', 'field-work');
+  const refreshVisits = useRefresh('appointments');
   const { mutate } = useMutation({
     mutationFn: ({ v, action, by }: StepInput) =>
       action === 'cancel' ? cancelAppointment(v.id, by ?? 'clinic') : stepAppointment(v.id, action),
@@ -123,19 +127,14 @@ export function useVisitActions({ cancelled }: { cancelled?: string } = {}) {
       ctx?.before.forEach(([key, list]) => queryClient.setQueryData(key, list));
       showUndo(failure(e));
     },
-    onSettled: () =>
-      Promise.all([
-        queryClient.invalidateQueries({ queryKey: ['appointments'] }),
-        // The patient's record lists the visit.
-        queryClient.invalidateQueries({ queryKey: ['patients'] }),
-      ]),
+    onSettled: refresh,
   });
   // The "called" mark changes no status, so nothing moves at once: the toast, then the refetch.
   const called = useMutation({
     mutationFn: (v: Appointment) => markAppointmentContacted(v.id),
     onSuccess: (_, v) => showUndo(`${v.patient} marked as called`),
     onError: (e) => showUndo(failure(e)),
-    onSettled: () => queryClient.invalidateQueries({ queryKey: ['appointments'] }),
+    onSettled: refreshVisits,
   });
   const step = (action: VisitAction) => (v: Appointment) => mutate({ v, action });
   return {

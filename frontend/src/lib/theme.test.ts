@@ -50,7 +50,10 @@ describe('useTheme', () => {
 });
 
 describe('setTheme', () => {
-  it('still switches when storage can be read but not written (old Safari private mode)', () => {
+  it('still switches when storage can be read but not written (old Safari private mode)', async () => {
+    // A fresh copy: the choice it keeps in memory must not reach the other tests.
+    vi.resetModules();
+    const { readTheme, setTheme } = await import('@/lib/theme');
     systemPrefers(false);
     let saved: string | null = 'light';
     vi.stubGlobal('localStorage', {

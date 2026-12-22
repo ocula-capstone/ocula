@@ -26,6 +26,20 @@ export const STEP_TO: Record<VisitAction | 'cancel', VisitStatus> = {
   cancel: 'Cancelled',
 };
 
+// The desk's next button for a visit (the main job is primary), or null when the step is not the
+// desk's: the doctor's, finished, or missed.
+const NEXT_STEP: Partial<
+  Record<
+    VisitStatus,
+    { label: string; action: 'confirm' | 'checkIn' | 'complete'; primary: boolean }
+  >
+> = {
+  Pending: { label: 'Confirm', action: 'confirm', primary: true },
+  Booked: { label: 'Check in', action: 'checkIn', primary: false },
+  'Exam done': { label: 'Complete', action: 'complete', primary: true },
+};
+export const nextStep = (status: VisitStatus) => NEXT_STEP[status] ?? null;
+
 // Cancelled and no-show visits free their time.
 export const isInactive = (v: Appointment): boolean =>
   v.status === 'Cancelled' || v.status === 'No-show';
