@@ -196,6 +196,11 @@ export async function startExam(input: NewExam) {
 export const saveExamReadings = (examId: string, readings: Readings) =>
   api<ApiExam>(`/exams/${examId}`, { method: 'PATCH', body: toNumbers(readings) }).then(toScan);
 
+// A draft exam started by mistake, gone with its slip photo (staff and optometrists). The visit
+// keeps its status. 409 exam_final once it is final.
+export const deleteDraftExam = (examId: string) =>
+  api<void>(`/exams/${examId}`, { method: 'DELETE' });
+
 // The final prescription for an exam, with the numbers the doctor settled on. It finalizes the
 // exam, and the server moves the visit to Exam done.
 export const saveFinalPrescription = (examId: string, readings: Readings, prescribedById: string) =>

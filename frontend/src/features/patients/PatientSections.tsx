@@ -1,7 +1,7 @@
 import { outlineButton, rowAction, rowActionSolid } from '@/components/buttons';
 import { Panel, PanelEmpty } from '@/components/Panel';
 import { Readings } from '@/components/EyeReading';
-import { RecordItem } from '@/components/Prescriptions';
+import { RecordItem } from '@/components/RecordItem';
 import { StatusBadge } from '@/components/Status';
 import { statusTone } from '@/components/statusTone';
 import type { BookingStart } from '@/features/appointments/booking';

@@ -1,13 +1,11 @@
 import { useState } from 'react';
-import { ApiError, errorMessage } from '@/api/client';
+import { errorMessage, fieldErrors } from '@/api/client';
 import { FormError, FormField } from '@/components/FormField';
 import { ConfirmDialog } from '@/components/Modal';
 import { PaymentFields, type PaymentDraft } from '@/features/orders/PaymentFields';
 import { useCancelOrder, useRefundOrder } from '@/features/orders/useBilling';
 import { formatPeso } from '@/lib/money';
 import type { Bill } from '@/types/clinic';
-
-const fieldsOf = (e: unknown) => (e instanceof ApiError ? (e.fields ?? {}) : {});
 
 // Money going back on an order, with the reason: a refund of part or all that was kept, or a cancel
 // that refunds all of it (its items go back to stock). It starts from the order as it is when
@@ -34,7 +32,7 @@ export function GiveBackDialog({
   const [refused, setRefused] = useState<unknown>(null);
   const cancelOrder = useCancelOrder();
   const refundOrder = useRefundOrder();
-  const fields = fieldsOf(refused);
+  const fields = fieldErrors(refused);
   const kept = bill.paid > 0;
   const answer = { onSuccess: onDone, onError: setRefused };
 

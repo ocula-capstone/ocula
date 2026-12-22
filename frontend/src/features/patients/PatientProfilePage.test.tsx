@@ -134,6 +134,20 @@ const heading = () => screen.findByRole('heading', { name: 'Ana Reyes' });
 const section = (name: string) => screen.getByRole('region', { name: new RegExp(`^${name}`) });
 
 describe('Patient record', () => {
+  it('prints the record for staff and the admin (a privacy access request), not for doctors', async () => {
+    const print = vi.spyOn(window, 'print').mockImplementation(() => undefined);
+    for (const role of ['staff', 'admin'] as const) {
+      const { unmount } = open('uuid-1', role);
+      await heading();
+      await userEvent.click(screen.getByRole('button', { name: 'Print record' }));
+      unmount();
+    }
+    expect(print).toHaveBeenCalledTimes(2);
+    open('uuid-1', 'optometrist');
+    await heading();
+    expect(screen.queryByRole('button', { name: 'Print record' })).toBeNull();
+  });
+
   it("shows the patient's prescriptions, exams, visits, orders and recall", async () => {
     open('uuid-1');
     expect(await screen.findByRole('heading', { name: 'Ana Reyes' })).toBeInTheDocument();

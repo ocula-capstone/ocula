@@ -14,9 +14,10 @@ import {
   setReorderLevel,
   transferStock,
 } from '@/api/inventory';
-import { useBranch } from '@/features/branches/branchContext';
+import { branchQuery, useBranch } from '@/features/branches/branchContext';
 import { stockChangeWords } from '@/features/inventory/format';
 import { keepsStock, type StockChange } from '@/features/inventory/rules';
+import { loadOf } from '@/lib/load';
 import { showUndo } from '@/lib/undoToast';
 import { useRefresh } from '@/lib/useRefresh';
 import type { StockRow } from '@/types/clinic';
@@ -26,14 +27,12 @@ import type { StockRow } from '@/types/clinic';
 export function useStock() {
   const { current } = useBranch();
   const result = useQuery({
-    queryKey: ['inventory', current?.id ?? 'all'],
+    ...branchQuery('inventory', current?.id),
     queryFn: () => listStock(current?.id),
   });
   return {
     rows: result.data ?? [],
-    isLoading: result.isPending,
-    error: result.error,
-    retry: () => void result.refetch(),
+    ...loadOf(result),
   };
 }
 
@@ -45,9 +44,7 @@ export function useMovements(row: StockRow) {
   });
   return {
     movements: result.data ?? [],
-    isLoading: result.isPending,
-    error: result.error,
-    retry: () => void result.refetch(),
+    ...loadOf(result),
   };
 }
 
@@ -73,7 +70,7 @@ const send = (row: StockRow, c: StockChange) => {
 
 // Every change refreshes the stock lists here and in New order (its products show the stock).
 export function useStockChange(row: StockRow) {
-  const refresh = useRefresh('inventory', 'products');
+  const refresh = useRefresh('stock');
   return useMutation({
     mutationFn: (c: StockChange) => send(row, c),
     onSuccess: (_, c) => showUndo(stockChangeWords(row, c)),
@@ -89,7 +86,7 @@ export const useProductDetails = (id: string) =>
 // being worked in is received there too, so it shows in Inventory at once.
 export function useSaveItem() {
   const { current } = useBranch();
-  const refresh = useRefresh('inventory', 'products');
+  const refresh = useRefresh('stock');
   return useMutation({
     mutationFn: async ({
       editing,
@@ -101,8 +98,8 @@ export function useSaveItem() {
       startingStock: number;
     }) => {
       if (editing) {
-        // The category stays (the server does not change it); no cost is sent when not seen.
-        const changes: Partial<NewProduct> = { ...product, cost: product.cost ?? undefined };
+        // The category stays (the server does not change it).
+        const changes: Partial<NewProduct> = { ...product };
         delete changes.category;
         return void (await updateProduct(editing.id, changes));
       }
@@ -123,7 +120,7 @@ export function useSaveItem() {
 
 // Takes an item off sale (out of Inventory and New order), with Undo in the toast.
 export function useRemoveItem() {
-  const refresh = useRefresh('inventory', 'products');
+  const refresh = useRefresh('stock');
   const setActive = (id: string, isActive: boolean) =>
     updateProduct(id, { isActive }).finally(refresh);
   return useMutation({

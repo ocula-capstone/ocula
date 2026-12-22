@@ -90,6 +90,12 @@ export function groupRows(rows: PatientSummary[], g: Groups): PatientSummary[] {
 // account). Doctors read files only.
 export const managesPatients = (role: Role | undefined) => role === 'staff' || role === 'admin';
 
+// The front desk (booking, new patients, orders and bills, recalls) is staff work.
+export const worksFrontDesk = (role: Role | undefined) => role === 'staff';
+
+// Exams are finished by the doctor.
+export const examinesPatients = (role: Role | undefined) => role === 'optometrist';
+
 interface Choice<K extends string = string> {
   value: K;
   label: string;

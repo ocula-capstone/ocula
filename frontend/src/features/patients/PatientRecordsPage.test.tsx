@@ -171,13 +171,13 @@ describe('Patient records', () => {
     expect(screen.getByRole('searchbox', { name: 'Search patients' })).toHaveValue('Ana Reyes');
   });
 
-  it('Branch filters by one home branch; both branches is no filter', async () => {
+  it('Branch filters by the home branches picked; files with no home branch drop out', async () => {
     render();
     await screen.findByText('Ana Reyes');
     await pick(/^Branch\s*Select/, /^Pasay$/);
-    await waitFor(() => expect(last().homeBranchId).toBe('b-pasay'));
+    await waitFor(() => expect(last().homeBranchId).toEqual(['b-pasay']));
     await pick(/^Branch\s*Pasay/, /^Taguig$/);
-    await waitFor(() => expect(last().homeBranchId).toBeUndefined());
+    await waitFor(() => expect(last().homeBranchId).toEqual(['b-pasay', 'b-taguig']));
   });
 
   it('Status takes several choices at once; Any status clears them and sends nothing', async () => {
@@ -320,6 +320,24 @@ describe('Patient records', () => {
     expect(screen.queryByRole('button', { name: 'New patient' })).toBeNull();
     // Patient logins are for staff and the admin to look after.
     expect(screen.queryByRole('button', { name: /^App login/ })).toBeNull();
+  });
+
+  it('a patient with a phone has a call button, on the table and the cards; one without has none', async () => {
+    render(fakeUser({ role: 'optometrist' }));
+    await screen.findByText('Ana Reyes');
+    const check = async () => {
+      expect(screen.getByRole('link', { name: 'Call Dina Tan' })).toHaveAttribute(
+        'href',
+        'tel:+639175550004',
+      );
+      expect(screen.queryByRole('link', { name: 'Call New Walkin' })).toBeNull();
+      // Calling does not open the record.
+      await userEvent.click(screen.getByRole('link', { name: 'Call Dina Tan' }));
+      expect(screen.queryByText('Record page')).toBeNull();
+    };
+    await check();
+    await userEvent.click(screen.getByRole('button', { name: 'Cards' }));
+    await check();
   });
 
   it('shows the same patients as cards', async () => {

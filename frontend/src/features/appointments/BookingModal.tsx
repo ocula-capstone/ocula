@@ -5,29 +5,26 @@ import { Modal } from '@/components/Modal';
 import { StepWindow } from '@/components/StepWindow';
 import { SummaryCard } from '@/components/SummaryCard';
 import { DateTimeStep, PatientStep } from '@/features/appointments/BookingParts';
-import {
-  SERVICES,
-  STEPS,
-  type BookingStart,
-  type UseBookingSource,
-} from '@/features/appointments/booking';
+import { SERVICES, STEPS, type BookingStart } from '@/features/appointments/booking';
 import type { PatientChoice } from '@/features/patients/PatientPicker';
-import { from24, to24 } from '@/features/appointments/days';
+import { useSlotBooking } from '@/features/appointments/useBooking';
 import { useBranch } from '@/features/branches/branchContext';
 import { formatLongDay, formatWeekday } from '@/lib/dates';
 import { cn } from '@/lib/utils';
 
+const FULL_SCREEN_ON_PHONES =
+  'max-md:top-0 max-md:left-0 max-md:flex max-md:h-dvh max-md:max-h-none max-md:w-screen max-md:max-w-none max-md:translate-none max-md:flex-col max-md:rounded-none max-md:border-0';
+
 // The booking window: books a visit, or moves one (`start.rescheduleId`), in three steps: who and
-// what, which day and time, then a review. Where the times come from and how it saves is
-// `useSource` (StaffBookingModal, SelfBookingModal). Mount it only while open so each opening
-// starts fresh.
+// what, which day and time, then a review, on the server's free times at the branch picked
+// (StaffBookingModal, SelfBookingModal). Mount it only while open so each opening starts fresh.
 export function BookingModal({
   start,
   today,
   self,
   branchChoices,
+  fallbackBranchId,
   description,
-  useSource,
   onClose,
 }: {
   start: BookingStart;
@@ -35,9 +32,11 @@ export function BookingModal({
   // A patient booking for themselves: their name is fixed and there is no "Book another".
   self?: boolean;
   // The branches to choose between: a patient's, or staff and the admin working at more than one.
-  branchChoices?: { code: string; name: string }[];
+  branchChoices?: { id: string; code: string; name: string }[];
+  // The branch whose times show when the one picked is not among the choices (staff: the branch
+  // being worked in).
+  fallbackBranchId?: string;
   description?: string;
-  useSource: UseBookingSource;
   onClose: () => void;
 }) {
   const moving = Boolean(start.rescheduleId);
@@ -48,9 +47,9 @@ export function BookingModal({
   );
   const [service, setService] = useState(start.service ?? SERVICES[0]);
   const [day, setDay] = useState(start.day);
-  // A new visit starts on the time it was opened from (a free-time row). Staff moving a visit pick
+  // A new visit starts on the time it was opened from (a free-time row). A visit being moved picks
   // a new one: on the server's free times its own time shows as booked.
-  const [time, setTime] = useState(start.time && (self || !moving) ? to24(start.time) : '');
+  const [time, setTime] = useState(start.time && !moving ? start.time : '');
   const [error, setError] = useState('');
   // A visit being moved already has its patient and service, so it opens on the date.
   const [step, setStep] = useState(moving ? 1 : 0);
@@ -60,7 +59,11 @@ export function BookingModal({
     start.branch ?? current?.code ?? branchChoices?.[0]?.code ?? '',
   );
   const branchName = branchChoices?.find((b) => b.code === branch)?.name ?? current?.name ?? '';
-  const source = useSource(start, { today, day, time: time ? from24(time) : '', branch });
+  const source = useSlotBooking(
+    branchChoices?.find((b) => b.code === branch)?.id ?? fallbackBranchId,
+    start,
+    { today, day, time, branch },
+  );
 
   const canGo = [Boolean(patient), Boolean(time && !source.conflict), !source.saving][step];
   const hint =
@@ -75,7 +78,7 @@ export function BookingModal({
     ...(branchName ? ([['Branch', branchName]] as [string, string][]) : []),
     ...(source.who ? ([['Doctor', source.who]] as [string, string][]) : []),
   ];
-  const when = `${formatLongDay(day)} · ${time ? from24(time) : ''}`;
+  const when = `${formatLongDay(day)} · ${time}`;
 
   async function book() {
     if (!patient || !time) return;
@@ -111,7 +114,8 @@ export function BookingModal({
       title={moving ? 'Reschedule appointment' : 'Book an appointment'}
       description={description}
       compact={booked}
-      className={booked ? 'max-w-120' : 'max-w-272'}
+      // The steps fill a phone's screen (a flex column, so Back and Next sit at its bottom).
+      className={booked ? 'max-w-120' : `max-w-272 ${FULL_SCREEN_ON_PHONES}`}
     >
       {booked ? (
         <div aria-live="polite" className="px-6 pt-10 pb-6 md:px-8 md:pb-8">
@@ -149,7 +153,7 @@ export function BookingModal({
           }}
           summaries={[
             [patient?.name, service].filter(Boolean).join(' · '),
-            time ? `${formatWeekday(day)} · ${from24(time)}` : '',
+            time ? `${formatWeekday(day)} · ${time}` : '',
             '',
           ]}
           canGo={canGo}

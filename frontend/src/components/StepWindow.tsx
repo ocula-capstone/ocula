@@ -110,7 +110,7 @@ export function StepWindow({
 }) {
   const last = steps.length - 1;
   return (
-    <div className="grid md:grid-cols-[15rem_minmax(0,1fr)]">
+    <div className="grid max-md:flex-1 md:grid-cols-[15rem_minmax(0,1fr)]">
       <aside className="hidden border-r border-line bg-page p-6 md:block">
         <StepRail label={label} steps={steps} step={step} summaries={summaries} onStep={onStep} />
       </aside>
@@ -122,7 +122,7 @@ export function StepWindow({
           if (step < last) onStep(step + 1);
           else onFinish();
         }}
-        className="flex min-h-128 min-w-0 flex-col gap-6 p-5 md:p-8"
+        className="flex min-h-128 min-w-0 flex-col gap-6 p-4 md:p-8"
       >
         <div className="flex gap-1.5 md:hidden" aria-hidden>
           {steps.map((s, i) => (
@@ -145,7 +145,8 @@ export function StepWindow({
         )}
         {children}
         {step < last && (
-          <div className="mt-auto flex items-center justify-between gap-3 border-t border-line pt-5">
+          // On phones Back and Next stay pinned to the bottom of the screen while the step scrolls.
+          <div className="mt-auto flex items-center justify-between gap-3 border-t border-line pt-5 max-md:sticky max-md:bottom-0 max-md:-mx-4 max-md:-mb-4 max-md:bg-surface max-md:px-4 max-md:pb-[max(1rem,env(safe-area-inset-bottom))]">
             <button
               type="button"
               onClick={() => (step === 0 ? onCancel() : onStep(step - 1))}

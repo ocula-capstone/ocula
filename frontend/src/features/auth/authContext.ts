@@ -1,4 +1,4 @@
-import { createContext, useContext } from 'react';
+import { createContext, useCallback, useContext } from 'react';
 import { useLocation, useNavigate } from 'react-router';
 import type {
   AuthUser,
@@ -76,11 +76,17 @@ export function useSwitchAccount() {
   };
 }
 
+// `idle`: signed out for being idle, which the login page says. Stable while the role stays, so an
+// effect can depend on it.
 export function useSignOut() {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
-  return () => {
-    void logout();
-    navigate(loginPathFor(user?.role), { replace: true });
-  };
+  const role = user?.role;
+  return useCallback(
+    (idle = false) => {
+      void logout();
+      navigate(loginPathFor(role), { replace: true, ...(idle && { state: { idle } }) });
+    },
+    [logout, navigate, role],
+  );
 }

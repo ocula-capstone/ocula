@@ -145,7 +145,6 @@ export const rescheduleAppointment = (id: string, startsAt: string, optometristI
   }).then(toAppointment);
 
 // The signed-in patient's own visits: upcoming soonest first, then past latest first (the last 50).
-// The server splits them: upcoming (not ended yet, soonest first) and past (latest first).
 export const listMyAppointments = () =>
   api<{ upcoming: ApiAppointment[]; past: ApiAppointment[] }>('/me/appointments').then((res) => ({
     upcoming: res.upcoming.map(toAppointment),

@@ -112,6 +112,18 @@ describe('demo data: every filter has something to find', () => {
     }
   });
 
+  it('later visits keep to the clinic week: weekdays only, the test patient’s in Dr. Jun’s Pasay evening', () => {
+    // Tuesday 22 Dec 2026: four days on is a Saturday, when no doctor is in.
+    const later = buildDemo(new Date('2026-12-22T02:00:00Z')).agenda.filter(
+      (a) => a.day > '2026-12-22',
+    );
+    for (const a of later) expect(new Date(a.day).getUTCDay() % 6, a.day).not.toBe(0);
+    const mine = later.find((a) => a.patient === 'Pat Patient')!;
+    expect([mine.branch, mine.doctor]).toEqual(['PASAY', 'Dr. Jun Bueza']);
+    expect(minutesOf(mine.time)).toBeGreaterThanOrEqual(17 * 60);
+    expect(minutesOf(mine.time)).toBeLessThan(18 * 60 + 30);
+  });
+
   it('open slots are free times today', () => {
     const today = demo.agenda.filter((a) => a.day === TODAY);
     expect(demo.openSlots.length).toBeGreaterThan(0);

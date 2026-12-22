@@ -1,5 +1,6 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { listAuditLog, type AuditQuery } from '@/api/audit';
+import { loadOf } from '@/lib/load';
 
 // One page of the audit log, kept under 'audit-logs'; the page on screen stays while the next loads.
 export function useAuditLog(q: AuditQuery) {
@@ -11,8 +12,6 @@ export function useAuditLog(q: AuditQuery) {
   return {
     entries: result.data?.items ?? [],
     total: result.data?.total ?? 0,
-    isLoading: result.isPending,
-    error: result.error,
-    retry: () => void result.refetch(),
+    ...loadOf(result),
   };
 }

@@ -136,3 +136,21 @@ export const slipMarks = (boxes: Readings, exam: Readings, filled: string[]) =>
   filled.filter(
     (k) => SLOTS[k] && SLOTS[k].get(boxes) !== '' && SLOTS[k].get(boxes) === SLOTS[k].get(exam),
   );
+
+// The note under the slip photo: none beside an error (the error says what happened), else how the
+// reading went; `landed` is how many boxes took the slip's numbers (null before any reading).
+export const slipNote = (s: {
+  pending: boolean;
+  failed: boolean;
+  landed: number | null;
+  idleNote: string;
+}) =>
+  s.pending
+    ? 'This takes a few seconds.'
+    : s.failed
+      ? ''
+      : s.landed === 0
+        ? 'Nothing new to fill: the boxes the slip shows already have numbers.'
+        : s.landed
+          ? 'Check the boxes marked "From slip" against the photo.'
+          : s.idleNote;

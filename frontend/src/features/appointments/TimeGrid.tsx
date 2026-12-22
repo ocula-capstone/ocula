@@ -1,10 +1,9 @@
 import type { GridTime } from '@/features/appointments/rules';
-import { to24 } from '@/features/appointments/days';
 import { cn } from '@/lib/utils';
 
 // The chosen day's times, several to a row. Free times are plain and one tap; the picked one is
 // tinted blue; a taken one is muted and crossed out (not colour alone) and only says "Booked",
-// never who has it; a passed one is greyed out. `value` is "HH:MM".
+// never who has it; a passed one is greyed out. `value` is the picked time ("9:30 AM").
 export function TimeGrid({
   times,
   value,
@@ -19,7 +18,7 @@ export function TimeGrid({
   return (
     <ul aria-label="Times" className="grid grid-cols-[repeat(auto-fill,minmax(5rem,1fr))] gap-2.5">
       {times.map(({ time, taken, past }) => {
-        const on = to24(time) === value;
+        const on = time === value;
         return (
           <li key={time}>
             {taken && !past ? (
@@ -35,7 +34,7 @@ export function TimeGrid({
                 type="button"
                 disabled={past}
                 aria-pressed={on}
-                onClick={() => onChange(to24(time))}
+                onClick={() => onChange(time)}
                 className={cn(
                   cell,
                   'outline-none disabled:pointer-events-none disabled:opacity-40 focus-visible:ring-2 focus-visible:ring-brand-link focus-visible:ring-offset-1',

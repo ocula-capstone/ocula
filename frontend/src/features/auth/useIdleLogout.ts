@@ -1,6 +1,5 @@
 import { useEffect } from 'react';
-import { useNavigate } from 'react-router';
-import { loginPathFor, useAuth } from '@/features/auth/authContext';
+import { useAuth, useSignOut } from '@/features/auth/authContext';
 import { readSaved, writeSaved } from '@/lib/storage';
 
 // Signs clinic accounts out after 30 idle minutes (shared computers); activity in any tab counts.
@@ -9,8 +8,8 @@ const KEY = 'ocula.lastActivity';
 const EVENTS = ['pointerdown', 'keydown', 'wheel', 'touchstart'] as const;
 
 export function useIdleLogout() {
-  const { user, logout } = useAuth();
-  const navigate = useNavigate();
+  const { user } = useAuth();
+  const signOut = useSignOut();
   useEffect(() => {
     if (!user || user.role === 'patient') return;
     let seen = Date.now();
@@ -27,14 +26,13 @@ export function useIdleLogout() {
       const last = Math.max(seen, Number(readSaved(KEY)) || 0);
       if (Date.now() - last < IDLE_MS) return;
       clearInterval(check);
-      void logout();
-      navigate(loginPathFor(user.role), { replace: true, state: { idle: true } });
+      signOut(true);
     }, 30_000);
     return () => {
       EVENTS.forEach((e) => window.removeEventListener(e, touch));
       clearInterval(check);
     };
-  }, [user, logout, navigate]);
+  }, [user, signOut]);
 }
 
 // The login page was opened by an idle sign-out.

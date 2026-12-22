@@ -1,7 +1,7 @@
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { HttpResponse, http } from 'msw';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import { configureClient } from '@/api/client';
 import { UndoToastHost } from '@/components/UndoToast';
 import { AdminDashboard } from '@/features/dashboard/AdminDashboard';
@@ -9,6 +9,10 @@ import { startFakeServer } from '@/test/fakeServer';
 import { fakeUser, renderWithProviders } from '@/test/render';
 
 const server = startFakeServer();
+// renderPage signs in as the admin; each test after it starts as staff again, as startFakeServer set.
+afterEach(() =>
+  configureClient({ getAccessToken: () => 'access-u-staff', refresh: async () => null }),
+);
 
 function renderPage() {
   const admin = fakeUser({ id: 'u-admin', role: 'admin', fullName: 'Ada Admin' });

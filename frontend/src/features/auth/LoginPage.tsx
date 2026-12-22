@@ -9,13 +9,7 @@ import { useIsDesktop } from '@/lib/useMediaQuery';
 import { useState } from 'react';
 import { KeyRound, Lock, Mail } from 'lucide-react';
 import { AuthFooter, AuthFrame, AuthMessages } from '@/features/auth/AuthLayout';
-import {
-  IconField,
-  ShowToggle,
-  MobileField,
-  MobileShowToggle,
-  MobileSubmitButton,
-} from '@/features/auth/AuthFields';
+import { AuthField, MobileSubmitButton, ShowToggle } from '@/features/auth/AuthFields';
 
 // Each sign-in page's words. Patients use /login; staff, optometrists and admin use /clinic/login.
 const TEXT = {
@@ -64,7 +58,6 @@ function PasswordStep({ form, desktop }: { form: LoginForm; desktop: boolean }) 
     portal,
   } = form;
   const [shown, setShown] = useState(false);
-  const Field = desktop ? IconField : MobileField;
   const toggle = { shown, onToggle: () => setShown((v) => !v) };
   return (
     <AuthFrame desktop={desktop} forPatients={portal === 'patient'} {...TEXT[portal]}>
@@ -76,7 +69,8 @@ function PasswordStep({ form, desktop }: { form: LoginForm; desktop: boolean }) 
             `You were signed out after ${IDLE_MS / 60_000} minutes without activity.`
           }
         />
-        <Field
+        <AuthField
+          phone={!desktop}
           label="Email or Mobile Number"
           icon={Mail}
           type="text"
@@ -85,20 +79,15 @@ function PasswordStep({ form, desktop }: { form: LoginForm; desktop: boolean }) 
           error={errors.identifier?.message}
           {...register('identifier')}
         />
-        <Field
+        <AuthField
+          phone={!desktop}
           label="Password"
           icon={Lock}
           type={shown ? 'text' : 'password'}
           autoComplete="current-password"
           placeholder="Enter your password"
           error={errors.password?.message}
-          trailing={
-            desktop ? (
-              <ShowToggle label="password" {...toggle} />
-            ) : (
-              <MobileShowToggle noun="password" {...toggle} />
-            )
-          }
+          trailing={<ShowToggle phone={!desktop} label="password" {...toggle} />}
           {...register('password')}
         />
         <Link
@@ -132,7 +121,6 @@ function LoginCodeStep({ login, desktop }: { login: LoginForm; desktop: boolean 
     onRestart: login.backToPassword,
     onResent: login.setCodeStep,
   });
-  const Field = desktop ? IconField : MobileField;
   return (
     <AuthFrame
       desktop={desktop}
@@ -144,7 +132,8 @@ function LoginCodeStep({ login, desktop }: { login: LoginForm; desktop: boolean 
     >
       <form onSubmit={onSubmit} noValidate className="flex flex-col gap-3">
         <AuthMessages error={formError} notice={notice} />
-        <Field
+        <AuthField
+          phone={!desktop}
           label="Sign-in code"
           icon={KeyRound}
           type="text"

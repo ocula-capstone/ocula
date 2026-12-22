@@ -7,19 +7,18 @@ import { Modal, ModalFooter } from '@/components/Modal';
 import { OptionMenu } from '@/components/OptionMenu';
 import { PHOTO_TYPES, type Readings } from '@/api/exams';
 import {
-  boxErrors,
   examError,
   useAddOutsidePrescription,
-  slipError,
   useAttachPhoto,
   useFinishExam,
-  useReadSlip,
+  useRefusal,
   useSaveReadings,
+  useSlipBoxes,
   useSlipPhoto,
   useStartExam,
 } from '@/features/exams/useExams';
 import { ReadingFields } from '@/features/exams/ReadingFields';
-import { fillFromSlip, photoProblem, readingsOf, slipMarks, toSaved } from '@/features/exams/rules';
+import { photoProblem, toSaved } from '@/features/exams/rules';
 import { useBranch } from '@/features/branches/branchContext';
 import { cn } from '@/lib/utils';
 import type { Appointment, Scan } from '@/types/clinic';
@@ -60,19 +59,6 @@ function DoctorMenu({
   );
 }
 
-// What a form shows when the server refuses: each refused number's reason under its box, and a line
-// above the buttons (pointing at the boxes, or the server's reason for anything else).
-function useRefusal() {
-  const [error, setError] = useState('');
-  const [boxes, setBoxes] = useState<Record<string, string>>({});
-  const refused = (e: unknown) => {
-    const fields = boxErrors(e);
-    setBoxes(fields);
-    setError(Object.keys(fields).length ? 'Check the boxes marked in red.' : examError(e));
-  };
-  return { error, setError, boxes, refused };
-}
-
 // The buttons under a form, and the server's reason when it refused.
 function FormFooter({
   error,
@@ -104,55 +90,6 @@ function FormFooter({
       </ModalFooter>
     </>
   );
-}
-
-// The numbers of a draft exam and its slip reading: the exam's own numbers (to compare with), the
-// boxes as typed, and the boxes the slip filled ("From slip"), with the note under the photo.
-// `idleNote` is the note before any reading.
-function useSlipBoxes(scan: Scan, idleNote: string) {
-  const [exam, setExam] = useState<Readings>(() => readingsOf(scan));
-  const [readings, setReadings] = useState<Readings>(exam);
-  const [filled, setFilled] = useState<string[] | null>(null);
-  const read = useReadSlip();
-  const marks = filled && slipMarks(readings, exam, filled);
-  // How many boxes took the slip's numbers, counted once when a reading lands, so the note stays
-  // true while staff go on editing.
-  const [landed, setLanded] = useState<number | null>(null);
-  const [counted, setCounted] = useState(filled);
-  if (filled !== counted) {
-    setCounted(filled);
-    setLanded(marks ? marks.length : null);
-  }
-  const readSlip = () =>
-    read.mutate(scan.id, {
-      onSuccess: (res) => {
-        const next = readingsOf(res.scan);
-        // From the boxes as they are now: a number typed while it read stays.
-        setReadings((boxes) => fillFromSlip(boxes, next, res.filled));
-        setExam(next);
-        setFilled(res.filled);
-      },
-    });
-  // No note beside an error: the error says what happened.
-  const note = read.isPending
-    ? 'This takes a few seconds.'
-    : read.error
-      ? ''
-      : landed === 0
-        ? 'Nothing new to fill: the boxes the slip shows already have numbers.'
-        : landed
-          ? 'Check the boxes marked "From slip" against the photo.'
-          : idleNote;
-  return {
-    exam,
-    readings,
-    setReadings,
-    marks: marks ?? [],
-    readSlip,
-    reading: read.isPending,
-    error: read.error ? slipError(read.error) : '',
-    note,
-  };
 }
 
 // The slip reading's note, or its error.
@@ -188,9 +125,10 @@ export function StartExamModal({
 }) {
   const { current } = useBranch();
   const [visitId, setVisitId] = useState(picked?.id ?? '');
-  const [doctorId, setDoctorId] = useState(
-    picked ? ((doctors.find((d) => d.id === picked.doctorId) ?? doctors[0])?.id ?? '') : '',
-  );
+  // The visit's doctor when listed, else the first listed.
+  const doctorOf = (v: Appointment) =>
+    (doctors.find((d) => d.id === v.doctorId) ?? doctors[0])?.id ?? '';
+  const [doctorId, setDoctorId] = useState(picked ? doctorOf(picked) : '');
   const [started, setStarted] = useState<Scan | null>(null);
   const start = useStartExam();
   const visit = waiting.find((v) => v.id === visitId);
@@ -218,7 +156,8 @@ export function StartExamModal({
             selected={[visitId]}
             onChange={([id]) => {
               setVisitId(id);
-              setDoctorId(waiting.find((v) => v.id === id)?.doctorId ?? '');
+              const v = waiting.find((w) => w.id === id);
+              setDoctorId(v ? doctorOf(v) : '');
             }}
           />
         </div>

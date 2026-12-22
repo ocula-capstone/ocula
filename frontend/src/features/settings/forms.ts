@@ -1,10 +1,10 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod';
 import type { MyDetails } from '@/api/patients';
-import { getSettings, updateSettings, type ClinicSettings } from '@/api/settings';
+import { updateSettings, type ClinicSettings } from '@/api/settings';
 import { useSaveMyDetails } from '@/features/patients/usePatientProfile';
 import { handleSubmitError } from '@/lib/formErrors';
 import { optionalText } from '@/lib/formFields';
@@ -13,9 +13,6 @@ import { useRefresh } from '@/lib/useRefresh';
 
 // The settings forms: the clinic settings (admin; laid out in ClinicSettingsPanel) and a patient's
 // own details, each with the server's limits and its submit.
-
-// The clinic settings, kept under 'settings' (the form below writes the saved ones back there).
-export const useClinicSettings = () => useQuery({ queryKey: ['settings'], queryFn: getSettings });
 
 // A whole number typed in a box, within the server's range.
 const whole = (min: number, max: number) =>
@@ -41,7 +38,7 @@ const FIELDS = Object.keys(settingsSchema.shape) as (keyof SettingsInput)[];
 // from them: open slots (travel time), stock counts (low stock) and recall lists (call window).
 export function useSettingsForm(settings: ClinicSettings) {
   const queryClient = useQueryClient();
-  const refresh = useRefresh('slots', 'appointments', 'inventory', 'recalls');
+  const refresh = useRefresh('settings');
   const [formError, setFormError] = useState('');
   const form = useForm<SettingsInput, unknown, ClinicSettings>({
     resolver: zodResolver(settingsSchema),

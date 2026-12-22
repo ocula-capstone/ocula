@@ -21,6 +21,12 @@ describe('api', () => {
     expect(error).toBeInstanceOf(ApiError);
     expect(error).toMatchObject({ status: 0, code: 'network_error', message: NETWORK_ERROR });
   });
+
+  it('says something went wrong, try again, when an error reply has no message', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response('oops', { status: 502 })));
+    const error = await api('/branches').catch((e: unknown) => e);
+    expect(error).toMatchObject({ status: 502, code: 'unknown_error', message: UNEXPECTED_ERROR });
+  });
 });
 
 describe('apiUrl', () => {

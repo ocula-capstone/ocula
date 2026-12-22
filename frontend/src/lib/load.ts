@@ -1,8 +1,11 @@
 // Where a list's data stands, as the data hooks give it.
 export type LoadState = { isLoading: boolean; error: unknown; retry: () => void };
 
+// The data is in: neither loading nor failed, so counts made from it are facts.
+export const loaded = (q: { isLoading: boolean; error: unknown }) => !q.isLoading && !q.error;
+
 // One query's LoadState.
-export const loadOf = (q: { isPending: boolean; error: unknown; refetch: () => unknown }) => ({
+export const loadOf = <E>(q: { isPending: boolean; error: E; refetch: () => unknown }) => ({
   isLoading: q.isPending,
   error: q.error,
   retry: () => void q.refetch(),

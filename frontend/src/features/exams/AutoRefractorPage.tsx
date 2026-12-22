@@ -5,6 +5,7 @@ import { outlineButton } from '@/components/buttons';
 import { EmptyState, ErrorState, Loading } from '@/components/EmptyState';
 import { AddAndPd, EyeReading } from '@/components/EyeReading';
 import { FilterTabs } from '@/components/FilterTabs';
+import { ConfirmDialog } from '@/components/Modal';
 import { PageHeader, PrimaryAction } from '@/components/PageHeader';
 import { StatusBadge } from '@/components/Status';
 import { statusTone } from '@/components/statusTone';
@@ -15,7 +16,7 @@ import {
   StartExamModal,
   type Doctor,
 } from '@/features/exams/ExamModals';
-import { useExams } from '@/features/exams/useExams';
+import { useDeleteDraft, useExams } from '@/features/exams/useExams';
 import { useBranch } from '@/features/branches/branchContext';
 import { formatWeekday, manilaToday } from '@/lib/dates';
 import { cn } from '@/lib/utils';
@@ -46,6 +47,9 @@ export function AutoRefractorPage() {
   const [finishing, setFinishing] = useState<Scan | null>(null);
   // The draft whose readings are open: its slip photo and numbers.
   const [readingsOf, setReadingsOf] = useState<Scan | null>(null);
+  // The draft being deleted, once its confirm is open.
+  const [deleting, setDeleting] = useState<Scan | null>(null);
+  const deleteDraft = useDeleteDraft();
   const shown = exams.filter((scan) => tab === 'All' || scan.status === tab);
 
   const waiting = visits.filter((v) => v.status === 'Waiting' && v.day === today);
@@ -119,6 +123,17 @@ export function AutoRefractorPage() {
                   Readings
                   <span className="sr-only"> for {scan.patient}</span>
                 </button>
+                {/* shortcut: visit-tied drafts can't be deleted until the backend returns the visit to Waiting on delete; ask Renz. */}
+                {!scan.visitId && (
+                  <button
+                    type="button"
+                    onClick={() => setDeleting(scan)}
+                    className={cn(outlineButton, 'w-full sm:w-auto')}
+                  >
+                    Delete draft
+                    <span className="sr-only"> for {scan.patient}</span>
+                  </button>
+                )}
               </div>
             )}
           </li>
@@ -128,6 +143,17 @@ export function AutoRefractorPage() {
         <StartExamModal waiting={waiting} doctors={doctors} onClose={() => setStarting(false)} />
       )}
       {readingsOf && <ExamReadingsModal scan={readingsOf} onClose={() => setReadingsOf(null)} />}
+      {deleting && (
+        <ConfirmDialog
+          title="Delete this draft exam?"
+          description={`${deleting.patient}'s readings and slip photo are removed.`}
+          keepLabel="Keep draft"
+          confirmLabel="Delete draft"
+          disabled={deleteDraft.isPending}
+          onConfirm={() => deleteDraft.mutate(deleting, { onSettled: () => setDeleting(null) })}
+          onClose={() => setDeleting(null)}
+        />
+      )}
       {finishing && (
         <FinalPrescriptionModal
           scan={finishing}

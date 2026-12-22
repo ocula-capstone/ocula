@@ -5,6 +5,8 @@ interface Toast {
   message: string;
   // Missing for a plain message (nothing to take back).
   undo?: () => void;
+  // A failure shows an alert mark instead of the done mark.
+  error?: boolean;
 }
 const SHOW_MS = 6000;
 let current: Toast | null = null;
@@ -23,8 +25,15 @@ export function dismissUndo() {
 // Shows `message`, with an Undo link that runs `undo` once when there is one. A newer message
 // replaces the older one.
 export function showUndo(message: string, undo?: () => void) {
+  show({ id: nextId++, message, undo });
+}
+
+// Shows a failure (usually errorMessage(e)) in the same place, marked as an error.
+export const showError = (message: string) => show({ id: nextId++, message, error: true });
+
+function show(toast: Toast) {
   clearTimeout(timer);
-  current = { id: nextId++, message, undo };
+  current = toast;
   timer = setTimeout(dismissUndo, SHOW_MS);
   emit();
 }

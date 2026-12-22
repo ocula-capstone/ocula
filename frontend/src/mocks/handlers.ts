@@ -405,7 +405,9 @@ const scheduleHandlers = [
   }),
   http.get('*/api/schedules', async ({ request }) => {
     await wait();
-    if (!authedUser(request)) return unauthorized();
+    const user = authedUser(request);
+    if (!user) return unauthorized();
+    if (user.role === 'patient') return error(403, 'forbidden', 'Clinic staff only.');
     const q = new URL(request.url).searchParams;
     const code = branches.find((b) => b.id === q.get('branchId'))?.code;
     const dow = q.get('dayOfWeek');
@@ -547,7 +549,10 @@ let clinicSettings = DEFAULT_SETTINGS;
 const settingsHandlers = [
   http.get('*/api/settings', async ({ request }) => {
     await wait();
-    return authedUser(request) ? HttpResponse.json(clinicSettings) : unauthorized();
+    const user = authedUser(request);
+    if (!user) return unauthorized();
+    if (user.role === 'patient') return error(403, 'forbidden', 'Clinic staff only.');
+    return HttpResponse.json(clinicSettings);
   }),
   http.patch('*/api/settings', async ({ request }) => {
     await wait();
@@ -966,7 +971,9 @@ const PATIENT_SORTS = ['name', 'recent', 'balance', 'next_recall'];
 const patientHandlers = [
   http.get('*/api/patients', async ({ request }) => {
     await wait();
-    if (!authedUser(request)) return unauthorized();
+    const user = authedUser(request);
+    if (!user) return unauthorized();
+    if (user.role === 'patient') return error(403, 'forbidden', 'Clinic staff only.');
     const q = new URL(request.url).searchParams;
     // An empty status= is no filter; an unknown value is a 422, as on the real server.
     const statuses = (q.get('status') ?? '').split(',').filter(Boolean);
@@ -1020,8 +1027,8 @@ const patientHandlers = [
               .map(({ id, name }) => ({ id, name }))[0] ?? null,
         };
       });
-    const homeBranchId = q.get('homeBranchId');
-    if (homeBranchId) rows = rows.filter((r) => r.homeBranch?.id === homeBranchId);
+    const homeBranchIds = q.get('homeBranchId')?.split(',');
+    if (homeBranchIds) rows = rows.filter((r) => homeBranchIds.includes(r.homeBranch?.id ?? ''));
     if (lastVisit !== null) {
       const within = VISIT_DAYS[lastVisit];
       rows = rows.filter(
@@ -1038,15 +1045,17 @@ const patientHandlers = [
           (statuses.includes('overdue_recall') && r.nextRecall && r.nextRecall < today) ||
           (statuses.includes('due_today') && r.nextRecall === today),
       );
-    rows.sort((a, b) =>
-      sort === 'balance'
-        ? b.balance - a.balance
-        : sort === 'recent'
-          ? (b.lastVisit ?? '').localeCompare(a.lastVisit ?? '')
-          : sort === 'next_recall'
-            ? // Soonest first; patients with no recall go last.
-              (a.nextRecall ?? '9999').localeCompare(b.nextRecall ?? '9999')
-            : a.fullName.localeCompare(b.fullName),
+    // Ties go by name, as on the real server.
+    rows.sort(
+      (a, b) =>
+        (sort === 'balance'
+          ? b.balance - a.balance
+          : sort === 'recent'
+            ? (b.lastVisit ?? '').localeCompare(a.lastVisit ?? '')
+            : sort === 'next_recall'
+              ? // Soonest first; patients with no recall go last.
+                (a.nextRecall ?? '9999').localeCompare(b.nextRecall ?? '9999')
+              : 0) || a.fullName.localeCompare(b.fullName),
     );
     const page = Math.max(1, Number(q.get('page') ?? 1));
     const pageSize = Math.min(100, Math.max(1, Number(q.get('pageSize') ?? 20)));
@@ -1355,6 +1364,12 @@ const appointmentHandlers = [
       status: self ? 'Pending' : 'Booked',
     };
     visits = [...visits, visit];
+    // Booking closes the patient's open recalls, as the server's closeRecalls does.
+    recallList = allRecalls().map((r) =>
+      r.patientId === patient.id && (r.state === 'pending' || r.state === 'notified')
+        ? { ...r, state: 'booked' }
+        : r,
+    );
     return HttpResponse.json(toApiAppointment(visit), { status: 201 });
   }),
   // Moves a Pending or Booked visit at its own branch, keeping its status; the doctor stays unless
@@ -1701,6 +1716,19 @@ const examHandlers = [
     if (RX.some((k) => next[k] !== null)) moveVisit(exam.appointmentId, ['Waiting'], 'In exam');
     return HttpResponse.json(toApiExam(next));
   }),
+  // A draft started by mistake is deleted; the visit keeps its status, as on the server.
+  http.delete('*/api/exams/:id', async ({ request, params }) => {
+    await wait();
+    const user = authedUser(request);
+    if (!user) return unauthorized();
+    if (user.role !== 'staff' && user.role !== 'optometrist')
+      return error(403, 'forbidden', 'Staff and optometrists only.');
+    const exam = allExams().find((e) => e.id === params.id);
+    if (!exam) return error(404, 'not_found', 'Exam not found.');
+    if (exam.status === 'final') return error(409, 'exam_final', 'This exam is final.');
+    examList = allExams().filter((e) => e.id !== exam.id);
+    return new HttpResponse(null, { status: 204 });
+  }),
   // Slip photo, step 1: a link to send the photo to (the fake storage below).
   http.post('*/api/exams/:id/image/upload-url', async ({ request, params }) => {
     await wait();
@@ -1856,7 +1884,9 @@ const setRecall = (id: string, change: Partial<Recall>) => {
 const recallHandlers = [
   http.get('*/api/recalls', async ({ request }) => {
     await wait();
-    if (!authedUser(request)) return unauthorized();
+    const user = authedUser(request);
+    if (!user) return unauthorized();
+    if (user.role === 'patient') return error(403, 'forbidden', 'Clinic staff only.');
     const q = new URL(request.url).searchParams;
     const due = q.get('due');
     const search = q.get('search') ?? '';
@@ -1885,6 +1915,8 @@ const recallHandlers = [
     await wait();
     const user = authedUser(request);
     if (!user) return unauthorized();
+    if (user.role !== 'admin' && user.role !== 'staff')
+      return error(403, 'forbidden', 'Admins and staff only.');
     const r = allRecalls().find((x) => x.id === params.id);
     if (!r) return error(404, 'not_found', 'Recall not found.');
     if (r.state === 'booked' || r.state === 'dismissed')
@@ -1952,6 +1984,7 @@ const patientFileHandlers = [
     await wait();
     const user = authedUser(request);
     if (!user) return unauthorized();
+    if (user.role === 'patient') return error(403, 'forbidden', 'Clinic staff only.');
     const p = patients.find((x) => x.id === params.id);
     if (!p) return error(404, 'not_found', 'Patient not found.');
     const mine = (v: { patientId?: string; patient: string }) =>
@@ -1999,7 +2032,9 @@ const patientFileHandlers = [
   // A new file (staff): added to the list with the next patient number, at its home branch.
   http.post('*/api/patients', async ({ request }) => {
     await wait();
-    if (!authedUser(request)) return unauthorized();
+    const user = authedUser(request);
+    if (!user) return unauthorized();
+    if (user.role === 'patient') return error(403, 'forbidden', 'Clinic staff only.');
     const sent = await body(request);
     const invalid = validate({ fullName: !str(sent.fullName) && 'Enter the full name.' });
     if (invalid) return invalid;
@@ -2022,7 +2057,9 @@ const patientFileHandlers = [
   }),
   http.patch('*/api/patients/:id', async ({ request, params }) => {
     await wait();
-    if (!authedUser(request)) return unauthorized();
+    const user = authedUser(request);
+    if (!user) return unauthorized();
+    if (user.role === 'patient') return error(403, 'forbidden', 'Clinic staff only.');
     const id = String(params.id);
     if (!patients.some((x) => x.id === id)) return error(404, 'not_found', 'Patient not found.');
     const sent = await body(request);
@@ -2057,7 +2094,10 @@ const patientFileHandlers = [
   }),
   http.post('*/api/patients/:id/portal-access', async ({ request, params }) => {
     await wait();
-    if (!authedUser(request)) return unauthorized();
+    const user = authedUser(request);
+    if (!user) return unauthorized();
+    if (user.role !== 'admin' && user.role !== 'staff')
+      return error(403, 'forbidden', 'Admins and staff only.');
     const id = String(params.id);
     const p = patients.find((x) => x.id === id);
     if (!p) return error(404, 'not_found', 'Patient not found.');
@@ -2076,7 +2116,10 @@ const patientFileHandlers = [
   }),
   http.post('*/api/patients/:id/reset-password', async ({ request, params }) => {
     await wait();
-    if (!authedUser(request)) return unauthorized();
+    const user = authedUser(request);
+    if (!user) return unauthorized();
+    if (user.role !== 'admin' && user.role !== 'staff')
+      return error(403, 'forbidden', 'Admins and staff only.');
     if (!patientLogins.has(String(params.id)))
       return error(409, 'no_account', 'This patient has no login yet.');
     return HttpResponse.json({ temporaryPassword: temporaryPassword() });
@@ -2528,7 +2571,8 @@ export function forgetMockData() {
 // test depends on what an earlier one did.
 const branchSeed = [...branches];
 const patientSeed = [...patients];
-const userSeed = [...users];
+// Copies, not the same objects: a password change or account edit changes a user in place.
+const userSeed = structuredClone(users);
 export function resetMockData() {
   forgetMockData();
   auditList = hoursList = savedDayList = undefined;
@@ -2543,7 +2587,7 @@ export function resetMockData() {
   for (const map of [challenges, fieldVisits, stored, patientEdits, patientLogins]) map.clear();
   branches.splice(0, Infinity, ...branchSeed);
   patients.splice(0, Infinity, ...patientSeed);
-  users.splice(0, Infinity, ...userSeed);
+  users.splice(0, Infinity, ...structuredClone(userSeed));
 }
 
 const subtotalOf = (o: MockOrder) => o.items.reduce((s, i) => s + i.unitPrice * i.quantity, 0);
@@ -2798,6 +2842,12 @@ const detailsOf = (sent: Record<string, unknown>) =>
       .map((k) => [k, sent[k] as string | number | null]),
   );
 
+// The buying cost is the admin's and optometrists'; the server refuses it from staff.
+const costRefused = (role: string, sent: Record<string, unknown>) =>
+  role === 'staff' && sent.cost !== undefined
+    ? validation({ cost: 'Only the admin or an optometrist can set the cost.' })
+    : null;
+
 const productHandlers = [
   ...inventoryChangeHandlers,
   // A new item (admin, staff, doctors). Lenses and services have no stock; the rest start with
@@ -2808,6 +2858,8 @@ const productHandlers = [
     if (!user) return unauthorized();
     if (user.role === 'patient') return error(403, 'forbidden', 'Clinic staff only.');
     const sent = await body(request);
+    const refused = costRefused(user.role, sent);
+    if (refused) return refused;
     const sku = str(sent.sku).toUpperCase();
     const invalid = validate({
       sku:
@@ -2863,6 +2915,8 @@ const productHandlers = [
     if (!user) return unauthorized();
     if (user.role === 'patient') return error(403, 'forbidden', 'Clinic staff only.');
     const sent = await body(request);
+    const refused = costRefused(user.role, sent);
+    if (refused) return refused;
     const p = allProducts().find((x) => x.id === params.id);
     if (!p) return error(404, 'not_found', 'Product not found.');
     const sku = sent.sku === undefined ? p.id : str(sent.sku).toUpperCase();
@@ -3302,7 +3356,9 @@ const allSavedDays = () =>
 const reportHandlers = [
   http.get('*/api/reports/eod', async ({ request }) => {
     await wait();
-    if (!authedUser(request)) return unauthorized();
+    const user = authedUser(request);
+    if (!user) return unauthorized();
+    if (user.role === 'patient') return error(403, 'forbidden', 'Clinic staff only.');
     const q = new URL(request.url).searchParams;
     const from = q.get('from') ?? '0000-00-00';
     const to = q.get('to') ?? '9999-99-99';
@@ -3327,6 +3383,12 @@ const reportHandlers = [
     const branch = branches.find((x) => x.id === b.branchId);
     if (!branch) return validation({ branchId: 'Choose a branch.' });
     const date = str(b.date) || manilaToday();
+    if (date > manilaToday())
+      return error(422, 'validation_failed', 'Please check the highlighted fields.', {
+        date: 'Choose today or an earlier day.',
+      });
+    if (user.role !== 'admin' && !user.branchIds.includes(branch.id))
+      return error(403, 'branch_forbidden', 'You do not work at this branch.');
     // A re-save (the 9 PM job included) keeps the day's check, as on the server.
     const before = allSavedDays().find((d) => d.branch.id === branch.id && d.date === date);
     const day: MockSavedDay = {
@@ -3382,7 +3444,6 @@ const reportHandlers = [
   }),
 ];
 
-// Every mock endpoint. Later phases add their own handlers and list them here.
 // The clinic's accounts (admin only), as GET/POST/PATCH /users and their reset-password: the
 // demo logins themselves, so a new account can sign in with its one-time password. shortcut: a
 // seeded account's edits other than its password last for this visit only.
@@ -3522,6 +3583,7 @@ const userHandlers = [
   }),
 ];
 
+// Every mock endpoint.
 export const handlers = [
   ...toolHandlers,
   ...auditHandlers,

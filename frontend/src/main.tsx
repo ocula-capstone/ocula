@@ -8,8 +8,15 @@ import { AuthProvider } from '@/features/auth/AuthProvider';
 import { mocksOn } from '@/api/client';
 import { withLoginLock } from '@/features/auth/savedLogin';
 import { BranchProvider } from '@/features/branches/BranchProvider';
+import { startErrorMonitoring } from '@/lib/errorMonitoring';
 import { registerSW } from 'virtual:pwa-register';
+import { z } from 'zod';
 import './index.css';
+
+// The CSP (vercel.json) blocks eval: stop zod probing new Function(), which logs a violation.
+z.config({ jitless: true });
+
+startErrorMonitoring();
 
 // A new version reloads the page, but never in the middle of renewing the sign-in (a new version
 // usually arrives as the app opens, which is when it renews): the reload would lose the new refresh
@@ -26,7 +33,8 @@ registerSW({
 window.addEventListener('vite:preloadError', () => window.location.reload());
 
 async function enableMocking() {
-  if (!mocksOn()) return;
+  // The inline DEV check lets the build drop the fake server, so it never ships or gets precached.
+  if (!import.meta.env.DEV || !mocksOn()) return;
   const { worker } = await import('@/mocks/browser');
   await worker.start({ onUnhandledFrame: 'bypass' });
 }

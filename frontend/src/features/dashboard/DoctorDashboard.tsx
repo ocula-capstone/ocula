@@ -9,7 +9,7 @@ import { doctorsVisits } from '@/features/appointments/rules';
 import { useTodayVisits } from '@/features/appointments/useVisits';
 import { useAuth } from '@/features/auth/authContext';
 import { PrintEodButton } from '@/features/reports/PrintEodButton';
-import { cardValue, greetingFor, statValue } from '@/features/dashboard/format';
+import { cardValue, greetingFor } from '@/features/dashboard/format';
 import { formatLastVisit } from '@/features/patients/format';
 import { manilaToday } from '@/lib/dates';
 import { useTodayLine } from '@/features/branches/branchContext';
@@ -47,13 +47,13 @@ export function DoctorDashboard() {
         <StatCard
           label="Examinations"
           icon={Eye}
-          value={statValue(examsThisWeek)}
+          value={cardValue(examsThisWeek, () => String(examsThisWeek.data ?? '…'))}
           inlineNote="This week"
         />
         <StatCard
           label="Total records"
           icon={Activity}
-          value={statValue(records)}
+          value={cardValue(records, () => String(records.data ?? '…'))}
           inlineNote="Across both branches"
         />
       </div>

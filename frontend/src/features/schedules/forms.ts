@@ -4,9 +4,9 @@ import { useForm } from 'react-hook-form';
 import { z } from 'zod';
 import { createSchedule, updateSchedule, type DoctorHours, type HoursInput } from '@/api/schedules';
 import { SLOT_LENGTHS } from '@/features/schedules/format';
-import { useHoursRefresh } from '@/features/schedules/useDoctorHours';
 import { handleSubmitError } from '@/lib/formErrors';
 import { showUndo } from '@/lib/undoToast';
+import { useRefresh } from '@/lib/useRefresh';
 
 // The Add hours / Edit hours form: its checks, with the server's rules and wording, and its submit.
 // The window in DoctorHoursPage only lays it out.
@@ -37,7 +37,7 @@ const FIELDS: (keyof HoursFormInput)[] = [
 // Saves new hours (POST /schedules) or changes (PATCH /schedules/:id), refreshes the hours and
 // the free booking times, then `onSaved`. An overlap shows at the top of the form.
 export function useHoursForm(editing: DoctorHours | undefined, onSaved: () => void) {
-  const refresh = useHoursRefresh();
+  const refresh = useRefresh('hours');
   const [formError, setFormError] = useState('');
   const form = useForm<HoursFormInput, unknown, HoursInput>({
     resolver: zodResolver(hoursSchema),

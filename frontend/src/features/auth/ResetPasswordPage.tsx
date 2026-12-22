@@ -1,7 +1,7 @@
 import { Check, Lock } from 'lucide-react';
 import { Link, useSearchParams } from 'react-router';
 import { textLink } from '@/components/buttons';
-import { IconField, MobileField, MobileSubmitButton } from '@/features/auth/AuthFields';
+import { AuthField, MobileSubmitButton } from '@/features/auth/AuthFields';
 import { AuthFooter, AuthFrame, AuthMessages } from '@/features/auth/AuthLayout';
 import { useResetPasswordForm } from '@/features/auth/forms';
 import { resetFrom } from '@/features/auth/savedLogin';
@@ -18,7 +18,6 @@ export function ResetPasswordPage() {
     done,
     formState: { errors, isSubmitting },
   } = useResetPasswordForm(token ?? '');
-  const Field = desktop ? IconField : MobileField;
 
   return (
     <AuthFrame
@@ -36,7 +35,8 @@ export function ResetPasswordPage() {
       ) : (
         <form onSubmit={onSubmit} noValidate className="flex flex-col gap-3">
           <AuthMessages error={formError} />
-          <Field
+          <AuthField
+            phone={!desktop}
             label="New password"
             icon={Lock}
             type="password"
@@ -45,7 +45,8 @@ export function ResetPasswordPage() {
             error={errors.newPassword?.message}
             {...register('newPassword')}
           />
-          <Field
+          <AuthField
+            phone={!desktop}
             label="Confirm new password"
             icon={Check}
             type="password"

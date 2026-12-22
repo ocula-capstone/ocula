@@ -1,8 +1,7 @@
 import { ErrorState } from '@/components/EmptyState';
 import { Modal } from '@/components/Modal';
 import { BookingModal } from '@/features/appointments/BookingModal';
-import type { BookingPick, BookingStart } from '@/features/appointments/booking';
-import { useSlotBooking } from '@/features/appointments/useBooking';
+import type { BookingStart } from '@/features/appointments/booking';
 import { useAuth } from '@/features/auth/authContext';
 import { useBranches } from '@/features/branches/branchContext';
 import { manilaToday } from '@/lib/dates';
@@ -46,14 +45,7 @@ export function SelfBookingModal({ visit, onClose }: { visit?: Appointment; onCl
       today={today}
       branchChoices={branches}
       description="The clinic will confirm your visit."
-      useSource={usePickedBranchSlots}
       onClose={onClose}
     />
   );
-}
-
-// The free times at the branch picked in the window (the window works in branch codes).
-function usePickedBranchSlots(start: BookingStart, pick: BookingPick) {
-  const branchId = useBranches().data?.find((b) => b.code === pick.branch)?.id;
-  return useSlotBooking(branchId, start, pick);
 }

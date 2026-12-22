@@ -20,7 +20,6 @@ interface SubmitErrorOptions<T extends FieldValues> {
   byCode?: Record<string, string | readonly [Path<T>, string?]>;
 }
 
-// What every form does when its submit fails.
 // A login's mobile number or email already used by another account (409 phone_taken / email_taken),
 // shown under its box.
 export const ACCOUNT_TAKEN = {
@@ -28,6 +27,7 @@ export const ACCOUNT_TAKEN = {
   email_taken: ['email', 'Another account already uses this email'],
 } as const;
 
+// What every form does when its submit fails.
 export function handleSubmitError<T extends FieldValues>(
   err: unknown,
   { setError, setFormError, fields, byCode = {} }: SubmitErrorOptions<T>,

@@ -6,6 +6,7 @@ import { showUndo } from '@/lib/undoToast';
 import { useDebounced } from '@/lib/useDebounced';
 import { useRefresh } from '@/lib/useRefresh';
 import type { Company } from '@/types/clinic';
+import { loadOf } from '@/lib/load';
 
 // The company list, kept under 'companies'; merging (which also moves patients) and removing one.
 
@@ -18,9 +19,7 @@ export function useCompanies(query: string) {
   });
   return {
     companies: result.data ?? [],
-    isLoading: result.isPending,
-    error: result.error,
-    retry: () => void result.refetch(),
+    ...loadOf(result),
   };
 }
 
@@ -43,7 +42,7 @@ export function useCompanySearch(text: string) {
 }
 
 export function useMergeCompany(from: Company, onDone: () => void) {
-  const refresh = useRefresh('companies', 'patients');
+  const refresh = useRefresh('company');
   return useMutation({
     mutationFn: (into: Company) => mergeCompany(from.id, into.id),
     onSuccess: (kept) => {
@@ -55,7 +54,7 @@ export function useMergeCompany(from: Company, onDone: () => void) {
 }
 
 export function useRemoveCompany(company: Company, onDone: () => void) {
-  const refresh = useRefresh('companies');
+  const refresh = useRefresh('companyRemove');
   return useMutation({
     mutationFn: () => removeCompany(company.id),
     onSuccess: () => {

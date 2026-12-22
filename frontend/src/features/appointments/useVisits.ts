@@ -9,11 +9,10 @@ import {
   type VisitAction,
 } from '@/api/appointments';
 import { ApiError, errorMessage } from '@/api/client';
-import { minutesOf } from '@/features/appointments/days';
-import { isInactive, STEP_TO } from '@/features/appointments/rules';
+import { byTime, doctorsVisits, STEP_TO } from '@/features/appointments/rules';
 import { branchQuery, useBranch } from '@/features/branches/branchContext';
 import { addDays, manilaToday } from '@/lib/dates';
-import { showUndo } from '@/lib/undoToast';
+import { showError, showUndo } from '@/lib/undoToast';
 import type { Appointment } from '@/types/clinic';
 import { useRefresh } from '@/lib/useRefresh';
 
@@ -62,19 +61,14 @@ export function useMyVisits() {
 export function useTodayVisits() {
   const today = manilaToday();
   const { visits, ...rest } = useVisits({ from: today, to: today });
-  return {
-    ...rest,
-    visits: visits
-      .filter((v) => !isInactive(v))
-      .sort((a, b) => minutesOf(a.time) - minutesOf(b.time)),
-  };
+  return { ...rest, visits: doctorsVisits(visits, null) };
 }
 
 // Tomorrow's open visits at this branch, in time order: the To call list's reminder calls.
 export function useTomorrowVisits() {
   const tomorrow = addDays(manilaToday(), 1);
   const { visits, ...rest } = useVisits({ from: tomorrow, to: tomorrow, open: true });
-  return { ...rest, visits: [...visits].sort((a, b) => minutesOf(a.time) - minutesOf(b.time)) };
+  return { ...rest, visits: [...visits].sort(byTime) };
 }
 
 // What the toast says once the server accepted a step.
@@ -101,9 +95,8 @@ type StepInput = { v: Appointment; action: VisitAction | 'cancel'; by?: Cancelle
 // caller's own cancel toast (the patient's page speaks to them).
 export function useVisitActions({ cancelled }: { cancelled?: string } = {}) {
   const queryClient = useQueryClient();
-  // The patient's record lists the visit, and a company visit's step moves it in field work.
-  const refresh = useRefresh('appointments', 'patients', 'field-work');
-  const refreshVisits = useRefresh('appointments');
+  const refresh = useRefresh('visit');
+  const refreshVisits = useRefresh('visitList');
   const { mutate } = useMutation({
     mutationFn: ({ v, action, by }: StepInput) =>
       action === 'cancel' ? cancelAppointment(v.id, by ?? 'clinic') : stepAppointment(v.id, action),
@@ -125,7 +118,7 @@ export function useVisitActions({ cancelled }: { cancelled?: string } = {}) {
       showUndo(action === 'cancel' && cancelled ? cancelled : DONE[action](v)),
     onError: (e, _, ctx) => {
       ctx?.before.forEach(([key, list]) => queryClient.setQueryData(key, list));
-      showUndo(failure(e));
+      showError(failure(e));
     },
     onSettled: refresh,
   });
@@ -133,7 +126,7 @@ export function useVisitActions({ cancelled }: { cancelled?: string } = {}) {
   const called = useMutation({
     mutationFn: (v: Appointment) => markAppointmentContacted(v.id),
     onSuccess: (_, v) => showUndo(`${v.patient} marked as called`),
-    onError: (e) => showUndo(failure(e)),
+    onError: (e) => showError(failure(e)),
     onSettled: refreshVisits,
   });
   const step = (action: VisitAction) => (v: Appointment) => mutate({ v, action });

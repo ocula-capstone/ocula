@@ -1,6 +1,6 @@
 import { ReceiptText, X } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
-import { ApiError, errorMessage } from '@/api/client';
+import { ApiError, errorMessage, fieldErrors } from '@/api/client';
 import { outlineButton, primaryButton } from '@/components/buttons';
 import { FormCheck, FormError, FormField, FormSelect } from '@/components/FormField';
 import { Modal } from '@/components/Modal';
@@ -8,10 +8,10 @@ import { StepWindow } from '@/components/StepWindow';
 import { SummaryCard } from '@/components/SummaryCard';
 import { PatientPicker, type PatientChoice } from '@/features/patients/PatientPicker';
 import { useBranch } from '@/features/branches/branchContext';
-import { DISCOUNT, LENS_OPTION, ORDER_STEPS } from '@/features/orders/format';
+import { DISCOUNT, LENS_OPTION, ORDER_STEPS, reviewRows } from '@/features/orders/format';
 import { PaymentFields, type PaymentDraft } from '@/features/orders/PaymentFields';
 import { PickedProduct, ProductSelect } from '@/features/orders/ProductPicker';
-import { buildOrder, orderMoney, reviewRows, type OrderDraft } from '@/features/orders/rules';
+import { buildOrder, orderMoney, type OrderDraft } from '@/features/orders/rules';
 import { useSaveOrder } from '@/features/orders/useBilling';
 import { usePatientProfile } from '@/features/patients/usePatientProfile';
 import { formatShortDate } from '@/lib/dates';
@@ -119,7 +119,7 @@ export function NewOrderModal({
   // The current prescription until the desk picks another (or None).
   const rxId = prescriptionId ?? profile?.summary.currentPrescriptionId ?? '';
   const rx = prescriptions.find((p) => p.id === rxId);
-  const fields = problem instanceof ApiError ? (problem.fields ?? {}) : {};
+  const fields = fieldErrors(problem);
   const draft: OrderDraft = {
     patient,
     branchId: current?.id ?? '',

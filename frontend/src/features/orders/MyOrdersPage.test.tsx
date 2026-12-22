@@ -61,5 +61,9 @@ describe('My orders', () => {
     await userEvent.click(within(order).getByRole('button', { name: /View receipt/ }));
     const receipt = await screen.findByRole('dialog', { name: /Receipt/ });
     expect(within(receipt).getByText('Frame and lenses')).toBeInTheDocument();
+    // The heading names the branch the order was made at.
+    expect(
+      await within(receipt).findByRole('heading', { name: 'MRB Optical Clinic Pasay' }),
+    ).toBeInTheDocument();
   });
 });

@@ -17,6 +17,8 @@ import { useOverdueCount } from '@/features/recalls/useRecalls';
 import { useUnreadCount } from '@/features/notifications/useNotifications';
 import { PatientBottomBar } from '@/app/PatientBottomBar';
 import { SidebarBody } from '@/app/Sidebar';
+import { worksInBranch } from '@/features/branches/rules';
+import { worksFrontDesk } from '@/features/patients/rules';
 
 // 44px square button for the top bar.
 const iconButton =
@@ -25,7 +27,7 @@ const iconButton =
 export function AppShell() {
   useApplyTheme();
   useIdleLogout();
-  const { user } = useAuth();
+  const role = useAuth().user?.role;
   const { current } = useBranch();
   const { pathname } = useLocation();
   const isDesktop = useIsDesktop();
@@ -40,10 +42,9 @@ export function AppShell() {
     mainRef.current?.focus();
   }, [pathname]);
 
-  const role = user?.role;
   const title = role ? pageTitle(role, pathname) : '';
   // Staff see how many recalls are overdue right on the menu (asked only for staff).
-  const overdue = useOverdueCount(role === 'staff' && Boolean(current)).count ?? 0;
+  const overdue = useOverdueCount(worksFrontDesk(role) && Boolean(current)).count ?? 0;
   const unreadNotifications = useUnreadCount();
 
   // The browser tab, history and screen readers say which page this is: "Patients · OCULA".
@@ -55,14 +56,11 @@ export function AppShell() {
     };
   }, [title]);
 
-  if (!user || !role) return null; // RequireRole only renders this for a signed-in user.
+  if (!role) return null; // RequireRole only renders this for a signed-in user.
   // Staff and doctors work inside a branch; with none they can only change their password.
-  const blocked =
-    (role === 'staff' || role === 'optometrist') &&
-    !current &&
-    !pathname.endsWith('/change-password');
+  const blocked = worksInBranch(role) && !current && !pathname.endsWith('/change-password');
   const isPatientPhone = role === 'patient' && !isDesktop;
-  const isStaff = role === 'staff';
+  const isStaff = worksFrontDesk(role);
   const badges: Record<string, number> = isStaff ? { '/staff/recalls': overdue } : {};
 
   return (

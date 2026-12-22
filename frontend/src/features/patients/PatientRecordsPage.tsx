@@ -10,7 +10,7 @@ import { Pagination } from '@/components/Pagination';
 import type { BookingStart } from '@/features/appointments/booking';
 import { StaffBookingModal } from '@/features/appointments/StaffBookingModal';
 import { useAuth } from '@/features/auth/authContext';
-import { managesPatients } from '@/features/patients/rules';
+import { managesPatients, worksFrontDesk } from '@/features/patients/rules';
 import { PatientCards, PatientTable } from '@/features/patients/PatientList';
 import { NewPatientDialog } from '@/features/patients/PatientDialogs';
 import {
@@ -41,7 +41,7 @@ export function PatientRecordsPage() {
   const today = manilaToday();
   // Staff book a patient straight from the list: the booking window opens with them filled in.
   const [booking, setBooking] = useState<BookingStart | null>(null);
-  const isStaff = user?.role === 'staff';
+  const isStaff = worksFrontDesk(user?.role);
   const managesLogins = managesPatients(user?.role);
   const onBook = isStaff
     ? (p: PatientSummary) => setBooking({ day: today, patient: p.name, patientId: p.id })

@@ -54,7 +54,6 @@ export interface Slot {
 // A free bookable gap in a day's schedule.
 export interface OpenSlot {
   id: string;
-  branch: string;
   day: string;
   time: string;
   minutes: number;

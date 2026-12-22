@@ -33,6 +33,6 @@ export const listAuditLog = (q: AuditQuery) =>
       ...(q.action && { action: q.action }),
       ...(q.userId && { userId: q.userId }),
       ...(q.from && { from: `${q.from}T00:00:00+08:00` }),
-      ...(q.to && { to: `${q.to}T23:59:59+08:00` }),
+      ...(q.to && { to: `${q.to}T23:59:59.999+08:00` }),
     })}`,
   );

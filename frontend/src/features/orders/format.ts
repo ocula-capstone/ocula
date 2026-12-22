@@ -1,5 +1,7 @@
+import { orderMoney, type OrderDraft } from '@/features/orders/rules';
 import { daysAgo, formatShortDate, manilaDayKey } from '@/lib/dates';
 import { METHOD } from '@/lib/format';
+import { formatPeso } from '@/lib/money';
 import type {
   Bill,
   DiscountType,
@@ -103,4 +105,29 @@ export function jobTimeWords(j: JobOrder): string {
     return `Ready ${ago === 0 ? 'today' : ago === 1 ? 'since yesterday' : `since ${formatShortDate(manilaDayKey(day))}`}`;
   const when = ago === 0 ? 'today' : ago === 1 ? 'yesterday' : `${ago} days ago`;
   return `${j.stage === 'Ordered' ? 'Ordered' : 'Started'} ${when}`;
+}
+
+// The review step's rows; a row with nothing to say is left out.
+export function reviewRows(d: OrderDraft): [string, string][] {
+  const { off } = orderMoney(d);
+  const rows: [string, string | null | undefined][] = [
+    ['Patient', d.patient?.name],
+    ['Frame', d.ownFrame ? 'Own frame' : (d.frame?.name ?? 'None')],
+    ['Shades', d.shades?.name],
+    [
+      'Lenses',
+      d.lens ? [d.lens.name, ...d.lensOptions.map((o) => LENS_OPTION[o])].join(', ') : 'None',
+    ],
+    [
+      'Prescription',
+      d.lens && d.rx && `${formatShortDate(d.rx.day)} · ${d.rx.doctor ?? 'Outside'}`,
+    ],
+    ['Other items', d.extras.map((p) => p.name).join(', ')],
+    [
+      d.discountType &&
+        `Discount (${[DISCOUNT[d.discountType], d.discountReference.trim()].filter(Boolean).join(' · ')})`,
+      d.discountType && `−${formatPeso(off)}`,
+    ],
+  ];
+  return rows.filter((row): row is [string, string] => Boolean(row[1]));
 }
