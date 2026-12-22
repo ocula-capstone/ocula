@@ -17,7 +17,7 @@ const tokens = (text: string) =>
     [...text.matchAll(/--color-([\w-]+):\s*(#[0-9a-f]{6})/gi)].map((m) => [m[1], m[2]]),
   );
 const light = tokens(block(/@theme inline|@theme/));
-const dark = { ...light, ...tokens(block(/^\.dark \{/m)) };
+const dark = { ...light, ...tokens(block(/^ *\.dark \{/m)) };
 
 const channel = (c: number) => ((c /= 255) <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
 const luminance = (hex: string) => {
