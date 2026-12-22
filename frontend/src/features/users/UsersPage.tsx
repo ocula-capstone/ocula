@@ -64,7 +64,7 @@ export function UsersPage() {
       {error ? (
         <ErrorState error={error} onRetry={retry} />
       ) : (
-        <Panel title="Accounts" count={users.length}>
+        <Panel title="Accounts" count={isLoading ? undefined : users.length}>
           {isLoading && <Loading className="px-2 py-3" />}
           {!isLoading && users.length === 0 && <PanelEmpty>No accounts match.</PanelEmpty>}
           <ul className="divide-y divide-line">

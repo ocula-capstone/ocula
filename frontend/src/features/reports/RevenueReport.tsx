@@ -233,7 +233,7 @@ type Row = { cells: (string | number)[]; kind?: 'group' | 'item' | 'total' | 'al
 // A report table: the first column is the label, every other column a number (right-aligned). Group
 // rows are bold, item rows indented, the total bold on a stronger rule, and an alert row red.
 function Rows({ head, rows }: { head?: string[]; rows: Row[] }) {
-  const cell = (i: number) => (i === 0 ? 'text-left' : 'text-right tabular-nums');
+  const cell = (i: number) => (i === 0 ? 'text-left' : 'pl-3 text-right tabular-nums');
   return (
     <table className="w-full border-collapse text-sm">
       {head && (
