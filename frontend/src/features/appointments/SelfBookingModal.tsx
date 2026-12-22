@@ -1,4 +1,4 @@
-import { ErrorState } from '@/components/EmptyState';
+import { ErrorState } from '@/components/Panel';
 import { Modal } from '@/components/Modal';
 import { BookingModal } from '@/features/appointments/BookingModal';
 import type { BookingStart } from '@/features/appointments/booking';

@@ -1,9 +1,7 @@
 import { useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
-import { EmptyState, ErrorState, Loading } from '@/components/EmptyState';
-import { FilterField } from '@/components/FilterField';
-import { FilterSearch } from '@/components/SearchBox';
-import { FilterTabs } from '@/components/FilterTabs';
+import { EmptyState, ErrorState, Loading } from '@/components/Panel';
+import { FilterField, FilterTabs, FilterSearch } from '@/components/Filters';
 import { OptionMenu } from '@/components/OptionMenu';
 import { PageHeader, PrimaryAction } from '@/components/PageHeader';
 import { Pagination } from '@/components/Pagination';

@@ -1,9 +1,8 @@
 import { useState } from 'react';
 import { rowAction, textLink } from '@/components/buttons';
 import { DataTable, type Column } from '@/components/DataTable';
-import { FilterTabs } from '@/components/FilterTabs';
+import { FilterTabs, SearchBox } from '@/components/Filters';
 import { PageHeader, PrimaryAction } from '@/components/PageHeader';
-import { SearchBox } from '@/components/SearchBox';
 import { StatusBadge } from '@/components/Status';
 import { statusTone, CATEGORY_LABEL, plural, matchesSearch } from '@/lib/format';
 import { useBranch } from '@/features/branches/branchContext';

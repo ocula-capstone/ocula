@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Link } from 'react-router';
 import { errorMessage } from '@/api/client';
 import { outlineButton, primaryButton, textLink } from '@/components/buttons';
-import { ErrorState } from '@/components/EmptyState';
+import { ErrorState } from '@/components/Panel';
 import { formatPhone, plural } from '@/lib/format';
 import { FormError, FormField, FormSelect } from '@/components/FormField';
 import { ConfirmDialog, Modal, ModalFooter } from '@/components/Modal';

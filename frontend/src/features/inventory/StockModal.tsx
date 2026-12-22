@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import { errorMessage, fieldErrors } from '@/api/client';
-import { ErrorState, Loading } from '@/components/EmptyState';
+import { ErrorState, Loading } from '@/components/Panel';
 import { primaryButton } from '@/components/buttons';
-import { FilterTabs } from '@/components/FilterTabs';
+import { FilterTabs } from '@/components/Filters';
 import { FormError, FormField, FormSelect } from '@/components/FormField';
 import { Modal, ModalFooter } from '@/components/Modal';
 import { useBranches } from '@/features/branches/branchContext';

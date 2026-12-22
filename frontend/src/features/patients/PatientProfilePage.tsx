@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link, useParams } from 'react-router';
 import { outlineButton, textLink } from '@/components/buttons';
-import { ErrorState, Loading } from '@/components/EmptyState';
+import { ErrorState, Loading } from '@/components/Panel';
 import { PageHeader, PrimaryAction } from '@/components/PageHeader';
 import { Prescriptions } from '@/components/Prescriptions';
 import type { BookingStart } from '@/features/appointments/booking';

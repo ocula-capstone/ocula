@@ -1,5 +1,5 @@
 import { lazy, Suspense, type ComponentType } from 'react';
-import { Loading } from '@/components/EmptyState';
+import { Loading } from '@/components/Panel';
 import { createBrowserRouter, Outlet, type RouteObject } from 'react-router';
 import { AppShell } from '@/app/AppShell';
 import { BookRedirect } from '@/features/appointments/BookRedirect';

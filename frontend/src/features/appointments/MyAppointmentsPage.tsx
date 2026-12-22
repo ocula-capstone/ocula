@@ -1,11 +1,10 @@
 import { useState } from 'react';
 import { primaryButton } from '@/components/buttons';
-import { EmptyState, ErrorState, Loading } from '@/components/EmptyState';
+import { EmptyState, ErrorState, Loading, Panel } from '@/components/Panel';
 import { ListRow } from '@/components/ListRow';
 import { ConfirmDialog } from '@/components/Modal';
 import { MoreMenu, MoreMenuItem, MoreMenuSeparator } from '@/components/MoreMenu';
 import { PageHeader } from '@/components/PageHeader';
-import { Panel } from '@/components/Panel';
 import { StatusBadge } from '@/components/Status';
 import { SelfBookingModal } from '@/features/appointments/SelfBookingModal';
 import { MAX_UPCOMING } from '@/features/appointments/rules';

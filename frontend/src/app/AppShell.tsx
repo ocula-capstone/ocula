@@ -3,7 +3,7 @@ import { Suspense, useEffect, useRef, useState } from 'react';
 import { Link, Outlet, useLocation } from 'react-router';
 import { pageTitle } from '@/app/nav';
 import { BranchSwitcher } from '@/app/BranchSwitcher';
-import { EmptyState, Loading } from '@/components/EmptyState';
+import { EmptyState, Loading } from '@/components/Panel';
 import { UndoToastHost } from '@/components/UndoToast';
 import { UserMenu } from '@/app/UserMenu';
 import { Sheet, SheetClose, SheetContent, SheetTitle, SheetTrigger } from '@/components/ui/sheet';

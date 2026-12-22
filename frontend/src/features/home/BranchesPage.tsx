@@ -1,7 +1,6 @@
 import { Link } from 'react-router';
 import { primaryButton } from '@/components/buttons';
-import { EmptyState } from '@/components/EmptyState';
-import { Panel, PanelData } from '@/components/Panel';
+import { EmptyState, Panel, PanelData } from '@/components/Panel';
 import { PublicPage, TeamNote } from '@/features/home/PublicPage';
 import { useDoctors } from '@/features/home/useCatalog';
 

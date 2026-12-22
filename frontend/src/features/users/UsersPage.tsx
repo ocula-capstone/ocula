@@ -1,13 +1,11 @@
 import { Plus } from 'lucide-react';
 import { useState } from 'react';
 import { primaryButton, rowAction } from '@/components/buttons';
-import { ErrorState, Loading } from '@/components/EmptyState';
-import { FilterTabs } from '@/components/FilterTabs';
+import { ErrorState, Loading, Panel, PanelEmpty } from '@/components/Panel';
+import { FilterTabs, SearchBox } from '@/components/Filters';
 import { FormCheck } from '@/components/FormField';
 import { MoreMenu, MoreMenuItem } from '@/components/MoreMenu';
 import { PageHeader } from '@/components/PageHeader';
-import { Panel, PanelEmpty } from '@/components/Panel';
-import { SearchBox } from '@/components/SearchBox';
 import { useAuth } from '@/features/auth/authContext';
 import { ROLE_LABEL } from '@/app/nav';
 import { lastLoginWords } from '@/features/users/format';

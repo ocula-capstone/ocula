@@ -2,7 +2,7 @@ import { errorMessage } from '@/api/client';
 import { outlineButton, primaryButton } from '@/components/buttons';
 import { FormError, FormField, FormSelect, FormTextArea } from '@/components/FormField';
 import { ConfirmDialog, Modal, ModalFooter } from '@/components/Modal';
-import { TemporaryPassword } from '@/components/TemporaryPassword';
+import { TemporaryPassword } from '@/components/CopyButton';
 import {
   type DetailsFieldsProps,
   useEditDetailsForm,

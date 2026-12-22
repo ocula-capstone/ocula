@@ -1,9 +1,8 @@
 import { useQuery } from '@tanstack/react-query';
 import { getSettings, type ClinicSettings } from '@/api/settings';
 import { primaryButton } from '@/components/buttons';
-import { ErrorState, Loading } from '@/components/EmptyState';
+import { ErrorState, Loading, Panel } from '@/components/Panel';
 import { FormCheck, FormError, FormField, FormSelect } from '@/components/FormField';
-import { Panel } from '@/components/Panel';
 import { useSettingsForm } from '@/features/settings/forms';
 
 // The clinic settings, kept under 'settings' (useSettingsForm writes the saved ones back there).

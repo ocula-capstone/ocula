@@ -1,7 +1,6 @@
 import { outlineButton, rowAction, rowActionSolid } from '@/components/buttons';
 import { Panel, PanelEmpty } from '@/components/Panel';
-import { Readings } from '@/components/EyeReading';
-import { RecordItem } from '@/components/RecordItem';
+import { Readings, RecordItem } from '@/components/Prescriptions';
 import { StatusBadge } from '@/components/Status';
 import { statusTone, branchPlace, codePlace, formatPhone } from '@/lib/format';
 import type { BookingStart } from '@/features/appointments/booking';

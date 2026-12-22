@@ -11,7 +11,7 @@ import {
 } from 'lucide-react';
 import { errorMessage } from '@/api/client';
 import { outlineButton, primaryButton, textLink } from '@/components/buttons';
-import { AddAndPd } from '@/components/EyeReading';
+import { AddAndPd } from '@/components/Prescriptions';
 import { PageHeader } from '@/components/PageHeader';
 import { Panel, PanelData } from '@/components/Panel';
 import { SelfBookingModal } from '@/features/appointments/SelfBookingModal';

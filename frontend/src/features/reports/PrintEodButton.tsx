@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { primaryButton } from '@/components/buttons';
-import { ErrorState } from '@/components/EmptyState';
+import { ErrorState } from '@/components/Panel';
 import { Modal } from '@/components/Modal';
 import { useBranch } from '@/features/branches/branchContext';
 import { CheckedBar } from '@/features/reports/CheckedBar';

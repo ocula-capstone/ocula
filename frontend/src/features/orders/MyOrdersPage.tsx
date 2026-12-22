@@ -2,7 +2,7 @@ import { Check } from 'lucide-react';
 import { useState } from 'react';
 import { JOB_STAGES } from '@/api/orders';
 import { outlineButton } from '@/components/buttons';
-import { EmptyState, ErrorState, Loading } from '@/components/EmptyState';
+import { EmptyState, ErrorState, Loading } from '@/components/Panel';
 import { PageHeader } from '@/components/PageHeader';
 import { StatusBadge } from '@/components/Status';
 import { statusTone } from '@/lib/format';

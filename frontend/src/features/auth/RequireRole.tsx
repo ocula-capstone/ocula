@@ -1,5 +1,5 @@
 import { Navigate, Outlet, useLocation } from 'react-router';
-import { ErrorState, Loading } from '@/components/EmptyState';
+import { ErrorState, Loading } from '@/components/Panel';
 import { changePasswordPath, loginPathFor, ROLE_HOME, useAuth } from '@/features/auth/authContext';
 import type { Role } from '@/types/auth';
 

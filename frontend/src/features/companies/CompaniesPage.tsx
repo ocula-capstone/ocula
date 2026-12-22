@@ -1,11 +1,10 @@
 import { Plus } from 'lucide-react';
 import { useState } from 'react';
 import { primaryButton, rowAction } from '@/components/buttons';
-import { ErrorState, Loading } from '@/components/EmptyState';
+import { ErrorState, Loading, Panel, PanelEmpty } from '@/components/Panel';
 import { MoreMenu, MoreMenuItem } from '@/components/MoreMenu';
 import { PageHeader } from '@/components/PageHeader';
-import { Panel, PanelEmpty } from '@/components/Panel';
-import { SearchBox } from '@/components/SearchBox';
+import { SearchBox } from '@/components/Filters';
 import {
   CompanyNameDialog,
   CompanyPatientsDialog,

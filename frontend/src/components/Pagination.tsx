@@ -1,5 +1,5 @@
 import { ChevronLeft, ChevronRight } from 'lucide-react';
-import { FilterField } from '@/components/FilterField';
+import { FilterField } from '@/components/Filters';
 import { OptionMenu } from '@/components/OptionMenu';
 import { pageItems } from '@/lib/format';
 import { cn } from '@/lib/utils';

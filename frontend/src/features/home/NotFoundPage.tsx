@@ -1,6 +1,6 @@
 import { Link } from 'react-router';
 import { primaryButton } from '@/components/buttons';
-import { EmptyState } from '@/components/EmptyState';
+import { EmptyState } from '@/components/Panel';
 import { ROLE_HOME, useAuth } from '@/features/auth/authContext';
 
 // Any address the router does not know, signed in or not: back to the user's own home.

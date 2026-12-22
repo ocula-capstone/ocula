@@ -38,7 +38,7 @@ import { useStock } from '@/features/inventory/useInventory';
 import { NewOrderModal } from '@/features/orders/NewOrderModal';
 import { useBills } from '@/features/orders/useBilling';
 import { useReadyJobOrders } from '@/features/orders/useJobOrders';
-import { FilterTabs } from '@/components/FilterTabs';
+import { FilterTabs } from '@/components/Filters';
 import { ListRow } from '@/components/ListRow';
 import { Panel, PanelData, PanelEmpty } from '@/components/Panel';
 import { loaded, mergeLoads, type LoadState } from '@/lib/useRefresh';

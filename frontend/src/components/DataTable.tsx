@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { EmptyState, ErrorState } from '@/components/EmptyState';
+import { EmptyState, ErrorState } from '@/components/Panel';
 import { Skeleton } from '@/components/ui/skeleton';
 import {
   Table,

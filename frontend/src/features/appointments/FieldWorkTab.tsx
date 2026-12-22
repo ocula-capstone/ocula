@@ -1,9 +1,8 @@
 import { useState } from 'react';
 import { primaryButton, rowAction } from '@/components/buttons';
 import { CopyButton } from '@/components/CopyButton';
-import { EmptyState, ErrorState, Loading } from '@/components/EmptyState';
+import { EmptyState, ErrorState, Loading, Panel, PanelEmpty } from '@/components/Panel';
 import { FormSelect } from '@/components/FormField';
-import { Panel, PanelEmpty } from '@/components/Panel';
 import { StatusBadge } from '@/components/Status';
 import { QUEUE_TONE, queueWords } from '@/features/appointments/format';
 import { useFieldCheckIn, useFieldQueue } from '@/features/appointments/useFieldWork';

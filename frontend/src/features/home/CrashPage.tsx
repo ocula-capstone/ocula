@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
 import { Link, useRouteError } from 'react-router';
 import { outlineButton, primaryButton } from '@/components/buttons';
-import { EmptyState } from '@/components/EmptyState';
+import { EmptyState } from '@/components/Panel';
 import { reportCrash } from '@/lib/errorMonitoring';
 import { useApplyTheme } from '@/lib/theme';
 

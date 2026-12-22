@@ -3,7 +3,7 @@ import { ROLE_LABEL } from '@/app/nav';
 import { outlineButton, primaryButton } from '@/components/buttons';
 import { FormCheck, FormError, FormField, FormSelect } from '@/components/FormField';
 import { ConfirmDialog, Modal, ModalFooter } from '@/components/Modal';
-import { TemporaryPassword } from '@/components/TemporaryPassword';
+import { TemporaryPassword } from '@/components/CopyButton';
 import { useBranches } from '@/features/branches/branchContext';
 import { useUserForm } from '@/features/users/forms';
 import { useResetUserPassword } from '@/features/users/useUsers';
