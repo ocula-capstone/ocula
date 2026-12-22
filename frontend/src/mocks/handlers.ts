@@ -886,14 +886,31 @@ const companyHandlers = [
     const user = authedUser(request);
     if (!user) return unauthorized();
     if (user.role === 'patient') return error(403, 'forbidden', 'Clinic accounts only.');
-    const companyId = new URL(request.url).searchParams.get('companyId');
-    const company = companies.find((c) => c.id === companyId);
+    const q = new URL(request.url).searchParams;
+    const company = companies.find((c) => c.id === q.get('companyId'));
     if (!company) return validation({ companyId: 'Choose a company from the list.' });
     const today = manilaToday();
+    // As branchFilter: the branch asked for, else all for the admin and their own for the rest.
+    const codes = branches
+      .filter((b) =>
+        q.get('branchId')
+          ? b.id === q.get('branchId')
+          : user.role === 'admin' || user.branchIds.includes(b.id),
+      )
+      .map((b) => b.code);
+    // The latest field visit that day not cancelled, at a branch the person sees.
     const visitOf = (id: string) =>
-      visits.find(
-        (v) => v.patientId === id && v.day === today && fieldVisits.get(v.id) === company.id,
-      );
+      visits
+        .filter(
+          (v) =>
+            v.patientId === id &&
+            v.day === today &&
+            v.status !== 'Cancelled' &&
+            codes.includes(v.branch) &&
+            fieldVisits.get(v.id) === company.id,
+        )
+        .sort((a, b) => Date.parse(instant(a.day, a.time)) - Date.parse(instant(b.day, b.time)))
+        .at(-1);
     const items = patients
       .filter((p) => patientCompany.get(p.id) === company.id || visitOf(p.id))
       .map((p) => {

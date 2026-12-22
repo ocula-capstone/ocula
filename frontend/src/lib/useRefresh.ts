@@ -10,8 +10,9 @@ export const REFRESH = {
   visit: ['appointments', 'patients', 'field-work'],
   // A change only the visit lists show (the "called" mark).
   visitList: ['appointments'],
-  // The no-shows run: past unchecked visits only, so no free times or field visits move.
-  noShows: ['appointments', 'patients'],
+  // The no-shows run: past unchecked visits only, so no free times move; the field-work queue
+  // reloads too, so it never shows an older status than the visit lists.
+  noShows: ['appointments', 'patients', 'field-work'],
   // A booking or reschedule: the free times too, and a booking from a recall closes it.
   booking: ['appointments', 'slots', 'recalls', 'patients'],
   // A walk-in holds its slot; the field-work queue lists field visits only, so it stays.

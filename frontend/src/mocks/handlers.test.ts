@@ -567,6 +567,33 @@ describe('orders (fake server, as orders.dto.ts and orders.service.ts)', () => {
   });
 });
 
+describe('GET /field-work/queue (fake server, as field-work.service.ts)', () => {
+  const as = (user: string) => ({
+    Authorization: `Bearer access-${user}`,
+    'Content-Type': 'application/json',
+  });
+  const statusIn = async (user: string, query = '') => {
+    const res = await fetch(`http://localhost/api/field-work/queue?companyId=co-acme${query}`, {
+      headers: as(user),
+    });
+    return (await res.json()).items.find((i: { patient: { id: string } }) => i.patient.id === 'P-1')
+      ?.queueStatus;
+  };
+
+  it("lists a visit only at the branch asked for, or a staff member's own branches", async () => {
+    const checkIn = await fetch('http://localhost/api/field-work/check-in', {
+      method: 'POST',
+      headers: as('u-admin'),
+      body: JSON.stringify({ companyId: 'co-acme', patientId: 'P-1', branchId: 'b-pasay' }),
+    });
+    expect(checkIn.status).toBe(201);
+    expect(await statusIn('u-admin')).toBe('waiting');
+    expect(await statusIn('u-admin', '&branchId=b-taguig')).toBe('registered');
+    expect(await statusIn('u-staff')).toBe('waiting');
+    expect(await statusIn('u-staff-taguig')).toBe('registered');
+  });
+});
+
 describe('roles (fake server, as the controllers’ @Roles)', () => {
   const status = async (user: string, path: string, method = 'GET', body: unknown = {}) =>
     (
