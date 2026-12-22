@@ -95,18 +95,24 @@ describe('revenue report rules', () => {
 });
 
 describe('isQuietDay', () => {
-  const day = (orders: number, collected: number, refunds: number) =>
+  const day = (orders: number, collected: number, refunds: number, cancelled = 0) =>
     ({
       items: [],
-      sales: { orders, refunds: { count: refunds, amount: refunds * 100 } },
+      sales: {
+        orders,
+        cancelled: { count: cancelled, amount: cancelled * 100 },
+        refunds: { count: refunds, amount: refunds * 100 },
+      },
       collections: { count: collected, total: collected * 100 },
     }) as unknown as RevenueReport;
-  it('is quiet only with no sales, no payments and no refunds', () => {
+  it('is quiet only with no sales, cancellations, payments or refunds', () => {
     expect(isQuietDay(day(0, 0, 0))).toBe(true);
     expect(isQuietDay(day(1, 0, 0))).toBe(false);
     // A payment on an older balance, or a refund, still makes a report worth showing.
     expect(isQuietDay(day(0, 1, 0))).toBe(false);
     expect(isQuietDay(day(0, 0, 1))).toBe(false);
+    // The server counts a cancellation on the day it happens.
+    expect(isQuietDay(day(0, 0, 0, 1))).toBe(false);
   });
 });
 

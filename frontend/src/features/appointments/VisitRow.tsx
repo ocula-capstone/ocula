@@ -68,7 +68,7 @@ export function VisitRow({
         <VisitStatusPill status={v.status} />
       </div>
       <div role="cell" className="order-5 flex-1 md:order-0 md:flex-none">
-        <MainAction visit={v} onRebook={onRebook} />
+        <MainAction visit={v} now={now} onRebook={onRebook} />
       </div>
       <div role="cell" className="order-6 md:order-0">
         <VisitMenu
@@ -115,15 +115,17 @@ function useRecordsLink() {
 // The main action of a row: one button, in the same column on every row.
 function MainAction({
   visit: v,
+  now,
   onRebook,
 }: {
   visit: Appointment;
+  now: number;
   onRebook: (v: Appointment) => void;
 }) {
   const actions = useVisitActions();
   const recordsLink = useRecordsLink();
   const hidden = <span className="sr-only"> for {v.patient}</span>;
-  const next = nextStep(v, manilaToday());
+  const next = nextStep(v, manilaToday(new Date(now)));
   if (next)
     return (
       <button

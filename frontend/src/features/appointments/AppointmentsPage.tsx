@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { EmptyState, ErrorState, Loading } from '@/components/Panel';
 import { FilterField, FilterTabs, FilterSearch } from '@/components/Filters';
 import { OptionMenu } from '@/components/OptionMenu';
@@ -47,7 +47,8 @@ const summaryOf = (picked: string[], noun: string) =>
 // Cancelled and missed visits are listed too, in their own group under the others.
 export function AppointmentsPage() {
   const { current } = useBranch();
-  const today = manilaToday();
+  const now = useNow();
+  const today = manilaToday(new Date(now));
   const [date, setDate] = useState<DateChoice>(NO_DATE);
   const [doctor, setDoctor] = useState<string[]>([]);
   const [status, setStatus] = useState<string[]>([]);
@@ -227,6 +228,7 @@ export function AppointmentsPage() {
                     key={d}
                     day={d}
                     today={today}
+                    now={now}
                     title={single ? undefined : formatWeekday(d) + (d === today ? ' · Today' : '')}
                     visits={dayVisits}
                     history={visits}
@@ -265,4 +267,15 @@ export function AppointmentsPage() {
       {booking && <StaffBookingModal start={booking} onClose={() => setBooking(null)} />}
     </>
   );
+}
+
+// The current time, refreshed every `everyMs`: Today moves at Manila midnight, and No-show appears
+// in the menu once a visit is late.
+function useNow(everyMs = 30_000): number {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const id = setInterval(() => setNow(Date.now()), everyMs);
+    return () => clearInterval(id);
+  }, [everyMs]);
+  return now;
 }

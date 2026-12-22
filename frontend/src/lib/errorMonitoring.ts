@@ -4,18 +4,32 @@ import type { ErrorEvent } from '@sentry/react';
 // means it is off and never downloaded.
 let capture: Promise<(error: unknown) => unknown> | undefined;
 
-const noQuery = (url: unknown) => (typeof url === 'string' ? url.split(/[?#]/)[0] : url);
+// A URL without its query string, and with patient codes (P-001007) and record UUIDs as :id.
+const noQuery = (url: unknown) =>
+  typeof url === 'string'
+    ? url
+        .split(/[?#]/)[0]
+        .replace(/\/p-\d+(?=\/|$)/gi, '/:id')
+        .replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi, ':id')
+    : url;
+// Contexts kept: what the SDK reports about the device, never values the app attached.
+const CONTEXT_KEYS = ['browser', 'os', 'device'];
 // Breadcrumb fields kept: where a request or page went and how it ended, never what it carried.
 const CRUMB_KEYS = ['method', 'url', 'status_code', 'from', 'to'];
 
 // Data Privacy Act: no patient names, phones or typed details leave the browser. Bodies, query
-// strings, cookies, logged values, click and console text, and every user field but the role are
-// removed. Exception text stays: the server's error messages never name a patient.
+// strings, record ids in URLs, cookies, logged values, extras, click and console text, and every
+// user field but the role are removed. Exception text stays: the server's errors never name a patient.
 export function scrubEvent(event: ErrorEvent): ErrorEvent {
-  const { request, user, breadcrumbs } = event;
+  const { request, user, breadcrumbs, contexts } = event;
   const userAgent = request?.headers?.['User-Agent'];
   return {
     ...event,
+    extra: undefined,
+    transaction: noQuery(event.transaction) as string | undefined,
+    contexts:
+      contexts &&
+      Object.fromEntries(CONTEXT_KEYS.filter((k) => k in contexts).map((k) => [k, contexts[k]])),
     request: request && {
       url: noQuery(request.url) as string | undefined,
       method: request.method,

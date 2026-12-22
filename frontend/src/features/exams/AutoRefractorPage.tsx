@@ -149,8 +149,11 @@ export function AutoRefractorPage() {
           description={`${deleting.patient}'s readings and slip photo are removed.`}
           keepLabel="Keep draft"
           confirmLabel="Delete draft"
-          disabled={deleteDraft.isPending}
-          onConfirm={() => deleteDraft.mutate(deleting, { onSettled: () => setDeleting(null) })}
+          // Closed at once: isPending comes a tick late, so a double-click would send two deletes.
+          onConfirm={() => {
+            setDeleting(null);
+            deleteDraft.mutate(deleting);
+          }}
           onClose={() => setDeleting(null)}
         />
       )}

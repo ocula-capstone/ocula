@@ -233,9 +233,10 @@ const DONE: Record<VisitAction | 'cancel', (v: Appointment) => string> = {
 };
 
 // What to tell the desk when the server refused a step, a booking or a reschedule: the shared rule,
-// except a 409 invalid_status (someone else already moved this visit), said in the desk's words.
+// except a 409 invalid_status saying the status no longer fits ("Only pending… can be…", "already
+// closed": someone else moved this visit), said in the desk's words. Time rules keep the server's.
 const failure = (e: unknown) =>
-  e instanceof ApiError && e.code === 'invalid_status'
+  e instanceof ApiError && e.code === 'invalid_status' && /^Only |already closed/.test(e.message)
     ? 'That visit has changed, so this was not saved. The list was refreshed.'
     : errorMessage(e);
 

@@ -45,10 +45,11 @@ export function categoryTotals(items: Item[], gross: number): CategoryTotal[] {
     .sort((a, b) => b.amount - a.amount);
 }
 
-// Nothing to report: no sales, no payments (on older balances too) and no refunds.
+// Nothing to report: no sales, cancellations, payments (on older balances too) or refunds.
 export const isQuietDay = (r: RevenueReport): boolean =>
   r.items.length === 0 &&
   r.sales.orders === 0 &&
+  r.sales.cancelled.count === 0 &&
   r.collections.count === 0 &&
   r.sales.refunds.count === 0;
 
