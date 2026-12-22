@@ -21,7 +21,7 @@ function Shell({ label, error, name, children }: FieldProps & { children: ReactN
       <Label htmlFor={name}>{label}</Label>
       {children}
       {error && (
-        <p id={`${name}-error`} className="text-sm text-destructive">
+        <p id={`${name}-error`} className="text-sm text-danger-ink">
           {error}
         </p>
       )}
@@ -99,7 +99,7 @@ export function FormCheck({
 // The message at the top of a form for an error that belongs to no single box.
 export function FormError({ message }: { message: string }) {
   return message ? (
-    <p role="alert" className="rounded-md bg-destructive/10 p-3 text-sm text-destructive">
+    <p role="alert" className="rounded-md bg-danger-soft p-3 text-sm text-danger-ink">
       {message}
     </p>
   ) : null;

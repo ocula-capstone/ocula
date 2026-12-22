@@ -9,3 +9,8 @@ interface PublicDoctor {
 }
 
 export const listDoctors = () => api<PublicDoctor[]>('/catalog/optometrists');
+
+// /register/company: up to 5 companies whose name has the text (3+ letters), names starting with it
+// first. No sign-in; 429 too_many_attempts after many searches from one network.
+export const searchCompanies = (search: string) =>
+  api<{ id: string; name: string }[]>(`/catalog/companies?${new URLSearchParams({ search })}`);
