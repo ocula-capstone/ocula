@@ -2,7 +2,7 @@ import { cleanup, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http } from 'msw';
 import { describe, expect, it, vi } from 'vitest';
-import { BranchSwitcher } from '@/app/BranchSwitcher';
+import { BranchSwitcher } from '@/app/Sidebar';
 import { BillingPage } from '@/features/orders/BillingPage';
 import { JobOrdersPage } from '@/features/orders/JobOrdersPage';
 import { startFakeServer } from '@/test/fakeServer';
