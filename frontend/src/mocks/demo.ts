@@ -1,4 +1,4 @@
-import { addDays, dateToDay, manilaToday } from '@/lib/dates';
+import { addDays, dateToDay, dayToDate, manilaToday } from '@/lib/dates';
 import { formatDocNo } from '@/lib/format';
 import type {
   Appointment,
@@ -81,6 +81,15 @@ const PEOPLE: [string, Branch, number, number | null, number, number][] = [
 export function buildDemo(now: Date = new Date()) {
   const today = manilaToday(now);
   const fromToday = (n: number) => addDays(today, n);
+  // The n-th clinic day from today: the doctors' weekly hours are Monday to Friday only.
+  const weekdaysAhead = (n: number): string => {
+    let day = today;
+    while (n > 0) {
+      day = addDays(day, 1);
+      if (dayToDate(day).getDay() % 6 !== 0) n--;
+    }
+    return day;
+  };
 
   // Demo patients always have a phone, an email, a last visit and a home branch, stored the way the
   // API sends them ("+639175550101", "MRB Optical Clinic Pasay"); `place` keeps the short form.
@@ -153,7 +162,8 @@ export function buildDemo(now: Date = new Date()) {
         [7, '4:00 PM', 'Eye exam', JUN, 'Booked'],
       ],
     ],
-    [4, [[12, '10:00 AM', 'Annual eye exam', JUN, 'Booked']]],
+    // The test patient's own visit, in Dr. Jun's Pasay evening hours.
+    [4, [[12, '5:00 PM', 'Annual eye exam', JUN, 'Booked']]],
     [
       5,
       [
@@ -180,7 +190,7 @@ export function buildDemo(now: Date = new Date()) {
     // An earlier no-show, so today's no-show makes two for the same patient.
     visit(fromToday(-3), [10, '9:30 AM', 'Eye exam', DAISIE, 'No-show']),
     ...todayRows.map((r) => visit(today, r)),
-    ...laterRows.flatMap(([offset, rows]) => rows.map((r) => visit(fromToday(offset), r))),
+    ...laterRows.flatMap(([offset, rows]) => rows.map((r) => visit(weekdaysAhead(offset), r))),
   ];
   const openSlots: OpenSlot[] = ['12:00 PM', '12:30 PM', '4:30 PM', '5:00 PM'].map((time, i) => ({
     id: `demo-s${i + 1}`,

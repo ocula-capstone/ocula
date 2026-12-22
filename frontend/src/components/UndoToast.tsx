@@ -3,9 +3,9 @@ import { useSyncExternalStore } from 'react';
 import { currentToast, dismissUndo, subscribe } from '@/lib/undoToast';
 
 // Shows the current message (see lib/undoToast.ts); AppShell mounts it once, so every toast in the
-// app looks the same. A white card with a done mark (an alert mark for a failure) and a one-line message (as wide as it needs,
-// cut with … only past the screen's edge): bottom right on a laptop, and centred above
-// the patient bottom bar on a phone. `key` replays the entrance when a newer message replaces one.
+// app looks the same. A white card with a done mark (an alert mark for a failure) and the message
+// (as wide as it needs, wrapping at the screen's edge, never cut): bottom right on a laptop, and
+// centred above the patient bottom bar on a phone. `key` replays the entrance when a newer message replaces one.
 export function UndoToastHost() {
   const toast = useSyncExternalStore(subscribe, currentToast, () => null);
   if (!toast) return null;
@@ -20,9 +20,7 @@ export function UndoToastHost() {
       ) : (
         <CircleCheck aria-hidden className="size-5 shrink-0 text-success" strokeWidth={2} />
       )}
-      <p title={toast.message} className="min-w-0 flex-1 truncate font-medium">
-        {toast.message}
-      </p>
+      <p className="min-w-0 flex-1 font-medium break-words">{toast.message}</p>
       {toast.undo && (
         <button
           type="button"

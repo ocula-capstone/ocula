@@ -150,7 +150,7 @@ export function PatientCards({
             <div className="flex items-start gap-3">
               <Avatar name={p.name} className="size-11" />
               <div className="min-w-0 flex-1">
-                <Link to={p.id} className={cn(NAME_LINK, 'truncate text-base')}>
+                <Link to={p.id} className={cn(NAME_LINK, 'line-clamp-2 text-base break-words')}>
                   {p.name}
                 </Link>
                 <p className="text-[13px] text-subtle tabular-nums">{p.code}</p>

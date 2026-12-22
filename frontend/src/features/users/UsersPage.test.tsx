@@ -24,6 +24,8 @@ describe('UsersPage', () => {
     server.use(http.get('*/api/users', () => delay('infinite')));
     renderPage();
     expect(await within(list()).findByRole('status')).toHaveTextContent('Loading');
+    // No count until there is one to give: "Accounts 0" would read as no accounts.
+    expect(screen.getByRole('heading', { name: 'Accounts' })).toBeInTheDocument();
   });
 
   it('lists the clinic accounts with role and branch; the admin can only be edited', async () => {

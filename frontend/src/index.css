@@ -2,7 +2,14 @@
 @import 'tw-animate-css';
 @import 'shadcn/tailwind.css';
 
-@custom-variant dark (&:is(.dark *));
+/* Screen only, like the .dark tokens below, so printouts stay light. */
+@custom-variant dark {
+  @media screen {
+    &:is(.dark *) {
+      @slot;
+    }
+  }
+}
 
 @theme {
   /* The sign-in pages: the form card, and the navy panel on wide screens (navy #102b46 shadows). */
@@ -143,76 +150,79 @@
   --sidebar-ring: oklch(0.708 0 0);
 }
 
-.dark {
-  color-scheme: dark;
-  /* Our tokens. The navy sidebar and the brand blue stay as they are. */
-  --color-page: #232f4b;
-  --color-surface: #2d3a59;
-  --color-ink: #e7ecf6;
-  --color-subtle: #b0bbd2;
-  --color-line: #4a5b7e;
-  --color-field-border: #6c7ea6;
-  --color-icon: #8d9ab5;
-  --color-placeholder: #8f9bb2;
-  --color-brand: #34497a;
-  --color-brand-hover: #2c3f6b;
-  --color-action: #4c66e0;
-  --color-action-hover: #3f57c9;
-  --color-action-text: #b9c6f7;
-  --color-brand-link: #b4c3e3;
-  --color-brand-text: #b4c3e3;
-  --color-success: #3fb67f;
-  --color-success-soft: #2a4a45;
-  --color-success-ink: #a7e3c2;
-  --color-success-line: #3f6d62;
-  --color-warning: #e0a82e;
-  --color-warning-soft: #4a4231;
-  --color-warning-ink: #f3d98b;
-  --color-warning-line: #6b5c3a;
-  --color-danger: #c4372a;
-  --color-danger-hover: #a82d21;
-  --color-danger-soft: #4f3342;
-  --color-danger-ink: #ffb4ac;
-  --color-danger-line: #7a4553;
-  --color-info: #4fc0cc;
-  --color-info-soft: #2a4c5c;
-  --color-info-ink: #9fe0ea;
-  --color-info-line: #3f6f80;
-  --color-neutral-soft: #394868;
-  --color-neutral-line: #4a5b7e;
-  /* The generated components read these. */
-  --background: #232f4b;
-  --foreground: #e7ecf6;
-  --card: #2d3a59;
-  --card-foreground: #e7ecf6;
-  --popover: #2d3a59;
-  --popover-foreground: #e7ecf6;
-  --primary: var(--color-brand);
-  --primary-foreground: oklch(0.985 0 0);
-  --secondary: #394868;
-  --secondary-foreground: #e7ecf6;
-  --muted: #394868;
-  --muted-foreground: #b0bbd2;
-  --accent: #394868;
-  --accent-foreground: #e7ecf6;
-  /* Used as text (form errors, red menu items), so it takes the red made for text. */
-  --destructive: var(--color-danger-ink);
-  --border: #4a5b7e;
-  --input: #6c7ea6;
-  --ring: var(--color-brand-link);
-  --chart-1: oklch(0.87 0 0);
-  --chart-2: oklch(0.556 0 0);
-  --chart-3: oklch(0.439 0 0);
-  --chart-4: oklch(0.371 0 0);
-  --chart-5: oklch(0.269 0 0);
-  --sidebar: oklch(0.205 0 0);
-  --sidebar-foreground: oklch(0.985 0 0);
-  --sidebar-primary: oklch(0.488 0.243 264.376);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.269 0 0);
-  --sidebar-accent-foreground: oklch(0.985 0 0);
-  --sidebar-border: oklch(1 0 0 / 10%);
-  --sidebar-ring: oklch(0.556 0 0);
+/* Screen only: any printout uses the light colours, whatever the theme. */
+@media screen {
+  .dark {
+    color-scheme: dark;
+    /* Our tokens. The navy sidebar and the brand blue stay as they are. */
+    --color-page: #232f4b;
+    --color-surface: #2d3a59;
+    --color-ink: #e7ecf6;
+    --color-subtle: #b0bbd2;
+    --color-line: #4a5b7e;
+    --color-field-border: #6c7ea6;
+    --color-icon: #8d9ab5;
+    --color-placeholder: #8f9bb2;
+    --color-brand: #34497a;
+    --color-brand-hover: #2c3f6b;
+    --color-action: #4c66e0;
+    --color-action-hover: #3f57c9;
+    --color-action-text: #b9c6f7;
+    --color-brand-link: #b4c3e3;
+    --color-brand-text: #b4c3e3;
+    --color-success: #3fb67f;
+    --color-success-soft: #2a4a45;
+    --color-success-ink: #a7e3c2;
+    --color-success-line: #3f6d62;
+    --color-warning: #e0a82e;
+    --color-warning-soft: #4a4231;
+    --color-warning-ink: #f3d98b;
+    --color-warning-line: #6b5c3a;
+    --color-danger: #c4372a;
+    --color-danger-hover: #a82d21;
+    --color-danger-soft: #4f3342;
+    --color-danger-ink: #ffb4ac;
+    --color-danger-line: #7a4553;
+    --color-info: #4fc0cc;
+    --color-info-soft: #2a4c5c;
+    --color-info-ink: #9fe0ea;
+    --color-info-line: #3f6f80;
+    --color-neutral-soft: #394868;
+    --color-neutral-line: #4a5b7e;
+    /* The generated components read these. */
+    --background: #232f4b;
+    --foreground: #e7ecf6;
+    --card: #2d3a59;
+    --card-foreground: #e7ecf6;
+    --popover: #2d3a59;
+    --popover-foreground: #e7ecf6;
+    --primary: var(--color-brand);
+    --primary-foreground: oklch(0.985 0 0);
+    --secondary: #394868;
+    --secondary-foreground: #e7ecf6;
+    --muted: #394868;
+    --muted-foreground: #b0bbd2;
+    --accent: #394868;
+    --accent-foreground: #e7ecf6;
+    /* Used as text (form errors, red menu items), so it takes the red made for text. */
+    --destructive: var(--color-danger-ink);
+    --border: #4a5b7e;
+    --input: #6c7ea6;
+    --ring: var(--color-brand-link);
+    --chart-1: oklch(0.87 0 0);
+    --chart-2: oklch(0.556 0 0);
+    --chart-3: oklch(0.439 0 0);
+    --chart-4: oklch(0.371 0 0);
+    --chart-5: oklch(0.269 0 0);
+    --sidebar: oklch(0.205 0 0);
+    --sidebar-foreground: oklch(0.985 0 0);
+    --sidebar-primary: oklch(0.488 0.243 264.376);
+    --sidebar-primary-foreground: oklch(0.985 0 0);
+    --sidebar-accent: oklch(0.269 0 0);
+    --sidebar-accent-foreground: oklch(0.985 0 0);
+    --sidebar-border: oklch(1 0 0 / 10%);
+    --sidebar-ring: oklch(0.556 0 0);
+  }
 }
 
 @layer base {

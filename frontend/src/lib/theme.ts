@@ -42,8 +42,8 @@ const subscribe = (listener: () => void) => {
 export const useTheme = () =>
   [useSyncExternalStore(subscribe, readTheme, () => 'light'), setTheme] as const;
 
-// Call once inside the app shell. The dark class sits on <html> only while the shell is on screen,
-// so the login and register pages always stay light.
+// Call once inside the app shell (and the crash page that replaces it). The dark class sits on
+// <html> only while one of them is on screen, so the login and register pages always stay light.
 export function useApplyTheme() {
   const [theme] = useTheme();
   useLayoutEffect(() => {
