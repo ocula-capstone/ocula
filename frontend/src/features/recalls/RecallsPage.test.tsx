@@ -7,7 +7,7 @@ import { startFakeServer } from '@/test/fakeServer';
 import { fakeUser, renderWithProviders } from '@/test/render';
 
 // "Now" is Thursday 26 Nov 2026 in Manila. The recalls live on the fake server.
-vi.mock('@/mocks/samples', () => {
+vi.mock('@/mocks/demo', () => {
   const rc = (
     id: string,
     patient: string,

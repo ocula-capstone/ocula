@@ -5,13 +5,13 @@ import { Route, Routes, useLocation } from 'react-router';
 import { describe, expect, it, vi } from 'vitest';
 import { StaffDashboard } from '@/features/dashboard/StaffDashboard';
 import { AutoRefractorPage } from '@/features/exams/AutoRefractorPage';
-import { PASAY } from '@/mocks/branches';
-import { jobOrders } from '@/mocks/samples';
+import { PASAY } from '@/mocks/users';
+import { jobOrders } from '@/mocks/demo';
 import { startFakeServer } from '@/test/fakeServer';
 import { fakeUser, renderWithProviders } from '@/test/render';
 
 // Test-only rows, in the order the comp shows them. The numbers below follow from these.
-vi.mock('@/mocks/samples', () => {
+vi.mock('@/mocks/demo', () => {
   const rc = (
     id: string,
     patient: string,

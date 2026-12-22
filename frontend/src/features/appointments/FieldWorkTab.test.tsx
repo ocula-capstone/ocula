@@ -8,11 +8,11 @@ import { useStartExam } from '@/features/exams/useExams';
 import { startFakeServer } from '@/test/fakeServer';
 import { fakeUser, renderWithProviders } from '@/test/render';
 import { http, HttpResponse } from 'msw';
-import { PASAY } from '@/mocks/branches';
+import { PASAY } from '@/mocks/users';
 
 // 7 patients: the fake server puts the first 4 at Acme Corporation, the next 2 at ACME Corp.
-vi.mock('@/mocks/samples', async (original) => ({
-  ...(await original<typeof import('@/mocks/samples')>()),
+vi.mock('@/mocks/demo', async (original) => ({
+  ...(await original<typeof import('@/mocks/demo')>()),
   agenda: [],
   patients: Array.from({ length: 7 }, (_, i) => ({
     id: `p-${i + 1}`,

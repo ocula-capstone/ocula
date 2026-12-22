@@ -8,7 +8,7 @@ import { AppointmentsPage } from '@/features/appointments/AppointmentsPage';
 import { startFakeServer } from '@/test/fakeServer';
 import { fakeUser, renderWithProviders } from '@/test/render';
 
-vi.mock('@/mocks/samples', () => {
+vi.mock('@/mocks/demo', () => {
   const v = (
     id: string,
     patient: string,

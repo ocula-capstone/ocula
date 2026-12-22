@@ -8,7 +8,7 @@ import { fakeUser, renderWithProviders } from '@/test/render';
 // "Now" is Thursday 26 Nov 2026 in Manila. The signed-in patient (P-001013) has two final exams: one
 // last month and one in 2025, whose prescription ran out 12 months later. Someone else's exam must
 // not show.
-vi.mock('@/mocks/samples', () => {
+vi.mock('@/mocks/demo', () => {
   const exam = (id: string, patientId: string, day: string, diagnosis: string) => ({
     id,
     patientId,

@@ -1,10 +1,10 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { branches } from '@/mocks/branches';
+import { branches } from '@/mocks/users';
 import { authedUser, MOCK_CODE, resetMockData } from '@/mocks/handlers';
 import { startFakeServer } from '@/test/fakeServer';
 
 // Two patient rows for GET /patients; the demo data is off in tests.
-vi.mock('@/mocks/samples', () => ({
+vi.mock('@/mocks/demo', () => ({
   doctors: ['Dr. Jun Bueza', 'Dr. Daisie Bueza'],
   // Ana's checkup is due; Ben's too, so his stays open when only Ana books.
   recalls: [

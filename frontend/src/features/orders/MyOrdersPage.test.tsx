@@ -7,7 +7,7 @@ import { fakeUser, renderWithProviders } from '@/test/render';
 
 // The fake server's orders come from these receipts; the signed-in patient is the demo login
 // (patient P-001013), so only that patient's order is listed.
-vi.mock('@/mocks/samples', () => {
+vi.mock('@/mocks/demo', () => {
   const p = (id: string, name: string) => ({
     id,
     name,

@@ -1,7 +1,7 @@
 import { screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { StaffBookingModal } from '@/features/appointments/StaffBookingModal';
-import { PASAY, TAGUIG } from '@/mocks/branches';
+import { PASAY, TAGUIG } from '@/mocks/users';
 import { startFakeServer } from '@/test/fakeServer';
 import { fakeUser, renderWithProviders } from '@/test/render';
 

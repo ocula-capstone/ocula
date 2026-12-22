@@ -1,6 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { branches } from '@/mocks/branches';
-import { toApiUser, users } from '@/mocks/users';
+import { branches, toApiUser, users } from '@/mocks/users';
 
 const PASAY = { id: 'b-pasay', code: 'PASAY', name: 'MRB Optical Clinic Pasay' };
 const TAGUIG = { id: 'b-taguig', code: 'TAGUIG', name: 'MRB Optical Clinic Taguig' };

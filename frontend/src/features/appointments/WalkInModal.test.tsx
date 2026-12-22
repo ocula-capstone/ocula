@@ -8,7 +8,7 @@ import { startFakeServer } from '@/test/fakeServer';
 import { fakeUser, renderWithProviders } from '@/test/render';
 
 // One patient on file at Pasay; no visits yet. The fake server keeps what the tests book.
-vi.mock('@/mocks/samples', () => ({
+vi.mock('@/mocks/demo', () => ({
   agenda: [],
   recalls: [],
   doctors: ['Dr. Jun Bueza', 'Dr. Daisie Bueza'],

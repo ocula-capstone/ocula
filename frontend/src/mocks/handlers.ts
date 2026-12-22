@@ -1,5 +1,12 @@
 import { delay, HttpResponse, http } from 'msw';
-import { users, addRegisteredUser, saveUsers, toApiUser, type MockUser } from '@/mocks/users';
+import {
+  users,
+  addRegisteredUser,
+  saveUsers,
+  toApiUser,
+  type MockUser,
+  branches,
+} from '@/mocks/users';
 import {
   addDays,
   formatManilaTime,
@@ -22,9 +29,8 @@ import {
   recalls as seededRecalls,
   scans,
   stock,
-} from '@/mocks/samples';
+} from '@/mocks/demo';
 import { readSavedList, readSavedListOr, writeSavedList } from '@/mocks/storage';
-import { branches } from '@/mocks/branches';
 import { from24, minutesOf, to24 } from '@/features/appointments/days';
 import { REPAIR_SHOP } from '@/api/orders';
 import { SLOT_LENGTHS } from '@/features/schedules/format';

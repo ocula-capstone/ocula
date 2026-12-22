@@ -11,7 +11,7 @@ import type { AuthUser } from '@/types/auth';
 import { dismissUndo, showError, showUndo } from '@/lib/undoToast';
 
 // Three overdue recalls and one due today: only the overdue ones count on the badge.
-vi.mock('@/mocks/samples', () => {
+vi.mock('@/mocks/demo', () => {
   const rc = (id: string, daysOverdue: number) => ({
     id,
     patientId: id,

@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { useSlotTimes } from '@/features/appointments/useBooking';
 import { startFakeServer } from '@/test/fakeServer';
 
-vi.mock('@/mocks/samples', () => ({
+vi.mock('@/mocks/demo', () => ({
   agenda: [],
   patients: [],
   doctors: ['Dr. Jun Bueza', 'Dr. Daisie Bueza'],

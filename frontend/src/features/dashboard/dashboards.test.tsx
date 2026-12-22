@@ -11,7 +11,7 @@ import { fakeUser, renderWithProviders } from '@/test/render';
 
 // A clinic with no records yet: every dashboard must still render and say so. StaffDashboard.test
 // covers the staff dashboard with data.
-vi.mock('@/mocks/samples', () => ({
+vi.mock('@/mocks/demo', () => ({
   recalls: [],
   patients: [],
   agenda: [],

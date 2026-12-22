@@ -9,7 +9,7 @@ import { startFakeServer } from '@/test/fakeServer';
 import { fakeUser, renderWithProviders } from '@/test/render';
 
 // The fake server's orders come from these receipts.
-vi.mock('@/mocks/samples', () => {
+vi.mock('@/mocks/demo', () => {
   const p = (id: string, name: string, branch = 'MRB Optical Clinic Pasay') => ({
     id,
     name,

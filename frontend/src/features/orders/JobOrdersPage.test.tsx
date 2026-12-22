@@ -10,7 +10,7 @@ import { fakeUser, renderWithProviders } from '@/test/render';
 // The job orders live on the fake server. JO-12 belongs
 // to order OR-12 (1,000 pesos, half paid); a job with no order of its own and an odd number is
 // paid.
-vi.mock('@/mocks/samples', () => {
+vi.mock('@/mocks/demo', () => {
   const p = (id: string, name: string, phone: string | null = null) => ({
     id,
     name,
