@@ -141,15 +141,7 @@ export function ItemModal({ editing, onClose }: { editing?: ProductDetails; onCl
           );
         }}
       >
-        <FormError
-          message={
-            add.error && !skuTaken
-              ? errorMessage(add.error)
-              : remove.error
-                ? errorMessage(remove.error)
-                : ''
-          }
-        />
+        <FormError message={add.error && !skuTaken ? errorMessage(add.error) : ''} />
         <FormSelect
           label="Kind"
           name="item-category"
@@ -229,12 +221,16 @@ export function ItemModal({ editing, onClose }: { editing?: ProductDetails; onCl
           title="Remove this item?"
           description={`${editing.name} comes off sale.`}
           confirmLabel="Remove"
-          onConfirm={() => {
+          disabled={remove.isPending}
+          onConfirm={() => remove.mutate(editing, { onSuccess: onClose })}
+          onClose={() => {
+            remove.reset();
             setConfirming(false);
-            remove.mutate(editing, { onSuccess: onClose });
           }}
-          onClose={() => setConfirming(false)}
-        />
+        >
+          {/* The refusal shows here, by Remove: the form's top is off screen on a phone. */}
+          <FormError message={remove.error ? errorMessage(remove.error) : ''} />
+        </ConfirmDialog>
       )}
     </Modal>
   );
