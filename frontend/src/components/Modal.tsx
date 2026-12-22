@@ -33,7 +33,13 @@ export function Modal({
   children: ReactNode;
 }) {
   return (
-    <Dialog.Root open onOpenChange={(open) => !open && onClose()}>
+    <Dialog.Root
+      open
+      onOpenChange={(open, { reason, event }) =>
+        // The second click of a double click that opened it lands outside it: not a close.
+        !open && !(reason === 'outside-press' && (event as MouseEvent).detail > 1) && onClose()
+      }
+    >
       <Dialog.Portal>
         <Dialog.Backdrop className="fixed inset-0 z-50 bg-navy-900/50 print:hidden transition-opacity duration-150 data-ending-style:opacity-0 data-starting-style:opacity-0 motion-reduce:transition-none" />
         <Dialog.Popup

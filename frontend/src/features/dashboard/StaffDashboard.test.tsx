@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { delay, http, HttpResponse } from 'msw';
 import { Route, Routes, useLocation } from 'react-router';
@@ -180,6 +180,23 @@ describe('StaffDashboard header', () => {
     await userEvent.setup().click(screen.getByRole('button', { name: /^New/ }));
     await userEvent.setup().click(await screen.findByRole('menuitem', { name: choice }));
     expect(await screen.findByRole('dialog', { name: window })).toBeInTheDocument();
+  });
+
+  it('New menu: a double click on a choice leaves its window open', async () => {
+    renderPage();
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('button', { name: /^New/ }));
+    await user.dblClick(await screen.findByRole('menuitem', { name: 'New patient' }));
+    const dialog = await screen.findByRole('dialog', { name: 'New patient' });
+    // In a browser the second click lands on the dimmed page that just opened under the pointer.
+    const backdrop = document.querySelector('[role="presentation"]')!;
+    for (const type of ['pointerdown', 'mousedown', 'pointerup', 'mouseup', 'click'])
+      fireEvent(backdrop, new MouseEvent(type, { bubbles: true, detail: 2 }));
+    await new Promise((r) => setTimeout(r, 50));
+    expect(dialog).toBeInTheDocument();
+    // A single click outside still closes it.
+    await user.click(backdrop);
+    await waitFor(() => expect(dialog).not.toBeInTheDocument());
   });
 
   it('New menu: Start exam opens the Start exam window on the exams screen', async () => {
