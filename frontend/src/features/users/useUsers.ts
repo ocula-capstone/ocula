@@ -5,6 +5,7 @@ import { showError, showUndo } from '@/lib/undoToast';
 import { useDebounced } from '@/lib/useDebounced';
 import { useRefresh } from '@/lib/useRefresh';
 import type { StaffAccount } from '@/types/auth';
+import { loadOf } from '@/lib/load';
 
 // The clinic's accounts, kept under 'users': the list by role and search, disabling or enabling
 // one (with Undo), and a new one-time password.
@@ -18,9 +19,7 @@ export function useUsers(role: StaffAccount['role'] | undefined, query: string) 
   });
   return {
     users: result.data ?? [],
-    isLoading: result.isPending,
-    error: result.error,
-    retry: () => void result.refetch(),
+    ...loadOf(result),
   };
 }
 

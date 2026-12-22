@@ -7,7 +7,6 @@ import { SummaryCard } from '@/components/SummaryCard';
 import { DateTimeStep, PatientStep } from '@/features/appointments/BookingParts';
 import { SERVICES, STEPS, type BookingStart } from '@/features/appointments/booking';
 import type { PatientChoice } from '@/features/patients/PatientPicker';
-import { from24, to24 } from '@/features/appointments/days';
 import { useSlotBooking } from '@/features/appointments/useBooking';
 import { useBranch } from '@/features/branches/branchContext';
 import { formatLongDay, formatWeekday } from '@/lib/dates';
@@ -50,7 +49,7 @@ export function BookingModal({
   const [day, setDay] = useState(start.day);
   // A new visit starts on the time it was opened from (a free-time row). A visit being moved picks
   // a new one: on the server's free times its own time shows as booked.
-  const [time, setTime] = useState(start.time && !moving ? to24(start.time) : '');
+  const [time, setTime] = useState(start.time && !moving ? start.time : '');
   const [error, setError] = useState('');
   // A visit being moved already has its patient and service, so it opens on the date.
   const [step, setStep] = useState(moving ? 1 : 0);
@@ -63,7 +62,7 @@ export function BookingModal({
   const source = useSlotBooking(
     branchChoices?.find((b) => b.code === branch)?.id ?? fallbackBranchId,
     start,
-    { today, day, time: time ? from24(time) : '', branch },
+    { today, day, time, branch },
   );
 
   const canGo = [Boolean(patient), Boolean(time && !source.conflict), !source.saving][step];
@@ -79,7 +78,7 @@ export function BookingModal({
     ...(branchName ? ([['Branch', branchName]] as [string, string][]) : []),
     ...(source.who ? ([['Doctor', source.who]] as [string, string][]) : []),
   ];
-  const when = `${formatLongDay(day)} · ${time ? from24(time) : ''}`;
+  const when = `${formatLongDay(day)} · ${time}`;
 
   async function book() {
     if (!patient || !time) return;
@@ -154,7 +153,7 @@ export function BookingModal({
           }}
           summaries={[
             [patient?.name, service].filter(Boolean).join(' · '),
-            time ? `${formatWeekday(day)} · ${from24(time)}` : '',
+            time ? `${formatWeekday(day)} · ${time}` : '',
             '',
           ]}
           canGo={canGo}

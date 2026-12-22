@@ -35,18 +35,6 @@ export function useSlotTimes(
     queryFn: () => listSlots(branchId ?? '', day),
     enabled: Boolean(branchId),
   });
-  // The next days' times load in the background, so picking another day shows them at once.
-  const queryClient = useQueryClient();
-  useEffect(() => {
-    if (!branchId) return;
-    for (let i = 1; i <= 6; i++) {
-      const next = addDays(day, i);
-      void queryClient.prefetchQuery({
-        queryKey: ['slots', branchId, next],
-        queryFn: () => listSlots(branchId, next),
-      });
-    }
-  }, [queryClient, branchId, day]);
   const slots = result.data ?? [];
   const doctors = [...new Map(slots.map((s) => [s.doctorId, s.doctor]))].map(([id, name]) => ({
     id,
@@ -97,6 +85,18 @@ export function useSlotBooking(
 ): BookingSource {
   const [doctorId, setDoctorId] = useState<string | null>(start.doctorId ?? null);
   const slots = useSlotTimes(branchId, pick.day, doctorId, pick.time);
+  // The next days' times load in the background, so picking another day shows them at once.
+  const queryClient = useQueryClient();
+  useEffect(() => {
+    if (!branchId) return;
+    for (let i = 1; i <= 6; i++) {
+      const next = addDays(pick.day, i);
+      void queryClient.prefetchQuery({
+        queryKey: ['slots', branchId, next],
+        queryFn: () => listSlots(branchId, next),
+      });
+    }
+  }, [queryClient, branchId, pick.day]);
   const saving = useSaveVisit();
   return {
     times: slots.times,

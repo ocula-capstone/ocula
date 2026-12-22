@@ -1,6 +1,7 @@
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { checkDay, listSavedDays, saveDay, type SavedDay } from '@/api/reports';
 import { useRefresh } from '@/lib/useRefresh';
+import { loadOf } from '@/lib/load';
 
 // The day's check ("Checked by …"), kept under 'reports': a branch's saved day, and checking it
 // (saving it first when it is not saved yet). The archive lists the saved days.
@@ -13,9 +14,7 @@ export function useSavedDays(branchId: string | undefined, from: string, to: str
   });
   return {
     days: result.data ?? [],
-    isLoading: result.isPending,
-    error: result.error,
-    retry: () => void result.refetch(),
+    ...loadOf(result),
   };
 }
 

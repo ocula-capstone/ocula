@@ -6,6 +6,7 @@ import { showUndo } from '@/lib/undoToast';
 import { useDebounced } from '@/lib/useDebounced';
 import { useRefresh } from '@/lib/useRefresh';
 import type { Company } from '@/types/clinic';
+import { loadOf } from '@/lib/load';
 
 // The company list, kept under 'companies'; merging (which also moves patients) and removing one.
 
@@ -18,9 +19,7 @@ export function useCompanies(query: string) {
   });
   return {
     companies: result.data ?? [],
-    isLoading: result.isPending,
-    error: result.error,
-    retry: () => void result.refetch(),
+    ...loadOf(result),
   };
 }
 

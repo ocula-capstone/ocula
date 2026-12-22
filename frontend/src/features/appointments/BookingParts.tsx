@@ -7,7 +7,6 @@ import { OptionMenu } from '@/components/OptionMenu';
 import { PatientPicker, type PatientChoice } from '@/features/patients/PatientPicker';
 import { CalendarPanel } from '@/components/CalendarPanel';
 import { TimeGrid } from '@/features/appointments/TimeGrid';
-import { from24 } from '@/features/appointments/days';
 import type { GridTime } from '@/features/appointments/rules';
 
 function Label({ children }: { children: ReactNode }) {
@@ -123,7 +122,7 @@ export function DateTimeStep({
   isDisabled: (day: string) => boolean;
   times: GridTime[];
   notice?: string;
-  // "HH:MM", or '' while no time is picked.
+  // "9:30 AM", or '' while no time is picked.
   time: string;
   onTime: (time: string) => void;
   doctors?: { id: string; name: string }[];
@@ -192,7 +191,7 @@ export function DateTimeStep({
               className="mt-px size-5 shrink-0 text-warning"
             />
             <span>
-              <strong className="font-bold">{from24(time)} is taken.</strong> Pick another time.
+              <strong className="font-bold">{time} is taken.</strong> Pick another time.
             </span>
           </p>
         )}

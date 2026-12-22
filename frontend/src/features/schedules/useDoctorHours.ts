@@ -4,6 +4,7 @@ import { listDoctors } from '@/api/catalog';
 import { deleteSchedule, listSchedules } from '@/api/schedules';
 import { showError, showUndo } from '@/lib/undoToast';
 import { useRefresh } from '@/lib/useRefresh';
+import { loadOf } from '@/lib/load';
 
 // Every doctor's weekly hours at both branches, kept under 'schedules', and removing one. Hours
 // decide the free booking times, so the slots refresh too.
@@ -12,9 +13,7 @@ export function useDoctorHours() {
   const result = useQuery({ queryKey: ['schedules', 'all'], queryFn: () => listSchedules() });
   return {
     hours: result.data ?? [],
-    isLoading: result.isPending,
-    error: result.error,
-    retry: () => void result.refetch(),
+    ...loadOf(result),
   };
 }
 

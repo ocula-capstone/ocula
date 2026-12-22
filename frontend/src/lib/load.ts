@@ -5,7 +5,7 @@ export type LoadState = { isLoading: boolean; error: unknown; retry: () => void 
 export const loaded = (q: { isLoading: boolean; error: unknown }) => !q.isLoading && !q.error;
 
 // One query's LoadState.
-export const loadOf = (q: { isPending: boolean; error: unknown; refetch: () => unknown }) => ({
+export const loadOf = <E>(q: { isPending: boolean; error: E; refetch: () => unknown }) => ({
   isLoading: q.isPending,
   error: q.error,
   retry: () => void q.refetch(),
