@@ -35,7 +35,8 @@ export function ResetPasswordPage() {
       ) : (
         <form onSubmit={onSubmit} noValidate className="flex flex-col gap-3">
           <AuthMessages error={formError} />
-          <AuthField phone={!desktop}
+          <AuthField
+            phone={!desktop}
             label="New password"
             icon={Lock}
             type="password"
@@ -44,7 +45,8 @@ export function ResetPasswordPage() {
             error={errors.newPassword?.message}
             {...register('newPassword')}
           />
-          <AuthField phone={!desktop}
+          <AuthField
+            phone={!desktop}
             label="Confirm new password"
             icon={Check}
             type="password"

@@ -34,7 +34,8 @@ export function ForgotPasswordPage() {
       ) : (
         <form onSubmit={onSubmit} noValidate className="flex flex-col gap-3">
           <AuthMessages error={formError} />
-          <AuthField phone={!desktop}
+          <AuthField
+            phone={!desktop}
             label="Email"
             icon={Mail}
             type="email"

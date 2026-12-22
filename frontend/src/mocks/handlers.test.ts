@@ -534,9 +534,7 @@ describe('roles (fake server, as the controllers’ @Roles)', () => {
 
   it('a doctor adds and edits patient files, but logins and recall calls are the desk’s', async () => {
     expect(await status('u-doctor', '/patients', 'POST', { fullName: 'New Person' })).toBe(201);
-    expect(await status('u-doctor', '/patients/P-1', 'PATCH', { fullName: 'Ana Reyes' })).toBe(
-      200,
-    );
+    expect(await status('u-doctor', '/patients/P-1', 'PATCH', { fullName: 'Ana Reyes' })).toBe(200);
     for (const path of [
       '/patients/P-2/portal-access',
       '/patients/P-2/reset-password',

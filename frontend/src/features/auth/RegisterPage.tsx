@@ -7,7 +7,12 @@ import { Building2, CalendarDays, Check, Lock, Mail, Phone, User } from 'lucide-
 import { useWatch } from 'react-hook-form';
 import { errorMessage } from '@/api/client';
 import { AuthFooter, AuthFrame, AuthMessages } from '@/features/auth/AuthLayout';
-import { AuthField, ConsentCheck, MobileSubmitButton, ShowToggle } from '@/features/auth/AuthFields';
+import {
+  AuthField,
+  ConsentCheck,
+  MobileSubmitButton,
+  ShowToggle,
+} from '@/features/auth/AuthFields';
 import { useCompanySearch } from '@/features/companies/useCompanies';
 import { textLink } from '@/components/buttons';
 
@@ -64,7 +69,8 @@ export function RegisterScreen({ form, desktop }: { form: RegisterForm; desktop:
       <form onSubmit={onSubmit} noValidate className="flex flex-col gap-3">
         <AuthMessages error={formError ?? ''} />
         {form.company && <CompanyField form={form} desktop={desktop} />}
-        <AuthField phone={!desktop}
+        <AuthField
+          phone={!desktop}
           label="Full Name"
           icon={User}
           autoComplete="name"
@@ -72,7 +78,8 @@ export function RegisterScreen({ form, desktop }: { form: RegisterForm; desktop:
           error={errors.fullName?.message}
           {...register('fullName')}
         />
-        <AuthField phone={!desktop}
+        <AuthField
+          phone={!desktop}
           label="Email Address (optional)"
           icon={Mail}
           type="email"
@@ -82,7 +89,8 @@ export function RegisterScreen({ form, desktop }: { form: RegisterForm; desktop:
           {...register('email')}
         />
         <div className={PAIR}>
-          <AuthField phone={!desktop}
+          <AuthField
+            phone={!desktop}
             label="Contact Number"
             icon={Phone}
             prefix="+63"
@@ -93,7 +101,8 @@ export function RegisterScreen({ form, desktop }: { form: RegisterForm; desktop:
             error={errors.phone?.message}
             {...register('phone')}
           />
-          <AuthField phone={!desktop}
+          <AuthField
+            phone={!desktop}
             label="Date of Birth"
             icon={CalendarDays}
             type="text"
@@ -106,7 +115,8 @@ export function RegisterScreen({ form, desktop }: { form: RegisterForm; desktop:
           />
         </div>
         <div className={PAIR}>
-          <AuthField phone={!desktop}
+          <AuthField
+            phone={!desktop}
             label="Password"
             icon={Lock}
             type={shown.password ? 'text' : 'password'}
@@ -117,7 +127,8 @@ export function RegisterScreen({ form, desktop }: { form: RegisterForm; desktop:
             trailing={toggle('password', 'password')}
             {...registerPassword()}
           />
-          <AuthField phone={!desktop}
+          <AuthField
+            phone={!desktop}
             label="Confirm Password"
             icon={Check}
             iconClassName={passwordsMatch ? 'text-success' : undefined}
@@ -173,7 +184,8 @@ function CompanyField({ form, desktop }: { form: RegisterForm; desktop: boolean 
   const matches = search.data ?? [];
   return (
     <div className="flex flex-col">
-      <AuthField phone={!desktop}
+      <AuthField
+        phone={!desktop}
         label="Company"
         icon={Building2}
         name="companyId"

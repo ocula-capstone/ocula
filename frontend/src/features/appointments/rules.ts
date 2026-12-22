@@ -97,8 +97,7 @@ export function openStretches(times: GridTime[], booked: string[], day: string):
     const m = minutesOf(t.time);
     const last = out[out.length - 1];
     if (last && m - prev === VISIT_MINUTES) last.minutes += VISIT_MINUTES;
-    else
-      out.push({ id: `${day}-${t.time}`, day, time: t.time, minutes: VISIT_MINUTES });
+    else out.push({ id: `${day}-${t.time}`, day, time: t.time, minutes: VISIT_MINUTES });
     prev = m;
   }
   return out;
@@ -113,7 +112,6 @@ export interface VisitGroup {
   title: string;
   visits: Appointment[];
 }
-
 
 // One day's visits in seven groups, each in its own order: who needs attention now (patients who
 // are waiting, by appointment time), which online bookings still need confirming, who is ready to

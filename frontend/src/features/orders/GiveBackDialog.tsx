@@ -7,7 +7,6 @@ import { useCancelOrder, useRefundOrder } from '@/features/orders/useBilling';
 import { formatPeso } from '@/lib/money';
 import type { Bill } from '@/types/clinic';
 
-
 // Money going back on an order, with the reason: a refund of part or all that was kept, or a cancel
 // that refunds all of it (its items go back to stock). It starts from the order as it is when
 // opened, so mount it only while open. A refusal keeps it open with what was typed; `onDone` runs

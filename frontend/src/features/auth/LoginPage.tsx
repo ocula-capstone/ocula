@@ -69,7 +69,8 @@ function PasswordStep({ form, desktop }: { form: LoginForm; desktop: boolean }) 
             `You were signed out after ${IDLE_MS / 60_000} minutes without activity.`
           }
         />
-        <AuthField phone={!desktop}
+        <AuthField
+          phone={!desktop}
           label="Email or Mobile Number"
           icon={Mail}
           type="text"
@@ -78,7 +79,8 @@ function PasswordStep({ form, desktop }: { form: LoginForm; desktop: boolean }) 
           error={errors.identifier?.message}
           {...register('identifier')}
         />
-        <AuthField phone={!desktop}
+        <AuthField
+          phone={!desktop}
           label="Password"
           icon={Lock}
           type={shown ? 'text' : 'password'}
@@ -130,7 +132,8 @@ function LoginCodeStep({ login, desktop }: { login: LoginForm; desktop: boolean 
     >
       <form onSubmit={onSubmit} noValidate className="flex flex-col gap-3">
         <AuthMessages error={formError} notice={notice} />
-        <AuthField phone={!desktop}
+        <AuthField
+          phone={!desktop}
           label="Sign-in code"
           icon={KeyRound}
           type="text"
