@@ -118,7 +118,7 @@ export function AddAndPd({
       {parts.length > 0 && (
         <p className="mt-3 text-sm text-subtle tabular-nums">{parts.join(' · ')}</p>
       )}
-      {notes && <p className="mt-3 text-sm text-ink">{notes}</p>}
+      {notes && <p className="mt-3 text-sm break-words whitespace-pre-line text-ink">{notes}</p>}
     </>
   );
 }
