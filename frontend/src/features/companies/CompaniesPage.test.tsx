@@ -8,8 +8,8 @@ import { fakeUser, renderWithProviders } from '@/test/render';
 
 // The fake server's companies: Acme Corporation (the first 4 of these 8 patients), ACME Corp (the
 // next 2, a duplicate) and Blue Harbor Logistics (none).
-vi.mock('@/mocks/samples', async (original) => ({
-  ...(await original<typeof import('@/mocks/samples')>()),
+vi.mock('@/mocks/demo', async (original) => ({
+  ...(await original<typeof import('@/mocks/demo')>()),
   patients: Array.from({ length: 8 }, (_, i) => ({
     id: `p-${i + 1}`,
     code: `P-${1000 + i}`,

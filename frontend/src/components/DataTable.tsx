@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { EmptyState, ErrorState } from '@/components/EmptyState';
+import { EmptyState, ErrorState } from '@/components/Panel';
 import { Skeleton } from '@/components/ui/skeleton';
 import {
   Table,
@@ -9,8 +9,7 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
-import { rowClick } from '@/lib/rowClick';
-import { useIsTablet } from '@/lib/useMediaQuery';
+import { rowClick, useIsTablet } from '@/lib/theme';
 import { cn } from '@/lib/utils';
 
 export interface Column<T> {

@@ -1,5 +1,5 @@
 import { LOGIN_PATH } from '@/features/auth/authContext';
-import { normalizePhone } from '@/lib/phone';
+import { normalizePhone } from '@/lib/format';
 import { readSaved, writeSaved } from '@/lib/storage';
 
 // Where each account's refresh token is kept, so tabs signed in to the same account share one

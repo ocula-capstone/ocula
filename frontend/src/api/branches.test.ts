@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { listBranches } from '@/api/branches';
-import type { Branch } from '@/types/branch';
+import type { Branch } from '@/types/clinic';
 
 afterEach(() => {
   vi.unstubAllGlobals();

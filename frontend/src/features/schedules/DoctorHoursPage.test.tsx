@@ -8,8 +8,8 @@ import { fakeUser, renderWithProviders } from '@/test/render';
 
 // The clinic's two doctors and their hours: Dr. Daisie at Taguig Tue/Thu 9–5, Dr. Jun at Taguig
 // Mon/Wed/Fri 9–5 and Tue/Thu 3:30–5, both at Pasay weekday evenings.
-vi.mock('@/mocks/samples', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@/mocks/samples')>()),
+vi.mock('@/mocks/demo', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/mocks/demo')>()),
   doctors: ['Dr. Jun Bueza', 'Dr. Daisie Bueza'],
 }));
 

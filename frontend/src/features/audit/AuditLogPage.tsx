@@ -1,16 +1,16 @@
 import { useState } from 'react';
 import { Link } from 'react-router';
-import { AUDIT_PAGE_SIZE, type AuditEntry } from '@/api/audit';
+import { AUDIT_PAGE_SIZE, type AuditEntry, listAuditLog, type AuditQuery } from '@/api/audit';
 import { ROLE_LABEL } from '@/app/nav';
 import { outlineButton, rowAction } from '@/components/buttons';
-import { ErrorState, Loading } from '@/components/EmptyState';
+import { ErrorState, Loading, Panel, PanelEmpty } from '@/components/Panel';
 import { FormField, FormSelect } from '@/components/FormField';
 import { PageHeader } from '@/components/PageHeader';
-import { Panel, PanelEmpty } from '@/components/Panel';
 import { ACTION_FILTERS, actionWords, entryLink } from '@/features/audit/format';
-import { useAuditLog } from '@/features/audit/useAuditLog';
 import { useUsers } from '@/features/users/useUsers';
 import { formatManilaTime, formatShortDate, manilaDayKey } from '@/lib/dates';
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import { loadOf } from '@/lib/useRefresh';
 
 // The admin's audit log, newest first: filter by what, who and days; pages of 50.
 export function AuditLogPage() {
@@ -143,4 +143,18 @@ function EntryRow({ entry: e }: { entry: AuditEntry }) {
       )}
     </li>
   );
+}
+
+// One page of the audit log, kept under 'audit-logs'; the page on screen stays while the next loads.
+function useAuditLog(q: AuditQuery) {
+  const result = useQuery({
+    queryKey: ['audit-logs', q],
+    queryFn: () => listAuditLog(q),
+    placeholderData: keepPreviousData,
+  });
+  return {
+    entries: result.data?.items ?? [],
+    total: result.data?.total ?? 0,
+    ...loadOf(result),
+  };
 }

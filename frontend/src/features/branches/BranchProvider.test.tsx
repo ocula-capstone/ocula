@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import * as branchesApi from '@/api/branches';
 import { branchQuery, useBranch, type BranchContextValue } from '@/features/branches/branchContext';
 import { fakeUser, renderWithProviders } from '@/test/render';
-import type { Branch } from '@/types/branch';
+import type { Branch } from '@/types/clinic';
 
 vi.mock('@/api/branches', () => ({ listBranches: vi.fn() }));
 

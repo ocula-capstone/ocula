@@ -6,7 +6,7 @@ import {
   type BranchContextValue,
 } from '@/features/branches/branchContext';
 import { readSaved, writeSaved } from '@/lib/storage';
-import type { BranchRef } from '@/types/branch';
+import type { BranchRef } from '@/types/clinic';
 
 const storageKey = (userId: string) => `ocula.branch.${userId}`;
 

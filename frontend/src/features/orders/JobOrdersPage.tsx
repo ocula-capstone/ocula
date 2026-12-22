@@ -1,18 +1,21 @@
 import { useState } from 'react';
-import { JOB_STAGES } from '@/api/jobOrders';
+import { JOB_STAGES } from '@/api/orders';
 import { outlineButton, primaryButton } from '@/components/buttons';
 import { CallLink } from '@/components/CallLink';
-import { ErrorState } from '@/components/EmptyState';
+import { ErrorState } from '@/components/Panel';
 import { PageHeader } from '@/components/PageHeader';
-import { SearchBox } from '@/components/SearchBox';
+import { SearchBox } from '@/components/Filters';
 import { BillModal } from '@/features/orders/BillModal';
-import { JOB_NEXT, jobKindWords, jobTimeWords, STAGE_TITLE } from '@/features/orders/format';
-import { paysFirst } from '@/features/orders/rules';
-import { useOpenBill } from '@/features/orders/useBilling';
-import { useAdvanceJob, useJobBoard } from '@/features/orders/useJobOrders';
-import { plural } from '@/lib/format';
+import {
+  JOB_NEXT,
+  jobKindWords,
+  jobTimeWords,
+  STAGE_TITLE,
+  paysFirst,
+} from '@/features/orders/rules';
+import { useOpenBill, useAdvanceJob, useJobBoard } from '@/features/orders/useOrders';
+import { plural, matchesSearch } from '@/lib/format';
 import { formatPeso } from '@/lib/money';
-import { matchesSearch } from '@/lib/search';
 import { cn } from '@/lib/utils';
 import type { JobOrder, JobStage } from '@/types/clinic';
 

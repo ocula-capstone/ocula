@@ -18,8 +18,8 @@ import {
 } from '@/components/buttons';
 import { PageHeader } from '@/components/PageHeader';
 import { StatCard } from '@/components/StatCard';
-import { useTodayVisits, useVisitActions } from '@/features/appointments/useVisits';
-import { StaffBookingModal } from '@/features/appointments/StaffBookingModal';
+import { useTodayVisits, useVisitActions } from '@/features/appointments/useAppointments';
+import { StaffBookingModal } from '@/features/appointments/BookingModal';
 import { WalkInModal } from '@/features/appointments/WalkInModal';
 import { useAuth } from '@/features/auth/authContext';
 import { PrintEodButton } from '@/features/reports/PrintEodButton';
@@ -31,17 +31,15 @@ import { cn } from '@/lib/utils';
 import { dueWords, recallGroup } from '@/features/recalls/format';
 import { useOverdueCount, useRecalls } from '@/features/recalls/useRecalls';
 import { useState } from 'react';
-import { from24 } from '@/features/appointments/days';
-import { nextStep } from '@/features/appointments/rules';
+import { from24, nextStep } from '@/features/appointments/rules';
 import { useClosingTime } from '@/features/branches/branchContext';
 import { useStock } from '@/features/inventory/useInventory';
 import { NewOrderModal } from '@/features/orders/NewOrderModal';
-import { useBills } from '@/features/orders/useBilling';
-import { useReadyJobOrders } from '@/features/orders/useJobOrders';
-import { FilterTabs } from '@/components/FilterTabs';
+import { useBills, useReadyJobOrders } from '@/features/orders/useOrders';
+import { FilterTabs } from '@/components/Filters';
 import { ListRow } from '@/components/ListRow';
 import { Panel, PanelData, PanelEmpty } from '@/components/Panel';
-import { loaded, mergeLoads, type LoadState } from '@/lib/load';
+import { loaded, mergeLoads, type LoadState } from '@/lib/useRefresh';
 import type { Appointment, Recall } from '@/types/clinic';
 import {
   DropdownMenu,

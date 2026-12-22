@@ -16,7 +16,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { formatDateInput, isBirthDate, toIsoDate } from '@/lib/dates';
 import { z } from 'zod';
 import { handleSubmitError } from '@/lib/formErrors';
-import { normalizePhone } from '@/lib/phone';
+import { normalizePhone } from '@/lib/format';
 
 // Form state and submit logic for the sign-in and password screens: validation, the API call,
 // server errors shown under the right field, and where to go after. The pages only lay them out.

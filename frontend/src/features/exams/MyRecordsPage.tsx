@@ -1,12 +1,10 @@
-import { EmptyState, ErrorState, Loading } from '@/components/EmptyState';
-import { Readings } from '@/components/EyeReading';
+import { EmptyState, ErrorState, Loading, Panel } from '@/components/Panel';
+import { Readings, Prescriptions } from '@/components/Prescriptions';
 import { PageHeader } from '@/components/PageHeader';
-import { Panel } from '@/components/Panel';
-import { Prescriptions } from '@/components/Prescriptions';
 import { useMyExams, useMyPrescriptions } from '@/features/exams/useExams';
-import { codePlace } from '@/lib/branchName';
+import { codePlace } from '@/lib/format';
 import { formatVisitDate, manilaToday } from '@/lib/dates';
-import { mergeLoads } from '@/lib/load';
+import { mergeLoads } from '@/lib/useRefresh';
 
 // The patient's prescriptions (expired ones marked), then their final exams with the doctor's
 // notes, newest first.

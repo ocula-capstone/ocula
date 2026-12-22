@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { Avatar } from '@/components/Avatar';
 import { textLink } from '@/components/buttons';
 import { usePatientSearch } from '@/features/patients/usePatientList';
-import { formatPhone } from '@/lib/phone';
+import { formatPhone } from '@/lib/format';
 
 // Who the visit is for: a saved patient record.
 export interface PatientChoice {

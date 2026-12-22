@@ -1,6 +1,6 @@
 import { useNavigate } from 'react-router';
 import { outlineButton } from '@/components/buttons';
-import { EmptyState, ErrorState, Loading } from '@/components/EmptyState';
+import { EmptyState, ErrorState, Loading } from '@/components/Panel';
 import { PageHeader } from '@/components/PageHeader';
 import { useAuth } from '@/features/auth/authContext';
 import { useNotifications } from '@/features/notifications/useNotifications';

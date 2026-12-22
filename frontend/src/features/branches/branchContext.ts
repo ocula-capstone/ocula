@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { createContext, useContext } from 'react';
 import { listBranches } from '@/api/branches';
 import { formatManilaToday } from '@/lib/dates';
-import type { BranchRef } from '@/types/branch';
+import type { BranchRef } from '@/types/clinic';
 
 export interface BranchContextValue {
   // Branches this person can work at (admin: all of them).

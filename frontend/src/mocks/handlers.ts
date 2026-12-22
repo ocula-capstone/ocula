@@ -1,5 +1,12 @@
 import { delay, HttpResponse, http } from 'msw';
-import { users, addRegisteredUser, saveUsers, toApiUser, type MockUser } from '@/mocks/users';
+import {
+  users,
+  addRegisteredUser,
+  saveUsers,
+  toApiUser,
+  type MockUser,
+  branches,
+} from '@/mocks/users';
 import {
   addDays,
   formatManilaTime,
@@ -9,19 +16,11 @@ import {
   manilaToday,
 } from '@/lib/dates';
 import { toCentavos } from '@/lib/money';
-import { randomId } from '@/lib/randomId';
-import { matchesSearch } from '@/lib/search';
-import { daysSince } from '@/features/patients/format';
-import { patients } from '@/mocks/samples';
-import { formatDocNo } from '@/lib/format';
-import { formatPhone, normalizePhone } from '@/lib/phone';
-import { readSavedList, readSavedListOr, writeSavedList } from '@/mocks/storage';
-import { branches } from '@/mocks/branches';
-import { from24, minutesOf, to24 } from '@/features/appointments/days';
-import { REPAIR_SHOP } from '@/api/jobOrders';
-import { SLOT_LENGTHS } from '@/features/schedules/format';
-import { DISCOUNT, LENS_OPTION } from '@/features/orders/format';
+import { randomId } from '@/lib/storage';
+import { matchesSearch, formatDocNo, formatPhone, normalizePhone } from '@/lib/format';
+import { daysSince } from '@/features/patients/rules';
 import {
+  patients,
   agenda,
   doctors,
   jobOrders as seededJobs,
@@ -30,7 +29,12 @@ import {
   recalls as seededRecalls,
   scans,
   stock,
-} from '@/mocks/samples';
+} from '@/mocks/demo';
+import { readSavedList, readSavedListOr, writeSavedList } from '@/mocks/storage';
+import { from24, minutesOf, to24 } from '@/features/appointments/rules';
+import { REPAIR_SHOP } from '@/api/orders';
+import { SLOT_LENGTHS } from '@/features/schedules/useDoctorHours';
+import { DISCOUNT, LENS_OPTION } from '@/features/orders/rules';
 import type {
   Appointment,
   Company,
@@ -2264,7 +2268,7 @@ const API_JOB: Record<JobOrder['stage'], string> = {
   Cancelled: 'cancelled',
 };
 // Orders, job orders and stock change together (an order takes stock and makes a job order), so
-// in the browser they are saved after every change (saveMockData, called from browser.ts) and
+// in the browser they are saved after every change (saveMockData, called from main.tsx) and
 // survive a reload: the page reloads after every code change. Job orders point at orders, so the
 // three share one version: bump it to drop saved data when the seeds change. Handlers read the
 // request body before finding what they change, which narrows (not closes) the gap in which

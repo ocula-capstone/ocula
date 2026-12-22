@@ -2,14 +2,14 @@ import { cleanup, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http } from 'msw';
 import { describe, expect, it, vi } from 'vitest';
-import { BranchSwitcher } from '@/app/BranchSwitcher';
+import { BranchSwitcher } from '@/app/Sidebar';
 import { BillingPage } from '@/features/orders/BillingPage';
 import { JobOrdersPage } from '@/features/orders/JobOrdersPage';
 import { startFakeServer } from '@/test/fakeServer';
 import { fakeUser, renderWithProviders } from '@/test/render';
 
 // The fake server's orders come from these receipts.
-vi.mock('@/mocks/samples', () => {
+vi.mock('@/mocks/demo', () => {
   const p = (id: string, name: string, branch = 'MRB Optical Clinic Pasay') => ({
     id,
     name,

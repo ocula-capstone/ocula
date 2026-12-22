@@ -1,8 +1,6 @@
 import type { ReactNode } from 'react';
-import { TONE_FILL } from '@/components/statusTone';
+import { TONE_FILL, type StatusTone } from '@/lib/format';
 import { cn } from '@/lib/utils';
-
-export type StatusTone = 'neutral' | 'info' | 'success' | 'warning' | 'danger' | 'brand';
 
 // A status chip: a quiet tinted fill (no border, TONE_FILL), a small dot of the tone's colour and
 // dark ink.

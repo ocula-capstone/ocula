@@ -4,19 +4,25 @@ import { ApiError, errorMessage, fieldErrors } from '@/api/client';
 import { outlineButton, primaryButton } from '@/components/buttons';
 import { FormCheck, FormError, FormField, FormSelect } from '@/components/FormField';
 import { Modal } from '@/components/Modal';
-import { StepWindow } from '@/components/StepWindow';
-import { SummaryCard } from '@/components/SummaryCard';
+import { StepWindow, SummaryCard } from '@/components/StepWindow';
 import { PatientPicker, type PatientChoice } from '@/features/patients/PatientPicker';
 import { useBranch } from '@/features/branches/branchContext';
-import { DISCOUNT, LENS_OPTION, ORDER_STEPS, reviewRows } from '@/features/orders/format';
+import {
+  DISCOUNT,
+  LENS_OPTION,
+  ORDER_STEPS,
+  reviewRows,
+  buildOrder,
+  orderMoney,
+  type OrderDraft,
+} from '@/features/orders/rules';
 import { PaymentFields, type PaymentDraft } from '@/features/orders/PaymentFields';
 import { PickedProduct, ProductSelect } from '@/features/orders/ProductPicker';
-import { buildOrder, orderMoney, type OrderDraft } from '@/features/orders/rules';
-import { useSaveOrder } from '@/features/orders/useBilling';
-import { usePatientProfile } from '@/features/patients/usePatientProfile';
+import { useSaveOrder } from '@/features/orders/useOrders';
+import { usePatientProfile } from '@/features/patients/usePatientList';
 import { formatShortDate } from '@/lib/dates';
 import { formatPeso, isAmount } from '@/lib/money';
-import { randomId } from '@/lib/randomId';
+import { randomId } from '@/lib/storage';
 import { cn } from '@/lib/utils';
 import type { DiscountType, LensOption, ProductChoice } from '@/types/clinic';
 

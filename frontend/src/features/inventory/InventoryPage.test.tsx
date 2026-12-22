@@ -10,7 +10,7 @@ import { fakeUser, renderWithProviders } from '@/test/render';
 
 // Test-only stock on the fake server: one healthy frame, one low, one out of stock, and one lens
 // (lenses are made for each order, so Inventory leaves them out).
-vi.mock('@/mocks/samples', () => ({
+vi.mock('@/mocks/demo', () => ({
   agenda: [],
   doctors: [],
   jobOrders: [],

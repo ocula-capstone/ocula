@@ -1,14 +1,12 @@
 import { useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
-import { EmptyState, ErrorState, Loading } from '@/components/EmptyState';
-import { FilterField } from '@/components/FilterField';
-import { FilterSearch } from '@/components/SearchBox';
-import { FilterTabs } from '@/components/FilterTabs';
+import { EmptyState, ErrorState, Loading } from '@/components/Panel';
+import { FilterField, FilterTabs, FilterSearch } from '@/components/Filters';
 import { OptionMenu } from '@/components/OptionMenu';
 import { PageHeader, PrimaryAction } from '@/components/PageHeader';
 import { Pagination } from '@/components/Pagination';
 import type { BookingStart } from '@/features/appointments/booking';
-import { StaffBookingModal } from '@/features/appointments/StaffBookingModal';
+import { StaffBookingModal } from '@/features/appointments/BookingModal';
 import { useAuth } from '@/features/auth/authContext';
 import { managesPatients, worksFrontDesk } from '@/features/patients/rules';
 import { PatientCards, PatientTable } from '@/features/patients/PatientList';
@@ -19,7 +17,7 @@ import {
   usePatientCount,
   usePatientList,
 } from '@/features/patients/usePatientList';
-import { useIsTablet } from '@/lib/useMediaQuery';
+import { useIsTablet } from '@/lib/theme';
 import { manilaToday } from '@/lib/dates';
 import { plural } from '@/lib/format';
 import type { PatientSummary } from '@/types/clinic';

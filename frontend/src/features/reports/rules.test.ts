@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { changeWords, checkedWords, formatPercent, quantityWords } from '@/features/reports/format';
 import {
+  changeWords,
+  checkedWords,
+  formatPercent,
+  quantityWords,
   categoryTotals,
   discountRate,
   isQuietDay,

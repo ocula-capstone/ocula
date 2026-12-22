@@ -1,4 +1,6 @@
-import { useQueryClient } from '@tanstack/react-query';
+import { useQueryClient, QueryClient } from '@tanstack/react-query';
+import { ApiError } from '@/api/client';
+import { useEffect, useState } from 'react';
 
 // What each change reloads afterwards, by the lists' first query key: the one table to read when a
 // screen shows stale data after a change.
@@ -44,4 +46,48 @@ export function useRefresh(group: keyof typeof REFRESH) {
   const queryClient = useQueryClient();
   return () =>
     Promise.all(REFRESH[group].map((key) => queryClient.invalidateQueries({ queryKey: [key] })));
+}
+
+// Retry only failures that may pass on their own: network errors (status 0) and server (5xx)
+// errors, at most twice. A 4xx means the request itself is wrong, so asking again changes nothing.
+export function shouldRetry(failureCount: number, error: unknown): boolean {
+  if (error instanceof ApiError && error.status > 0 && error.status < 500) return false;
+  return failureCount < 2;
+}
+
+// The one shared cache for server data. Data counts as fresh for 30 seconds.
+export const queryClient = new QueryClient({
+  defaultOptions: { queries: { staleTime: 30_000, retry: shouldRetry } },
+});
+
+// Where a list's data stands, as the data hooks give it.
+export type LoadState = { isLoading: boolean; error: unknown; retry: () => void };
+
+// The data is in: neither loading nor failed, so counts made from it are facts.
+export const loaded = (q: { isLoading: boolean; error: unknown }) => !q.isLoading && !q.error;
+
+// One query's LoadState.
+export const loadOf = <E>(q: { isPending: boolean; error: E; refetch: () => unknown }) => ({
+  isLoading: q.isPending,
+  error: q.error,
+  retry: () => void q.refetch(),
+});
+
+// Several loads shown as one: any error wins (a part that failed must not read as empty), any
+// load still going means loading, and Try again retries them all.
+export const mergeLoads = (...loads: LoadState[]): LoadState => ({
+  isLoading: loads.some((l) => l.isLoading),
+  error: loads.find((l) => l.error)?.error ?? null,
+  retry: () => loads.forEach((l) => l.retry()),
+});
+
+// `value`, passed on only once it has stopped changing for `ms` (e.g. a search box being typed in),
+// so a server search runs once per pause instead of once per key.
+export function useDebounced<T>(value: T, ms: number): T {
+  const [settled, setSettled] = useState(value);
+  useEffect(() => {
+    const timer = setTimeout(() => setSettled(value), ms);
+    return () => clearTimeout(timer);
+  }, [value, ms]);
+  return settled;
 }

@@ -2,14 +2,12 @@ import { useState } from 'react';
 import { Link } from 'react-router';
 import { errorMessage } from '@/api/client';
 import { outlineButton, primaryButton, rowAction } from '@/components/buttons';
-import { ErrorState, Loading } from '@/components/EmptyState';
+import { ErrorState, Loading, Panel, PanelEmpty } from '@/components/Panel';
 import { FormCheck, FormError, FormField, FormSelect, FormTextArea } from '@/components/FormField';
 import { ConfirmDialog, Modal, ModalFooter } from '@/components/Modal';
 import { PageHeader } from '@/components/PageHeader';
-import { Panel, PanelEmpty } from '@/components/Panel';
-import { from24 } from '@/features/appointments/days';
+import { from24 } from '@/features/appointments/rules';
 import { useBranches } from '@/features/branches/branchContext';
-import { useBranchForm } from '@/features/branches/forms';
 import type { Doctor } from '@/api/schedules';
 import { branchDoctorsIn, branchesOf, doctorInWords } from '@/features/branches/rules';
 import {
@@ -19,7 +17,14 @@ import {
   type DoctorsOn,
 } from '@/features/branches/useDoctorsIn';
 import { formatWeekday, manilaToday } from '@/lib/dates';
-import type { Branch } from '@/types/branch';
+import type { Branch } from '@/types/clinic';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { useForm } from 'react-hook-form';
+import { z } from 'zod';
+import { updateBranch } from '@/api/branches';
+import { handleSubmitError, optionalText } from '@/lib/formErrors';
+import { showUndo } from '@/lib/undoToast';
+import { useRefresh } from '@/lib/useRefresh';
 
 // The admin's branches: each one's address and phone, whether patients may book it in the app, and
 // when it closes (visits not checked in by then become no-shows). Edit changes them. On top, who
@@ -285,4 +290,51 @@ function BranchDialog({ branch, onClose }: { branch: Branch; onClose: () => void
       </form>
     </Modal>
   );
+}
+
+// The Edit branch form: its checks, with the server's limits and wording, and its submit. The
+// window above only lays it out.
+
+const branchSchema = z.object({
+  name: z.string().trim().min(1, 'Enter the branch name.').max(120, 'Use 120 characters or fewer'),
+  address: optionalText(300),
+  phone: optionalText(40),
+  // The time box gives "17:00".
+  closingTime: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Use a time like 17:00.'),
+  onlineBookingEnabled: z.boolean(),
+});
+type BranchInput = z.input<typeof branchSchema>;
+type BranchValues = z.output<typeof branchSchema>;
+const FIELDS = Object.keys(branchSchema.shape) as (keyof BranchInput)[];
+
+// Saves the branch (PATCH /branches/:id), refreshes every screen that lists branches, then
+// `onSaved`.
+function useBranchForm(branch: Branch, onSaved: () => void) {
+  const refresh = useRefresh('branch');
+  const [formError, setFormError] = useState('');
+  const form = useForm<BranchInput, unknown, BranchValues>({
+    resolver: zodResolver(branchSchema),
+    mode: 'onTouched',
+    defaultValues: {
+      name: branch.name,
+      address: branch.address ?? '',
+      phone: branch.phone ?? '',
+      closingTime: branch.closingTime,
+      onlineBookingEnabled: branch.onlineBookingEnabled,
+    },
+  });
+
+  const onSubmit = form.handleSubmit(async (values) => {
+    setFormError('');
+    try {
+      await updateBranch(branch.id, values);
+      await refresh();
+      showUndo(`${values.name} saved`);
+      onSaved();
+    } catch (err) {
+      handleSubmitError(err, { setError: form.setError, setFormError, fields: FIELDS });
+    }
+  });
+
+  return { ...form, formError, onSubmit };
 }

@@ -1,7 +1,7 @@
 import { Camera } from 'lucide-react';
 import { useState } from 'react';
 import { outlineButton, primaryButton } from '@/components/buttons';
-import { Loading } from '@/components/EmptyState';
+import { Loading } from '@/components/Panel';
 import { FormField, FormSelect } from '@/components/FormField';
 import { Modal, ModalFooter } from '@/components/Modal';
 import { OptionMenu } from '@/components/OptionMenu';

@@ -1,5 +1,6 @@
 import type { FieldValues, Path, UseFormSetError } from 'react-hook-form';
 import { ApiError, errorMessage, UNEXPECTED_ERROR } from '@/api/client';
+import { z } from 'zod';
 
 // A refused form submit, shown where it belongs: the server's field errors under their boxes, a
 // known error code as its own message, anything else at the top of the form.
@@ -64,3 +65,12 @@ export function handleSubmitError<T extends FieldValues>(
   else if (known) setError(known[0], { message: known[1] ?? err.message }, { shouldFocus: true });
   else setFormError(errorMessage(err));
 }
+
+// An optional text box: an empty box clears the field (null); anything typed is trimmed and kept
+// to the server's limit.
+export const optionalText = (max: number) =>
+  z
+    .string()
+    .trim()
+    .max(max, `Use ${max} characters or fewer`)
+    .transform((v) => v || null);

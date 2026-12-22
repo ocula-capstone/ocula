@@ -2,14 +2,14 @@ import { Camera } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router';
 import { outlineButton } from '@/components/buttons';
-import { EmptyState, ErrorState, Loading } from '@/components/EmptyState';
-import { AddAndPd, EyeReading } from '@/components/EyeReading';
-import { FilterTabs } from '@/components/FilterTabs';
+import { EmptyState, ErrorState, Loading } from '@/components/Panel';
+import { AddAndPd, EyeReading } from '@/components/Prescriptions';
+import { FilterTabs } from '@/components/Filters';
 import { ConfirmDialog } from '@/components/Modal';
 import { PageHeader, PrimaryAction } from '@/components/PageHeader';
 import { StatusBadge } from '@/components/Status';
-import { statusTone } from '@/components/statusTone';
-import { useVisits } from '@/features/appointments/useVisits';
+import { statusTone } from '@/lib/format';
+import { useVisits } from '@/features/appointments/useAppointments';
 import {
   ExamReadingsModal,
   FinalPrescriptionModal,

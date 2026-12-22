@@ -2,7 +2,7 @@ import { QueryClientProvider } from '@tanstack/react-query';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { RouterProvider } from 'react-router';
-import { queryClient } from '@/app/queryClient';
+import { queryClient } from '@/lib/useRefresh';
 import { router } from '@/app/router';
 import { AuthProvider } from '@/features/auth/AuthProvider';
 import { mocksOn } from '@/api/client';
@@ -35,7 +35,19 @@ window.addEventListener('vite:preloadError', () => window.location.reload());
 async function enableMocking() {
   // The inline DEV check lets the build drop the fake server, so it never ships or gets precached.
   if (!import.meta.env.DEV || !mocksOn()) return;
-  const { worker } = await import('@/mocks/browser');
+  const [{ setupWorker }, { forgetMockData, handlers, saveMockData }] = await Promise.all([
+    import('msw/browser'),
+    import('@/mocks/handlers'),
+  ]);
+  const worker = setupWorker(...handlers);
+  // New orders, job orders and stock survive a reload, and every tab sees the others' changes. Only
+  // a change is saved: a read must not write back a copy another tab has since changed.
+  worker.events.on('response:mocked', ({ request }) => {
+    if (request.method !== 'GET') saveMockData();
+  });
+  window.addEventListener('storage', (e) => {
+    if (e.key?.startsWith('ocula.mock.')) forgetMockData();
+  });
   await worker.start({ onUnhandledFrame: 'bypass' });
 }
 

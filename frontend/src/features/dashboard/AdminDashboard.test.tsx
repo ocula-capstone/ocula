@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { HttpResponse, http } from 'msw';
 import { afterEach, describe, expect, it } from 'vitest';
 import { configureClient } from '@/api/client';
-import { UndoToastHost } from '@/components/UndoToast';
+import { UndoToastHost } from '@/app/AppShell';
 import { AdminDashboard } from '@/features/dashboard/AdminDashboard';
 import { startFakeServer } from '@/test/fakeServer';
 import { fakeUser, renderWithProviders } from '@/test/render';

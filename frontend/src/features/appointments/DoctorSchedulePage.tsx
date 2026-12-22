@@ -1,13 +1,11 @@
 import { useState } from 'react';
 import { outlineButton } from '@/components/buttons';
-import { EmptyState, ErrorState, Loading } from '@/components/EmptyState';
-import { FilterTabs } from '@/components/FilterTabs';
+import { EmptyState, ErrorState, Loading, Panel } from '@/components/Panel';
+import { FilterTabs } from '@/components/Filters';
 import { ListRow } from '@/components/ListRow';
 import { PageHeader } from '@/components/PageHeader';
-import { Panel } from '@/components/Panel';
-import { daysIn, nextSevenDays } from '@/features/appointments/days';
-import { doctorsVisits } from '@/features/appointments/rules';
-import { useVisits } from '@/features/appointments/useVisits';
+import { daysIn, nextSevenDays, doctorsVisits } from '@/features/appointments/rules';
+import { useVisits } from '@/features/appointments/useAppointments';
 import { useAuth } from '@/features/auth/authContext';
 import { useBranch } from '@/features/branches/branchContext';
 import { StartExamModal } from '@/features/exams/ExamModals';

@@ -1,6 +1,6 @@
-import { describe, expect, it } from 'vitest';
-import { minutesOf } from '@/features/appointments/days';
-import { recallStatus } from '@/features/patients/format';
+import { describe, expect, it, afterEach, vi } from 'vitest';
+import { minutesOf } from '@/features/appointments/rules';
+import { recallStatus } from '@/features/patients/rules';
 import { buildDemo } from '@/mocks/demo';
 
 // Thursday 26 Nov 2026, 3:00 PM in Manila.
@@ -159,5 +159,48 @@ describe('demo data: every filter has something to find', () => {
     expect(new Set(demo.scans.map((s) => s.status))).toEqual(
       new Set(['Needs review', 'Exam done']),
     );
+  });
+});
+
+// The fake server imports these rows, so what is in them could reach a build. Fake patients must
+// show only when the dev server runs with the mock switch on (the same one as the mock API).
+const load = async () => {
+  vi.resetModules();
+  return import('@/mocks/demo');
+};
+
+describe('samples', () => {
+  afterEach(() => vi.unstubAllEnvs());
+
+  it('are empty without the mock switch, so a real build never shows fake patients', async () => {
+    const s = await load();
+    for (const rows of [
+      s.patients,
+      s.agenda,
+      s.recalls,
+      s.receipts,
+      s.jobOrders,
+      s.stock,
+      s.scans,
+      s.myExams,
+    ]) {
+      expect(rows).toHaveLength(0);
+    }
+  });
+
+  it('are filled when the mock switch is on', async () => {
+    vi.stubEnv('VITE_USE_MOCKS', 'true');
+    const s = await load();
+    for (const rows of [
+      s.patients,
+      s.agenda,
+      s.recalls,
+      s.receipts,
+      s.jobOrders,
+      s.stock,
+      s.scans,
+    ]) {
+      expect(rows.length).toBeGreaterThanOrEqual(10);
+    }
   });
 });

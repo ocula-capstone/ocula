@@ -2,10 +2,8 @@ import { keepPreviousData, useMutation, useQuery } from '@tanstack/react-query';
 import { errorMessage } from '@/api/client';
 import { listUsers, resetUserPassword, updateUser } from '@/api/users';
 import { showError, showUndo } from '@/lib/undoToast';
-import { useDebounced } from '@/lib/useDebounced';
-import { useRefresh } from '@/lib/useRefresh';
+import { useDebounced, useRefresh, loadOf } from '@/lib/useRefresh';
 import type { StaffAccount } from '@/types/auth';
-import { loadOf } from '@/lib/load';
 
 // The clinic's accounts, kept under 'users': the list by role and search, disabling or enabling
 // one (with Undo), and a new one-time password.

@@ -1,11 +1,10 @@
 import { Plus } from 'lucide-react';
 import { useState } from 'react';
 import { primaryButton, rowAction } from '@/components/buttons';
-import { ErrorState, Loading } from '@/components/EmptyState';
+import { ErrorState, Loading, Panel, PanelEmpty } from '@/components/Panel';
 import { MoreMenu, MoreMenuItem } from '@/components/MoreMenu';
 import { PageHeader } from '@/components/PageHeader';
-import { Panel, PanelEmpty } from '@/components/Panel';
-import { SearchBox } from '@/components/SearchBox';
+import { SearchBox } from '@/components/Filters';
 import {
   CompanyNameDialog,
   CompanyPatientsDialog,
@@ -15,7 +14,7 @@ import {
 import { useCompanies } from '@/features/companies/useCompanies';
 import { formatShortDate, manilaDayKey } from '@/lib/dates';
 import { plural } from '@/lib/format';
-import { rowClick } from '@/lib/rowClick';
+import { rowClick } from '@/lib/theme';
 import type { Company } from '@/types/clinic';
 
 // The admin's company list: patients per company (click a row to see them) and who added it. A

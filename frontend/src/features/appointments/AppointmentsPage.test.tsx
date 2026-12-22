@@ -3,12 +3,12 @@ import userEvent from '@testing-library/user-event';
 import { delay, http, HttpResponse } from 'msw';
 import { Route, Routes } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { UndoToastHost } from '@/components/UndoToast';
+import { UndoToastHost } from '@/app/AppShell';
 import { AppointmentsPage } from '@/features/appointments/AppointmentsPage';
 import { startFakeServer } from '@/test/fakeServer';
 import { fakeUser, renderWithProviders } from '@/test/render';
 
-vi.mock('@/mocks/samples', () => {
+vi.mock('@/mocks/demo', () => {
   const v = (
     id: string,
     patient: string,

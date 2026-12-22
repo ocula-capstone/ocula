@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext } from 'react';
+import { createContext, useCallback, useContext, useEffect } from 'react';
 import { useLocation, useNavigate } from 'react-router';
 import type {
   AuthUser,
@@ -9,6 +9,7 @@ import type {
   Role,
   VerifyLoginRequest,
 } from '@/types/auth';
+import { readSaved, writeSaved } from '@/lib/storage';
 
 export const ROLE_HOME: Record<Role, string> = {
   admin: '/admin',
@@ -90,3 +91,40 @@ export function useSignOut() {
     [logout, navigate, role],
   );
 }
+
+// Signs clinic accounts out after 30 idle minutes (shared computers); activity in any tab counts.
+export const IDLE_MS = 30 * 60_000;
+const KEY = 'ocula.lastActivity';
+const EVENTS = ['pointerdown', 'keydown', 'wheel', 'touchstart'] as const;
+
+export function useIdleLogout() {
+  const { user } = useAuth();
+  const signOut = useSignOut();
+  useEffect(() => {
+    if (!user || user.role === 'patient') return;
+    let seen = Date.now();
+    writeSaved(KEY, String(seen));
+    // Written at most every 15 s: a scroll fires many events.
+    const touch = () => {
+      const now = Date.now();
+      if (now - seen < 15_000) return;
+      seen = now;
+      writeSaved(KEY, String(now));
+    };
+    EVENTS.forEach((e) => window.addEventListener(e, touch, { passive: true }));
+    const check = setInterval(() => {
+      const last = Math.max(seen, Number(readSaved(KEY)) || 0);
+      if (Date.now() - last < IDLE_MS) return;
+      clearInterval(check);
+      signOut(true);
+    }, 30_000);
+    return () => {
+      EVENTS.forEach((e) => window.removeEventListener(e, touch));
+      clearInterval(check);
+    };
+  }, [user, signOut]);
+}
+
+// The login page was opened by an idle sign-out.
+export const signedOutIdle = (state: unknown) =>
+  (state as { idle?: boolean } | null)?.idle === true;

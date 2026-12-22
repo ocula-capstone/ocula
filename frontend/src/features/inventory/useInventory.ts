@@ -5,8 +5,6 @@ import {
   updateProduct,
   type NewProduct,
   type ProductDetails,
-} from '@/api/products';
-import {
   adjustStock,
   listMovements,
   listStock,
@@ -15,11 +13,9 @@ import {
   transferStock,
 } from '@/api/inventory';
 import { branchQuery, useBranch } from '@/features/branches/branchContext';
-import { stockChangeWords } from '@/features/inventory/format';
-import { keepsStock, type StockChange } from '@/features/inventory/rules';
-import { loadOf } from '@/lib/load';
+import { stockChangeWords, keepsStock, type StockChange } from '@/features/inventory/rules';
+import { loadOf, useRefresh } from '@/lib/useRefresh';
 import { showUndo } from '@/lib/undoToast';
-import { useRefresh } from '@/lib/useRefresh';
 import type { StockRow } from '@/types/clinic';
 
 // The stock at the branch being worked in, kept under 'inventory', and the changes to it.

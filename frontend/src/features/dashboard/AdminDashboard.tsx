@@ -7,19 +7,24 @@ import { ConfirmDialog } from '@/components/Modal';
 import { PageHeader } from '@/components/PageHeader';
 import { Panel } from '@/components/Panel';
 import { StatCard } from '@/components/StatCard';
-import { useTodayVisits } from '@/features/appointments/useVisits';
+import { useTodayVisits } from '@/features/appointments/useAppointments';
 import { useAuth } from '@/features/auth/authContext';
 import { useBranch, useTodayLine } from '@/features/branches/branchContext';
 import { cardValue, greetingFor, unpaidSummary } from '@/features/dashboard/format';
-import { useMarkNoShows, useRunRecalls } from '@/features/dashboard/useAdminTools';
 import { stockLevel } from '@/features/inventory/rules';
 import { useStock } from '@/features/inventory/useInventory';
-import { useBills } from '@/features/orders/useBilling';
+import { useBills } from '@/features/orders/useOrders';
 import { useOverdueCount } from '@/features/recalls/useRecalls';
 import { useRevenueReport } from '@/features/reports/useRevenueReport';
 import { manilaToday } from '@/lib/dates';
 import { plural } from '@/lib/format';
 import { formatPesoShort } from '@/lib/money';
+import { useMutation } from '@tanstack/react-query';
+import { errorMessage } from '@/api/client';
+import { markNoShows } from '@/api/appointments';
+import { runRecalls } from '@/api/recalls';
+import { showError, showUndo } from '@/lib/undoToast';
+import { useRefresh } from '@/lib/useRefresh';
 
 // The two jobs that also run every night, with what each does, for the confirm.
 const TOOLS = {
@@ -155,4 +160,30 @@ export function AdminDashboard() {
       )}
     </>
   );
+}
+
+// The admin's two tools: the nightly jobs run now (for a missed night, or to see a change at once).
+// Each says what it did and refreshes the lists it changes.
+
+function useRunRecalls() {
+  const refresh = useRefresh('recall');
+  return useMutation({
+    mutationFn: runRecalls,
+    onSuccess: (r) =>
+      showUndo(
+        `Recalls updated: ${plural(r.created, 'new checkup')}, ${plural(r.notified, 'patient')} notified`,
+      ),
+    onError: (e) => showError(errorMessage(e)),
+    onSettled: refresh,
+  });
+}
+
+function useMarkNoShows() {
+  const refresh = useRefresh('noShows');
+  return useMutation({
+    mutationFn: markNoShows,
+    onSuccess: (r) => showUndo(`${plural(r.marked, 'visit')} marked as no-show`),
+    onError: (e) => showError(errorMessage(e)),
+    onSettled: refresh,
+  });
 }
