@@ -50,7 +50,6 @@ export function SettingsPage() {
             To change your name, phone number or email, ask the clinic admin.
           </p>
         </Panel>
-        {user.role === 'patient' && <MyDetailsPanel />}
         <Panel title="Password" className="lg:col-span-2">
           <p className="text-sm text-subtle">
             Choose a new password. You stay signed in on this device.
@@ -62,6 +61,8 @@ export function SettingsPage() {
             Change password
           </Link>
         </Panel>
+        {/* After Password, so Password sits beside Profile (3 + 2 of the 5 columns). */}
+        {user.role === 'patient' && <MyDetailsPanel />}
         {user.role === 'admin' && <ClinicSettingsPanel />}
       </div>
     </>
