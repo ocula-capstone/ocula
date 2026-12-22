@@ -3442,7 +3442,6 @@ const reportHandlers = [
   }),
 ];
 
-// Every mock endpoint. Later phases add their own handlers and list them here.
 // The clinic's accounts (admin only), as GET/POST/PATCH /users and their reset-password: the
 // demo logins themselves, so a new account can sign in with its one-time password. shortcut: a
 // seeded account's edits other than its password last for this visit only.
@@ -3582,6 +3581,7 @@ const userHandlers = [
   }),
 ];
 
+// Every mock endpoint.
 export const handlers = [
   ...toolHandlers,
   ...auditHandlers,

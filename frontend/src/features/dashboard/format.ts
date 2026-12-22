@@ -25,8 +25,6 @@ export function greetingFor(fullName: string, now: Date = new Date()): string {
 
 interface AttentionItem {
   id: string;
-  // danger: late work. warning: something to deal with soon.
-  tone: 'danger' | 'warning';
   title: string;
   detail: string;
 }
@@ -42,7 +40,6 @@ export function needsAttention(
     .filter((s) => stockLevel(s.quantity, s.low) !== 'In stock')
     .map<AttentionItem>((s) => ({
       id: `stock-${s.productId}`,
-      tone: 'warning',
       title: `${s.quantity === 0 ? 'Out of stock' : 'Low stock'}: ${s.name}`,
       detail: s.quantity === 0 ? 'None left' : `${s.quantity} left`,
     }));
@@ -52,7 +49,6 @@ export function needsAttention(
     .sort((a, b) => a.day.localeCompare(b.day))
     .map<AttentionItem>((b) => ({
       id: `bill-${b.id}`,
-      tone: 'warning',
       title: `Unpaid balance · ${b.patient}`,
       detail: `${formatPesoShort(b.balance)} · ${plural(daysAgo(b.day, now), 'day')}`,
     }));

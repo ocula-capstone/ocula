@@ -27,7 +27,7 @@ const iconButton =
 export function AppShell() {
   useApplyTheme();
   useIdleLogout();
-  const { user } = useAuth();
+  const role = useAuth().user?.role;
   const { current } = useBranch();
   const { pathname } = useLocation();
   const isDesktop = useIsDesktop();
@@ -42,7 +42,6 @@ export function AppShell() {
     mainRef.current?.focus();
   }, [pathname]);
 
-  const role = user?.role;
   const title = role ? pageTitle(role, pathname) : '';
   // Staff see how many recalls are overdue right on the menu (asked only for staff).
   const overdue = useOverdueCount(worksFrontDesk(role) && Boolean(current)).count ?? 0;
@@ -57,7 +56,7 @@ export function AppShell() {
     };
   }, [title]);
 
-  if (!user || !role) return null; // RequireRole only renders this for a signed-in user.
+  if (!role) return null; // RequireRole only renders this for a signed-in user.
   // Staff and doctors work inside a branch; with none they can only change their password.
   const blocked = worksInBranch(role) && !current && !pathname.endsWith('/change-password');
   const isPatientPhone = role === 'patient' && !isDesktop;

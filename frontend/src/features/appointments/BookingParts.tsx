@@ -14,7 +14,7 @@ function Label({ children }: { children: ReactNode }) {
   return <span className="text-sm font-semibold text-ink">{children}</span>;
 }
 
-// Step 1 of booking: who the appointment is for, the branch (patients only) and the service.
+// Step 1 of booking: who the appointment is for, the branch (when there is a choice) and the service.
 export function PatientStep({
   patient,
   onPatient,
@@ -119,7 +119,7 @@ export function DateTimeStep({
   today: string;
   day: string;
   onDay: (day: string) => void;
-  // Under a calendar day: "Full" or "N left" (patient side only).
+  // A day that cannot be picked (before today).
   isDisabled: (day: string) => boolean;
   times: GridTime[];
   notice?: string;

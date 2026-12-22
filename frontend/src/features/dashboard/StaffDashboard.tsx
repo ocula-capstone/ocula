@@ -180,11 +180,8 @@ export function StaffDashboard() {
   );
 }
 
-// What the desk does next for each person: confirm an online booking, complete who has finished
-// the exam, or check in who is booked. Waiting and in-exam visits move on by themselves; completed
-// ones have nothing left.
-// The button for a visit's next step, always in the same place and the same size. A visit with
-// nothing left to do leaves an empty place, so the rows above and below keep their columns.
+// The desk's next step for a visit (confirm, check in on its day, complete), always in the same
+// place and size. A visit with no desk step leaves an empty place, so the rows keep their columns.
 function NextStepButton({ visit }: { visit: Appointment }) {
   const actions = useVisitActions();
   const next = nextStep(visit, manilaToday());
@@ -294,7 +291,7 @@ function NewMenu({ onPick }: { onPick: (window: HeaderWindow) => void }) {
   );
 }
 
-// Late lab work, low stock and old unpaid balances, most urgent first. The dot only adds colour:
+// Low stock and old unpaid balances, most urgent first. The dot only adds colour:
 // every line says in words what is wrong.
 function NeedsAttention({
   data,
@@ -308,13 +305,7 @@ function NeedsAttention({
         <ul className="space-y-3 pt-1">
           {items.map((item) => (
             <li key={item.id} className="flex items-start gap-3 px-2">
-              <span
-                aria-hidden
-                className={cn(
-                  'mt-1.5 size-2 shrink-0 rounded-full',
-                  item.tone === 'danger' ? 'bg-danger' : 'bg-warning',
-                )}
-              />
+              <span aria-hidden className="mt-1.5 size-2 shrink-0 rounded-full bg-warning" />
               <div>
                 <p className="text-sm font-medium text-ink">{item.title}</p>
                 <p className="text-[13px] text-subtle">{item.detail}</p>

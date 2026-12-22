@@ -97,7 +97,7 @@ describe('openStretches (free rows in the one-day list)', () => {
       { time: '11:00 AM', taken: false },
       { time: '5:00 PM', taken: false },
     ];
-    expect(openStretches(times, [], 'b-1', '2026-12-07').map((s) => [s.time, s.minutes])).toEqual([
+    expect(openStretches(times, [], '2026-12-07').map((s) => [s.time, s.minutes])).toEqual([
       ['9:30 AM', 60],
       ['11:00 AM', 30],
       ['5:00 PM', 30],
@@ -110,7 +110,7 @@ describe('openStretches (free rows in the one-day list)', () => {
       taken: false,
     }));
     expect(
-      openStretches(free, ['10:00 AM'], 'b-1', '2026-12-07').map((s) => [s.time, s.minutes]),
+      openStretches(free, ['10:00 AM'], '2026-12-07').map((s) => [s.time, s.minutes]),
     ).toEqual([
       ['9:00 AM', 60],
       ['10:30 AM', 60],

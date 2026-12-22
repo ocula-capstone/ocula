@@ -89,12 +89,7 @@ export function slotGridTimes(slots: Slot[], doctorId: string | null, now: Date)
 // join into one row (free from 9:00 until 11:00 AM), so a quiet day is not 16 rows. A stretch stops
 // at any visit on the list (`booked`, its start times) even when another doctor is still free then,
 // so the list reads in time order; the booking window shows every free time.
-export function openStretches(
-  times: GridTime[],
-  booked: string[],
-  branch: string,
-  day: string,
-): OpenSlot[] {
+export function openStretches(times: GridTime[], booked: string[], day: string): OpenSlot[] {
   const out: OpenSlot[] = [];
   let prev = -1;
   for (const t of times) {
@@ -103,13 +98,7 @@ export function openStretches(
     const last = out[out.length - 1];
     if (last && m - prev === VISIT_MINUTES) last.minutes += VISIT_MINUTES;
     else
-      out.push({
-        id: `${branch}-${day}-${t.time}`,
-        branch,
-        day,
-        time: t.time,
-        minutes: VISIT_MINUTES,
-      });
+      out.push({ id: `${day}-${t.time}`, day, time: t.time, minutes: VISIT_MINUTES });
     prev = m;
   }
   return out;

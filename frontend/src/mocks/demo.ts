@@ -182,7 +182,6 @@ export function buildDemo(now: Date = new Date()) {
   ];
   const openSlots: OpenSlot[] = ['12:00 PM', '12:30 PM', '4:30 PM', '5:00 PM'].map((time, i) => ({
     id: `demo-s${i + 1}`,
-    branch: 'PASAY',
     day: today,
     time,
     minutes: 30,

@@ -61,10 +61,10 @@ describe('needsAttention', () => {
       5,
       now,
     );
-    expect(items.map((i) => [i.tone, i.title, i.detail])).toEqual([
-      ['warning', 'Low stock: Metal frame, black', '4 left'],
-      ['warning', 'Unpaid balance · Grace Tan', '₱3,200 · 5 days'],
-      ['warning', 'Unpaid balance · Newer Payer', '₱3,200 · 2 days'],
+    expect(items.map((i) => [i.title, i.detail])).toEqual([
+      ['Low stock: Metal frame, black', '4 left'],
+      ['Unpaid balance · Grace Tan', '₱3,200 · 5 days'],
+      ['Unpaid balance · Newer Payer', '₱3,200 · 2 days'],
     ]);
   });
 
