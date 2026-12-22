@@ -3,8 +3,7 @@ import { primaryButton } from '@/components/buttons';
 import { ErrorState } from '@/components/Panel';
 import { Modal } from '@/components/Modal';
 import { useBranch } from '@/features/branches/branchContext';
-import { CheckedBar } from '@/features/reports/CheckedBar';
-import { RevenueReport } from '@/features/reports/RevenueReport';
+import { CheckedBar, RevenueReport } from '@/features/reports/RevenueReport';
 import { useRevenueReport } from '@/features/reports/useRevenueReport';
 import { manilaToday } from '@/lib/dates';
 
