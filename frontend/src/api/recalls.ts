@@ -30,25 +30,20 @@ export const toRecall = (r: ApiRecall): Recall => ({
   contactedBy: r.contactedBy?.fullName,
 });
 
-const query = (params: Record<string, string | undefined>) =>
-  new URLSearchParams(
-    Object.entries(params).filter((e): e is [string, string] => Boolean(e[1])),
-  ).toString();
-
 // The call list: open recalls (pending or notified) that are overdue or due within the recall
 // window, soonest first, at `branchId` (every branch the person works at without one). shortcut:
 // one page of 100 is a branch's call list; page through it if a branch ever has more due.
 export const listRecalls = (branchId: string | undefined, search: string) =>
   api<{ items: ApiRecall[] }>(
-    `/recalls?${query({ branchId, search: search || undefined, pageSize: '100' })}`,
+    `/recalls?${new URLSearchParams({ pageSize: '100', ...(branchId && { branchId }), ...(search && { search }) })}`,
   ).then((res) => res.items.map(toRecall));
 
 // How many open recalls are overdue, for the menu badge and the dashboard (one row asked, the total
 // read).
 export const countOverdue = (branchId: string | undefined) =>
-  api<{ total: number }>(`/recalls?${query({ branchId, due: 'overdue', pageSize: '1' })}`).then(
-    (res) => res.total,
-  );
+  api<{ total: number }>(
+    `/recalls?${new URLSearchParams({ due: 'overdue', pageSize: '1', ...(branchId && { branchId }) })}`,
+  ).then((res) => res.total);
 
 // Staff phoned or messaged the patient: the recall becomes notified, with today as last contacted.
 export const markContacted = (id: string) =>

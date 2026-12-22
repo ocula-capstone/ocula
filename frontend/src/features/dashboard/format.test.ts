@@ -6,7 +6,6 @@ import {
   greetingFor,
   greetingName,
   needsAttention,
-  statValue,
   unpaidSummary,
 } from '@/features/dashboard/format';
 import { addDays } from '@/lib/dates';
@@ -103,14 +102,6 @@ describe('needsAttention', () => {
 
   it('is empty when nothing needs attention', () => {
     expect(needsAttention({ stock: [], bills: [] })).toEqual([]);
-  });
-});
-
-describe('statValue', () => {
-  it('shows … while loading, — when it failed, else the number', () => {
-    expect(statValue({ isError: false })).toBe('…');
-    expect(statValue({ isError: true })).toBe('—');
-    expect(statValue({ data: 0, isError: false })).toBe('0');
   });
 });
 

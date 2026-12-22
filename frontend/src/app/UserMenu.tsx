@@ -84,7 +84,7 @@ export function UserMenu() {
           </DropdownMenuItem>
           <DropdownMenuItem
             className={`${menuItemClass} text-danger-ink focus:text-danger-ink`}
-            onClick={signOut}
+            onClick={() => signOut()}
           >
             <LogOut aria-hidden /> Sign out
           </DropdownMenuItem>

@@ -46,12 +46,15 @@ export const nextStep = (v: Pick<Appointment, 'status' | 'day'>, today: string) 
 export const isInactive = (v: Appointment): boolean =>
   v.status === 'Cancelled' || v.status === 'No-show';
 
+// Earliest first.
+export const byTime = (a: Appointment, b: Appointment) => minutesOf(a.time) - minutesOf(b.time);
+
 // A doctor's own visits, plus those booked for any doctor (someone must still see them), in time
 // order and without the cancelled or missed ones; every doctor's with `doctorId` null.
 export const doctorsVisits = (visits: Appointment[], doctorId: string | null): Appointment[] =>
   visits
     .filter((v) => !isInactive(v) && (!doctorId || !v.doctorId || v.doctorId === doctorId))
-    .sort((a, b) => minutesOf(a.time) - minutesOf(b.time));
+    .sort(byTime);
 
 // The visits still ahead: today or later, and not finished, cancelled or missed (a patient's own
 // list holds only their visits).
@@ -122,7 +125,6 @@ export interface VisitGroup {
   visits: Appointment[];
 }
 
-const byTime = (a: Appointment, b: Appointment) => minutesOf(a.time) - minutesOf(b.time);
 
 // One day's visits in seven groups, each in its own order: who needs attention now (patients who
 // are waiting, by appointment time), which online bookings still need confirming, who is ready to

@@ -60,10 +60,6 @@ export function needsAttention(
   return [...lowStock, ...unpaid].slice(0, limit);
 }
 
-// A number card's value: "…" while it loads, "—" when it could not load.
-export const statValue = (q: { data?: number; isError: boolean }) =>
-  q.isError ? '—' : q.data === undefined ? '…' : String(q.data);
-
 // What is still owed on these orders, in pesos, and how many days the oldest has waited.
 export const unpaidSummary = (bills: Bill[], now: Date = new Date()) => ({
   total: sumCentavos(bills.map((b) => b.balance)) / 100,

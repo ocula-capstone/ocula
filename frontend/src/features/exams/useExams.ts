@@ -15,7 +15,7 @@ import {
   slipPhotoUrl,
   type Readings,
 } from '@/api/exams';
-import { ApiError, errorMessage } from '@/api/client';
+import { ApiError, errorMessage, fieldErrors } from '@/api/client';
 import { branchQuery, useBranch } from '@/features/branches/branchContext';
 import { fillFromSlip, readingsOf, slipMarks, slipNote } from '@/features/exams/rules';
 import { manilaToday, weekOf } from '@/lib/dates';
@@ -69,17 +69,13 @@ export function useMyPrescriptions() {
 export const examError = (e: unknown) =>
   e instanceof ApiError && e.fields ? Object.values(e.fields).join(' ') : errorMessage(e);
 
-// The server's reason for each refused box (odSphere, pd, …), shown under that box.
-const boxErrors = (e: unknown): Record<string, string> =>
-  e instanceof ApiError && e.fields ? e.fields : {};
-
 // What a form shows when the server refuses: each refused number's reason under its box, and a line
 // above the buttons (pointing at the boxes, or the server's reason for anything else).
 export function useRefusal() {
   const [error, setError] = useState('');
   const [boxes, setBoxes] = useState<Record<string, string>>({});
   const refused = (e: unknown) => {
-    const fields = boxErrors(e);
+    const fields = fieldErrors(e);
     setBoxes(fields);
     setError(Object.keys(fields).length ? 'Check the boxes marked in red.' : examError(e));
   };

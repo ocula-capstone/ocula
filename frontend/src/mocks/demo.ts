@@ -1,4 +1,4 @@
-import { dateToDay, dayToDate, manilaToday } from '@/lib/dates';
+import { addDays, dateToDay, manilaToday } from '@/lib/dates';
 import { formatDocNo } from '@/lib/format';
 import type {
   Appointment,
@@ -78,12 +78,7 @@ const PEOPLE: [string, Branch, number, number | null, number, number][] = [
 
 export function buildDemo(now: Date = new Date()) {
   const today = manilaToday(now);
-  const shift = (day: string, n: number) => {
-    const d = dayToDate(day);
-    d.setDate(d.getDate() + n);
-    return dateToDay(d);
-  };
-  const fromToday = (n: number) => shift(today, n);
+  const fromToday = (n: number) => addDays(today, n);
 
   // Demo patients always have a phone, an email, a last visit and a home branch, stored the way the
   // API sends them ("+639175550101", "MRB Optical Clinic Pasay"); `place` keeps the short form.

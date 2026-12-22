@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ApiError, errorMessage } from '@/api/client';
+import { ApiError, errorMessage, fieldErrors } from '@/api/client';
 import type { NewProduct, ProductDetails } from '@/api/products';
 import { outlineButton, primaryButton } from '@/components/buttons';
 import { ErrorState, Loading } from '@/components/EmptyState';
@@ -74,7 +74,7 @@ export function ItemModal({ editing, onClose }: { editing?: ProductDetails; onCl
   });
   const add = useSaveItem();
   const remove = useRemoveItem();
-  const fields = add.error instanceof ApiError ? (add.error.fields ?? {}) : {};
+  const fields = fieldErrors(add.error);
   const skuTaken = add.error instanceof ApiError && add.error.code === 'sku_taken';
   const framed = category === 'frame' || category === 'shades';
   // A new shelf item takes its starting stock here.

@@ -13,6 +13,10 @@ interface ApiProduct {
   stock: { branch: { id: string }; quantity: number }[];
 }
 
+// A product as the screens name it: its brand first when it has one ("Ray-Ban RB2140").
+export const productName = (brand: string | null, name: string) =>
+  brand ? `${brand} ${name}` : name;
+
 // Active products with the stock at `branchId`: those matching `search` (name, brand or SKU), of
 // one category when given ('frame', 'lens'). shortcut: the first 100; page through them if the
 // catalog grows past that.
@@ -30,7 +34,7 @@ export const listProducts = (
   ).then((res) =>
     res.items.map((p): ProductChoice => ({
       id: p.id,
-      name: p.brand ? `${p.brand} ${p.name}` : p.name,
+      name: productName(p.brand, p.name),
       category: p.category,
       price: p.price,
       inStock: p.stocked ? (p.stock.find((s) => s.branch.id === branchId)?.quantity ?? 0) : null,

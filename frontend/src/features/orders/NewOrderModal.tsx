@@ -1,6 +1,6 @@
 import { ReceiptText, X } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
-import { ApiError, errorMessage } from '@/api/client';
+import { ApiError, errorMessage, fieldErrors } from '@/api/client';
 import { outlineButton, primaryButton } from '@/components/buttons';
 import { FormCheck, FormError, FormField, FormSelect } from '@/components/FormField';
 import { Modal } from '@/components/Modal';
@@ -119,7 +119,7 @@ export function NewOrderModal({
   // The current prescription until the desk picks another (or None).
   const rxId = prescriptionId ?? profile?.summary.currentPrescriptionId ?? '';
   const rx = prescriptions.find((p) => p.id === rxId);
-  const fields = problem instanceof ApiError ? (problem.fields ?? {}) : {};
+  const fields = fieldErrors(problem);
   const draft: OrderDraft = {
     patient,
     branchId: current?.id ?? '',

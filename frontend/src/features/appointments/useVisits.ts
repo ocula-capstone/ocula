@@ -9,8 +9,7 @@ import {
   type VisitAction,
 } from '@/api/appointments';
 import { ApiError, errorMessage } from '@/api/client';
-import { minutesOf } from '@/features/appointments/days';
-import { isInactive, STEP_TO } from '@/features/appointments/rules';
+import { byTime, doctorsVisits, STEP_TO } from '@/features/appointments/rules';
 import { branchQuery, useBranch } from '@/features/branches/branchContext';
 import { addDays, manilaToday } from '@/lib/dates';
 import { showError, showUndo } from '@/lib/undoToast';
@@ -62,19 +61,14 @@ export function useMyVisits() {
 export function useTodayVisits() {
   const today = manilaToday();
   const { visits, ...rest } = useVisits({ from: today, to: today });
-  return {
-    ...rest,
-    visits: visits
-      .filter((v) => !isInactive(v))
-      .sort((a, b) => minutesOf(a.time) - minutesOf(b.time)),
-  };
+  return { ...rest, visits: doctorsVisits(visits, null) };
 }
 
 // Tomorrow's open visits at this branch, in time order: the To call list's reminder calls.
 export function useTomorrowVisits() {
   const tomorrow = addDays(manilaToday(), 1);
   const { visits, ...rest } = useVisits({ from: tomorrow, to: tomorrow, open: true });
-  return { ...rest, visits: [...visits].sort((a, b) => minutesOf(a.time) - minutesOf(b.time)) };
+  return { ...rest, visits: [...visits].sort(byTime) };
 }
 
 // What the toast says once the server accepted a step.

@@ -2,7 +2,7 @@ import { Mail } from 'lucide-react';
 import { Link, useLocation } from 'react-router';
 import { textLink } from '@/components/buttons';
 import { LOGIN_PATH } from '@/features/auth/authContext';
-import { IconField, MobileField, MobileSubmitButton } from '@/features/auth/AuthFields';
+import { AuthField, MobileSubmitButton } from '@/features/auth/AuthFields';
 import { AuthFooter, AuthFrame, AuthMessages } from '@/features/auth/AuthLayout';
 import { useForgotPasswordForm } from '@/features/auth/forms';
 import { useIsDesktop } from '@/lib/useMediaQuery';
@@ -19,7 +19,6 @@ export function ForgotPasswordPage() {
     sentMessage,
     formState: { errors, isSubmitting },
   } = useForgotPasswordForm(signIn);
-  const Field = desktop ? IconField : MobileField;
 
   return (
     <AuthFrame
@@ -35,7 +34,7 @@ export function ForgotPasswordPage() {
       ) : (
         <form onSubmit={onSubmit} noValidate className="flex flex-col gap-3">
           <AuthMessages error={formError} />
-          <Field
+          <AuthField phone={!desktop}
             label="Email"
             icon={Mail}
             type="email"

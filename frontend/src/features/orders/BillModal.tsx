@@ -1,13 +1,13 @@
 import { useState } from 'react';
-import { ApiError, errorMessage } from '@/api/client';
+import { errorMessage, fieldErrors } from '@/api/client';
 import { outlineButton, primaryButton } from '@/components/buttons';
 import { FormCheck, FormError } from '@/components/FormField';
 import { Modal, ModalFooter } from '@/components/Modal';
-import { discountWords, itemWords, paymentWords } from '@/features/orders/format';
+import { itemWords, paymentWords } from '@/features/orders/format';
 import { GiveBackDialog } from '@/features/orders/GiveBackDialog';
 import { jobPlace, needsLab } from '@/features/orders/rules';
 import { PaymentFields, type PaymentDraft } from '@/features/orders/PaymentFields';
-import { AmountRow, ReceiptPreview } from '@/features/orders/ReceiptPreview';
+import { AmountRow, ReceiptPreview, Totals } from '@/features/orders/ReceiptPreview';
 import { useConfirmOrder, useRecordPayment } from '@/features/orders/useBilling';
 import { formatShortDate } from '@/lib/dates';
 import { formatPeso } from '@/lib/money';
@@ -44,7 +44,7 @@ export function BillModal({
   const [jobOrder, setJobOrder] = useState(needsLab(bill));
   const pay = useRecordPayment();
   const confirm = useConfirmOrder();
-  const fields = problem instanceof ApiError ? (problem.fields ?? {}) : {};
+  const fields = fieldErrors(problem);
   const canPay = bill.status === 'Confirmed' && bill.balance > 0;
   // Money kept (paid less refunded) can go back while the order is confirmed; not at pickup.
   const canRefund = !handOver && bill.status === 'Confirmed' && bill.paid > 0;
@@ -74,15 +74,7 @@ export function BillModal({
           ))}
         </ul>
         <div className="flex flex-col gap-1 text-sm text-subtle">
-          {bill.discount > 0 && (
-            <>
-              <AmountRow label="Subtotal">{formatPeso(bill.subtotal)}</AmountRow>
-              <AmountRow label={discountWords(bill)}>−{formatPeso(bill.discount)}</AmountRow>
-            </>
-          )}
-          <AmountRow label="Total" strong>
-            {formatPeso(bill.total)}
-          </AmountRow>
+          <Totals bill={bill} />
           {bill.refunded > 0 && (
             <AmountRow label="Refunded">−{formatPeso(bill.refunded)}</AmountRow>
           )}

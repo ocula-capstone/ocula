@@ -7,14 +7,7 @@ import { Building2, CalendarDays, Check, Lock, Mail, Phone, User } from 'lucide-
 import { useWatch } from 'react-hook-form';
 import { errorMessage } from '@/api/client';
 import { AuthFooter, AuthFrame, AuthMessages } from '@/features/auth/AuthLayout';
-import {
-  ConsentCheck,
-  IconField,
-  ShowToggle,
-  MobileField,
-  MobileShowToggle,
-  MobileSubmitButton,
-} from '@/features/auth/AuthFields';
+import { AuthField, ConsentCheck, MobileSubmitButton, ShowToggle } from '@/features/auth/AuthFields';
 import { useCompanySearch } from '@/features/companies/useCompanies';
 import { textLink } from '@/components/buttons';
 
@@ -52,17 +45,12 @@ export function RegisterScreen({ form, desktop }: { form: RegisterForm; desktop:
   // Green only when the passwords match AND the password itself is valid.
   const passwordsMatch =
     !!confirmPassword && password === confirmPassword && (password ?? '').length >= 8;
-  const Field = desktop ? IconField : MobileField;
   const toggle = (key: 'password' | 'confirm', noun: string) => {
     const props = {
       shown: shown[key],
       onToggle: () => setShown((s) => ({ ...s, [key]: !s[key] })),
     };
-    return desktop ? (
-      <ShowToggle collapse label={noun} {...props} />
-    ) : (
-      <MobileShowToggle noun={noun} {...props} />
-    );
+    return <ShowToggle phone={!desktop} collapse label={noun} {...props} />;
   };
 
   return (
@@ -76,7 +64,7 @@ export function RegisterScreen({ form, desktop }: { form: RegisterForm; desktop:
       <form onSubmit={onSubmit} noValidate className="flex flex-col gap-3">
         <AuthMessages error={formError ?? ''} />
         {form.company && <CompanyField form={form} desktop={desktop} />}
-        <Field
+        <AuthField phone={!desktop}
           label="Full Name"
           icon={User}
           autoComplete="name"
@@ -84,7 +72,7 @@ export function RegisterScreen({ form, desktop }: { form: RegisterForm; desktop:
           error={errors.fullName?.message}
           {...register('fullName')}
         />
-        <Field
+        <AuthField phone={!desktop}
           label="Email Address (optional)"
           icon={Mail}
           type="email"
@@ -94,7 +82,7 @@ export function RegisterScreen({ form, desktop }: { form: RegisterForm; desktop:
           {...register('email')}
         />
         <div className={PAIR}>
-          <Field
+          <AuthField phone={!desktop}
             label="Contact Number"
             icon={Phone}
             prefix="+63"
@@ -105,7 +93,7 @@ export function RegisterScreen({ form, desktop }: { form: RegisterForm; desktop:
             error={errors.phone?.message}
             {...register('phone')}
           />
-          <Field
+          <AuthField phone={!desktop}
             label="Date of Birth"
             icon={CalendarDays}
             type="text"
@@ -118,7 +106,7 @@ export function RegisterScreen({ form, desktop }: { form: RegisterForm; desktop:
           />
         </div>
         <div className={PAIR}>
-          <Field
+          <AuthField phone={!desktop}
             label="Password"
             icon={Lock}
             type={shown.password ? 'text' : 'password'}
@@ -129,7 +117,7 @@ export function RegisterScreen({ form, desktop }: { form: RegisterForm; desktop:
             trailing={toggle('password', 'password')}
             {...registerPassword()}
           />
-          <Field
+          <AuthField phone={!desktop}
             label="Confirm Password"
             icon={Check}
             iconClassName={passwordsMatch ? 'text-success' : undefined}
@@ -182,11 +170,10 @@ function CompanyField({ form, desktop }: { form: RegisterForm; desktop: boolean 
   const [text, setText] = useState('');
   const picked = useWatch({ control: form.control, name: 'companyId' });
   const search = useCompanySearch(picked ? '' : text);
-  const Field = desktop ? IconField : MobileField;
   const matches = search.data ?? [];
   return (
     <div className="flex flex-col">
-      <Field
+      <AuthField phone={!desktop}
         label="Company"
         icon={Building2}
         name="companyId"
