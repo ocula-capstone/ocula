@@ -421,7 +421,15 @@ until the functionality above is done.
       balances at the branch picked; links to every admin page; the Tools (#46).
 - [ ] **49. Public site** (Phase 12): Home, Services, Frames (`/catalog/products`), Branches, Doctors,
       Book (steps, then register or log in), FAQs, Privacy Policy link (#26). Content from the team.
-      ⏳ The Doctors page needs a public optometrists list (no endpoint yet; ask Renz).
+      Done 22 Dec (current look, signed out, 320/375/1280): `/frames` lists real frames from
+      `GET /catalog/products` (search by name or brand, filter by shape, colour and branch, price,
+      "In stock at Pasay/Taguig"); `/doctors` lists `GET /catalog/optometrists` with their branches;
+      `/services` lists the booking's services, each linking to `/book` (which cannot carry the
+      service yet); `/branches` names each branch from those two routes with its doctors. Every
+      public page shares the footer (site links, clinic sign-in) and links to `/book`.
+      ⏳ From the team: Home welcome text, FAQs, service descriptions and prices, each branch's
+      address, hours and map, doctor bios or photos (none invented), the privacy text (#80); each is
+      a marked "coming soon" note now. Public pages stay light (dark mode is the signed-in shell's).
 - [x] **50. Page not found** page (placeholder now).
 - [ ] **71. Colours:** match the In exam / Exam done pills and dark mode to the Clinical Vision guide;
       update the old auth-page shadow and `docs/design-system.md` hexes.
