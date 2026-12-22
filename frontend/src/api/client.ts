@@ -110,7 +110,7 @@ export async function api<T>(
     throw new ApiError(
       res.status,
       data?.error?.code ?? 'unknown_error',
-      data?.error?.message ?? 'Something went wrong',
+      data?.error?.message ?? UNEXPECTED_ERROR,
       data?.error?.fields,
       Number(res.headers.get('Retry-After')) || undefined,
     );
