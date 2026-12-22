@@ -46,6 +46,8 @@ export interface PastExam {
   diagnosis: string;
   od: Reading;
   os: Reading;
+  // The doctor's instructions on its prescription.
+  notes?: string;
 }
 
 // The demo patients' home branch, by place.
@@ -335,6 +337,7 @@ export function buildDemo(now: Date = new Date()) {
       diagnosis: DIAGNOSES[k % DIAGNOSES.length],
       od,
       os,
+      notes: k === 0 ? 'Wear full time, including for reading.' : undefined,
     };
   });
 

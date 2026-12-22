@@ -9,7 +9,7 @@ import { fakeUser, renderWithProviders } from '@/test/render';
 // last month and one in 2025, whose prescription ran out 12 months later. Someone else's exam must
 // not show.
 vi.mock('@/mocks/demo', () => {
-  const exam = (id: string, patientId: string, day: string, diagnosis: string) => ({
+  const exam = (id: string, patientId: string, day: string, diagnosis: string, notes?: string) => ({
     id,
     patientId,
     day,
@@ -19,6 +19,7 @@ vi.mock('@/mocks/demo', () => {
     diagnosis,
     od: ['-1.25', '-0.50', '180'],
     os: ['-1.00', '', ''],
+    notes,
   });
   return {
     agenda: [],
@@ -30,7 +31,7 @@ vi.mock('@/mocks/demo', () => {
     patients: [],
     scans: [],
     myExams: [
-      exam('e-new', 'P-001013', '2026-10-20', 'Mild myopia, stable.'),
+      exam('e-new', 'P-001013', '2026-10-20', 'Mild myopia, stable.', 'Wear them full time.'),
       exam('e-old', 'P-001013', '2025-06-03', 'Early presbyopia.'),
       exam('e-other', 'P-2', '2026-11-01', 'Not yours.'),
     ],
@@ -58,6 +59,9 @@ describe('My records', () => {
     expect(within(current).getByText(/Expires Oct 20, 2027/)).toBeInTheDocument();
     expect(within(old).getByText('Expired')).toBeInTheDocument();
     expect(within(old).getAllByText('-1.25')).toHaveLength(1);
+    // The doctor's notes show under the prescription that has them, and nothing under the other.
+    expect(within(current).getByText('Wear them full time.')).toBeInTheDocument();
+    expect(within(old).queryByText('Wear them full time.')).toBeNull();
   });
 
   it('says when there are no records yet', async () => {

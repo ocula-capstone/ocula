@@ -1501,6 +1501,7 @@ interface MockExam extends Rx {
   // The slip photo's storage path, once attached.
   photo?: string;
   diagnosis?: string;
+  notes?: string;
 }
 const fromReading = (od: Reading, os: Reading): Rx => {
   const n = (s: string) => (s.trim() === '' ? null : Number(s));
@@ -1561,7 +1562,7 @@ const prescriptionOf = (e: MockExam) => {
     type: 'spectacles',
     examId: e.id,
     prescribedBy: { id: e.doctor, fullName: e.doctor },
-    notes: null,
+    notes: e.notes ?? null,
     issuedAt: instant(e.day, e.time),
     expiresAt,
     isExpired: expiresAt < manilaToday(),

@@ -65,6 +65,7 @@ describe('reading numbers from the server', () => {
       type: 'contact_lens',
       examId: null,
       prescribedBy: null,
+      notes: 'Daily wear only.',
       issuedAt: '2026-11-25T17:00:00Z', // Nov 26 in Manila
       expiresAt: '2027-11-26',
       isExpired: false,
@@ -76,6 +77,7 @@ describe('reading numbers from the server', () => {
       doctor: null,
       od: ['+1.25', '-0.50', '90'],
       add: ['+2.00', ''],
+      notes: 'Daily wear only.',
     });
   });
 });

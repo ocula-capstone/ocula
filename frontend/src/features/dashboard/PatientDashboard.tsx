@@ -136,7 +136,7 @@ export function PatientDashboard() {
                     ))}
                   </tbody>
                 </table>
-                <AddAndPd add={rx.add} pd={rx.pd} />
+                <AddAndPd add={rx.add} pd={rx.pd} notes={rx.notes} />
               </>
             ) : (
               <Empty icon={FileText} title="No prescription yet">

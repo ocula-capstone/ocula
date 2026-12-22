@@ -60,7 +60,7 @@ export function Prescriptions({
                 )
               }
             >
-              <Readings od={rx.od} os={rx.os} add={rx.add} pd={rx.pd} />
+              <Readings od={rx.od} os={rx.os} add={rx.add} pd={rx.pd} notes={rx.notes} />
             </RecordItem>
           ))}
         </ul>
@@ -93,16 +93,29 @@ export function EyeReading({ label, reading }: { label: string; reading: Reading
   );
 }
 
-// The reading add and PD under the eyes, when they were measured.
-export function AddAndPd({ add, pd }: { add?: AddPair; pd?: string }) {
+// The reading add and PD under the eyes, when they were measured, then a prescription's notes.
+export function AddAndPd({
+  add,
+  pd,
+  notes,
+}: {
+  add?: AddPair;
+  pd?: string;
+  notes?: string | null;
+}) {
   const [od, os] = add ?? ['', ''];
   const parts = [
     (od || os) && `Add ${od || '—'} (OD) · ${os || '—'} (OS)`,
     pd && `PD ${pd} mm`,
   ].filter(Boolean);
-  return parts.length > 0 ? (
-    <p className="mt-3 text-sm text-subtle tabular-nums">{parts.join(' · ')}</p>
-  ) : null;
+  return (
+    <>
+      {parts.length > 0 && (
+        <p className="mt-3 text-sm text-subtle tabular-nums">{parts.join(' · ')}</p>
+      )}
+      {notes && <p className="mt-3 text-sm text-ink">{notes}</p>}
+    </>
+  );
 }
 
 // Both eyes, then the add and PD.
@@ -111,11 +124,13 @@ export function Readings({
   os,
   add,
   pd,
+  notes,
 }: {
   od: Reading;
   os: Reading;
   add?: AddPair;
   pd?: string;
+  notes?: string | null;
 }) {
   return (
     <div className="mt-3">
@@ -123,7 +138,7 @@ export function Readings({
         <EyeReading label="OD" reading={od} />
         <EyeReading label="OS" reading={os} />
       </div>
-      <AddAndPd add={add} pd={pd} />
+      <AddAndPd add={add} pd={pd} notes={notes} />
     </div>
   );
 }
