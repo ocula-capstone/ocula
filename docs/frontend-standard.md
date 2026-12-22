@@ -53,6 +53,8 @@ it moves to `components/` or `lib/` when a second area needs it.
 | Shared wording: document numbers, plurals, phone numbers, branch names, search, status colours, page buttons | `lib/format.ts` |
 | A form's server errors, optional text fields | `lib/formErrors.ts` |
 | What a change reloads, the query cache, load states, debounce | `lib/useRefresh.ts` |
+| Light/dark theme, screen size, row clicks, slide-in motion | `lib/theme.ts` |
+| Saving to the browser, random ids | `lib/storage.ts` |
 | A request to the server | `api/client.ts`, then `api/<area>.ts` (`appointments` with field work, `orders` with job orders, `inventory` with products, `schedules` with doctor changes and the public doctor list, `companies` with the register search) |
 | An area's rules and wording | `features/<area>/rules.ts` (`audit`, `dashboard`, `recalls` still call it `format.ts`) |
 | An area's data (queries and changes) | `appointments/useAppointments.ts`, `orders/useOrders.ts`, `patients/usePatientList.ts`, `reports/useRevenueReport.ts`, `schedules/useDoctorHours.ts`, `exams/useExams.ts`, `inventory/useInventory.ts`, `users/useUsers.ts`, `companies/useCompanies.ts`, `recalls/useRecalls.ts`, `notifications/useNotifications.ts`, `branches/useDoctorsIn.ts` |

@@ -80,7 +80,7 @@ Radius: fields, buttons, alerts `rounded-xl` (12px). Icon boxes `10px`. Cards `r
 |---|---|
 | Focus | Border `#2F5BE0` + 3px ring `rgba(47,91,224,.15)`. Never remove focus rings; custom buttons get `ring-2 #2F5BE0` |
 | Error | Border + 3px ring `#DC2626`; message under the field (12px, `#DC2626`) linked with `aria-describedby`; `aria-invalid`. Form-level errors in an alert at the top |
-| Loading | Button: `LoaderCircle` spinner + verb text ("Creating account…"), disabled. Pages, panels and lists: one short status line (`Loading` in `components/EmptyState.tsx`: "Loading your visits…", `role="status"`, `aria-busy`); layout-keeping skeletons come later |
+| Loading | Button: `LoaderCircle` spinner + verb text ("Creating account…"), disabled. Pages, panels and lists: one short status line (`Loading` in `components/Panel.tsx`: "Loading your visits…", `role="status"`, `aria-busy`); layout-keeping skeletons come later |
 | Empty | Icon, one-line explanation, one action ("No appointments yet. Book a visit"). Never a blank area |
 | Success | Inline confirmation text or toast; green only when the value is valid |
 | Disabled | 50% opacity, `cursor-not-allowed`, still readable |

@@ -2,13 +2,13 @@ import { Link } from 'react-router';
 import { primaryButton } from '@/components/buttons';
 import { EmptyState, PanelData } from '@/components/Panel';
 import { PublicPage } from '@/features/home/PublicPage';
-import { useDoctors } from '@/features/schedules/useDoctorHours';
+import { usePublicDoctors } from '@/features/schedules/useDoctorHours';
 import { branchPlace } from '@/lib/format';
 
 // The clinic's optometrists and their branches: names only, as the server lists them (no bios,
 // photos or hours until the clinic supplies them).
 export function DoctorsPage() {
-  const { doctors, ...load } = useDoctors();
+  const { doctors, ...load } = usePublicDoctors();
   return (
     <PublicPage title="Doctors" description="Our optometrists and the branches they work at.">
       <Link to="/book" className={primaryButton}>

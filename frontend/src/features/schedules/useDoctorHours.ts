@@ -29,7 +29,7 @@ export function useRemoveHours() {
 // edit always shows its doctor).
 export function useDoctorChoices() {
   const { hours } = useDoctorHours();
-  const { doctors } = useDoctors();
+  const { doctors } = usePublicDoctors();
   return [
     ...new Map([...doctors, ...hours.map((h) => h.optometrist)].map((d) => [d.id, d])).values(),
   ];
@@ -50,7 +50,7 @@ export const SLOT_LENGTHS = [15, 20, 30, 45, 60];
 
 // The clinic's doctors as the public site lists them (no sign-in); the hours' doctor choices read
 // the same copy.
-export function useDoctors() {
+export function usePublicDoctors() {
   const result = useQuery({ queryKey: ['doctors'], queryFn: listDoctors });
   return { doctors: result.data ?? [], ...loadOf(result) };
 }
