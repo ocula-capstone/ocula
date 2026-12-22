@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { Link, NavLink } from 'react-router';
 import { PageHeader } from '@/components/PageHeader';
-import { LOGIN_PATH } from '@/features/auth/authContext';
+import { LOGIN_PATH, ROLE_HOME, useAuth } from '@/features/auth/authContext';
 import { cn } from '@/lib/utils';
 
 const SITE = [
@@ -28,29 +28,43 @@ export function PublicPage({
   description?: string;
   children: ReactNode;
 }) {
+  const { user } = useAuth();
   return (
     <div className="flex min-h-dvh flex-col bg-page">
       <header className="border-b border-line bg-surface">
-        <div className="mx-auto flex w-full max-w-5xl flex-wrap items-center gap-x-4 px-4 py-2 lg:px-6">
+        {/* DOM order is the visual order (the tab order): clinic, site links, then Log in. */}
+        <div className="mx-auto flex w-full max-w-5xl flex-col gap-x-4 px-4 py-2 lg:flex-row lg:items-center lg:px-6">
           <Link to="/" className="min-h-11 content-center font-semibold text-ink">
             MRB Optical Clinic
           </Link>
-          <Link to={LOGIN_PATH.patient} className={cn(siteLink, 'ml-auto lg:order-last')}>
-            Log in
-          </Link>
-          {/* Phones swipe the row sideways rather than wrap it. */}
-          <nav aria-label="Site" className="-mx-2 flex w-full overflow-x-auto lg:w-auto">
-            {SITE.map((s) => (
-              <NavLink
-                key={s.to}
-                to={s.to}
-                end
-                className={({ isActive }) => cn(siteLink, isActive && 'text-brand-link')}
-              >
-                {s.label}
-              </NavLink>
-            ))}
-          </nav>
+          <div className="flex min-w-0 flex-1 items-center gap-x-4">
+            {/* Phones swipe the row sideways rather than wrap it, opened on the current page. */}
+            <nav
+              aria-label="Site"
+              // Not scrollIntoView: Chrome would then start the Tab order at the current link.
+              ref={(nav) => {
+                const on = nav?.querySelector<HTMLElement>('[aria-current="page"]');
+                if (nav && on) nav.scrollLeft = on.offsetLeft + on.offsetWidth - nav.clientWidth;
+              }}
+              className="relative -mx-2 flex min-w-0 flex-1 overflow-x-auto"
+            >
+              {SITE.map((s) => (
+                <NavLink
+                  key={s.to}
+                  to={s.to}
+                  end
+                  className={({ isActive }) =>
+                    cn(siteLink, isActive && 'text-brand-link underline underline-offset-8')
+                  }
+                >
+                  {s.label}
+                </NavLink>
+              ))}
+            </nav>
+            <Link to={user ? ROLE_HOME[user.role] : LOGIN_PATH.patient} className={siteLink}>
+              {user ? 'My account' : 'Log in'}
+            </Link>
+          </div>
         </div>
       </header>
       <main className="mx-auto w-full max-w-5xl flex-1 space-y-4 px-4 py-6 lg:px-6">

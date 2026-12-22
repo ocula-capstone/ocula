@@ -4,7 +4,7 @@ import { Route, Routes } from 'react-router';
 import { expect, it } from 'vitest';
 import { AboutPage, ContactPage } from '@/features/home/ClinicInfoPages';
 import { HomePage } from '@/features/home/HomePage';
-import { renderWithProviders } from '@/test/render';
+import { fakeUser, renderWithProviders } from '@/test/render';
 
 it('puts the site links in a top bar, above the page', () => {
   renderWithProviders(<HomePage />);
@@ -21,6 +21,40 @@ it('puts the site links in a top bar, above the page', () => {
   expect(within(screen.getByRole('contentinfo')).queryByRole('link', { name: 'Services' })).toBe(
     null,
   );
+});
+
+it('tabs through the top bar in the order it shows: the clinic, Home… Contact, then Log in', async () => {
+  renderWithProviders(<HomePage />);
+  const order: (string | null | undefined)[] = [];
+  for (let i = 0; i < 8; i += 1) {
+    await userEvent.tab();
+    order.push(document.activeElement?.textContent);
+  }
+  expect(order).toEqual([
+    'MRB Optical Clinic',
+    'Home',
+    'Services',
+    'Branches',
+    'Doctors',
+    'About us',
+    'Contact',
+    'Log in',
+  ]);
+});
+
+it('marks the page open in the top bar, by more than colour', () => {
+  renderWithProviders(<HomePage />);
+  const home = within(screen.getByRole('navigation', { name: 'Site' })).getByRole('link', {
+    name: 'Home',
+  });
+  expect(home).toHaveAttribute('aria-current', 'page');
+  expect(home).toHaveClass('underline');
+});
+
+it('offers a signed-in visitor their own home instead of Log in', () => {
+  renderWithProviders(<HomePage />, { user: fakeUser({ role: 'patient' }) });
+  expect(screen.queryByRole('link', { name: 'Log in' })).toBeNull();
+  expect(screen.getByRole('link', { name: 'My account' })).toHaveAttribute('href', '/me');
 });
 
 it('opens About us and Contact from the top bar', async () => {
