@@ -206,7 +206,15 @@ describe('InventoryPage', () => {
     );
     dialog = await screen.findByRole('dialog', { name: 'Edit item' });
     expect(await within(dialog).findByLabelText('Colour')).toHaveValue('Tortoise');
+    // One tap only asks; Keep leaves the item on sale.
     await userEvent.click(within(dialog).getByRole('button', { name: 'Remove item' }));
+    let confirm = await screen.findByRole('dialog', { name: 'Remove this item?' });
+    await userEvent.click(within(confirm).getByRole('button', { name: 'Keep' }));
+    await waitFor(() => expect(confirm).not.toBeInTheDocument());
+    expect(table).toHaveTextContent('Acetate frame, round, tortoise');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Remove item' }));
+    confirm = await screen.findByRole('dialog', { name: 'Remove this item?' });
+    await userEvent.click(within(confirm).getByRole('button', { name: 'Remove' }));
     await waitFor(() => expect(table).not.toHaveTextContent('Acetate frame, round, tortoise'));
     expect(currentToast()?.message).toBe('Acetate frame, round, tortoise removed');
     expect(currentToast()?.undo).toBeTypeOf('function');
@@ -229,6 +237,8 @@ describe('InventoryPage', () => {
     const dialog = await screen.findByRole('dialog', { name: 'Edit item' });
     await within(dialog).findByLabelText('Colour');
     await userEvent.click(within(dialog).getByRole('button', { name: 'Remove item' }));
+    const confirm = await screen.findByRole('dialog', { name: 'Remove this item?' });
+    await userEvent.click(within(confirm).getByRole('button', { name: 'Remove' }));
     expect(await within(dialog).findByRole('alert')).toHaveTextContent(
       'This item is on an open order',
     );

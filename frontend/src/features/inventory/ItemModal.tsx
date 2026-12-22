@@ -4,7 +4,7 @@ import type { NewProduct, ProductDetails } from '@/api/products';
 import { outlineButton, primaryButton } from '@/components/buttons';
 import { ErrorState, Loading } from '@/components/EmptyState';
 import { FormError, FormField, FormSelect } from '@/components/FormField';
-import { Modal, ModalFooter } from '@/components/Modal';
+import { ConfirmDialog, Modal, ModalFooter } from '@/components/Modal';
 import { useAuth } from '@/features/auth/authContext';
 import { useBranch } from '@/features/branches/branchContext';
 import { itemReady, keepsStock, seesCost } from '@/features/inventory/rules';
@@ -74,6 +74,7 @@ export function ItemModal({ editing, onClose }: { editing?: ProductDetails; onCl
   });
   const add = useSaveItem();
   const remove = useRemoveItem();
+  const [confirming, setConfirming] = useState(false);
   const fields = fieldErrors(add.error);
   const skuTaken = add.error instanceof ApiError && add.error.code === 'sku_taken';
   const framed = category === 'frame' || category === 'shades';
@@ -196,7 +197,7 @@ export function ItemModal({ editing, onClose }: { editing?: ProductDetails; onCl
             <button
               type="button"
               disabled={remove.isPending}
-              onClick={() => remove.mutate(editing, { onSuccess: onClose })}
+              onClick={() => setConfirming(true)}
               className={outlineButton}
             >
               Remove item
@@ -207,6 +208,18 @@ export function ItemModal({ editing, onClose }: { editing?: ProductDetails; onCl
           </button>
         </ModalFooter>
       </form>
+      {editing && confirming && (
+        <ConfirmDialog
+          title="Remove this item?"
+          description={`${editing.name} comes off sale.`}
+          confirmLabel="Remove"
+          onConfirm={() => {
+            setConfirming(false);
+            remove.mutate(editing, { onSuccess: onClose });
+          }}
+          onClose={() => setConfirming(false)}
+        />
+      )}
     </Modal>
   );
 }
