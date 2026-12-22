@@ -36,13 +36,14 @@ Every route these `api/` files call exists on the backend.
 | Companies (admin), Patient records Company tab | `companies.ts`, `patients.ts` | `/companies` list/create/rename/merge/remove; `GET /patients?companyId=&hasCompany=` |
 | Field work (Appointments tab) | `fieldWork.ts` | `GET /field-work/queue`, `POST /field-work/check-in` |
 | Company sign-up (`/register/company`) | `catalog.ts`, `auth.ts` | `GET /catalog/companies`; `POST /auth/register` with `companyId` |
+| Public `/doctors`, `/branches` (no sign-in) | `catalog.ts` | `GET /catalog/optometrists` |
 
 ## Screens with no server data
 
 | Screen | Data source |
 |---|---|
 | Frame finder (`/staff/frame-finder`, `/me/frame-finder`) | Local only; no backend route. |
-| Home and the public `/services`, `/frames`, `/branches`, `/doctors`, `/privacy` | Static or placeholder. |
+| Home, `/services`, `/privacy` | Static (`/services` lists the booking's `SERVICES`); team text marked as coming soon. |
 
 ## Backend routes with no screen
 
@@ -51,8 +52,8 @@ Every route these `api/` files call exists on the backend.
 - `GET /patients/:id`, `POST /patients/:id/consent`
 - `GET /appointments/:id`
 - `POST /orders/:id/job-order`, `GET /job-orders/:id`, `PATCH /job-orders/:id`
+- `GET /catalog/products` (the public Frames page was removed)
 - `GET /reports/eod/preview`, `GET /reports/eod/:id`
 - `GET /companies/:id`
-- `GET /catalog/products`
 - `GET /users/:id`
 - `GET /health`, `GET /cron/daily` (infrastructure, not for screens)
