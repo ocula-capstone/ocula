@@ -6,7 +6,7 @@ import { updateBranch } from '@/api/branches';
 import { handleSubmitError } from '@/lib/formErrors';
 import { optionalText } from '@/lib/formFields';
 import { showUndo } from '@/lib/undoToast';
-import type { Branch } from '@/types/branch';
+import type { Branch } from '@/types/clinic';
 import { useRefresh } from '@/lib/useRefresh';
 
 // The Edit branch form: its checks, with the server's limits and wording, and its submit. The

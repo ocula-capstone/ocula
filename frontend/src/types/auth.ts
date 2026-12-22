@@ -1,4 +1,4 @@
-import type { BranchRef } from '@/types/branch';
+import type { BranchRef } from '@/types/clinic';
 
 export type Role = 'admin' | 'staff' | 'optometrist' | 'patient';
 

@@ -1,4 +1,4 @@
-import type { Branch } from '@/types/branch';
+import type { Branch } from '@/types/clinic';
 
 // Same codes and names as the backend seed (the ids here are fake). Address and phone stay
 // empty until the clinic supplies them.

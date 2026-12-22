@@ -19,7 +19,7 @@ import {
   type DoctorsOn,
 } from '@/features/branches/useDoctorsIn';
 import { formatWeekday, manilaToday } from '@/lib/dates';
-import type { Branch } from '@/types/branch';
+import type { Branch } from '@/types/clinic';
 
 // The admin's branches: each one's address and phone, whether patients may book it in the app, and
 // when it closes (visits not checked in by then become no-shows). Edit changes them. On top, who
