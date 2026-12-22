@@ -322,6 +322,24 @@ describe('Patient records', () => {
     expect(screen.queryByRole('button', { name: /^App login/ })).toBeNull();
   });
 
+  it('a patient with a phone has a call button, on the table and the cards; one without has none', async () => {
+    render(fakeUser({ role: 'optometrist' }));
+    await screen.findByText('Ana Reyes');
+    const check = async () => {
+      expect(screen.getByRole('link', { name: 'Call Dina Tan' })).toHaveAttribute(
+        'href',
+        'tel:+639175550004',
+      );
+      expect(screen.queryByRole('link', { name: 'Call New Walkin' })).toBeNull();
+      // Calling does not open the record.
+      await userEvent.click(screen.getByRole('link', { name: 'Call Dina Tan' }));
+      expect(screen.queryByText('Record page')).toBeNull();
+    };
+    await check();
+    await userEvent.click(screen.getByRole('button', { name: 'Cards' }));
+    await check();
+  });
+
   it('shows the same patients as cards', async () => {
     render();
     await screen.findByText('Ana Reyes');
