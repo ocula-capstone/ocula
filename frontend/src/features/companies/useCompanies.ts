@@ -1,6 +1,5 @@
 import { keepPreviousData, useMutation, useQuery } from '@tanstack/react-query';
-import { searchCompanies } from '@/api/catalog';
-import { listCompanies, mergeCompany, removeCompany } from '@/api/companies';
+import { searchCompanies, listCompanies, mergeCompany, removeCompany } from '@/api/companies';
 import { listPatients } from '@/api/patients';
 import { showUndo } from '@/lib/undoToast';
 import { useDebounced, useRefresh, loadOf } from '@/lib/useRefresh';

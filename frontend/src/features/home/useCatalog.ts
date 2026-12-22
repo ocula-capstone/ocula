@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { listDoctors } from '@/api/catalog';
+import { listDoctors } from '@/api/schedules';
 import { loadOf } from '@/lib/useRefresh';
 
 // The public site's doctors (no sign-in). The same key as Doctor hours' doctor list, so the two share one copy.

@@ -1,6 +1,6 @@
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { errorMessage } from '@/api/client';
-import { fieldCheckIn, getFieldQueue } from '@/api/fieldWork';
+import { fieldCheckIn, getFieldQueue } from '@/api/appointments';
 import { useBranch } from '@/features/branches/branchContext';
 import { showError, showUndo } from '@/lib/undoToast';
 import { useRefresh } from '@/lib/useRefresh';

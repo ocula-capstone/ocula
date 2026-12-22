@@ -1,5 +1,4 @@
-import type { DoctorChange } from '@/api/scheduleChanges';
-import type { Doctor, DoctorHours } from '@/api/schedules';
+import type { DoctorChange, Doctor, DoctorHours } from '@/api/schedules';
 import { from24 } from '@/features/appointments/days';
 import type { Role } from '@/types/auth';
 

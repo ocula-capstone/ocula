@@ -5,8 +5,6 @@ import {
   updateProduct,
   type NewProduct,
   type ProductDetails,
-} from '@/api/products';
-import {
   adjustStock,
   listMovements,
   listStock,

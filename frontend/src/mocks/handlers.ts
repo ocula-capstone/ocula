@@ -26,7 +26,7 @@ import {
 import { readSavedList, readSavedListOr, writeSavedList } from '@/mocks/storage';
 import { branches } from '@/mocks/branches';
 import { from24, minutesOf, to24 } from '@/features/appointments/days';
-import { REPAIR_SHOP } from '@/api/jobOrders';
+import { REPAIR_SHOP } from '@/api/orders';
 import { SLOT_LENGTHS } from '@/features/schedules/format';
 import { DISCOUNT, LENS_OPTION } from '@/features/orders/format';
 import type {

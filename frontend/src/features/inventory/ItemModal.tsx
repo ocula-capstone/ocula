@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { ApiError, errorMessage, fieldErrors } from '@/api/client';
-import type { NewProduct, ProductDetails } from '@/api/products';
+import type { NewProduct, ProductDetails } from '@/api/inventory';
 import { outlineButton, primaryButton } from '@/components/buttons';
 import { ErrorState, Loading } from '@/components/EmptyState';
 import { FormError, FormField, FormSelect } from '@/components/FormField';

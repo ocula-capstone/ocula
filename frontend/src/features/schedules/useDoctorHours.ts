@@ -1,7 +1,6 @@
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { errorMessage } from '@/api/client';
-import { listDoctors } from '@/api/catalog';
-import { deleteSchedule, listSchedules } from '@/api/schedules';
+import { listDoctors, deleteSchedule, listSchedules } from '@/api/schedules';
 import { showError, showUndo } from '@/lib/undoToast';
 import { useRefresh, loadOf } from '@/lib/useRefresh';
 

@@ -1,4 +1,4 @@
-import { REPAIR_SHOP } from '@/api/jobOrders';
+import { REPAIR_SHOP } from '@/api/orders';
 import type { NewOrder } from '@/api/orders';
 import { toCentavos } from '@/lib/money';
 import type {

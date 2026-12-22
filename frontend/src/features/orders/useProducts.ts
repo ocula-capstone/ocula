@@ -1,5 +1,5 @@
 import { useQueries } from '@tanstack/react-query';
-import { listProducts } from '@/api/products';
+import { listProducts } from '@/api/inventory';
 import { branchQuery, useBranch } from '@/features/branches/branchContext';
 import { isShades } from '@/features/orders/rules';
 import { loadOf, mergeLoads } from '@/lib/useRefresh';

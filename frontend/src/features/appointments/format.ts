@@ -1,4 +1,4 @@
-import type { QueueStatus } from '@/api/fieldWork';
+import type { QueueStatus } from '@/api/appointments';
 import type { StatusTone } from '@/lib/format';
 import { formatShortDate, formatWeekday } from '@/lib/dates';
 import { plural } from '@/lib/format';

@@ -1,6 +1,6 @@
 import { Check } from 'lucide-react';
 import { useState } from 'react';
-import { JOB_STAGES } from '@/api/jobOrders';
+import { JOB_STAGES } from '@/api/orders';
 import { outlineButton } from '@/components/buttons';
 import { EmptyState, ErrorState, Loading } from '@/components/EmptyState';
 import { PageHeader } from '@/components/PageHeader';

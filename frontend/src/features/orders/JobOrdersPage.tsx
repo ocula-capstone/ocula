@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { JOB_STAGES } from '@/api/jobOrders';
+import { JOB_STAGES } from '@/api/orders';
 import { outlineButton, primaryButton } from '@/components/buttons';
 import { CallLink } from '@/components/CallLink';
 import { ErrorState } from '@/components/EmptyState';
