@@ -259,10 +259,7 @@ describe('When the server refuses a step', () => {
     const reason = 'Check-in is only possible on the day of the appointment.';
     server.use(
       http.post('*/api/appointments/:id/check-in', () =>
-        HttpResponse.json(
-          { error: { code: 'invalid_status', message: reason } },
-          { status: 409 },
-        ),
+        HttpResponse.json({ error: { code: 'invalid_status', message: reason } }, { status: 409 }),
       ),
     );
     await renderPage();
@@ -280,9 +277,7 @@ describe('When the day rolls over with the page open', () => {
     expect(screen.getByRole('heading', { name: 'Thu, Nov 26 · Today' })).toBeInTheDocument();
     vi.setSystemTime(new Date('2026-11-26T16:01:00Z'));
     act(() => vi.advanceTimersByTime(30_000));
-    expect(
-      await screen.findByRole('heading', { name: 'Fri, Nov 27 · Today' }),
-    ).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Fri, Nov 27 · Today' })).toBeInTheDocument();
     const friday = screen.getByRole('table', { name: 'Fri, Nov 27 · Today' });
     expect(within(friday).getByText(/^Later today · \d+$/)).toBeInTheDocument();
   });
