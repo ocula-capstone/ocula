@@ -1,7 +1,8 @@
 import userEvent from '@testing-library/user-event';
 import { HttpResponse, delay, http } from 'msw';
 import { screen, within } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, onTestFinished, vi } from 'vitest';
+import { configureClient } from '@/api/client';
 import { DoctorDashboard } from '@/features/dashboard/DoctorDashboard';
 import { PatientDashboard } from '@/features/dashboard/PatientDashboard';
 import { StaffDashboard } from '@/features/dashboard/StaffDashboard';
@@ -25,6 +26,14 @@ vi.mock('@/mocks/samples', () => ({
 
 // The fake server, empty too (the booking window asks it for the branches).
 const server = startFakeServer('u-patient');
+// A clinic dashboard's test signs in to the fake server as that account (the server refuses the
+// clinic lists to a patient), then back as the patient.
+const signInAs = (id: string) => {
+  const as = (who: string) =>
+    configureClient({ getAccessToken: () => `access-${who}`, refresh: async () => null });
+  as(id);
+  onTestFinished(() => as('u-patient'));
+};
 // The patient's own file (the empty clinic has no patient list to find it in).
 const myFile = http.get('*/api/me/patient', () => HttpResponse.json({ code: 'P-001013' }));
 
@@ -55,8 +64,7 @@ const exam = (id: string, examinedAt: string) => ({
 
 describe('dashboards with no data yet', () => {
   it('staff dashboard says there is nothing in the queue or to call', async () => {
-    // This file signs in as the patient, whom the stock list refuses: answer it as for staff.
-    server.use(http.get('*/api/inventory', () => HttpResponse.json({ items: [] })));
+    signInAs('u-staff');
     renderWithProviders(<StaffDashboard />, { user: fakeUser({ role: 'staff' }) });
     expect(await screen.findByText('No visits today')).toBeInTheDocument();
     expect(await screen.findByText('No recalls to call')).toBeInTheDocument();
@@ -65,6 +73,7 @@ describe('dashboards with no data yet', () => {
   });
 
   it('doctor dashboard says the schedule is empty, with the counts from the server', async () => {
+    signInAs('u-doctor');
     renderWithProviders(<DoctorDashboard />, { user: fakeUser({ role: 'optometrist' }) });
     expect(await screen.findByText('No visits scheduled today')).toBeInTheDocument();
     expect(await screen.findByText('No patients yet')).toBeInTheDocument();

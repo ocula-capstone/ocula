@@ -507,3 +507,50 @@ describe('appointments (fake server)', () => {
     expect(await open()).toEqual(['r-ben']);
   });
 });
+
+describe('roles (fake server, as the controllers’ @Roles)', () => {
+  const status = async (user: string, path: string, method = 'GET', body: unknown = {}) =>
+    (
+      await fetch(`http://localhost/api${path}`, {
+        method,
+        headers: { Authorization: `Bearer access-${user}`, 'Content-Type': 'application/json' },
+        body: method === 'GET' ? undefined : JSON.stringify(body),
+      })
+    ).status;
+
+  it('keeps patients out of the clinic lists', async () => {
+    for (const path of [
+      '/settings',
+      '/recalls',
+      '/patients',
+      '/patients/P-1/history',
+      '/schedules',
+      '/reports/eod',
+    ])
+      expect(await status('u-patient', path), path).toBe(403);
+    expect(await status('u-patient', '/patients', 'POST', { fullName: 'X Y' })).toBe(403);
+    expect(await status('u-patient', '/patients/P-1', 'PATCH', { fullName: 'X Y' })).toBe(403);
+  });
+
+  it('a doctor adds and edits patient files, but logins and recall calls are the desk’s', async () => {
+    expect(await status('u-doctor', '/patients', 'POST', { fullName: 'New Person' })).toBe(201);
+    expect(await status('u-doctor', '/patients/P-1', 'PATCH', { fullName: 'Ana Reyes' })).toBe(
+      200,
+    );
+    for (const path of [
+      '/patients/P-2/portal-access',
+      '/patients/P-2/reset-password',
+      '/recalls/r-ana/contacted',
+      '/recalls/r-ana/dismiss',
+    ])
+      expect(await status('u-doctor', path, 'POST'), path).toBe(403);
+  });
+
+  it('saves a day only for today or earlier, at a branch the person works at', async () => {
+    const save = (user: string, branchId: string, date: string) =>
+      status(user, '/reports/eod', 'POST', { branchId, date });
+    expect(await save('u-staff', 'b-pasay', '2999-01-01')).toBe(422);
+    expect(await save('u-staff', 'b-taguig', '2026-12-01')).toBe(403);
+    expect(await save('u-staff', 'b-pasay', '2026-12-01')).toBe(201);
+  });
+});

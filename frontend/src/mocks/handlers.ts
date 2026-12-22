@@ -405,7 +405,9 @@ const scheduleHandlers = [
   }),
   http.get('*/api/schedules', async ({ request }) => {
     await wait();
-    if (!authedUser(request)) return unauthorized();
+    const user = authedUser(request);
+    if (!user) return unauthorized();
+    if (user.role === 'patient') return error(403, 'forbidden', 'Clinic staff only.');
     const q = new URL(request.url).searchParams;
     const code = branches.find((b) => b.id === q.get('branchId'))?.code;
     const dow = q.get('dayOfWeek');
@@ -547,7 +549,10 @@ let clinicSettings = DEFAULT_SETTINGS;
 const settingsHandlers = [
   http.get('*/api/settings', async ({ request }) => {
     await wait();
-    return authedUser(request) ? HttpResponse.json(clinicSettings) : unauthorized();
+    const user = authedUser(request);
+    if (!user) return unauthorized();
+    if (user.role === 'patient') return error(403, 'forbidden', 'Clinic staff only.');
+    return HttpResponse.json(clinicSettings);
   }),
   http.patch('*/api/settings', async ({ request }) => {
     await wait();
@@ -966,7 +971,9 @@ const PATIENT_SORTS = ['name', 'recent', 'balance', 'next_recall'];
 const patientHandlers = [
   http.get('*/api/patients', async ({ request }) => {
     await wait();
-    if (!authedUser(request)) return unauthorized();
+    const user = authedUser(request);
+    if (!user) return unauthorized();
+    if (user.role === 'patient') return error(403, 'forbidden', 'Clinic staff only.');
     const q = new URL(request.url).searchParams;
     // An empty status= is no filter; an unknown value is a 422, as on the real server.
     const statuses = (q.get('status') ?? '').split(',').filter(Boolean);
@@ -1875,7 +1882,9 @@ const setRecall = (id: string, change: Partial<Recall>) => {
 const recallHandlers = [
   http.get('*/api/recalls', async ({ request }) => {
     await wait();
-    if (!authedUser(request)) return unauthorized();
+    const user = authedUser(request);
+    if (!user) return unauthorized();
+    if (user.role === 'patient') return error(403, 'forbidden', 'Clinic staff only.');
     const q = new URL(request.url).searchParams;
     const due = q.get('due');
     const search = q.get('search') ?? '';
@@ -1904,6 +1913,8 @@ const recallHandlers = [
     await wait();
     const user = authedUser(request);
     if (!user) return unauthorized();
+    if (user.role !== 'admin' && user.role !== 'staff')
+      return error(403, 'forbidden', 'Admins and staff only.');
     const r = allRecalls().find((x) => x.id === params.id);
     if (!r) return error(404, 'not_found', 'Recall not found.');
     if (r.state === 'booked' || r.state === 'dismissed')
@@ -1971,6 +1982,7 @@ const patientFileHandlers = [
     await wait();
     const user = authedUser(request);
     if (!user) return unauthorized();
+    if (user.role === 'patient') return error(403, 'forbidden', 'Clinic staff only.');
     const p = patients.find((x) => x.id === params.id);
     if (!p) return error(404, 'not_found', 'Patient not found.');
     const mine = (v: { patientId?: string; patient: string }) =>
@@ -2018,7 +2030,9 @@ const patientFileHandlers = [
   // A new file (staff): added to the list with the next patient number, at its home branch.
   http.post('*/api/patients', async ({ request }) => {
     await wait();
-    if (!authedUser(request)) return unauthorized();
+    const user = authedUser(request);
+    if (!user) return unauthorized();
+    if (user.role === 'patient') return error(403, 'forbidden', 'Clinic staff only.');
     const sent = await body(request);
     const invalid = validate({ fullName: !str(sent.fullName) && 'Enter the full name.' });
     if (invalid) return invalid;
@@ -2041,7 +2055,9 @@ const patientFileHandlers = [
   }),
   http.patch('*/api/patients/:id', async ({ request, params }) => {
     await wait();
-    if (!authedUser(request)) return unauthorized();
+    const user = authedUser(request);
+    if (!user) return unauthorized();
+    if (user.role === 'patient') return error(403, 'forbidden', 'Clinic staff only.');
     const id = String(params.id);
     if (!patients.some((x) => x.id === id)) return error(404, 'not_found', 'Patient not found.');
     const sent = await body(request);
@@ -2076,7 +2092,10 @@ const patientFileHandlers = [
   }),
   http.post('*/api/patients/:id/portal-access', async ({ request, params }) => {
     await wait();
-    if (!authedUser(request)) return unauthorized();
+    const user = authedUser(request);
+    if (!user) return unauthorized();
+    if (user.role !== 'admin' && user.role !== 'staff')
+      return error(403, 'forbidden', 'Admins and staff only.');
     const id = String(params.id);
     const p = patients.find((x) => x.id === id);
     if (!p) return error(404, 'not_found', 'Patient not found.');
@@ -2095,7 +2114,10 @@ const patientFileHandlers = [
   }),
   http.post('*/api/patients/:id/reset-password', async ({ request, params }) => {
     await wait();
-    if (!authedUser(request)) return unauthorized();
+    const user = authedUser(request);
+    if (!user) return unauthorized();
+    if (user.role !== 'admin' && user.role !== 'staff')
+      return error(403, 'forbidden', 'Admins and staff only.');
     if (!patientLogins.has(String(params.id)))
       return error(409, 'no_account', 'This patient has no login yet.');
     return HttpResponse.json({ temporaryPassword: temporaryPassword() });
@@ -3332,7 +3354,9 @@ const allSavedDays = () =>
 const reportHandlers = [
   http.get('*/api/reports/eod', async ({ request }) => {
     await wait();
-    if (!authedUser(request)) return unauthorized();
+    const user = authedUser(request);
+    if (!user) return unauthorized();
+    if (user.role === 'patient') return error(403, 'forbidden', 'Clinic staff only.');
     const q = new URL(request.url).searchParams;
     const from = q.get('from') ?? '0000-00-00';
     const to = q.get('to') ?? '9999-99-99';
@@ -3357,6 +3381,12 @@ const reportHandlers = [
     const branch = branches.find((x) => x.id === b.branchId);
     if (!branch) return validation({ branchId: 'Choose a branch.' });
     const date = str(b.date) || manilaToday();
+    if (date > manilaToday())
+      return error(422, 'validation_failed', 'Please check the highlighted fields.', {
+        date: 'Choose today or an earlier day.',
+      });
+    if (user.role !== 'admin' && !user.branchIds.includes(branch.id))
+      return error(403, 'branch_forbidden', 'You do not work at this branch.');
     // A re-save (the 9 PM job included) keeps the day's check, as on the server.
     const before = allSavedDays().find((d) => d.branch.id === branch.id && d.date === date);
     const day: MockSavedDay = {
