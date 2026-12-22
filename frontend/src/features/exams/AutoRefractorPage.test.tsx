@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AutoRefractorPage } from '@/features/exams/AutoRefractorPage';
 import { startFakeServer } from '@/test/fakeServer';
 import { fakeUser, renderWithProviders } from '@/test/render';
+import { currentToast } from '@/lib/undoToast';
 
 // "Now" is Thursday 26 Nov 2026 in Manila. Visits and exams come from the fake server.
 vi.mock('@/mocks/demo', () => {
@@ -284,6 +285,27 @@ describe('Auto-refractor', () => {
     await vi.waitFor(() =>
       expect(screen.queryByRole('heading', { name: 'Loose Draft' })).toBeNull(),
     );
+  });
+
+  it('a double-click on Delete draft sends one delete and says it worked', async () => {
+    let deletes = 0;
+    server.events.on('request:start', ({ request }) => {
+      if (request.method === 'DELETE') deletes += 1;
+    });
+    renderPage();
+    const card = await cardOf('Loose Draft');
+    await userEvent.click(within(card).getByRole('button', { name: /Delete draft/ }));
+    const confirm = await screen.findByRole('dialog', { name: 'Delete this draft exam?' });
+    // No pause between the two clicks, as a real double-click lands before the page re-renders.
+    await userEvent
+      .setup({ delay: null })
+      .dblClick(within(confirm).getByRole('button', { name: 'Delete draft' }));
+    await vi.waitFor(() =>
+      expect(screen.queryByRole('heading', { name: 'Loose Draft' })).toBeNull(),
+    );
+    server.events.removeAllListeners();
+    expect(deletes).toBe(1);
+    expect(currentToast()?.message).toBe('Draft exam deleted for Loose Draft');
   });
 
   it('the fake server refuses to delete a final exam (409 exam_final), as the server does', async () => {
