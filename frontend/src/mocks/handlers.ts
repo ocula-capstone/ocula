@@ -31,7 +31,7 @@ import {
   stock,
 } from '@/mocks/demo';
 import { readSavedList, readSavedListOr, writeSavedList } from '@/mocks/storage';
-import { from24, minutesOf, to24 } from '@/features/appointments/days';
+import { from24, minutesOf, to24 } from '@/features/appointments/rules';
 import { REPAIR_SHOP } from '@/api/orders';
 import { SLOT_LENGTHS } from '@/features/schedules/useDoctorHours';
 import { DISCOUNT, LENS_OPTION } from '@/features/orders/rules';
@@ -2268,7 +2268,7 @@ const API_JOB: Record<JobOrder['stage'], string> = {
   Cancelled: 'cancelled',
 };
 // Orders, job orders and stock change together (an order takes stock and makes a job order), so
-// in the browser they are saved after every change (saveMockData, called from browser.ts) and
+// in the browser they are saved after every change (saveMockData, called from main.tsx) and
 // survive a reload: the page reloads after every code change. Job orders point at orders, so the
 // three share one version: bump it to drop saved data when the seeds change. Handlers read the
 // request body before finding what they change, which narrows (not closes) the gap in which

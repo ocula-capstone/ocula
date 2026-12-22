@@ -1,13 +1,46 @@
-import userEvent from '@testing-library/user-event';
-import { screen } from '@testing-library/react';
-import { QueryClient } from '@tanstack/react-query';
-import { HttpResponse, http } from 'msw';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { renderHook, waitFor, screen } from '@testing-library/react';
+import { createElement, type ReactNode } from 'react';
 import { describe, expect, it, vi } from 'vitest';
-import { useVisitActions } from '@/features/appointments/useVisits';
-import { currentToast } from '@/lib/undoToast';
+import { useSlotTimes, useVisitActions } from '@/features/appointments/useAppointments';
 import { startFakeServer } from '@/test/fakeServer';
+import userEvent from '@testing-library/user-event';
+import { HttpResponse, http } from 'msw';
+import { currentToast } from '@/lib/undoToast';
 import { fakeUser, renderWithProviders } from '@/test/render';
 import type { Appointment } from '@/types/clinic';
+
+vi.mock('@/mocks/demo', () => ({
+  agenda: [],
+  patients: [],
+  doctors: ['Dr. Jun Bueza', 'Dr. Daisie Bueza'],
+}));
+startFakeServer();
+
+const wrapper = ({ children }: { children: ReactNode }) =>
+  createElement(QueryClientProvider, { client: new QueryClient() }, children);
+
+describe('useSlotTimes', () => {
+  it('treats a doctor who is not scheduled that day as any doctor, so times still show', async () => {
+    // Monday 1 Mar 2027 in Taguig: only Dr. Jun works there.
+    const { result } = renderHook(
+      () => useSlotTimes('b-taguig', '2027-03-01', 'Dr. Daisie Bueza', '9:00 AM'),
+      { wrapper },
+    );
+    await waitFor(() => expect(result.current.isLoading).toBe(false));
+    expect(result.current.doctor).toBeNull();
+    expect(result.current.doctors.map((d) => d.name)).toEqual(['Dr. Jun Bueza']);
+    expect(result.current.times.length).toBeGreaterThan(0);
+    expect(result.current.chosen?.doctor).toBe('Dr. Jun Bueza');
+  });
+
+  it('asks nothing and says so without a branch', () => {
+    const { result } = renderHook(() => useSlotTimes(undefined, '2027-03-02', null, ''), {
+      wrapper,
+    });
+    expect(result.current.notice).toBe('Choose the branch you are working in first.');
+  });
+});
 
 const server = startFakeServer('u-patient');
 

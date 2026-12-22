@@ -7,7 +7,7 @@ import { ConfirmDialog } from '@/components/Modal';
 import { PageHeader } from '@/components/PageHeader';
 import { Panel } from '@/components/Panel';
 import { StatCard } from '@/components/StatCard';
-import { useTodayVisits } from '@/features/appointments/useVisits';
+import { useTodayVisits } from '@/features/appointments/useAppointments';
 import { useAuth } from '@/features/auth/authContext';
 import { useBranch, useTodayLine } from '@/features/branches/branchContext';
 import { cardValue, greetingFor, unpaidSummary } from '@/features/dashboard/format';

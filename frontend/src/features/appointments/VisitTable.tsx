@@ -1,17 +1,18 @@
 import { useEffect, useState } from 'react';
 import { primaryButton } from '@/components/buttons';
-import { GRID, ROW } from '@/features/appointments/grid';
-import { VisitRow } from '@/features/appointments/VisitRow';
-import { addMinutes, minutesOf } from '@/features/appointments/days';
-import { dayWords, summaryLine } from '@/features/appointments/format';
+import { GRID, ROW, VisitRow } from '@/features/appointments/VisitRow';
 import {
+  addMinutes,
+  minutesOf,
+  dayWords,
+  summaryLine,
   countNoShows,
   countThatDidNot,
   countThatHappened,
   groupVisits,
   type VisitGroup,
 } from '@/features/appointments/rules';
-import { useVisitActions } from '@/features/appointments/useVisits';
+import { useVisitActions } from '@/features/appointments/useAppointments';
 import { cn } from '@/lib/utils';
 import type { Appointment, OpenSlot } from '@/types/clinic';
 import { ConfirmDialog } from '@/components/Modal';

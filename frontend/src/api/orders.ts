@@ -12,7 +12,7 @@ import type {
 } from '@/types/clinic';
 
 // The orders endpoints, and the one place a server order becomes the PatientOrder the screens draw.
-// Job orders have their own file (api/jobOrders.ts).
+// Job orders are further down.
 
 export interface ApiOrder {
   id: string;

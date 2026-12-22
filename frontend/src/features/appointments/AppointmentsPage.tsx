@@ -4,7 +4,7 @@ import { FilterField, FilterTabs, FilterSearch } from '@/components/Filters';
 import { OptionMenu } from '@/components/OptionMenu';
 import { PageHeader, PrimaryAction } from '@/components/PageHeader';
 import type { BookingStart } from '@/features/appointments/booking';
-import { StaffBookingModal } from '@/features/appointments/StaffBookingModal';
+import { StaffBookingModal } from '@/features/appointments/BookingModal';
 import { DateRangePicker, type DateChoice } from '@/features/appointments/DateRangePicker';
 import { FieldWorkTab } from '@/features/appointments/FieldWorkTab';
 import { VisitTable } from '@/features/appointments/VisitTable';
@@ -14,10 +14,10 @@ import {
   nextSevenDays,
   rangeFor,
   type Tab,
-} from '@/features/appointments/days';
-import { isInactive, openStretches } from '@/features/appointments/rules';
-import { useSlotTimes } from '@/features/appointments/useBooking';
-import { useVisits } from '@/features/appointments/useVisits';
+  isInactive,
+  openStretches,
+} from '@/features/appointments/rules';
+import { useSlotTimes, useVisits } from '@/features/appointments/useAppointments';
 import { useBranch } from '@/features/branches/branchContext';
 import { formatWeekday, manilaToday } from '@/lib/dates';
 import { plural, matchesSearch } from '@/lib/format';

@@ -9,7 +9,7 @@ import { ConfirmDialog } from '@/components/Modal';
 import { PageHeader, PrimaryAction } from '@/components/PageHeader';
 import { StatusBadge } from '@/components/Status';
 import { statusTone } from '@/lib/format';
-import { useVisits } from '@/features/appointments/useVisits';
+import { useVisits } from '@/features/appointments/useAppointments';
 import {
   ExamReadingsModal,
   FinalPrescriptionModal,

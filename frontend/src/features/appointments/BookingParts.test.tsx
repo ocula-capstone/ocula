@@ -1,6 +1,6 @@
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
-import { TimeGrid } from '@/features/appointments/TimeGrid';
+import { TimeGrid } from '@/features/appointments/BookingParts';
 
 const grid = () =>
   render(

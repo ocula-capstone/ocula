@@ -5,7 +5,7 @@ import { ErrorState, Loading, Panel, PanelEmpty } from '@/components/Panel';
 import { FormError, FormField, FormSelect } from '@/components/FormField';
 import { ConfirmDialog, Modal, ModalFooter } from '@/components/Modal';
 import { PageHeader } from '@/components/PageHeader';
-import { from24 } from '@/features/appointments/days';
+import { from24 } from '@/features/appointments/rules';
 import { useBranches } from '@/features/branches/branchContext';
 import {
   DAY_NAMES,

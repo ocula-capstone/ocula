@@ -6,7 +6,7 @@ import { PageHeader } from '@/components/PageHeader';
 import { Panel, PanelData, PanelEmpty } from '@/components/Panel';
 import { StatCard } from '@/components/StatCard';
 import { doctorsVisits } from '@/features/appointments/rules';
-import { useTodayVisits } from '@/features/appointments/useVisits';
+import { useTodayVisits } from '@/features/appointments/useAppointments';
 import { useAuth } from '@/features/auth/authContext';
 import { PrintEodButton } from '@/features/reports/PrintEodButton';
 import { cardValue, greetingFor } from '@/features/dashboard/format';

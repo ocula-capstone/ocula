@@ -6,7 +6,6 @@ import type { ReactNode } from 'react';
 import { OptionMenu } from '@/components/OptionMenu';
 import { PatientPicker, type PatientChoice } from '@/features/patients/PatientPicker';
 import { CalendarPanel } from '@/components/CalendarPanel';
-import { TimeGrid } from '@/features/appointments/TimeGrid';
 import type { GridTime } from '@/features/appointments/rules';
 
 function Label({ children }: { children: ReactNode }) {
@@ -202,5 +201,57 @@ export function DateTimeStep({
         )}
       </Pane>
     </div>
+  );
+}
+
+// The chosen day's times, several to a row. Free times are plain and one tap; the picked one is
+// tinted blue; a taken one is muted and crossed out (not colour alone) and only says "Booked",
+// never who has it; a passed one is greyed out. `value` is the picked time ("9:30 AM").
+export function TimeGrid({
+  times,
+  value,
+  onChange,
+}: {
+  times: GridTime[];
+  value: string;
+  onChange: (value: string) => void;
+}) {
+  const cell =
+    'grid min-h-11 w-full place-items-center rounded-lg border px-0.5 text-[13px] whitespace-nowrap tabular-nums lg:min-h-9';
+  return (
+    <ul aria-label="Times" className="grid grid-cols-[repeat(auto-fill,minmax(5rem,1fr))] gap-2.5">
+      {times.map(({ time, taken, past }) => {
+        const on = time === value;
+        return (
+          <li key={time}>
+            {taken && !past ? (
+              <p
+                title="Booked"
+                aria-label={`${time}, booked`}
+                className={cn(cell, 'border-transparent bg-page text-subtle line-through')}
+              >
+                {time}
+              </p>
+            ) : (
+              <button
+                type="button"
+                disabled={past}
+                aria-pressed={on}
+                onClick={() => onChange(time)}
+                className={cn(
+                  cell,
+                  'outline-none disabled:pointer-events-none disabled:opacity-40 focus-visible:ring-2 focus-visible:ring-brand-link focus-visible:ring-offset-1',
+                  on
+                    ? 'border-brand-link/40 bg-brand-link/10 font-semibold text-brand-text'
+                    : 'border-line bg-surface font-medium text-ink hover:border-brand/50 hover:bg-page',
+                )}
+              >
+                {time}
+              </button>
+            )}
+          </li>
+        );
+      })}
+    </ul>
   );
 }

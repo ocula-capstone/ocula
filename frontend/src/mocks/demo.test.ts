@@ -1,5 +1,5 @@
 import { describe, expect, it, afterEach, vi } from 'vitest';
-import { minutesOf } from '@/features/appointments/days';
+import { minutesOf } from '@/features/appointments/rules';
 import { recallStatus } from '@/features/patients/rules';
 import { buildDemo } from '@/mocks/demo';
 

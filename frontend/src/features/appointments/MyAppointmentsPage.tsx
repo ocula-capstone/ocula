@@ -6,9 +6,9 @@ import { ConfirmDialog } from '@/components/Modal';
 import { MoreMenu, MoreMenuItem, MoreMenuSeparator } from '@/components/MoreMenu';
 import { PageHeader } from '@/components/PageHeader';
 import { StatusBadge } from '@/components/Status';
-import { SelfBookingModal } from '@/features/appointments/SelfBookingModal';
+import { SelfBookingModal } from '@/features/appointments/BookingModal';
 import { MAX_UPCOMING } from '@/features/appointments/rules';
-import { useMyVisits, useVisitActions } from '@/features/appointments/useVisits';
+import { useMyVisits, useVisitActions } from '@/features/appointments/useAppointments';
 import { formatWeekday } from '@/lib/dates';
 import type { Appointment } from '@/types/clinic';
 

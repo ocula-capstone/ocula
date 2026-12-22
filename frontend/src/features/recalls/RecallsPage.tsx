@@ -7,8 +7,8 @@ import { FilterTabs, SearchBox } from '@/components/Filters';
 import { ListRow } from '@/components/ListRow';
 import { PageHeader } from '@/components/PageHeader';
 import type { BookingStart } from '@/features/appointments/booking';
-import { StaffBookingModal } from '@/features/appointments/StaffBookingModal';
-import { useTomorrowVisits, useVisitActions } from '@/features/appointments/useVisits';
+import { StaffBookingModal } from '@/features/appointments/BookingModal';
+import { useTomorrowVisits, useVisitActions } from '@/features/appointments/useAppointments';
 import { useMarkJobCalled, useReadyJobOrders } from '@/features/orders/useOrders';
 import {
   callWords,

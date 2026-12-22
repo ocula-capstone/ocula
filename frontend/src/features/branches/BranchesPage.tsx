@@ -6,7 +6,7 @@ import { ErrorState, Loading, Panel, PanelEmpty } from '@/components/Panel';
 import { FormCheck, FormError, FormField, FormSelect, FormTextArea } from '@/components/FormField';
 import { ConfirmDialog, Modal, ModalFooter } from '@/components/Modal';
 import { PageHeader } from '@/components/PageHeader';
-import { from24 } from '@/features/appointments/days';
+import { from24 } from '@/features/appointments/rules';
 import { useBranches } from '@/features/branches/branchContext';
 import type { Doctor } from '@/api/schedules';
 import { branchDoctorsIn, branchesOf, doctorInWords } from '@/features/branches/rules';

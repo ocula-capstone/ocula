@@ -6,7 +6,7 @@ import { OptionMenu } from '@/components/OptionMenu';
 import { PageHeader, PrimaryAction } from '@/components/PageHeader';
 import { Pagination } from '@/components/Pagination';
 import type { BookingStart } from '@/features/appointments/booking';
-import { StaffBookingModal } from '@/features/appointments/StaffBookingModal';
+import { StaffBookingModal } from '@/features/appointments/BookingModal';
 import { useAuth } from '@/features/auth/authContext';
 import { managesPatients, worksFrontDesk } from '@/features/patients/rules';
 import { PatientCards, PatientTable } from '@/features/patients/PatientList';

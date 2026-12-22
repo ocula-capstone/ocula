@@ -1,5 +1,5 @@
 import type { DoctorChange, Doctor, DoctorHours } from '@/api/schedules';
-import { from24 } from '@/features/appointments/days';
+import { from24 } from '@/features/appointments/rules';
 import type { Role } from '@/types/auth';
 
 interface DoctorIn {

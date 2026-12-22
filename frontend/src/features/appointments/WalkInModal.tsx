@@ -5,7 +5,7 @@ import { Modal, ModalFooter } from '@/components/Modal';
 import { errorMessage } from '@/api/client';
 import { SERVICES } from '@/features/appointments/booking';
 import { PatientPicker, type PatientChoice } from '@/features/patients/PatientPicker';
-import { useSlotTimes, useWalkIn } from '@/features/appointments/useBooking';
+import { useSlotTimes, useWalkIn } from '@/features/appointments/useAppointments';
 import { useBranch } from '@/features/branches/branchContext';
 import { NewPatientDialog } from '@/features/patients/PatientDialogs';
 import { manilaToday } from '@/lib/dates';

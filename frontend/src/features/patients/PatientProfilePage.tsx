@@ -5,7 +5,7 @@ import { ErrorState, Loading } from '@/components/Panel';
 import { PageHeader, PrimaryAction } from '@/components/PageHeader';
 import { Prescriptions } from '@/components/Prescriptions';
 import type { BookingStart } from '@/features/appointments/booking';
-import { StaffBookingModal } from '@/features/appointments/StaffBookingModal';
+import { StaffBookingModal } from '@/features/appointments/BookingModal';
 import { useAuth } from '@/features/auth/authContext';
 import {
   examinesPatients,
