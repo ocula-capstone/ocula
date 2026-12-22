@@ -7,7 +7,7 @@ import { PageHeader } from '@/components/PageHeader';
 import { StatusBadge } from '@/components/Status';
 import { statusTone } from '@/lib/format';
 import { ReceiptPreview } from '@/features/orders/ReceiptPreview';
-import { useMyOrders } from '@/features/orders/useBilling';
+import { useMyOrders } from '@/features/orders/useOrders';
 import { formatLongDay } from '@/lib/dates';
 import { formatPeso } from '@/lib/money';
 import { cn } from '@/lib/utils';

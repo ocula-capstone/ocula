@@ -8,8 +8,8 @@ import {
   orderTotals,
   paysFirst,
   type OrderDraft,
+  reviewRows,
 } from '@/features/orders/rules';
-import { reviewRows } from '@/features/orders/format';
 import { REPAIR_SHOP } from '@/api/orders';
 import type { ProductCategory } from '@/types/clinic';
 

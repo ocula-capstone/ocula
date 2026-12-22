@@ -8,7 +8,7 @@ import { statusTone } from '@/lib/format';
 import { useBranch } from '@/features/branches/branchContext';
 import { BillModal } from '@/features/orders/BillModal';
 import { NewOrderModal } from '@/features/orders/NewOrderModal';
-import { useBills, useOpenBill, type BillTab } from '@/features/orders/useBilling';
+import { useBills, useOpenBill, type BillTab } from '@/features/orders/useOrders';
 import { formatShortDate } from '@/lib/dates';
 import { formatPeso } from '@/lib/money';
 import type { Bill } from '@/types/clinic';

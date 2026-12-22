@@ -16,7 +16,7 @@ import {
 import { FinalPrescriptionModal, OutsidePrescriptionModal } from '@/features/exams/ExamModals';
 import { BillModal } from '@/features/orders/BillModal';
 import { NewOrderModal } from '@/features/orders/NewOrderModal';
-import { useOpenBill } from '@/features/orders/useBilling';
+import { useOpenBill } from '@/features/orders/useOrders';
 import {
   EditDetailsDialog,
   GiveLoginDialog,

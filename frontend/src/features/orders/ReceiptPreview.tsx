@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import { primaryButton } from '@/components/buttons';
 import { Modal } from '@/components/Modal';
 import { useBranches } from '@/features/branches/branchContext';
-import { discountWords, itemWords, paymentWords } from '@/features/orders/format';
+import { discountWords, itemWords, paymentWords } from '@/features/orders/rules';
 import { formatLongDay } from '@/lib/dates';
 import { formatPeso } from '@/lib/money';
 import { cn } from '@/lib/utils';

@@ -7,11 +7,18 @@ import { Modal } from '@/components/Modal';
 import { StepWindow, SummaryCard } from '@/components/StepWindow';
 import { PatientPicker, type PatientChoice } from '@/features/patients/PatientPicker';
 import { useBranch } from '@/features/branches/branchContext';
-import { DISCOUNT, LENS_OPTION, ORDER_STEPS, reviewRows } from '@/features/orders/format';
+import {
+  DISCOUNT,
+  LENS_OPTION,
+  ORDER_STEPS,
+  reviewRows,
+  buildOrder,
+  orderMoney,
+  type OrderDraft,
+} from '@/features/orders/rules';
 import { PaymentFields, type PaymentDraft } from '@/features/orders/PaymentFields';
 import { PickedProduct, ProductSelect } from '@/features/orders/ProductPicker';
-import { buildOrder, orderMoney, type OrderDraft } from '@/features/orders/rules';
-import { useSaveOrder } from '@/features/orders/useBilling';
+import { useSaveOrder } from '@/features/orders/useOrders';
 import { usePatientProfile } from '@/features/patients/usePatientList';
 import { formatShortDate } from '@/lib/dates';
 import { formatPeso, isAmount } from '@/lib/money';

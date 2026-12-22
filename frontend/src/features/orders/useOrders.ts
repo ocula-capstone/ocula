@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient, useQueries } from '@tanstack/react-query';
 import { useRef, useState } from 'react';
 import { errorMessage } from '@/api/client';
 import {
@@ -12,16 +12,21 @@ import {
   refundOrder,
   updateOrder,
   type NewOrder,
+  BOARD_STATUSES,
+  listJobOrders,
+  markJobOrderContacted,
+  advanceJobOrder,
 } from '@/api/orders';
 import type { PaymentDraft } from '@/features/orders/PaymentFields';
-import { jobPlace, isOrderNo } from '@/features/orders/rules';
+import { jobPlace, isOrderNo, isShades, JOB_NEXT } from '@/features/orders/rules';
 import { branchQuery, useBranch } from '@/features/branches/branchContext';
-import { manilaToday } from '@/lib/dates';
+import { manilaToday, addDays } from '@/lib/dates';
 import { formatPeso } from '@/lib/money';
 import { matchesSearch } from '@/lib/format';
 import { showError, showUndo } from '@/lib/undoToast';
-import { useDebounced, useRefresh } from '@/lib/useRefresh';
-import type { Bill } from '@/types/clinic';
+import { useDebounced, useRefresh, loadOf, mergeLoads } from '@/lib/useRefresh';
+import type { Bill, JobOrder, ProductCategory } from '@/types/clinic';
+import { listProducts } from '@/api/inventory';
 
 // Orders, kept under 'orders': Billing's lists at the branch being worked in (GET /orders), one
 // open order, the patient's own orders (My orders), and the changes: a new order, a payment, a
@@ -193,4 +198,91 @@ export function useCancelOrder() {
     onSuccess: (_, { bill }) => showUndo(`${bill.code} cancelled`),
     onSettled: refresh,
   });
+}
+
+// Job orders at the branch being worked in (GET /job-orders), kept under 'job-orders', one list per
+// status.
+
+// Every column of the board; Picked up keeps the last 7 days, asked of the server (older ones are in
+// the patient's record). shortcut: each column fetches its newest 100; page through them if a branch
+// ever has more at one stage, or more pickups in 7 days than that.
+export function useJobBoard() {
+  const { current } = useBranch();
+  const since = addDays(manilaToday(), -6);
+  const results = useQueries({
+    queries: BOARD_STATUSES.map((status) => {
+      const from = status === 'released' ? since : undefined;
+      return {
+        ...branchQuery('job-orders', current?.id, status, from ?? ''),
+        queryFn: () => listJobOrders(status, current?.id, from),
+      };
+    }),
+  });
+  return {
+    jobOrders: results.flatMap((r) => r.data ?? []),
+    ...mergeLoads(...results.map(loadOf)),
+  };
+}
+
+// Glasses ready for pickup: the To call list's Glasses ready tab.
+export function useReadyJobOrders() {
+  const { current } = useBranch();
+  const result = useQuery({
+    ...branchQuery('job-orders', current?.id, 'ready'),
+    queryFn: () => listJobOrders('ready', current?.id),
+  });
+  return {
+    jobOrders: result.data ?? [],
+    ...loadOf(result),
+  };
+}
+
+// A card's next step (advanceJobOrder; JOB_NEXT says it): to the lab, ready, or picked up. A
+// refusal (money still owed, or moved meanwhile) shows in the toast, and the board refreshes either
+// way.
+export function useAdvanceJob() {
+  const refresh = useRefresh('order');
+  return useMutation({
+    mutationFn: advanceJobOrder,
+    onSuccess: (_, j) => showUndo(`${j.patient}: ${JOB_NEXT[j.stage]?.done}`),
+    onError: (e) => showError(errorMessage(e)),
+    onSettled: refresh,
+  });
+}
+
+// "Mark called" on a job order; a 409 (picked up or cancelled meanwhile) shows in the toast, and
+// the list refreshes either way.
+export function useMarkJobCalled() {
+  const refresh = useRefresh('job');
+  const { mutate, isPending } = useMutation({
+    mutationFn: (j: JobOrder) => markJobOrderContacted(j.id),
+    onSuccess: (_, j) => showUndo(`${j.patient} marked as called`),
+    onError: (e) => showError(errorMessage(e)),
+    onSettled: refresh,
+  });
+  return { markCalled: mutate, isCalling: isPending };
+}
+
+// The products New order picks from (GET /products), with the stock at the branch being worked in.
+
+// Every product of one kind, for a dropdown. Shades have their own category now, but shades still
+// filed as frames (named "… shades") count as shades until they are moved, so the frame and shades
+// lists both read the frames.
+export function useKindProducts(kind: ProductCategory) {
+  const { current } = useBranch();
+  const categories = kind === 'shades' ? ['shades', 'frame'] : [kind];
+  const results = useQueries({
+    queries: categories.map((category) => ({
+      ...branchQuery('products', current?.id, category),
+      queryFn: () => listProducts({ category }, current?.id),
+    })),
+  });
+  const all = results.flatMap((r) => r.data ?? []);
+  return {
+    products:
+      kind === 'frame' || kind === 'shades'
+        ? all.filter((p) => isShades(p) === (kind === 'shades'))
+        : all,
+    ...mergeLoads(...results.map(loadOf)),
+  };
 }

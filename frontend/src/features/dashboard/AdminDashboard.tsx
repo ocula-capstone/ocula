@@ -13,7 +13,7 @@ import { useBranch, useTodayLine } from '@/features/branches/branchContext';
 import { cardValue, greetingFor, unpaidSummary } from '@/features/dashboard/format';
 import { stockLevel } from '@/features/inventory/rules';
 import { useStock } from '@/features/inventory/useInventory';
-import { useBills } from '@/features/orders/useBilling';
+import { useBills } from '@/features/orders/useOrders';
 import { useOverdueCount } from '@/features/recalls/useRecalls';
 import { useRevenueReport } from '@/features/reports/useRevenueReport';
 import { manilaToday } from '@/lib/dates';

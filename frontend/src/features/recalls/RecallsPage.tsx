@@ -9,7 +9,7 @@ import { PageHeader } from '@/components/PageHeader';
 import type { BookingStart } from '@/features/appointments/booking';
 import { StaffBookingModal } from '@/features/appointments/StaffBookingModal';
 import { useTomorrowVisits, useVisitActions } from '@/features/appointments/useVisits';
-import { useMarkJobCalled, useReadyJobOrders } from '@/features/orders/useJobOrders';
+import { useMarkJobCalled, useReadyJobOrders } from '@/features/orders/useOrders';
 import {
   callWords,
   dueWords,

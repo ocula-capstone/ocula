@@ -34,7 +34,7 @@ import { readSavedList, readSavedListOr, writeSavedList } from '@/mocks/storage'
 import { from24, minutesOf, to24 } from '@/features/appointments/days';
 import { REPAIR_SHOP } from '@/api/orders';
 import { SLOT_LENGTHS } from '@/features/schedules/useDoctorHours';
-import { DISCOUNT, LENS_OPTION } from '@/features/orders/format';
+import { DISCOUNT, LENS_OPTION } from '@/features/orders/rules';
 import type {
   Appointment,
   Company,
