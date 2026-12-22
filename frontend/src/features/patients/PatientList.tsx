@@ -10,7 +10,7 @@ import {
   formatLastVisit,
   recallClass,
   recallStatus,
-} from '@/features/patients/format';
+} from '@/features/patients/rules';
 import { branchPlace, formatPhone } from '@/lib/format';
 import { rowClick } from '@/lib/theme';
 import { formatPesoShort } from '@/lib/money';

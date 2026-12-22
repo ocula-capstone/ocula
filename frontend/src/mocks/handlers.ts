@@ -18,7 +18,7 @@ import {
 import { toCentavos } from '@/lib/money';
 import { randomId } from '@/lib/storage';
 import { matchesSearch, formatDocNo, formatPhone, normalizePhone } from '@/lib/format';
-import { daysSince } from '@/features/patients/format';
+import { daysSince } from '@/features/patients/rules';
 import {
   patients,
   agenda,

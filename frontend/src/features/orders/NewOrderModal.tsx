@@ -12,7 +12,7 @@ import { PaymentFields, type PaymentDraft } from '@/features/orders/PaymentField
 import { PickedProduct, ProductSelect } from '@/features/orders/ProductPicker';
 import { buildOrder, orderMoney, type OrderDraft } from '@/features/orders/rules';
 import { useSaveOrder } from '@/features/orders/useBilling';
-import { usePatientProfile } from '@/features/patients/usePatientProfile';
+import { usePatientProfile } from '@/features/patients/usePatientList';
 import { formatShortDate } from '@/lib/dates';
 import { formatPeso, isAmount } from '@/lib/money';
 import { randomId } from '@/lib/storage';

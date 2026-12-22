@@ -1,6 +1,6 @@
 import { describe, expect, it, afterEach, vi } from 'vitest';
 import { minutesOf } from '@/features/appointments/days';
-import { recallStatus } from '@/features/patients/format';
+import { recallStatus } from '@/features/patients/rules';
 import { buildDemo } from '@/mocks/demo';
 
 // Thursday 26 Nov 2026, 3:00 PM in Manila.

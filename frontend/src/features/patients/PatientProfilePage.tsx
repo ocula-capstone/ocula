@@ -7,19 +7,23 @@ import { Prescriptions } from '@/components/Prescriptions';
 import type { BookingStart } from '@/features/appointments/booking';
 import { StaffBookingModal } from '@/features/appointments/StaffBookingModal';
 import { useAuth } from '@/features/auth/authContext';
-import { examinesPatients, managesPatients, worksFrontDesk } from '@/features/patients/rules';
+import {
+  examinesPatients,
+  managesPatients,
+  worksFrontDesk,
+  formatLastVisit,
+} from '@/features/patients/rules';
 import { FinalPrescriptionModal, OutsidePrescriptionModal } from '@/features/exams/ExamModals';
 import { BillModal } from '@/features/orders/BillModal';
 import { NewOrderModal } from '@/features/orders/NewOrderModal';
 import { useOpenBill } from '@/features/orders/useBilling';
-import { formatLastVisit } from '@/features/patients/format';
 import {
   EditDetailsDialog,
   GiveLoginDialog,
   ResetPasswordDialog,
 } from '@/features/patients/PatientDialogs';
 import { Details, Exams, Orders, Recalls, Visits } from '@/features/patients/PatientSections';
-import { usePatientProfile } from '@/features/patients/usePatientProfile';
+import { usePatientProfile } from '@/features/patients/usePatientList';
 import { manilaToday } from '@/lib/dates';
 import { plural } from '@/lib/format';
 import { cn } from '@/lib/utils';

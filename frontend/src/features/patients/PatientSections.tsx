@@ -5,7 +5,7 @@ import { StatusBadge } from '@/components/Status';
 import { statusTone, branchPlace, codePlace, formatPhone } from '@/lib/format';
 import type { BookingStart } from '@/features/appointments/booking';
 import { upcomingOf } from '@/features/appointments/rules';
-import { BALANCE_CLASS, formatBirthDate } from '@/features/patients/format';
+import { BALANCE_CLASS, formatBirthDate } from '@/features/patients/rules';
 import { dueWords, reachedWords } from '@/features/recalls/format';
 import { RecallActions } from '@/features/recalls/RecallActions';
 import { formatVisitDate } from '@/lib/dates';

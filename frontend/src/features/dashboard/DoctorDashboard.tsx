@@ -10,7 +10,7 @@ import { useTodayVisits } from '@/features/appointments/useVisits';
 import { useAuth } from '@/features/auth/authContext';
 import { PrintEodButton } from '@/features/reports/PrintEodButton';
 import { cardValue, greetingFor } from '@/features/dashboard/format';
-import { formatLastVisit } from '@/features/patients/format';
+import { formatLastVisit } from '@/features/patients/rules';
 import { manilaToday } from '@/lib/dates';
 import { useTodayLine } from '@/features/branches/branchContext';
 import { useExamsThisWeek } from '@/features/exams/useExams';

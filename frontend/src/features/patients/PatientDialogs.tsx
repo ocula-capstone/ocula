@@ -9,7 +9,7 @@ import {
   useGiveLoginForm,
   useNewPatientForm,
 } from '@/features/patients/forms';
-import { useResetPassword } from '@/features/patients/usePatientProfile';
+import { useResetPassword } from '@/features/patients/usePatientList';
 import type { PatientDetails } from '@/types/clinic';
 
 // The staff's patient windows: a new file, edit a file, give it a login, reset the login's

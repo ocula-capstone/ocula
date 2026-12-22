@@ -7,7 +7,7 @@ import { PageHeader } from '@/components/PageHeader';
 import { Panel, PanelData, ErrorState, Loading } from '@/components/Panel';
 import { changePasswordPath, useAuth } from '@/features/auth/authContext';
 import { useBranch } from '@/features/branches/branchContext';
-import { useMyPatient } from '@/features/patients/usePatientProfile';
+import { useMyPatient } from '@/features/patients/usePatientList';
 import { useMyDetailsForm, useSettingsForm } from '@/features/settings/forms';
 import { formatPhone } from '@/lib/format';
 import { cn } from '@/lib/utils';
