@@ -9,6 +9,7 @@ import { mocksOn } from '@/api/client';
 import { withLoginLock } from '@/features/auth/savedLogin';
 import { BranchProvider } from '@/features/branches/BranchProvider';
 import { startErrorMonitoring } from '@/lib/errorMonitoring';
+import { reloadAllowed } from '@/lib/storage';
 import { registerSW } from 'virtual:pwa-register';
 import { z } from 'zod';
 import './index.css';
@@ -21,16 +22,18 @@ startErrorMonitoring();
 // A new version reloads the page, but never in the middle of renewing the sign-in (a new version
 // usually arrives as the app opens, which is when it renews): the reload would lose the new refresh
 // token and sign the user out. The lock is kept until the page goes; 10 s in case it never does.
-registerSW({
-  onNeedReload: () =>
-    void withLoginLock(() => {
-      window.location.reload();
-      return new Promise((resolve) => setTimeout(resolve, 10_000));
-    }),
-});
+const reload = () =>
+  void withLoginLock(() => {
+    window.location.reload();
+    return new Promise((resolve) => setTimeout(resolve, 10_000));
+  });
+registerSW({ onNeedReload: reload });
 
-// A tab opened before a deploy asks for page files the deploy removed: reload onto the new version.
-window.addEventListener('vite:preloadError', () => window.location.reload());
+// A tab opened before a deploy asks for page files the deploy removed: reload onto the new version,
+// once; if the file is still missing the error goes on to the crash page.
+window.addEventListener('vite:preloadError', () => {
+  if (reloadAllowed()) reload();
+});
 
 async function enableMocking() {
   // The inline DEV check lets the build drop the fake server, so it never ships or gets precached.

@@ -28,6 +28,13 @@ export function writeSaved(key: string, value: string | null, area: Area = 'loca
   }
 }
 
+// Whether this tab may reload onto a new version now: at most once a minute, so a page file still
+// missing after the reload (offline, a broken deploy) shows the error instead of reloading forever.
+export function reloadAllowed(now = Date.now()): boolean {
+  if (now - Number(readSaved('ocula.reloadedAt', 'session')) < 60_000) return false;
+  return writeSaved('ocula.reloadedAt', String(now), 'session');
+}
+
 // A random id. crypto.randomUUID only exists on https and localhost, so a phone opening the dev
 // server by its network address (http://192.168…) would fail; getRandomValues works everywhere.
 export const randomId = () =>

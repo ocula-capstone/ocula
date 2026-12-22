@@ -1,7 +1,7 @@
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { HttpResponse, http } from 'msw';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { configureClient } from '@/api/client';
 import { UndoToastHost } from '@/app/AppShell';
 import { AdminDashboard } from '@/features/dashboard/AdminDashboard';
@@ -60,5 +60,20 @@ describe('AdminDashboard', () => {
     renderPage();
     const card = screen.getByRole('group', { name: 'Overdue recalls' });
     expect(await within(card).findByText('—')).toBeInTheDocument();
+  });
+
+  it('shows failed cards as failed, never as made-up zeros, with Try again', async () => {
+    for (const path of ['appointments', 'recalls', 'inventory', 'orders', 'reports/revenue'])
+      server.use(http.get(`*/api/${path}`, () => HttpResponse.json({}, { status: 500 })));
+    renderPage();
+    // The five requests fail one by one (slowly on CI), redrawing the error box: wait for the
+    // settled screen rather than holding an early copy of the button.
+    await vi.waitFor(
+      () => expect(screen.getAllByRole('button', { name: 'Try again' }).length).toBeGreaterThan(0),
+      { timeout: 5000 },
+    );
+    for (const name of ["Today's visits", 'Low stock', 'Unpaid balances', 'Collected today'])
+      await vi.waitFor(() => expect(screen.getByRole('group', { name })).toHaveTextContent('—'));
+    for (const made of [/0 done/, /0 orders/, /items/]) expect(screen.queryByText(made)).toBeNull();
   });
 });

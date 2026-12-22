@@ -99,6 +99,8 @@ describe('dashboards with no data yet', () => {
     }
     expect(screen.queryByText('No visits scheduled today')).toBeNull();
     expect(screen.getByRole('group', { name: "Today's patients" })).toHaveTextContent('—');
+    expect(screen.queryByText(/0 completed/)).toBeNull();
+    expect(screen.getByRole('heading', { name: /^Schedule/ })).toHaveTextContent(/^Schedule$/);
   });
 
   it('staff and doctors have the EOD report button on their dashboard (it is not in the menu)', () => {

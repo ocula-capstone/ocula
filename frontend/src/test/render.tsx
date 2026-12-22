@@ -33,7 +33,7 @@ export function renderWithProviders(
   }: {
     user?: AuthUser | null;
     // A path, or a path with the router state a link would carry (e.g. where to return to).
-    route?: string | { pathname: string; state?: unknown };
+    route?: string | { pathname: string; search?: string; state?: unknown };
     auth?: Partial<AuthContextValue>;
   } = {},
 ) {

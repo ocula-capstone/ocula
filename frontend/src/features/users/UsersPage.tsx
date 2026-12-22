@@ -38,7 +38,7 @@ export function UsersPage() {
     <>
       <PageHeader
         title="Users"
-        description={isLoading ? 'Loading…' : plural(users.length, 'account')}
+        description={isLoading ? 'Loading…' : error ? undefined : plural(users.length, 'account')}
         actions={
           <div className="flex flex-wrap items-center gap-3">
             <SearchBox label="Search name, email or phone" value={query} onChange={setQuery} />

@@ -86,6 +86,13 @@ describe('Job orders', () => {
     expect(await within(column('Ready')).findByText('Ordered Patient')).toBeInTheDocument();
   });
 
+  it('a failed board says so with Try again, never "0 orders"', async () => {
+    server.use(http.get('*/api/job-orders', () => HttpResponse.json({}, { status: 500 })));
+    renderPage();
+    expect(await screen.findByRole('button', { name: 'Try again' })).toBeInTheDocument();
+    expect(screen.queryByText(/0 orders/)).toBeNull();
+  });
+
   it('says so when the order cannot be loaded, and leaves the buttons working', async () => {
     server.use(
       http.get('*/api/orders/:id', () =>

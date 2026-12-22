@@ -301,6 +301,7 @@ describe('Patient records', () => {
     server.fail = true;
     render();
     expect(await screen.findByText(/offline or the server can't be reached/i)).toBeInTheDocument();
+    expect(screen.getByText(/^Showing/)).toHaveTextContent(/^Showing —/);
     const before = server.calls.length;
     server.fail = false;
     await userEvent.click(screen.getByRole('button', { name: 'Try again' }));

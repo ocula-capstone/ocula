@@ -386,7 +386,7 @@ describe('StaffDashboard side panels', () => {
 describe('StaffDashboard loading and errors', () => {
   const lists = ['appointments', 'recalls', 'inventory', 'orders', 'job-orders'];
   // Counts the cards would make up from an empty list.
-  const madeUp = [/0 done/, 'Nothing booked next', /0 waiting/, /due today/];
+  const madeUp = [/0 done/, 'Nothing booked next', /0 waiting/, /due today/, /0 invoices/];
 
   it('says the panels are loading, with no numbers yet', async () => {
     for (const path of lists) server.use(http.get(`*/api/${path}`, () => delay('infinite')));
@@ -418,5 +418,7 @@ describe('StaffDashboard loading and errors', () => {
     expect(
       within(screen.getByRole('group', { name: 'Unpaid balances' })).getByText('—'),
     ).toBeVisible();
+    // The cards with no panel below (overdue count, glasses ready) get their own Try again.
+    expect(screen.getAllByRole('button', { name: 'Try again' })).toHaveLength(4);
   });
 });

@@ -243,38 +243,44 @@ type Row = { cells: (string | number)[]; kind?: 'group' | 'item' | 'total' | 'al
 function Rows({ head, rows }: { head?: string[]; rows: Row[] }) {
   const cell = (i: number) => (i === 0 ? 'text-left' : 'pl-3 text-right tabular-nums');
   return (
-    <table className="w-full border-collapse text-sm">
-      {head && (
-        <thead>
-          <tr className="border-b border-line text-xs text-subtle">
-            {head.map((h, i) => (
-              <th key={h} className={cn('py-2 font-medium', cell(i))}>
-                {h}
-              </th>
-            ))}
-          </tr>
-        </thead>
-      )}
-      <tbody>
-        {rows.map((row, r) => (
-          <tr
-            key={r}
-            className={cn(
-              'border-b border-line last:border-0',
-              row.kind === 'group' && 'font-semibold',
-              row.kind === 'total' && 'border-t-2 border-t-ink font-bold',
-              row.kind === 'alert' && 'font-semibold text-danger-ink',
-            )}
-          >
-            {row.cells.map((value, i) => (
-              <td key={i} className={cn('py-2', cell(i), i === 0 && row.kind === 'item' && 'pl-4')}>
-                {value}
-              </td>
-            ))}
-          </tr>
-        ))}
-      </tbody>
-    </table>
+    // A narrow phone scrolls the table inside its card instead of the whole page.
+    <div className="overflow-x-auto">
+      <table className="w-full border-collapse text-sm">
+        {head && (
+          <thead>
+            <tr className="border-b border-line text-xs text-subtle">
+              {head.map((h, i) => (
+                <th key={h} className={cn('py-2 font-medium', cell(i))}>
+                  {h}
+                </th>
+              ))}
+            </tr>
+          </thead>
+        )}
+        <tbody>
+          {rows.map((row, r) => (
+            <tr
+              key={r}
+              className={cn(
+                'border-b border-line last:border-0',
+                row.kind === 'group' && 'font-semibold',
+                row.kind === 'total' && 'border-t-2 border-t-ink font-bold',
+                row.kind === 'alert' && 'font-semibold text-danger-ink',
+              )}
+            >
+              {row.cells.map((value, i) => (
+                <td
+                  key={i}
+                  className={cn('py-2', cell(i), i === 0 && row.kind === 'item' && 'pl-4')}
+                >
+                  {value}
+                </td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
   );
 }
 

@@ -10,8 +10,9 @@ export const REFRESH = {
   visit: ['appointments', 'patients', 'field-work'],
   // A change only the visit lists show (the "called" mark).
   visitList: ['appointments'],
-  // The no-shows run: past unchecked visits only, so no free times or field visits move.
-  noShows: ['appointments', 'patients'],
+  // The no-shows run: past unchecked visits only, so no free times move; the field-work queue
+  // reloads too, so it never shows an older status than the visit lists.
+  noShows: ['appointments', 'patients', 'field-work'],
   // A booking or reschedule: the free times too, and a booking from a recall closes it.
   booking: ['appointments', 'slots', 'recalls', 'patients'],
   // A walk-in holds its slot; the field-work queue lists field visits only, so it stays.
@@ -65,6 +66,10 @@ export type LoadState = { isLoading: boolean; error: unknown; retry: () => void 
 
 // The data is in: neither loading nor failed, so counts made from it are facts.
 export const loaded = (q: { isLoading: boolean; error: unknown }) => !q.isLoading && !q.error;
+
+// A card's or list's count: "…" while it loads, "—" when it could not be loaded, never a made-up 0.
+export const cardValue = (q: { isLoading: boolean; error: unknown }, value: () => string) =>
+  q.error ? '—' : q.isLoading ? '…' : value();
 
 // One query's LoadState.
 export const loadOf = <E>(q: { isPending: boolean; error: E; refetch: () => unknown }) => ({

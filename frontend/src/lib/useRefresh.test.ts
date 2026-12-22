@@ -1,5 +1,5 @@
 import { expect, it, describe, vi, afterEach } from 'vitest';
-import { REFRESH, shouldRetry, mergeLoads, useDebounced } from '@/lib/useRefresh';
+import { cardValue, REFRESH, shouldRetry, mergeLoads, useDebounced } from '@/lib/useRefresh';
 import { ApiError } from '@/api/client';
 import { act, renderHook } from '@testing-library/react';
 
@@ -17,11 +17,12 @@ const known = new Set(
 );
 
 // What the server changes, read in backend/src: a walk-in holds its slot (not in the field-work
-// queue, which lists field visits only); a no-show shows in the patient's record; a recalls run adds
+// queue, which lists field visits only); a no-show shows in the patient's record and the queue
+// follows the visit lists; a recalls run adds
 // to the patient list's next recall.
 it('reloads what each change moves on the server', () => {
   expect(REFRESH.walkIn).toEqual(['appointments', 'slots', 'patients']);
-  expect(REFRESH.noShows).toEqual(['appointments', 'patients']);
+  expect(REFRESH.noShows).toEqual(['appointments', 'patients', 'field-work']);
   expect(REFRESH).not.toHaveProperty('recallRun');
 });
 
@@ -92,5 +93,13 @@ describe('useDebounced', () => {
     expect(result.current).toBe('');
     act(() => vi.advanceTimersByTime(100));
     expect(result.current).toBe('an');
+  });
+});
+
+describe('cardValue', () => {
+  it('shows … while loading, — when it failed, else the number', () => {
+    expect(cardValue({ isLoading: true, error: null }, () => '3')).toBe('…');
+    expect(cardValue({ isLoading: false, error: new Error('x') }, () => '3')).toBe('—');
+    expect(cardValue({ isLoading: false, error: null }, () => '3')).toBe('3');
   });
 });

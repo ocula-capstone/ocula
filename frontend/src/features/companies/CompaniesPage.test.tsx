@@ -1,5 +1,6 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { delay, http, HttpResponse } from 'msw';
 import { expect, it, vi } from 'vitest';
 import { configureClient } from '@/api/client';
 import { CompaniesPage } from '@/features/companies/CompaniesPage';
@@ -23,7 +24,7 @@ vi.mock('@/mocks/demo', async (original) => ({
   })),
 }));
 
-startFakeServer();
+const server = startFakeServer();
 
 function renderPage() {
   const user = fakeUser({ id: 'u-admin', role: 'admin', fullName: 'Ada Admin' });
@@ -36,6 +37,20 @@ const more = async (name: string, item: string) => {
   await userEvent.click(within(row(name)).getByRole('button', { name: `More for ${name}` }));
   await userEvent.click(await screen.findByRole('menuitem', { name: item }));
 };
+
+it('a failed list says so with Try again, never "0 companies"', async () => {
+  server.use(http.get('*/api/companies', () => HttpResponse.json({}, { status: 500 })));
+  renderPage();
+  expect(await screen.findByRole('button', { name: 'Try again' })).toBeInTheDocument();
+  expect(screen.queryByText(/0 companies/)).toBeNull();
+});
+
+it('while loading, the list has no count yet', async () => {
+  server.use(http.get('*/api/companies', () => delay('infinite')));
+  renderPage();
+  expect(await screen.findByText('Loading companies…')).toBeInTheDocument();
+  expect(screen.getByRole('heading', { level: 2, name: 'Companies' })).toBeInTheDocument();
+});
 
 it('adds, refuses a duplicate, merges, and removes only an unused company', async () => {
   renderPage();

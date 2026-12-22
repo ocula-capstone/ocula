@@ -39,7 +39,12 @@ const described = (name: string | undefined, error: string | undefined) => ({
 export function FormField({ label, error, name, ...props }: FieldProps & ComponentProps<'input'>) {
   return (
     <Shell label={label} error={error} name={name}>
-      <Input {...described(name, error)} {...props} />
+      {/* The same focus ring as the selects and search boxes beside it, not shadcn's faint one. */}
+      <Input
+        className="focus-visible:ring-2 focus-visible:ring-brand-link"
+        {...described(name, error)}
+        {...props}
+      />
     </Shell>
   );
 }

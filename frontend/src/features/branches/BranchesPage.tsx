@@ -45,7 +45,7 @@ export function BranchesPage() {
       {error ? (
         <ErrorState error={error} onRetry={() => void refetch()} />
       ) : (
-        <Panel title="Branches" count={branches.length}>
+        <Panel title="Branches" count={isPending ? undefined : branches.length}>
           {isPending && <Loading className="px-2 py-3">Loading the branches…</Loading>}
           {!isPending && branches.length === 0 && <PanelEmpty>No branches yet.</PanelEmpty>}
           <ul className="divide-y divide-line">
