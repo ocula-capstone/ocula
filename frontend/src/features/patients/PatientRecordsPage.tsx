@@ -20,6 +20,7 @@ import {
 import { useIsTablet } from '@/lib/theme';
 import { manilaToday } from '@/lib/dates';
 import { plural } from '@/lib/format';
+import { cardValue } from '@/lib/useRefresh';
 import type { PatientSummary } from '@/types/clinic';
 
 const VIEWS = ['Table', 'Cards'];
@@ -156,7 +157,11 @@ export function PatientRecordsPage() {
         <div className="mt-4 flex items-center justify-between gap-3 border-t border-line pt-3">
           <p className="text-[13px] text-subtle">
             {'Showing '}
-            <b className="font-semibold text-ink">{list.total}</b>
+            <b className="font-semibold text-ink">
+              {cardValue({ ...list, error: list.error && list.shown.length === 0 }, () =>
+                String(list.total),
+              )}
+            </b>
             {count !== undefined && ` of ${plural(count, 'patient')}`}
           </p>
           {filtering && (

@@ -62,7 +62,9 @@ export function JobOrdersPage() {
         description={
           isLoading
             ? 'Loading…'
-            : `${plural(jobOrders.length, 'order')} · ${ready} ready for pickup`
+            : error
+              ? undefined
+              : `${plural(jobOrders.length, 'order')} · ${ready} ready for pickup`
         }
         actions={<SearchBox label="Search patient or JO" value={query} onChange={setQuery} />}
       />

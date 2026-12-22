@@ -31,7 +31,13 @@ export function CompaniesPage() {
     <>
       <PageHeader
         title="Companies"
-        description={isLoading ? 'Loading…' : plural(companies.length, 'company', 'companies')}
+        description={
+          isLoading
+            ? 'Loading…'
+            : error
+              ? undefined
+              : plural(companies.length, 'company', 'companies')
+        }
         actions={
           <div className="flex flex-wrap items-center gap-3">
             <SearchBox label="Search companies" value={query} onChange={setQuery} />
@@ -49,7 +55,7 @@ export function CompaniesPage() {
       {error ? (
         <ErrorState error={error} onRetry={retry} />
       ) : (
-        <Panel title="Companies" count={companies.length}>
+        <Panel title="Companies" count={isLoading ? undefined : companies.length}>
           {isLoading && <Loading className="px-2 py-3">Loading companies…</Loading>}
           {!isLoading && companies.length === 0 && (
             <PanelEmpty>{query ? 'No companies match.' : 'No companies yet.'}</PanelEmpty>

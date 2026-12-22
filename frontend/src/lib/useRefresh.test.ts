@@ -1,5 +1,5 @@
 import { expect, it, describe, vi, afterEach } from 'vitest';
-import { REFRESH, shouldRetry, mergeLoads, useDebounced } from '@/lib/useRefresh';
+import { cardValue, REFRESH, shouldRetry, mergeLoads, useDebounced } from '@/lib/useRefresh';
 import { ApiError } from '@/api/client';
 import { act, renderHook } from '@testing-library/react';
 
@@ -92,5 +92,13 @@ describe('useDebounced', () => {
     expect(result.current).toBe('');
     act(() => vi.advanceTimersByTime(100));
     expect(result.current).toBe('an');
+  });
+});
+
+describe('cardValue', () => {
+  it('shows … while loading, — when it failed, else the number', () => {
+    expect(cardValue({ isLoading: true, error: null }, () => '3')).toBe('…');
+    expect(cardValue({ isLoading: false, error: new Error('x') }, () => '3')).toBe('—');
+    expect(cardValue({ isLoading: false, error: null }, () => '3')).toBe('3');
   });
 });

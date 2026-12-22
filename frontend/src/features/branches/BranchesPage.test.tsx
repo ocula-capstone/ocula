@@ -1,5 +1,6 @@
 import { fireEvent, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { delay, http } from 'msw';
 import { describe, expect, it, vi } from 'vitest';
 import { configureClient } from '@/api/client';
 import { BranchesPage } from '@/features/branches/BranchesPage';
@@ -33,7 +34,7 @@ vi.mock('@/mocks/demo', async (importOriginal) => {
 vi.useFakeTimers({ toFake: ['Date'] });
 vi.setSystemTime(new Date('2026-11-24T02:00:00Z'));
 
-startFakeServer();
+const server = startFakeServer();
 
 function renderPage() {
   const user = fakeUser({ id: 'u-admin', role: 'admin' });
@@ -46,6 +47,13 @@ const row = (name: string) =>
     .closest('li') as HTMLElement;
 
 describe('BranchesPage', () => {
+  it('while loading, the list has no count yet', async () => {
+    server.use(http.get('*/api/branches', () => delay('infinite')));
+    renderPage();
+    expect(await screen.findByText('Loading the branches…')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 2, name: 'Branches' })).toBeInTheDocument();
+  });
+
   it('lists each branch with its booking and closing time', async () => {
     renderPage();
     await screen.findByText(/MRB Optical Clinic Pasay/);

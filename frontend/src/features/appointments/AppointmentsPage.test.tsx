@@ -554,5 +554,7 @@ describe('Appointments loading and errors', () => {
     expect(await screen.findByRole('alert')).toBeInTheDocument();
     expect(screen.queryByText(/No visits/)).toBeNull();
     expect(screen.queryByRole('table')).toBeNull();
+    // The count says it failed, never "Showing 0 of 0 visits".
+    expect(screen.getByText(/^Showing/)).toHaveTextContent(/^Showing —/);
   });
 });

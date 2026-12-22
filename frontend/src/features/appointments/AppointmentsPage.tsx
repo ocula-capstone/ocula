@@ -21,6 +21,7 @@ import { useSlotTimes, useVisits } from '@/features/appointments/useAppointments
 import { useBranch } from '@/features/branches/branchContext';
 import { formatWeekday, manilaToday } from '@/lib/dates';
 import { plural, matchesSearch } from '@/lib/format';
+import { cardValue, loaded } from '@/lib/useRefresh';
 import type { VisitStatus } from '@/types/clinic';
 
 const TABS: Tab[] = ['Day', 'Week', 'Month'];
@@ -197,8 +198,10 @@ export function AppointmentsPage() {
               <div className="order-last flex basis-full items-center justify-between gap-3 border-t border-line pt-3 lg:order-2 lg:ml-auto lg:basis-auto lg:justify-end lg:border-0 lg:pt-0">
                 <p className="text-[13px] text-subtle" aria-live="polite">
                   {'Showing '}
-                  <b className="font-semibold text-ink">{shown.length}</b>
-                  {` of ${plural(visits.length, 'visit')}`}
+                  <b className="font-semibold text-ink">
+                    {cardValue({ isLoading, error: failed }, () => String(shown.length))}
+                  </b>
+                  {loaded({ isLoading, error: failed }) && ` of ${plural(visits.length, 'visit')}`}
                   {!dateChanged && ' (next 7 days)'}
                 </p>
               </div>

@@ -1,6 +1,6 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { delay, http } from 'msw';
+import { delay, http, HttpResponse } from 'msw';
 import { describe, expect, it } from 'vitest';
 import { configureClient } from '@/api/client';
 import { UsersPage } from '@/features/users/UsersPage';
@@ -26,6 +26,13 @@ describe('UsersPage', () => {
     expect(await within(list()).findByRole('status')).toHaveTextContent('Loading');
     // No count until there is one to give: "Accounts 0" would read as no accounts.
     expect(screen.getByRole('heading', { name: 'Accounts' })).toBeInTheDocument();
+  });
+
+  it('a failed list says so with Try again, never "0 accounts"', async () => {
+    server.use(http.get('*/api/users', () => HttpResponse.json({}, { status: 500 })));
+    renderPage();
+    expect(await screen.findByRole('button', { name: 'Try again' })).toBeInTheDocument();
+    expect(screen.queryByText(/0 accounts/)).toBeNull();
   });
 
   it('lists the clinic accounts with role and branch; the admin can only be edited', async () => {
