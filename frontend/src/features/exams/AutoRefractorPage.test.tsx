@@ -157,7 +157,7 @@ describe('Auto-refractor', () => {
     renderPage();
     const dialog = await startExam('Waiting Two');
     expect(within(dialog).getByRole('button', { name: 'Save readings' })).toBeDisabled();
-    await type(dialog, 'Right eye (OD) Cylinder', '+1.00');
+    await type(dialog, 'Right eye (OD) Cylinder', '+10.25');
     await userEvent.click(within(dialog).getByRole('button', { name: 'Save readings' }));
     // The reason sits under the refused box, and the line above the buttons points there.
     expect(await within(dialog).findByRole('alert')).toHaveTextContent(
@@ -165,7 +165,7 @@ describe('Auto-refractor', () => {
     );
     const box = within(dialog).getByLabelText('Right eye (OD) Cylinder');
     expect(box).toHaveAttribute('aria-invalid', 'true');
-    expect(box.parentElement).toHaveTextContent(/-10.00 to 0.00/);
+    expect(box.parentElement).toHaveTextContent(/-10.00 to \+10.00/);
   });
 
   it('the slip photo is read at once and fills the empty boxes; a number typed stays', async () => {
@@ -275,6 +275,23 @@ describe('Auto-refractor', () => {
     // The card keeps the doctor's final numbers, not the machine's.
     expect(within(card).queryByText('-1.75')).toBeNull();
     expect(within(card).getAllByText('-2.00')).toHaveLength(2);
+  });
+
+  it('a plus cylinder is saved as typed', async () => {
+    const sent: Record<string, unknown>[] = [];
+    server.events.on('request:start', async ({ request }) => {
+      if (request.method === 'PATCH') sent.push(await request.clone().json());
+    });
+    renderPage();
+    const dialog = await startExam('Waiting One');
+    await type(dialog, 'Right eye (OD) Sphere', '-1.75');
+    await type(dialog, 'Right eye (OD) Cylinder', '+2.00');
+    await type(dialog, 'Right eye (OD) Axis', '120');
+    expect(within(dialog).queryByText(/minus form/)).toBeNull();
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Save readings' }));
+    await vi.waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    server.events.removeAllListeners();
+    expect(sent.at(-1)).toMatchObject({ odSphere: -1.75, odCylinder: 2, odAxis: 120 });
   });
 
   it('the next day, an exam still under review stays listed with its day', async () => {

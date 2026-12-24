@@ -1676,8 +1676,8 @@ function rxFrom(sent: Record<string, unknown>) {
       const quarter = Number.isInteger(v * 4);
       if (k.endsWith('Sphere') && (v < -30 || v > 30 || !quarter))
         fields[k] = 'Use -30.00 to +30.00 in 0.25 steps.';
-      if (k.endsWith('Cylinder') && (v < -10 || v > 0 || !quarter))
-        fields[k] = 'Use -10.00 to 0.00 in 0.25 steps.';
+      if (k.endsWith('Cylinder') && (v < -10 || v > 10 || !quarter))
+        fields[k] = 'Use -10.00 to +10.00 in 0.25 steps.';
       if (k.endsWith('Axis') && (!Number.isInteger(v) || v < 1 || v > 180))
         fields[k] = 'Use a whole number from 1 to 180.';
       if (k.endsWith('Add') && (v < 0.75 || v > 4 || !quarter))

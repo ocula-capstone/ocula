@@ -6,7 +6,6 @@ import {
   fillFromSlip,
   prescriberChoices,
   formatPower,
-  hasPlusCylinder,
   MAX_POWER,
   photoProblem,
   slipMarks,
@@ -23,27 +22,18 @@ const rx = (over: Partial<Readings>): Readings => ({
 });
 
 describe('toSaved', () => {
-  it('writes a plus cylinder in minus form: the same lens', () => {
-    const out = toSaved(rx({ od: ['+2.00', '+2.00', '175'], os: ['-1.25', '+3.00', '45'] }));
-    expect(out.od).toEqual(['+4.00', '-2.00', '85']);
-    expect(out.os).toEqual(['+1.75', '-3.00', '135']);
+  it('keeps a plus cylinder as typed', () => {
+    expect(toSaved(rx({ od: ['-1.75', '+2.00', '120'] })).od).toEqual(['-1.75', '+2.00', '120']);
   });
 
   it('keeps a minus cylinder, and reads Plano, DS and a padded axis', () => {
     expect(toSaved(rx({ od: ['-2.00', '-0.75', '090'] })).od).toEqual(['-2.00', '-0.75', '90']);
     expect(toSaved(rx({ od: ['Plano', 'DS', ''] })).od).toEqual(['0.00', '', '']);
-    expect(toSaved(rx({ od: ['PL', '+1.00', '180'] })).od).toEqual(['+1.00', '-1.00', '90']);
+    expect(toSaved(rx({ od: ['PL', '+1', '180'] })).od).toEqual(['0.00', '+1.00', '180']);
   });
 
   it('leaves what it cannot read as typed, for the server to explain', () => {
     expect(toSaved(rx({ od: ['abc', '+1.00', '90'] })).od).toEqual(['abc', '+1.00', '90']);
-  });
-});
-
-describe('hasPlusCylinder', () => {
-  it('spots a plus cylinder in either eye', () => {
-    expect(hasPlusCylinder(rx({ os: ['-1.00', '+0.50', '90'] }))).toBe(true);
-    expect(hasPlusCylinder(rx({ od: ['-1.00', '-0.50', '90'] }))).toBe(false);
   });
 });
 
