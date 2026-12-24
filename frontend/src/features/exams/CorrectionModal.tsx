@@ -9,7 +9,8 @@ import { useCorrection, useRefusal } from '@/features/exams/useExams';
 const TITLE = { exam: 'Edit exam', prescription: 'Edit prescription' };
 
 // Edit on a final exam or a prescription (optometrists and the admin): the boxes start as saved,
-// each change is marked, and only what changed is sent. Mount it only while open.
+// each change is marked, and only what changed is sent (nothing changed: Save stays off). Mount it
+// only while open.
 export function CorrectionModal({
   correction,
   patient,
@@ -23,6 +24,7 @@ export function CorrectionModal({
   const [edited, setEdited] = useState(saved);
   const { error, boxes, refused } = useRefusal();
   const correct = useCorrection();
+  const body = correctionBody(correction.kind, saved, { ...edited, ...toSaved(edited) });
   return (
     <Modal onClose={onClose} title={TITLE[correction.kind]} description={patient}>
       <div className="flex flex-col gap-5">
@@ -43,16 +45,10 @@ export function CorrectionModal({
       <FormFooter
         error={error}
         label={correct.isPending ? 'Saving…' : 'Save changes'}
-        disabled={correct.isPending}
+        disabled={Object.keys(body).length === 0 || correct.isPending}
         onCancel={onClose}
         onSave={() =>
-          correct.mutate(
-            {
-              correction,
-              body: correctionBody(correction.kind, saved, { ...edited, ...toSaved(edited) }),
-            },
-            { onSuccess: onClose, onError: refused },
-          )
+          correct.mutate({ correction, body }, { onSuccess: onClose, onError: refused })
         }
       />
     </Modal>

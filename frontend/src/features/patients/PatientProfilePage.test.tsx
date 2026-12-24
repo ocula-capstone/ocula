@@ -244,6 +244,22 @@ describe('Patient record', () => {
     expect(sent).toEqual([{ odSphere: -1.5, type: 'contact_lens' }]);
   });
 
+  it('keeps Save changes off until something differs from what was saved', async () => {
+    open('uuid-1', 'optometrist');
+    await heading();
+    await userEvent.click(
+      within(section('Prescriptions')).getByRole('button', { name: /^Edit prescription/ }),
+    );
+    const dialog = screen.getByRole('dialog', { name: 'Edit prescription' });
+    const save = within(dialog).getByRole('button', { name: 'Save changes' });
+    expect(save).toBeDisabled();
+    const pd = within(dialog).getByLabelText('Both eyes PD (mm)');
+    await userEvent.type(pd, '62');
+    expect(save).toBeEnabled();
+    await userEvent.clear(pd);
+    expect(save).toBeDisabled();
+  });
+
   it('a final exam correction the server refuses shows its reason under the box', async () => {
     open('uuid-1', 'admin');
     await heading();
