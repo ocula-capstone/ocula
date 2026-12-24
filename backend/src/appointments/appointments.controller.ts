@@ -158,6 +158,24 @@ export class AppointmentsController {
     return this.appointments.noShow(id, user);
   }
 
+  @Post(':id/undo-no-show')
+  @Roles('admin')
+  @HttpCode(200)
+  @ApiOkResponse({
+    description:
+      'The patient did come: no_show → checked_in (Waiting), on any day. The exam can then be recorded.',
+  })
+  @ApiConflictResponse({
+    description:
+      'invalid_status (not a no-show) or patient_busy (they have another visit at that time)',
+  })
+  undoNoShow(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.appointments.undoNoShow(id, user);
+  }
+
   @Post('mark-no-shows')
   @Roles('admin')
   @HttpCode(200)

@@ -4,12 +4,14 @@ import {
   Get,
   Param,
   ParseUUIDPipe,
+  Patch,
   Post,
   Query,
 } from '@nestjs/common';
 import {
   ApiBearerAuth,
   ApiCreatedResponse,
+  ApiForbiddenResponse,
   ApiOkResponse,
   ApiTags,
 } from '@nestjs/swagger';
@@ -19,11 +21,13 @@ import { Roles } from '../auth/decorators/roles.decorator.js';
 import {
   CreatePrescriptionDto,
   ListPrescriptionsQueryDto,
+  UpdatePrescriptionDto,
 } from './prescriptions.dto.js';
 import { PrescriptionsService } from './prescriptions.service.js';
 
 /**
- * Prescriptions are shared across branches and never edited: a correction is a new prescription.
+ * Prescriptions are shared across branches. An optometrist or the admin can correct one;
+ * each correction is in the audit log with before and after.
  * Values are numbers (or null); expiresAt is a Manila date.
  */
 @ApiTags('prescriptions')
@@ -53,6 +57,23 @@ export class PrescriptionsController {
   @Roles('admin', 'staff', 'optometrist')
   get(@Param('id', ParseUUIDPipe) id: string) {
     return this.prescriptions.get(id);
+  }
+
+  @Patch(':id')
+  @Roles('admin', 'optometrist')
+  @ApiOkResponse({
+    description:
+      'Corrects a prescription: numbers, type, expiresAt, notes or prescribedById. Send only what changes. The linked exam is not changed.',
+  })
+  @ApiForbiddenResponse({
+    description: "branch_forbidden (the exam is from another doctor's branch)",
+  })
+  update(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: UpdatePrescriptionDto,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.prescriptions.update(id, dto, user);
   }
 }
 

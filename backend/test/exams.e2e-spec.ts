@@ -299,7 +299,7 @@ describe('Eye exams and prescriptions (e2e)', () => {
         .send({})
         .expect(200);
       for (const call of [
-        http().patch(`/api/exams/${id}`).set(doctor).send({ diagnosis: 'x' }),
+        http().patch(`/api/exams/${id}`).set(staff).send({ diagnosis: 'x' }),
         http().delete(`/api/exams/${id}`).set(doctor),
         http().post(`/api/exams/${id}/finalize`).set(doctor).send({}),
       ]) {
@@ -424,6 +424,202 @@ describe('Eye exams and prescriptions (e2e)', () => {
         .expect(422);
       expect(res.body.error.code).toBe('validation_failed');
       expect(Object.keys(res.body.error.fields)).toEqual(['osSphere']);
+    });
+  });
+
+  describe('corrections', () => {
+    const lastAudit = (action: string) =>
+      db.auditLogs.filter((a) => a.action === action).at(-1);
+    const finalExam = async () => {
+      const res = await newExam({
+        odSphere: -1,
+        osSphere: -1,
+        odVa: '20/40',
+      }).expect(201);
+      const id = res.body.id as string;
+      const final = await http()
+        .post(`/api/exams/${id}/finalize`)
+        .set(doctor)
+        .send({ createPrescription: true })
+        .expect(200);
+      return { id, rxId: final.body.prescriptions[0].id as string };
+    };
+
+    it('an optometrist and the admin correct a final exam, logged with before and after', async () => {
+      const { id } = await finalExam();
+      const res = await http()
+        .patch(`/api/exams/${id}`)
+        .set(doctor)
+        .send({ odSphere: -1.5, osSphere: -1, odVa: '20/20' })
+        .expect(200);
+      expect(res.body).toMatchObject({
+        status: 'final',
+        odSphere: -1.5,
+        updatedBy: { fullName: 'Dr. Cruz' },
+        verifiedBy: { fullName: 'Dr. Cruz' },
+      });
+      // The prescription keeps its own numbers.
+      expect(res.body.prescriptions[0].odSphere).toBe(-1);
+      const doctorId = db.users.find((u) => u.email === 'doc@mrb.test')!.id;
+      expect(lastAudit('exam.update')).toMatchObject({
+        userId: doctorId,
+        entityId: id,
+        data: {
+          odSphere: { from: -1, to: -1.5 },
+          odVa: { from: '20/40', to: '20/20' },
+        },
+      });
+      expect(lastAudit('exam.update')!.data).not.toHaveProperty('osSphere');
+
+      await http()
+        .patch(`/api/exams/${id}`)
+        .set(admin)
+        .send({ diagnosis: 'Myopia' })
+        .expect(200);
+      expect(lastAudit('exam.update')!.data).toEqual({
+        diagnosis: { from: null, to: 'Myopia' },
+      });
+
+      // Nothing changed: nothing logged.
+      const count = db.auditLogs.length;
+      await http()
+        .patch(`/api/exams/${id}`)
+        .set(doctor)
+        .send({ odSphere: -1.5 })
+        .expect(200);
+      expect(db.auditLogs).toHaveLength(count);
+    });
+
+    it('a final exam keeps both spheres; the admin cannot edit drafts; other branches cannot correct', async () => {
+      const { id } = await finalExam();
+      const empty = await http()
+        .patch(`/api/exams/${id}`)
+        .set(doctor)
+        .send({ odSphere: null })
+        .expect(422);
+      expect(empty.body.error.fields).toHaveProperty('odSphere');
+
+      const draft = await newExam().expect(201);
+      await http()
+        .patch(`/api/exams/${draft.body.id as string}`)
+        .set(admin)
+        .send({ diagnosis: 'x' })
+        .expect(403);
+
+      db.addUser(
+        {
+          email: 'tgdoc@mrb.test',
+          passwordHash: await hashPassword('password-1'),
+          role: 'optometrist',
+          fullName: 'Dr. Tan',
+        },
+        [TAGUIG],
+      );
+      const other = await bearer(app, 'tgdoc@mrb.test', 'password-1');
+      const { id: id2, rxId } = await finalExam();
+      for (const call of [
+        http().patch(`/api/exams/${id2}`).set(other).send({ diagnosis: 'x' }),
+        http()
+          .patch(`/api/prescriptions/${rxId}`)
+          .set(other)
+          .send({ notes: 'x' }),
+      ]) {
+        const res = await call.expect(403);
+        expect(res.body.error.code).toBe('branch_forbidden');
+      }
+    });
+
+    it('PATCH /prescriptions/:id corrects it, logged with before and after', async () => {
+      const { id, rxId } = await finalExam();
+      const doc2Id = db.users.find((u) => u.email === 'doc2@mrb.test')!.id;
+      const res = await http()
+        .patch(`/api/prescriptions/${rxId}`)
+        .set(doctor)
+        .send({
+          odSphere: -1.25,
+          odCylinder: -0.5,
+          odAxis: 90,
+          notes: 'Wear full time',
+          expiresAt: '2030-01-31',
+          prescribedById: doc2Id,
+        })
+        .expect(200);
+      expect(res.body).toMatchObject({
+        id: rxId,
+        examId: id,
+        odSphere: -1.25,
+        osSphere: -1,
+        notes: 'Wear full time',
+        expiresAt: '2030-01-31',
+        prescribedBy: { fullName: 'Dr. Lim' },
+      });
+      expect(lastAudit('prescription.update')).toMatchObject({
+        entityId: rxId,
+        data: {
+          odSphere: { from: -1, to: -1.25 },
+          odAxis: { from: null, to: 90 },
+          notes: { from: null, to: 'Wear full time' },
+          prescribedBy: { from: 'Dr. Cruz', to: 'Dr. Lim' },
+        },
+      });
+      expect(lastAudit('prescription.update')!.data).not.toHaveProperty(
+        'osSphere',
+      );
+      await http()
+        .patch(`/api/prescriptions/${rxId}`)
+        .set(admin)
+        .send({ notes: null })
+        .expect(200);
+      expect(lastAudit('prescription.update')!.data).toEqual({
+        notes: { from: 'Wear full time', to: null },
+      });
+    });
+
+    it('prescription edits: roles, 404 and validation', async () => {
+      const { rxId } = await finalExam();
+      const edit = (body: object, as: Auth = doctor, target = rxId) =>
+        http().patch(`/api/prescriptions/${target}`).set(as).send(body);
+      await edit({ notes: 'x' }, staff).expect(403);
+      await edit({ notes: 'x' }, patient).expect(403);
+      await edit({ notes: 'x' }, doctor, randomUUID()).expect(404);
+      const staffId = db.users.find((u) => u.email === 'staff@mrb.test')!.id;
+      for (const [field, value] of [
+        ['odSphere', null],
+        ['odCylinder', -0.5], // no axis
+        ['type', null],
+        ['prescribedById', null],
+        ['prescribedById', staffId],
+        ['expiresAt', '2027-02-30'],
+      ] as const) {
+        const res = await edit({ [field]: value }).expect(422);
+        expect(res.body.error.code).toBe('validation_failed');
+      }
+      expect(lastAudit('prescription.update')).toBeUndefined();
+    });
+
+    it('deleting a draft puts its visit back to Waiting, and a new exam can start', async () => {
+      const visit = addAppointment('checked_in');
+      const status = () => db.appointments.find((a) => a.id === visit)!.status;
+      const exam = await newExam({ appointmentId: visit }).expect(201);
+      expect(status()).toBe('in_exam');
+      await http()
+        .delete(`/api/exams/${exam.body.id as string}`)
+        .set(staff)
+        .expect(204);
+      expect(status()).toBe('checked_in');
+      await newExam({ appointmentId: visit }).expect(201);
+      expect(status()).toBe('in_exam');
+
+      // A visit that already moved past the exam stays where it is.
+      const done = addAppointment('completed');
+      const late = await newExam({ appointmentId: done }).expect(201);
+      await http()
+        .delete(`/api/exams/${late.body.id as string}`)
+        .set(doctor)
+        .expect(204);
+      expect(db.appointments.find((a) => a.id === done)!.status).toBe(
+        'completed',
+      );
     });
   });
 

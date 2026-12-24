@@ -641,6 +641,53 @@ describe('Schedules and appointments (e2e)', () => {
       ).toBe('no_show');
     });
 
+    it('only the admin undoes a wrong no-show, also on a past day', async () => {
+      const book = async () =>
+        (
+          await http()
+            .post('/api/appointments')
+            .set(staff)
+            .send({
+              patientId: patientFileId,
+              branchId: PASAY,
+              source: 'walk_in',
+            })
+            .expect(201)
+        ).body.id as string;
+      const undo = (id: string, as: { Authorization: string }) =>
+        http().post(`/api/appointments/${id}/undo-no-show`).set(as);
+      const id = await book();
+      const early = await undo(id, admin).expect(409);
+      expect(early.body.error.code).toBe('invalid_status');
+
+      // Yesterday's visit, marked by the nightly job.
+      const row = db.appointments.find((a) => a.id === id)!;
+      const day = 24 * 60 * 60_000;
+      row.status = 'no_show';
+      row.startsAt = new Date((row.startsAt as Date).getTime() - day);
+      row.endsAt = new Date((row.endsAt as Date).getTime() - day);
+      await undo(id, staff).expect(403);
+      expect((await undo(id, admin).expect(200)).body.status).toBe(
+        'checked_in',
+      );
+      expect(
+        db.auditLogs.find((a) => a.action === 'appointment.no_show_undo'),
+      ).toMatchObject({ entityId: id });
+
+      // They were booked again at the same time: the old one stays a no-show.
+      row.status = 'no_show';
+      const second = await book();
+      Object.assign(
+        db.appointments.find((a) => a.id === second)!,
+        {
+          startsAt: row.startsAt,
+          endsAt: row.endsAt,
+        },
+      );
+      const busy = await undo(id, admin).expect(409);
+      expect(busy.body.error.code).toBe('patient_busy');
+    });
+
     it('filters by several statuses, or open=true', async () => {
       const walkIn = await http()
         .post('/api/appointments')

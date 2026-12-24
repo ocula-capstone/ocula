@@ -346,6 +346,20 @@ describe('Patient history (e2e)', () => {
     });
   });
 
+  it('logs who opened the record, only when they got it', async () => {
+    const views = () => db.auditLogs.filter((a) => a.action === 'patient.view');
+    await history(doctor).expect(200);
+    expect(views()).toHaveLength(1);
+    expect(views()[0]).toMatchObject({
+      userId: doctorId,
+      entity: 'patient',
+      entityId: patientId,
+    });
+    await history(staff, randomUUID()).expect(404);
+    await history(patient).expect(403);
+    expect(views()).toHaveLength(1);
+  });
+
   it('404 for an unknown patient; patients cannot use it', async () => {
     const res = await history(staff, randomUUID()).expect(404);
     expect(res.body.error.code).toBe('not_found');

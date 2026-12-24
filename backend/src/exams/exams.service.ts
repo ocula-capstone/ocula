@@ -12,6 +12,7 @@ import { OcrService, SlipReading } from './ocr.service.js';
 import { AuditService } from '../audit/audit.service.js';
 import type { AuthUser } from '../auth/auth.types.js';
 import { BranchAccessService } from '../branches/branch-access.service.js';
+import { changesOf } from '../common/changes.js';
 import { clinicDayRange, isValidDate } from '../common/clinic-time.js';
 import { Page, pageArgs } from '../common/pagination.js';
 import { axisErrors } from '../common/refraction.js';
@@ -49,6 +50,7 @@ import {
   hasReading,
   markExamDone,
   markInExam,
+  markWaitingAgain,
 } from './visit-flow.js';
 
 /** Upload URLs from Supabase last 2 hours; view URLs are kept short. */
@@ -405,7 +407,22 @@ export class ExamsService {
     dto: UpdateExamDto,
     user: AuthUser,
   ): Promise<ExamDetailView> {
-    const current = await this.editableDraft(id, user);
+    const found = await this.findVisible(id, user);
+    if (
+      found.status === 'final' &&
+      (user.role === 'optometrist' || user.role === 'admin')
+    )
+      return this.updateFinal(found, dto, user);
+    // The admin only corrects final exams; drafts belong to the branch's staff and doctors.
+    if (user.role === 'admin') {
+      throw new ForbiddenException({
+        error: {
+          code: 'forbidden',
+          message: 'The admin can only correct final exams.',
+        },
+      });
+    }
+    const current = await this.assertEditableDraft(found, user);
     const changes = sentValues(dto);
     const axis = axisErrors({ ...rxValuesOf(current), ...changes });
     if (Object.keys(axis).length) throw fieldError(axis);
@@ -426,9 +443,57 @@ export class ExamsService {
     return toDetailView(row);
   }
 
+  /**
+   * Correct a mistake on a final exam (optometrists at its branch, and the admin). It stays
+   * final, the visit does not move, and its prescriptions keep their own numbers.
+   */
+  private async updateFinal(
+    current: ExamRow,
+    dto: UpdateExamDto,
+    user: AuthUser,
+  ): Promise<ExamDetailView> {
+    if (!(await this.access.canAccess(user, current.branchId)))
+      throw branchForbidden();
+    const sent = sentValues(dto);
+    const values = { ...rxValuesOf(current), ...sent };
+    const fields = { ...sphereErrors(values), ...axisErrors(values) };
+    if (Object.keys(fields).length) throw fieldError(fields);
+
+    const before = toExamView(current);
+    const changes = changesOf(
+      before,
+      { ...before, ...(sent as Partial<ExamView>) },
+      VALUE_FIELDS,
+    );
+    if (Object.keys(changes).length === 0) return this.get(current.id, user);
+
+    const row = await this.prisma.$transaction(
+      async (tx: Prisma.TransactionClient) => {
+        const updated = (await tx.eyeExam.update({
+          where: { id: current.id },
+          data: { ...sent, updatedById: user.id },
+          select: examDetailSelect,
+        })) as ExamRow;
+        await this.audit.logInTransaction(tx, {
+          userId: user.id,
+          action: 'exam.update',
+          entity: 'eye_exam',
+          entityId: current.id,
+          data: changes,
+        });
+        return updated;
+      },
+    );
+    return toDetailView(row);
+  }
+
+  /** Deletes a draft. Its visit goes back to checked_in (Waiting) in the same transaction. */
   async remove(id: string, user: AuthUser): Promise<void> {
     const current = await this.editableDraft(id, user);
-    await this.prisma.eyeExam.delete({ where: { id } });
+    await this.prisma.$transaction(async (tx: Prisma.TransactionClient) => {
+      await tx.eyeExam.delete({ where: { id } });
+      await markWaitingAgain(tx, current.appointmentId);
+    });
     if (current.ocrImagePath) await this.removeFile(current.ocrImagePath);
     await this.audit.log({
       userId: user.id,
@@ -725,17 +790,28 @@ export class ExamsService {
 
   /** A draft that this staff member or optometrist may change (it is at one of their branches). */
   private async editableDraft(id: string, user: AuthUser): Promise<ExamRow> {
+    return this.assertEditableDraft(await this.findVisible(id, user), user);
+  }
+
+  private async findVisible(id: string, user: AuthUser): Promise<ExamRow> {
     const row = (await this.prisma.eyeExam.findUnique({
       where: { id },
       select: examSelect,
     })) as ExamRow | null;
     if (!row || !(await this.canSee(row, user))) throw notFound();
+    return row;
+  }
+
+  private async assertEditableDraft(
+    row: ExamRow,
+    user: AuthUser,
+  ): Promise<ExamRow> {
     if (row.status !== 'draft') {
       throw new ConflictException({
         error: {
           code: 'exam_final',
           message:
-            'This exam is final and cannot be changed. Issue a new prescription for a correction.',
+            'This exam is final. Only an optometrist or the admin can correct it.',
         },
       });
     }

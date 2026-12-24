@@ -23,7 +23,7 @@ export type ExamStatusName = (typeof EXAM_STATUSES)[number];
 
 const vaMessage = `Use at most ${VA_MAX_LENGTH} characters, like 20/20 or 6/6.`;
 
-/** The clinical part of an exam. Editable while it is a draft; null clears a value. */
+/** The clinical part of an exam. Null clears a value. */
 export class ExamValuesDto extends RxValuesDto {
   @ApiPropertyOptional({
     type: String,
