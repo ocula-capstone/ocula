@@ -43,7 +43,7 @@ async function enableMocking() {
     import('@/mocks/handlers'),
   ]);
   const worker = setupWorker(...handlers);
-  // New orders, job orders and stock survive a reload, and every tab sees the others' changes. Only
+  // Orders, stock and visits (SAVED in handlers) survive a reload, and tabs see each other's. Only
   // a change is saved: a read must not write back a copy another tab has since changed.
   worker.events.on('response:mocked', ({ request }) => {
     if (request.method !== 'GET') saveMockData();

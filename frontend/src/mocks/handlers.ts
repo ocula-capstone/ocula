@@ -16,7 +16,7 @@ import {
   manilaToday,
 } from '@/lib/dates';
 import { MAX_MONEY, toCentavos } from '@/lib/money';
-import { randomId } from '@/lib/storage';
+import { randomId, readSaved, writeSaved } from '@/lib/storage';
 import { matchesSearch, formatDocNo, formatPhone, normalizePhone } from '@/lib/format';
 import { daysSince } from '@/features/patients/rules';
 import {
@@ -1086,7 +1086,7 @@ const patientHandlers = [
 ];
 
 // The appointments endpoints as the real server answers them: list a range, and one POST per step.
-// The demo agenda is copied once, so a step or a cancel survives until the page reloads.
+// The visits are saved and shared between tabs like the orders (see SAVED).
 const API_STATUS: Record<VisitStatus, string> = {
   Pending: 'pending',
   Booked: 'confirmed',
@@ -1557,7 +1557,7 @@ const seedExams = (): MockExam[] => [
     ...fromReading(od, os),
   })),
 ];
-const allExams = () => (examList ??= seedExams());
+const allExams = () => (examList ??= readToday(SAVED.exams, seedExams));
 const toApiExam = (e: MockExam) => ({
   ...Object.fromEntries(RX.map((k) => [k, e[k]])),
   id: e.id,
@@ -1871,7 +1871,7 @@ const examHandlers = [
 // replace the samples). The call list is the open ones (pending or notified), overdue or due within
 // 30 days.
 let recallList: Recall[] | null = null;
-const allRecalls = () => (recallList ??= [...seededRecalls]);
+const allRecalls = () => (recallList ??= readToday(SAVED.recalls, () => [...seededRecalls]));
 const RECALL_WINDOW = 30;
 // The mock's recalls carry no branch, so each belongs to its patient's home branch (the real server
 // stores the branch on the recall).
@@ -2291,12 +2291,20 @@ const API_JOB: Record<JobOrder['stage'], string> = {
 // three share one version: bump it to drop saved data when the seeds change. Handlers read the
 // request body before finding what they change, which narrows (not closes) the gap in which
 // another tab's save drops this tab's copy (forgetMockData): fine for one person testing.
-const SAVED_VERSION = 'v6';
+// Visits, exams and recalls are saved too, so one role's step shows on another role's tab.
+const SAVED_VERSION = 'v7';
 const SAVED = {
   orders: `ocula.mock.orders.${SAVED_VERSION}`,
   jobs: `ocula.mock.jobOrders.${SAVED_VERSION}`,
   products: `ocula.mock.products.${SAVED_VERSION}`,
+  visits: `ocula.mock.visits.${SAVED_VERSION}`,
+  exams: `ocula.mock.exams.${SAVED_VERSION}`,
+  recalls: `ocula.mock.recalls.${SAVED_VERSION}`,
+  day: `ocula.mock.day.${SAVED_VERSION}`,
 };
+// The demo visits are dated from today, so another day's saved ones give way to a new seed.
+const readToday = <T>(key: string, seed: () => T[]) =>
+  readSaved(SAVED.day) === manilaToday() ? readSavedListOr(key, seed) : seed();
 let jobList: JobOrder[] | undefined;
 const allJobs = () =>
   (jobList ??= readSavedListOr(SAVED.jobs, () => seededJobs.map((j) => ({ ...j }))));
@@ -2596,17 +2604,25 @@ const allOrders = () =>
     }),
   ));
 
-// Saves the orders, job orders and stock this page has loaded (browser only, after each answer).
+// Saves the lists in SAVED this page has loaded (browser only, after each answer).
 export function saveMockData() {
   if (orderList) writeSavedList(SAVED.orders, orderList);
   if (jobList) writeSavedList(SAVED.jobs, jobList);
   if (productList) writeSavedList(SAVED.products, productList);
+  if (examList) writeSavedList(SAVED.exams, examList);
+  if (recallList) writeSavedList(SAVED.recalls, recallList);
+  writeSavedList(SAVED.visits, visits);
+  writeSaved(SAVED.day, manilaToday());
 }
 
 // Another tab saved newer data: load it on the next request instead of overwriting it.
 export function forgetMockData() {
   orderList = jobList = productList = undefined;
+  examList = recallList = null;
+  visits = readToday(SAVED.visits, () => [...agenda]);
 }
+// Read here, once SAVED exists, not lazily like the orders: the handlers use visits directly.
+forgetMockData();
 
 // Tests only (after each test): puts every list the fake server changes back to its seed, so no
 // test depends on what an earlier one did.

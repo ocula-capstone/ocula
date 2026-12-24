@@ -1,6 +1,12 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { branches } from '@/mocks/users';
-import { authedUser, MOCK_CODE, resetMockData } from '@/mocks/handlers';
+import {
+  authedUser,
+  forgetMockData,
+  MOCK_CODE,
+  resetMockData,
+  saveMockData,
+} from '@/mocks/handlers';
 import { startFakeServer } from '@/test/fakeServer';
 
 // Two patient rows for GET /patients; the demo data is off in tests.
@@ -507,6 +513,22 @@ describe('appointments (fake server)', () => {
     expect(await open()).toEqual(['r-ana', 'r-ben']);
     expect((await book('b-pasay', '17:00')).status).toBe(201);
     expect(await open()).toEqual(['r-ben']);
+  });
+
+  it('a saved move reaches another tab, until a new day reseeds the demo', async () => {
+    const startsAt = async () =>
+      (await call('?from=2026-11-26&to=2026-11-26')).json.items[0].startsAt;
+    await call('/a-pending/reschedule', 'PATCH', { startsAt: '2026-11-26T17:30:00+08:00' });
+    saveMockData();
+    // Another tab: its own seeded copy, then the storage event of the save.
+    resetMockData();
+    forgetMockData();
+    expect(await startsAt()).toBe('2026-11-26T17:30:00+08:00');
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(Date.now() + 86_400_000);
+    forgetMockData();
+    expect(await startsAt()).toBe('2026-11-26T09:00:00+08:00');
+    vi.useRealTimers();
   });
 });
 
