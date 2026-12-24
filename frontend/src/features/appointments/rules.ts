@@ -9,6 +9,7 @@ import {
   dayToDate,
   weekOf,
 } from '@/lib/dates';
+import type { Role } from '@/types/auth';
 import type { Appointment, OpenSlot, Slot, VisitStatus } from '@/types/clinic';
 import type { StatusTone } from '@/lib/format';
 import { plural } from '@/lib/format';
@@ -191,6 +192,10 @@ export function canMarkNoShow(v: Appointment, now: Date = new Date()): boolean {
   if (v.day !== today) return v.day < today;
   return manilaMinutes(now) >= minutesOf(v.time) + 15;
 }
+
+// "Undo no-show" is the admin's, for a visit wrongly marked missed (the server allows it any day).
+export const canUndoNoShow = (v: Appointment, role: Role | undefined) =>
+  v.status === 'No-show' && role === 'admin';
 
 // How the appointment screens say things: the list's summary line, a cancelled visit's note, a day
 // in words.

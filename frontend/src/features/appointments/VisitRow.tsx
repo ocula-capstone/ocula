@@ -1,5 +1,11 @@
 import { Avatar } from '@/components/Avatar';
-import { cancelNote, canMarkNoShow, isInactive, nextStep } from '@/features/appointments/rules';
+import {
+  cancelNote,
+  canMarkNoShow,
+  canUndoNoShow,
+  isInactive,
+  nextStep,
+} from '@/features/appointments/rules';
 import { manilaToday } from '@/lib/dates';
 import { cn } from '@/lib/utils';
 import type { Appointment, VisitStatus } from '@/types/clinic';
@@ -176,7 +182,7 @@ function VisitMenu({
   onUndoNoShow: (v: Appointment) => void;
 }) {
   const recordsLink = useRecordsLink();
-  const isAdmin = useAuth().user?.role === 'admin';
+  const role = useAuth().user?.role;
   const record = (
     <MoreMenuItem key="record" render={<Link to={recordsLink(v)} />}>
       Open patient record
@@ -206,10 +212,9 @@ function VisitMenu({
     case 'Cancelled':
       safe.push(record);
       break;
-    // The admin puts right a visit wrongly marked missed.
     case 'No-show':
       safe.push(record);
-      if (isAdmin) safe.push(choose('Undo no-show', () => onUndoNoShow(v)));
+      if (canUndoNoShow(v, role)) safe.push(choose('Undo no-show', () => onUndoNoShow(v)));
       break;
     // Waiting, In exam and Completed: the main button already opens the records, so no menu.
   }
