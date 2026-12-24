@@ -170,6 +170,8 @@ export interface Prescription {
   // The branch of the exam it came from, by code ("PASAY"); none for an outside one or the patient's
   // own copy.
   branch?: string;
+  // The doctor named on it, in the staff record only.
+  doctorId?: string;
 }
 
 export interface PatientOrder {
@@ -314,7 +316,15 @@ export interface Scan {
   doctor?: string;
   // A photo of the machine slip is attached.
   hasPhoto?: boolean;
+  // What was written beside the numbers (empty when nothing was).
+  text?: ExamText;
 }
+
+// An exam's written part: the complaint, each eye's visual acuity, the diagnosis and advice.
+export type ExamText = Record<
+  'chiefComplaint' | 'odVa' | 'osVa' | 'diagnosis' | 'recommendations',
+  string
+>;
 
 // One of the signed-in patient's final exams (GET /me/exams): the Manila day, the branch code and
 // the doctor's notes for them.

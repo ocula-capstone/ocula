@@ -106,7 +106,7 @@ vi.mock('@/mocks/demo', () => ({
       lastContactedOn: null,
     },
   ],
-  doctors: [],
+  doctors: ['Dr. Jun Bueza', 'Dr. Daisie Bueza'],
   openSlots: [],
 }));
 
@@ -255,6 +255,45 @@ describe('Patient record', () => {
     expect(within(section('Prescriptions')).queryByText('-1.25')).toBeNull();
     server.events.removeAllListeners();
     expect(sent).toEqual([{ odSphere: -1.5, type: 'contact_lens' }]);
+  });
+
+  it("corrects a prescription's notes and the doctor named on it", async () => {
+    const sent: unknown[] = [];
+    server.events.on('request:start', async ({ request }) => {
+      if (request.method === 'PATCH') sent.push(await request.clone().json());
+    });
+    open('uuid-1', 'optometrist');
+    await heading();
+    await userEvent.click(
+      within(section('Prescriptions')).getByRole('button', { name: /^Edit prescription/ }),
+    );
+    const dialog = screen.getByRole('dialog', { name: 'Edit prescription' });
+    await userEvent.type(within(dialog).getByLabelText('Notes'), 'Wear for reading');
+    await userEvent.click(within(dialog).getByRole('button', { name: /^Prescribed by:/ }));
+    await userEvent.click(await screen.findByRole('menuitemradio', { name: 'Dr. Daisie Bueza' }));
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Save changes' }));
+    const record = section('Prescriptions');
+    expect(await within(record).findByText('Wear for reading')).toBeInTheDocument();
+    expect(within(record).getByText(/^Dr. Daisie Bueza/)).toBeInTheDocument();
+    server.events.removeAllListeners();
+    expect(sent).toEqual([{ notes: 'Wear for reading', prescribedById: 'Dr. Daisie Bueza' }]);
+  });
+
+  it("corrects a final exam's visual acuity and diagnosis", async () => {
+    const sent: unknown[] = [];
+    server.events.on('request:start', async ({ request }) => {
+      if (request.method === 'PATCH') sent.push(await request.clone().json());
+    });
+    open('uuid-1', 'admin');
+    await heading();
+    await userEvent.click(within(section('Exams')).getByRole('button', { name: /^Edit exam/ }));
+    const dialog = screen.getByRole('dialog', { name: 'Edit exam' });
+    await userEvent.type(within(dialog).getByLabelText('Right eye (OD) VA'), '20/40');
+    await userEvent.type(within(dialog).getByLabelText('Diagnosis'), 'Myopia');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Save changes' }));
+    await vi.waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    server.events.removeAllListeners();
+    expect(sent).toEqual([{ odVa: '20/40', diagnosis: 'Myopia' }]);
   });
 
   it('keeps Save changes off until something differs from what was saved', async () => {

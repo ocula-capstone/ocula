@@ -1519,7 +1519,9 @@ const RX = [
   'pd',
 ] as const;
 type Rx = Record<(typeof RX)[number], number | null>;
-interface MockExam extends Rx {
+// An exam's written part, beside the numbers.
+const TEXT = ['chiefComplaint', 'odVa', 'osVa', 'diagnosis', 'recommendations'] as const;
+interface MockExam extends Rx, Partial<Record<(typeof TEXT)[number], string | null>> {
   id: string;
   status: 'draft' | 'final';
   day: string;
@@ -1531,10 +1533,14 @@ interface MockExam extends Rx {
   doctor: string;
   // The slip photo's storage path, once attached.
   photo?: string;
-  diagnosis?: string;
   notes?: string;
   // The prescription's own values once they differ from the exam's (a correction to either).
-  prescription?: Partial<Rx> & { type?: string; expiresAt?: string | null; notes?: string | null };
+  prescription?: Partial<Rx> & {
+    type?: string;
+    expiresAt?: string | null;
+    notes?: string | null;
+    prescribedBy?: string;
+  };
 }
 const fromReading = (od: Reading, os: Reading): Rx => {
   const n = (s: string) => (s.trim() === '' ? null : Number(s));
@@ -1584,6 +1590,7 @@ const toApiExam = (e: MockExam) => ({
   branch: branches.find((b) => b.code === e.branch) ?? branches[0],
   optometrist: { id: e.doctor, fullName: e.doctor },
   ocrImagePath: e.photo ?? null,
+  ...Object.fromEntries(TEXT.map((k) => [k, e[k] ?? null])),
 });
 // The prescription a final exam stands in for: it expires 12 months after the exam (the server's
 // default) and is expired once that day has passed.
@@ -1599,7 +1606,7 @@ const prescriptionOf = (e: MockExam) => {
     ...rx,
     id: `rx-${e.id}`,
     examId: e.id,
-    prescribedBy: { id: e.doctor, fullName: e.doctor },
+    prescribedBy: doctorRef(rx.prescribedBy ?? e.doctor),
     issuedAt: instant(e.day, e.time),
     isExpired: rx.expiresAt !== null && rx.expiresAt < manilaToday(),
   };
@@ -1774,8 +1781,15 @@ const examHandlers = [
       return error(403, 'forbidden', 'The admin can only correct final exams.');
     const refused = final && correctionRefused(user, exam);
     if (refused) return refused;
-    const { fields, out } = rxFrom(await body(request));
+    const sent = await body(request);
+    const { fields, out } = rxFrom(sent);
     const next = { ...exam, ...out };
+    for (const k of TEXT) {
+      if (sent[k] === undefined) continue;
+      next[k] = str(sent[k]) || null;
+      if ((k === 'odVa' || k === 'osVa') && str(sent[k]).length > 20)
+        fields[k] = 'Use at most 20 characters, like 20/20 or 6/6.';
+    }
     if (final) Object.assign(fields, sphereErrors(next));
     if (Object.keys(fields).length)
       return error(422, 'validation_failed', 'Please check the highlighted fields.', fields);
@@ -1929,14 +1943,22 @@ const examHandlers = [
     if (refused) return refused;
     const sent = await body(request);
     const { fields, out } = rxFrom(sent);
-    const { type, expiresAt, notes } = sent;
+    const { type, expiresAt, notes, prescribedById } = sent;
     const prescription = {
       ...exam.prescription,
       ...out,
       ...(type !== undefined && { type: String(type) }),
       ...(expiresAt !== undefined && { expiresAt: expiresAt === null ? null : String(expiresAt) }),
       ...(notes !== undefined && { notes: str(notes) || null }),
+      ...(typeof prescribedById === 'string' && { prescribedBy: prescribedById }),
     };
+    // Checked only when it changes: the original doctor may have left the clinic since.
+    if (
+      prescription.prescribedBy &&
+      prescription.prescribedBy !== (exam.prescription?.prescribedBy ?? exam.doctor) &&
+      !allHours().some((h) => h.doctor === prescription.prescribedBy && h.branch === exam.branch)
+    )
+      fields.prescribedById = 'Choose an active optometrist who works at this branch.';
     Object.assign(fields, sphereErrors({ ...prescriptionOf(exam), ...prescription }));
     if (typeof expiresAt === 'string' && !/^\d{4}-\d{2}-\d{2}$/.test(expiresAt))
       fields.expiresAt = 'Use a date like 2027-11-25.';

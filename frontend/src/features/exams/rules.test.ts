@@ -4,6 +4,7 @@ import type { Prescription, Scan } from '@/types/clinic';
 import {
   correctionStart,
   fillFromSlip,
+  prescriberChoices,
   formatPower,
   hasPlusCylinder,
   MAX_POWER,
@@ -160,11 +161,31 @@ describe('correctionStart', () => {
       notes: null,
       ...numbers,
     };
-    expect(correctionStart({ kind: 'prescription', record })).toEqual({
+    expect(
+      correctionStart({ kind: 'prescription', record: { ...record, doctorId: 'd1' } }),
+    ).toMatchObject({
       ...numbers,
       type: 'contact_lens',
       expiresOn: '2027-11-26',
+      notes: '',
+      prescribedById: 'd1',
     });
+  });
+
+  it('names its doctor first, then the doctors at its exam’s branch (any branch when outside)', () => {
+    const doctors = [
+      { id: 'd1', fullName: 'Dr. Jun', branches: [{ code: 'PASAY' }, { code: 'TAGUIG' }] },
+      { id: 'd2', fullName: 'Dr. Daisie', branches: [{ code: 'TAGUIG' }] },
+    ];
+    const rx = { doctorId: 'd0', doctor: 'Dr. Gone', branch: 'PASAY' };
+    expect(prescriberChoices(rx, doctors)).toEqual([
+      { id: 'd0', name: 'Dr. Gone' },
+      { id: 'd1', name: 'Dr. Jun' },
+    ]);
+    expect(prescriberChoices({ doctorId: 'd2', doctor: 'Dr. Daisie' }, doctors)).toEqual([
+      { id: 'd2', name: 'Dr. Daisie' },
+      { id: 'd1', name: 'Dr. Jun' },
+    ]);
   });
 
   it("starts an exam's window from its readings, an empty add when none was measured", () => {
