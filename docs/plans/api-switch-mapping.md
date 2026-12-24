@@ -3,7 +3,8 @@
 Rewritten 21 Dec 2026 from a read of `frontend/src/api/*.ts` and the controllers in `backend/src` on
 `origin/develop` (route level only: query params and body fields are in `docs/api/backend-api.md`
 and Swagger at `/api/docs`). Replaces the 1 Dec Patients/Appointments field map, which those
-screens have since switched past.
+screens have since switched past. Updated 24 Dec for backend PR #131 (corrections, undo no-show,
+patient.view in the audit log).
 
 Every request goes through `src/api/client.ts` to `VITE_API_URL`/api. The fake server
 (`src/mocks/handlers.ts`) only answers in tests and in dev with `VITE_USE_MOCKS=true`; it mirrors the
@@ -17,9 +18,9 @@ Every route these `api/` files call exists on the backend.
 |---|---|---|
 | Login, register, forgot/reset/change password | `auth.ts` | `/auth/*` (all ten) |
 | Branch switcher, Branches (admin) | `branches.ts` | `GET /branches`, `PATCH /branches/:id` |
-| Appointments, Doctor schedule, My appointments, booking and walk-in | `appointments.ts` | `/appointments` list/create, `slots`, `:id/reschedule`, `:id/cancel`, `:id/contacted`, `:id/confirm`, `check-in`, `complete`, `no-show`, `mark-no-shows`; `GET /me/appointments` |
+| Appointments, Doctor schedule, My appointments, booking and walk-in | `appointments.ts` | `/appointments` list/create, `slots`, `:id/reschedule`, `:id/cancel`, `:id/contacted`, `:id/confirm`, `check-in`, `complete`, `no-show`, `undo-no-show` (admin), `mark-no-shows`; `GET /me/appointments` |
 | Patient records, Patient profile | `patients.ts` | `/patients` list/create, `PATCH /patients/:id`, `:id/history`, `:id/portal-access`, `:id/reset-password` |
-| Auto-refractor, exams on the profile | `exams.ts` | `/exams` list/create, `PATCH /exams/:id`, `:id/image/upload-url`, `PUT`/`GET :id/image`, `:id/ocr`; `POST /prescriptions` |
+| Auto-refractor, exams and prescriptions on the profile | `exams.ts` | `/exams` list/create, `PATCH`/`DELETE /exams/:id` (PATCH on a final exam: optometrist, admin), `:id/image/upload-url`, `PUT`/`GET :id/image`, `:id/ocr`; `POST /prescriptions`, `PATCH /prescriptions/:id` (optometrist, admin) |
 | Billing, My orders | `orders.ts` | `/orders` list/create, `GET`/`PATCH /orders/:id`, `:id/confirm`, `:id/cancel`, `:id/payments`, `:id/refunds`; `GET /me/orders` |
 | Job orders | `jobOrders.ts` | `GET /job-orders`, `:id/status`, `:id/release`, `:id/contacted` |
 | Inventory | `inventory.ts`, `products.ts` | `/inventory`, `movements`, `receive`, `adjust`, `transfer`, `reorder-level`; `/products` list/create, `GET`/`PATCH /products/:id` |
@@ -48,7 +49,7 @@ Every route these `api/` files call exists on the backend.
 ## Backend routes with no screen
 
 - `GET /prescriptions`, `GET /prescriptions/:id`
-- `GET /exams/:id`, `DELETE /exams/:id`, `DELETE /exams/:id/image`, `POST /exams/:id/finalize`
+- `GET /exams/:id`, `DELETE /exams/:id/image`, `POST /exams/:id/finalize`
 - `GET /patients/:id`, `POST /patients/:id/consent`
 - `GET /appointments/:id`
 - `POST /orders/:id/job-order`, `GET /job-orders/:id`, `PATCH /job-orders/:id`
