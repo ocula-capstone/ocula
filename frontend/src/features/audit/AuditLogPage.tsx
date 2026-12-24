@@ -6,7 +6,7 @@ import { outlineButton, rowAction } from '@/components/buttons';
 import { ErrorState, Loading, Panel, PanelEmpty } from '@/components/Panel';
 import { FormField, FormSelect } from '@/components/FormField';
 import { PageHeader } from '@/components/PageHeader';
-import { ACTION_FILTERS, actionWords, entryLink } from '@/features/audit/format';
+import { ACTION_FILTERS, actionWords, changeWords, entryLink } from '@/features/audit/format';
 import { useUsers } from '@/features/users/useUsers';
 import { formatManilaTime, formatShortDate, manilaDayKey } from '@/lib/dates';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
@@ -123,9 +123,11 @@ export function AuditLogPage() {
   );
 }
 
-// One entry: when, who and their role, what they did, and Open when it has a page.
+// One entry: when, who and their role, what they did (and what it changed), and Open when it has a
+// page.
 function EntryRow({ entry: e }: { entry: AuditEntry }) {
   const link = entryLink(e);
+  const changes = changeWords(e.data);
   return (
     <li className="flex flex-wrap items-baseline gap-x-4 gap-y-1 px-2 py-3">
       <span className="w-full shrink-0 text-[13px] text-subtle tabular-nums sm:w-36">
@@ -135,6 +137,9 @@ function EntryRow({ entry: e }: { entry: AuditEntry }) {
         <span className="font-medium">{e.user?.fullName ?? 'System'}</span>
         {e.user && <span className="text-subtle"> · {ROLE_LABEL[e.user.role]}</span>}
         <span className="block text-[13px] text-subtle">{actionWords(e.action)}</span>
+        {changes && (
+          <span className="block text-[13px] break-words text-subtle tabular-nums">{changes}</span>
+        )}
       </span>
       {link && (
         <Link to={link} aria-label={`Open: ${actionWords(e.action)}`} className={rowAction}>

@@ -9,6 +9,8 @@ export interface AuditEntry {
   action: string;
   entity: string;
   entityId: string | null;
+  // What the action recorded; an edit sends { field: { from, to } }.
+  data?: unknown;
   createdAt: string;
   user: { id: string; fullName: string; email: string; role: Role } | null;
 }
