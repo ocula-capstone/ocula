@@ -281,22 +281,20 @@ describe('Auto-refractor', () => {
     expect(screen.queryByRole('heading', { name: 'Waiting One' })).toBeNull();
   });
 
-  it('deletes a draft with no visit, after asking; a visit’s draft cannot be deleted', async () => {
+  it('deletes a visit’s draft after asking, and the visit is Waiting again', async () => {
     renderPage();
     await userEvent.click(
       within(await startExam('Waiting Two')).getByRole('button', { name: 'Cancel' }),
     );
-    // Deleting it would leave the visit stuck In exam (the server does not move it back).
-    expect(
-      within(await cardOf('Waiting Two')).queryByRole('button', { name: /Delete draft/ }),
-    ).toBeNull();
-    const card = await cardOf('Loose Draft');
+    const card = await cardOf('Waiting Two');
     await userEvent.click(within(card).getByRole('button', { name: /Delete draft/ }));
     const confirm = await screen.findByRole('dialog', { name: 'Delete this draft exam?' });
     await userEvent.click(within(confirm).getByRole('button', { name: 'Delete draft' }));
     await vi.waitFor(() =>
-      expect(screen.queryByRole('heading', { name: 'Loose Draft' })).toBeNull(),
+      expect(screen.queryByRole('heading', { name: 'Waiting Two' })).toBeNull(),
     );
+    // Checked in again: a new exam can be started for the visit.
+    await startExam('Waiting Two');
   });
 
   it('a double-click on Delete draft sends one delete and says it worked', async () => {

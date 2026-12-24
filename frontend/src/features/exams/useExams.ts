@@ -226,7 +226,7 @@ export function useCorrection() {
   });
 }
 
-// Deletes a draft exam started by mistake; the exams list drops it.
+// Deletes a draft exam started by mistake; the exams list drops it and its visit is Waiting again.
 export function useDeleteDraft() {
   const refresh = useRefresh('exam');
   return useMutation({

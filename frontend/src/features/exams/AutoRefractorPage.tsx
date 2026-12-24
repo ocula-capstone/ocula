@@ -130,17 +130,14 @@ export function AutoRefractorPage() {
                   Readings
                   <span className="sr-only"> for {scan.patient}</span>
                 </button>
-                {/* shortcut: visit-tied drafts can't be deleted until the backend returns the visit to Waiting on delete; ask Renz. */}
-                {!scan.visitId && (
-                  <button
-                    type="button"
-                    onClick={() => setDeleting(scan)}
-                    className={cn(outlineButton, 'w-full sm:w-auto')}
-                  >
-                    Delete draft
-                    <span className="sr-only"> for {scan.patient}</span>
-                  </button>
-                )}
+                <button
+                  type="button"
+                  onClick={() => setDeleting(scan)}
+                  className={cn(outlineButton, 'w-full sm:w-auto')}
+                >
+                  Delete draft
+                  <span className="sr-only"> for {scan.patient}</span>
+                </button>
               </div>
             )}
             {scan.status === 'Exam done' && isDoctor && (

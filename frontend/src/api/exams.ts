@@ -42,7 +42,6 @@ const reading = (e: Numbers, eye: Eye): Reading => [
 
 export const toScan = (e: ApiExam): Scan => ({
   id: e.id,
-  ...(e.appointmentId && { visitId: e.appointmentId }),
   patient: e.patient.fullName,
   branch: e.branch.code,
   day: manilaDayKey(e.examinedAt),
@@ -233,8 +232,8 @@ export const correctPrescription = (
     body: changed(rxBody(before), rxBody(after)),
   });
 
-// A draft exam started by mistake, gone with its slip photo (staff and optometrists). The visit
-// keeps its status. 409 exam_final once it is final.
+// A draft exam started by mistake, gone with its slip photo (staff and optometrists). Its visit goes
+// back to Waiting, so a new exam can be started. 409 exam_final once it is final.
 export const deleteDraftExam = (examId: string) =>
   api<void>(`/exams/${examId}`, { method: 'DELETE' });
 

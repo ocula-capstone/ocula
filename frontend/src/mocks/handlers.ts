@@ -1549,7 +1549,7 @@ const seedExams = (): MockExam[] => [
     status: s.status === 'Exam done' ? 'final' : 'draft',
     day: manilaToday(),
     time: s.time,
-    appointmentId: s.visitId ?? null,
+    appointmentId: null,
     patientId: patients.find((p) => p.name === s.patient)?.id ?? s.patient,
     patient: s.patient,
     branch: s.branch,
@@ -1781,7 +1781,7 @@ const examHandlers = [
     if (RX.some((k) => next[k] !== null)) moveVisit(exam.appointmentId, ['Waiting'], 'In exam');
     return HttpResponse.json(toApiExam(next));
   }),
-  // A draft started by mistake is deleted; the visit keeps its status, as on the server.
+  // A draft started by mistake is deleted; its visit goes back to Waiting, as on the server.
   http.delete('*/api/exams/:id', async ({ request, params }) => {
     await wait();
     const user = authedUser(request);
@@ -1792,6 +1792,7 @@ const examHandlers = [
     if (!exam) return error(404, 'not_found', 'Exam not found.');
     if (exam.status === 'final') return error(409, 'exam_final', 'This exam is final.');
     examList = allExams().filter((e) => e.id !== exam.id);
+    moveVisit(exam.appointmentId, ['In exam'], 'Waiting');
     return new HttpResponse(null, { status: 204 });
   }),
   // Slip photo, step 1: a link to send the photo to (the fake storage below).

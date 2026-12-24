@@ -295,8 +295,6 @@ export type AddPair = [od: string, os: string];
 
 export interface Scan {
   id: string;
-  // The visit this reading belongs to, once a reading was added to one.
-  visitId?: string;
   patient: string;
   // The branch the scan was taken at, by code ("PASAY").
   branch: string;
