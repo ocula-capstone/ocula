@@ -10,8 +10,8 @@ import { PageHeader, PrimaryAction } from '@/components/PageHeader';
 import { StatusBadge } from '@/components/Status';
 import { statusTone } from '@/lib/format';
 import { useVisits } from '@/features/appointments/useAppointments';
+import { CorrectionModal } from '@/features/exams/CorrectionModal';
 import {
-  CorrectionModal,
   ExamReadingsModal,
   FinalPrescriptionModal,
   StartExamModal,
@@ -173,7 +173,7 @@ export function AutoRefractorPage() {
       )}
       {correcting && (
         <CorrectionModal
-          correction={{ exam: correcting }}
+          correction={{ kind: 'exam', record: correcting }}
           patient={correcting.patient}
           onClose={() => setCorrecting(null)}
         />

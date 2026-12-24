@@ -1,5 +1,11 @@
-import { PHOTO_MAX_BYTES, PHOTO_TYPES, signed, type Readings } from '@/api/exams';
-import type { AddPair, Reading, Scan } from '@/types/clinic';
+import {
+  PHOTO_MAX_BYTES,
+  PHOTO_TYPES,
+  signed,
+  type CorrectionValues,
+  type Readings,
+} from '@/api/exams';
+import type { AddPair, Prescription, Reading, Scan } from '@/types/clinic';
 
 // The prescription-writing rules, as pure functions: no state, no I/O.
 
@@ -74,6 +80,21 @@ export const readingsOf = (s: Pick<Scan, 'od' | 'os' | 'add' | 'pd'>): Readings 
   add: s.add ?? ['', ''],
   pd: s.pd ?? '',
 });
+
+// What the Edit window corrects: a final exam or a prescription.
+export type Correction =
+  { kind: 'exam'; record: Scan } | { kind: 'prescription'; record: Prescription };
+
+// The Edit window's boxes as the record was saved.
+export function correctionStart({ kind, record }: Correction): CorrectionValues {
+  const values = { ...readingsOf(record), type: 'spectacles' as const, expiresOn: '' };
+  if (kind === 'exam') return values;
+  return {
+    ...values,
+    type: record.contactLens ? 'contact_lens' : 'spectacles',
+    expiresOn: record.expiresOn ?? '',
+  };
+}
 
 // Where each server field sits in the boxes.
 type Slot = { get: (r: Readings) => string; set: (r: Readings, v: string) => void };

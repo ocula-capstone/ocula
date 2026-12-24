@@ -10,23 +10,21 @@ import {
   examError,
   useAddOutsidePrescription,
   useAttachPhoto,
-  useCorrection,
   useFinishExam,
   useRefusal,
   useSaveReadings,
   useSlipBoxes,
   useSlipPhoto,
   useStartExam,
-  type Correction,
 } from '@/features/exams/useExams';
 import { ReadingFields } from '@/features/exams/ReadingFields';
-import { photoProblem, readingsOf, toSaved } from '@/features/exams/rules';
+import { photoProblem, toSaved } from '@/features/exams/rules';
 import { useBranch } from '@/features/branches/branchContext';
 import { cn } from '@/lib/utils';
 import type { Appointment, Scan } from '@/types/clinic';
 
-// The reading forms: starting an exam and taking its readings, its final prescription, a
-// prescription brought from another clinic, and correcting a final exam or a prescription.
+// The reading forms: starting an exam and taking its readings, its final prescription, and a
+// prescription brought from another clinic. The Edit window (CorrectionModal) shares their parts.
 
 export type Doctor = { id: string; name: string };
 const EMPTY: Readings = { od: ['', '', ''], os: ['', '', ''], add: ['', ''], pd: '' };
@@ -35,7 +33,7 @@ const typed = ({ od, os, add, pd }: Readings) =>
   [...od, ...os, ...add, pd].some((x) => x.trim() !== '');
 
 // "Prescribed by" or "Doctor": who is responsible, from the doctors seen today.
-function DoctorMenu({
+export function DoctorMenu({
   label,
   doctors,
   value,
@@ -62,7 +60,7 @@ function DoctorMenu({
 }
 
 // The buttons under a form, and the server's reason when it refused.
-function FormFooter({
+export function FormFooter({
   error,
   label,
   disabled,
@@ -353,7 +351,7 @@ export function FinalPrescriptionModal({
 }
 
 // A prescription's glasses or contact lenses, and its expiry.
-function RxTermsFields({
+export function RxTermsFields({
   value,
   error,
   onChange,
@@ -414,59 +412,6 @@ export function OutsidePrescriptionModal({
         onSave={() =>
           add.mutate(
             { patientId, ...terms, readings: toSaved(readings) },
-            { onSuccess: onClose, onError: refused },
-          )
-        }
-      />
-    </Modal>
-  );
-}
-
-// Edit on a final exam or a prescription (optometrists and the admin): the boxes start as saved,
-// each change is marked, and only what changed is sent. Mount it only while open.
-export function CorrectionModal({
-  correction,
-  patient,
-  onClose,
-}: {
-  correction: Correction;
-  patient: string;
-  onClose: () => void;
-}) {
-  const rx = 'prescription' in correction ? correction.prescription : null;
-  const saved: Readings & RxTerms = {
-    ...readingsOf('exam' in correction ? correction.exam : correction.prescription),
-    type: rx?.contactLens ? 'contact_lens' : 'spectacles',
-    expiresOn: rx?.expiresOn ?? '',
-  };
-  const [edited, setEdited] = useState(saved);
-  const { error, boxes, refused } = useRefusal();
-  const correct = useCorrection();
-  return (
-    <Modal onClose={onClose} title={rx ? 'Edit prescription' : 'Edit exam'} description={patient}>
-      <div className="flex flex-col gap-5">
-        <ReadingFields
-          value={edited}
-          machine={saved}
-          errors={boxes}
-          onChange={(r) => setEdited({ ...edited, ...r })}
-        />
-        {rx && (
-          <RxTermsFields
-            value={edited}
-            error={boxes.expiresAt}
-            onChange={(t) => setEdited({ ...edited, ...t })}
-          />
-        )}
-      </div>
-      <FormFooter
-        error={error}
-        label={correct.isPending ? 'Saving…' : 'Save changes'}
-        disabled={correct.isPending}
-        onCancel={onClose}
-        onSave={() =>
-          correct.mutate(
-            { correction, before: saved, after: { ...edited, ...toSaved(edited) } },
             { onSuccess: onClose, onError: refused },
           )
         }

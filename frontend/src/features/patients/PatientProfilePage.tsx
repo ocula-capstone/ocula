@@ -14,12 +14,9 @@ import {
   worksFrontDesk,
   formatLastVisit,
 } from '@/features/patients/rules';
-import {
-  CorrectionModal,
-  FinalPrescriptionModal,
-  OutsidePrescriptionModal,
-} from '@/features/exams/ExamModals';
-import type { Correction } from '@/features/exams/useExams';
+import { CorrectionModal } from '@/features/exams/CorrectionModal';
+import { FinalPrescriptionModal, OutsidePrescriptionModal } from '@/features/exams/ExamModals';
+import type { Correction } from '@/features/exams/rules';
 import { BillModal } from '@/features/orders/BillModal';
 import { NewOrderModal } from '@/features/orders/NewOrderModal';
 import { useOpenBill } from '@/features/orders/useOrders';
@@ -117,13 +114,13 @@ export function PatientProfilePage() {
             current={data.summary.currentPrescriptionId}
             today={today}
             onAdd={isStaff || isDoctor ? () => setOpen({ kind: 'outside' }) : undefined}
-            onEdit={corrects ? (prescription) => correct({ prescription }) : undefined}
+            onEdit={corrects ? (record) => correct({ kind: 'prescription', record }) : undefined}
           />
           <Exams
             profile={data}
             today={today}
             onFinish={isDoctor ? (exam) => setOpen({ kind: 'finish', exam }) : undefined}
-            onEdit={corrects ? (exam) => correct({ exam }) : undefined}
+            onEdit={corrects ? (record) => correct({ kind: 'exam', record }) : undefined}
           />
           <Visits visits={data.visits} today={today} />
           {data.orders && (

@@ -197,40 +197,45 @@ export async function startExam(input: NewExam) {
 export const saveExamReadings = (examId: string, readings: Readings) =>
   api<ApiExam>(`/exams/${examId}`, { method: 'PATCH', body: toNumbers(readings) }).then(toScan);
 
-// Only what changed is sent: the server logs each correction with its before and after.
-const changed = (before: Record<string, unknown>, after: Record<string, unknown>) =>
-  Object.fromEntries(Object.entries(after).filter(([k, v]) => v !== before[k]));
-
-// Corrects a final exam (optometrists at its branch, the admin). It stays final, and prescriptions
-// already issued keep their own numbers. 403 branch_forbidden; 422 for a number, under its box.
-export const correctExam = (examId: string, before: Readings, after: Readings) =>
-  api<unknown>(`/exams/${examId}`, {
-    method: 'PATCH',
-    body: changed(toNumbers(before), toNumbers(after)),
-  });
-
 // A prescription's glasses or contact lenses and its expiry (empty: none), as the window holds them.
 export interface RxTerms {
   type: ApiPrescription['type'];
   expiresOn: string;
 }
-const rxBody = ({ type, expiresOn, ...readings }: Readings & RxTerms) => ({
-  ...toNumbers(readings),
-  type,
-  expiresAt: expiresOn || null,
-});
 
-// Corrects a prescription (optometrists, the admin); its exam is not changed. 403 branch_forbidden
-// (an exam from a branch the doctor does not work at); 422 under the box.
-export const correctPrescription = (
-  id: string,
-  before: Readings & RxTerms,
-  after: Readings & RxTerms,
-) =>
-  api<unknown>(`/prescriptions/${id}`, {
-    method: 'PATCH',
-    body: changed(rxBody(before), rxBody(after)),
-  });
+// Everything the Edit window holds for a final exam or a prescription.
+export type CorrectionValues = Readings & RxTerms;
+type CorrectionKind = 'exam' | 'prescription';
+
+// Each kind's body and route: a final exam's numbers (it stays final; prescriptions already issued
+// keep theirs), or a prescription's numbers and terms (its exam is not changed).
+const CORRECTIONS = {
+  exam: { path: 'exams', body: toNumbers },
+  prescription: {
+    path: 'prescriptions',
+    body: ({ type, expiresOn, ...readings }: CorrectionValues) => ({
+      ...toNumbers(readings),
+      type,
+      expiresAt: expiresOn || null,
+    }),
+  },
+};
+
+// Only what changed is sent: the server logs each correction with its before and after.
+export function correctionBody(
+  kind: CorrectionKind,
+  before: CorrectionValues,
+  after: CorrectionValues,
+) {
+  const { body } = CORRECTIONS[kind];
+  const was: Record<string, unknown> = body(before);
+  return Object.fromEntries(Object.entries(body(after)).filter(([k, v]) => v !== was[k]));
+}
+
+// Corrects a final exam or a prescription (optometrists at the exam's branch, the admin). 403
+// branch_forbidden; 422 under the box.
+export const saveCorrection = (kind: CorrectionKind, id: string, body: object) =>
+  api<unknown>(`/${CORRECTIONS[kind].path}/${id}`, { method: 'PATCH', body });
 
 // A draft exam started by mistake, gone with its slip photo (staff and optometrists). Its visit goes
 // back to Waiting, so a new exam can be started. 409 exam_final once it is final.
