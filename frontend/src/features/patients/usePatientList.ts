@@ -245,6 +245,9 @@ export const usePatientProfile = (id: string) =>
     queryFn: () => getPatientHistory(id),
     // Nothing is asked while no patient is chosen (a new order before its patient).
     enabled: id !== '',
+    // The server logs every read as a record view: only opening it or a change reloads it.
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
   });
 
 // The signed-in patient's own file (number and details), shared by the dashboard and Settings.

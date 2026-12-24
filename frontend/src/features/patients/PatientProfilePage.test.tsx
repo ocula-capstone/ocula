@@ -1,4 +1,5 @@
-import { screen, within } from '@testing-library/react';
+import { act, screen, within } from '@testing-library/react';
+import { focusManager } from '@tanstack/react-query';
 import userEvent from '@testing-library/user-event';
 import { HttpResponse, http } from 'msw';
 import { Route, Routes } from 'react-router';
@@ -417,6 +418,23 @@ describe('Patient record', () => {
     expect(
       await within(section('Checkup recalls')).findByText(/Called Thu, Nov 26/),
     ).toBeInTheDocument();
+  });
+
+  it('asks for the record once, not again when the window regains focus (each read is logged)', async () => {
+    let reads = 0;
+    server.events.on('request:start', ({ request }) => {
+      if (request.url.endsWith('/history')) reads += 1;
+    });
+    open('uuid-1');
+    await heading();
+    act(() => {
+      focusManager.setFocused(false);
+      focusManager.setFocused(true);
+    });
+    await new Promise((r) => setTimeout(r, 50));
+    focusManager.setFocused(undefined);
+    server.events.removeAllListeners();
+    expect(reads).toBe(1);
   });
 
   it('says so when the patient does not exist', async () => {
