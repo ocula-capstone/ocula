@@ -67,6 +67,9 @@ vi.mock('@/mocks/demo', () => {
       v('d1', 'Done One', 'Exam done'),
       // A no-show the admin undid: checked in on an earlier day.
       { ...v('e1', 'Earlier Waiting', 'Waiting'), day: '2026-11-24' },
+      // Missed, then booked again at the same time: the no-show cannot be undone.
+      { ...v('n1', 'Busy Patient', 'No-show'), patientId: 'P-busy' },
+      { ...v('n2', 'Busy Patient', 'Booked'), patientId: 'P-busy' },
     ],
   };
 });
@@ -368,6 +371,53 @@ describe('Auto-refractor', () => {
     expect(await rx.json()).toMatchObject({ odSphere: -1, pd: 62 });
     const draft = await patch('exams/loose', 'u-admin', { pd: 62 });
     expect((await draft.json()).error.code).toBe('forbidden');
+  });
+
+  it('the fake server checks and logs corrections as the server does', async () => {
+    const send = (method: string, path: string, user: string, body?: object) =>
+      fetch(`http://localhost/api/${path}`, {
+        method,
+        headers: { Authorization: `Bearer access-${user}`, 'Content-Type': 'application/json' },
+        body: body && JSON.stringify(body),
+      });
+    const log = async () =>
+      (await (await send('GET', 'audit-logs?pageSize=100', 'u-admin')).json()).items;
+    // An outside prescription is corrected by any doctor.
+    const outside = await (
+      await send('POST', 'prescriptions', 'u-staff', {
+        patientId: 'p-1',
+        type: 'spectacles',
+        odSphere: -1,
+        osSphere: -1,
+      })
+    ).json();
+    expect(
+      (await send('PATCH', `prescriptions/${outside.id}`, 'u-doctor', { pd: 60 })).status,
+    ).toBe(200);
+    // A cylinder needs its axis.
+    const axis = await send('PATCH', 'exams/t1', 'u-admin', { odCylinder: -0.5, odAxis: null });
+    expect((await axis.json()).error.fields).toEqual({
+      odAxis: 'Enter the axis (1–180) for this cylinder.',
+    });
+    // Nothing changed: no entry.
+    const before = (await log()).length;
+    await send('PATCH', 'exams/t1', 'u-admin', { odSphere: -1 });
+    expect((await log()).length).toBe(before);
+    await send('PATCH', 'exams/t1', 'u-admin', { odSphere: -2 });
+    expect((await log())[0]).toMatchObject({
+      action: 'exam.update',
+      entity: 'eye_exam',
+      data: { odSphere: { from: -1, to: -2 } },
+    });
+  });
+
+  it('the fake server will not undo a no-show when the patient has another visit then', async () => {
+    const res = await fetch('http://localhost/api/appointments/n1/undo-no-show', {
+      method: 'POST',
+      headers: { Authorization: 'Bearer access-u-admin' },
+    });
+    expect(res.status).toBe(409);
+    expect((await res.json()).error.code).toBe('patient_busy');
   });
 
   it("shows a failed drafts list with Try again, even with today's exams on screen", async () => {
