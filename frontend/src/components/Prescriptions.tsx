@@ -9,18 +9,21 @@ import type { ReactNode } from 'react';
 // A patient's prescriptions, shown in the staff record and the patient's own records.
 
 // The current prescription first, then the rest newest first; expired ones are marked. `onAdd` puts
-// Add outside prescription in the corner; `load` shows their own loading or error inside the card.
+// Add outside prescription in the corner and `onEdit` Edit on each; `load` shows their own loading
+// or error inside the card.
 export function Prescriptions({
   prescriptions,
   current,
   today,
   onAdd,
+  onEdit,
   load = { isLoading: false, error: null, retry: () => {} },
 }: {
   prescriptions: Prescription[];
   current?: string | null;
   today: string;
   onAdd?: () => void;
+  onEdit?: (rx: Prescription) => void;
   load?: LoadState;
 }) {
   const list = [...prescriptions].sort(
@@ -61,6 +64,18 @@ export function Prescriptions({
                     <StatusBadge tone="success">Current</StatusBadge>
                   ) : (
                     rx.isExpired && <StatusBadge tone="neutral">Expired</StatusBadge>
+                  )
+                }
+                action={
+                  onEdit && (
+                    <button
+                      type="button"
+                      aria-label={`Edit prescription of ${formatVisitDate(rx.day, today)}`}
+                      onClick={() => onEdit(rx)}
+                      className={rowAction}
+                    >
+                      Edit
+                    </button>
                   )
                 }
               >

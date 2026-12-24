@@ -3,6 +3,8 @@ import { useState } from 'react';
 import {
   addOutsidePrescription,
   attachSlipPhoto,
+  correctExam,
+  correctPrescription,
   countFinalExams,
   deleteDraftExam,
   startExam,
@@ -14,6 +16,7 @@ import {
   saveFinalPrescription,
   slipPhotoUrl,
   type Readings,
+  type RxTerms,
 } from '@/api/exams';
 import { ApiError, errorMessage, fieldErrors } from '@/api/client';
 import { branchQuery, useBranch } from '@/features/branches/branchContext';
@@ -21,7 +24,7 @@ import { fillFromSlip, readingsOf, slipMarks, slipNote } from '@/features/exams/
 import { manilaToday, weekOf } from '@/lib/dates';
 import { loadOf, mergeLoads, useRefresh } from '@/lib/useRefresh';
 import { showError, showUndo } from '@/lib/undoToast';
-import type { Scan } from '@/types/clinic';
+import type { Prescription, Scan } from '@/types/clinic';
 
 // The exams at the branch being worked in (GET /exams), and the changes that move a visit on:
 // starting the exam, saving its readings (the slip photo or the numbers) and the final prescription
@@ -195,6 +198,30 @@ export function useAddOutsidePrescription() {
   return useMutation({
     mutationFn: addOutsidePrescription,
     onSuccess: () => showUndo('Outside prescription added'),
+    onSettled: refresh,
+  });
+}
+
+// What the Edit window corrects: a final exam or a prescription.
+export type Correction = { exam: Scan } | { prescription: Prescription };
+
+export function useCorrection() {
+  const refresh = useRefresh('correction');
+  return useMutation({
+    mutationFn: ({
+      correction,
+      before,
+      after,
+    }: {
+      correction: Correction;
+      before: Readings & RxTerms;
+      after: Readings & RxTerms;
+    }) =>
+      'exam' in correction
+        ? correctExam(correction.exam.id, before, after)
+        : correctPrescription(correction.prescription.id, before, after),
+    onSuccess: (_, { correction }) =>
+      showUndo('exam' in correction ? 'Exam corrected' : 'Prescription corrected'),
     onSettled: refresh,
   });
 }

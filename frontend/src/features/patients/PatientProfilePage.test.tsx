@@ -202,6 +202,63 @@ describe('Patient record', () => {
     expect(screen.getByRole('dialog', { name: 'Final prescription' })).toBeInTheDocument();
   });
 
+  it('gives a doctor and the admin Edit on final exams and prescriptions, and staff none', async () => {
+    for (const role of ['optometrist', 'admin'] as const) {
+      const { unmount } = open('uuid-1', role);
+      await heading();
+      expect(
+        within(section('Prescriptions')).getByRole('button', { name: /^Edit prescription/ }),
+      ).toBeInTheDocument();
+      // The draft is still being worked on: only the final exam is corrected.
+      expect(within(section('Exams')).getAllByRole('button', { name: /^Edit exam/ })).toHaveLength(
+        1,
+      );
+      unmount();
+    }
+    open('uuid-1');
+    await heading();
+    expect(screen.queryByRole('button', { name: /^Edit (exam|prescription)/ })).toBeNull();
+  });
+
+  it('a corrected prescription sends only what changed, and the record shows it', async () => {
+    const sent: unknown[] = [];
+    server.events.on('request:start', async ({ request }) => {
+      if (request.method === 'PATCH') sent.push(await request.clone().json());
+    });
+    open('uuid-1', 'optometrist');
+    await heading();
+    await userEvent.click(
+      within(section('Prescriptions')).getByRole('button', { name: /^Edit prescription/ }),
+    );
+    const dialog = screen.getByRole('dialog', { name: 'Edit prescription' });
+    const sphere = within(dialog).getByLabelText('Right eye (OD) Sphere');
+    expect(sphere).toHaveValue('-1.25');
+    await userEvent.clear(sphere);
+    await userEvent.type(sphere, '-1.50');
+    await userEvent.selectOptions(within(dialog).getByLabelText('For'), 'Contact lenses');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Save changes' }));
+    await vi.waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(await within(section('Prescriptions')).findByText(/Contact lenses/)).toBeInTheDocument();
+    expect(within(section('Prescriptions')).queryByText('-1.25')).toBeNull();
+    server.events.removeAllListeners();
+    expect(sent).toEqual([{ odSphere: -1.5, type: 'contact_lens' }]);
+  });
+
+  it('a final exam correction the server refuses shows its reason under the box', async () => {
+    open('uuid-1', 'admin');
+    await heading();
+    await userEvent.click(within(section('Exams')).getByRole('button', { name: /^Edit exam/ }));
+    const dialog = screen.getByRole('dialog', { name: 'Edit exam' });
+    await userEvent.clear(within(dialog).getByLabelText('Left eye (OS) Sphere'));
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Save changes' }));
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent(
+      'Check the boxes marked in red.',
+    );
+    const box = within(dialog).getByLabelText('Left eye (OS) Sphere');
+    expect(box).toHaveAttribute('aria-invalid', 'true');
+    expect(box.parentElement).toHaveTextContent('Enter the sphere for the left eye (OS).');
+  });
+
   it('saves edited details and shows them on the record', async () => {
     open('uuid-1');
     await heading();

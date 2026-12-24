@@ -1,8 +1,9 @@
-import { screen, within } from '@testing-library/react';
+import { cleanup, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { HttpResponse, delay, http } from 'msw';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { useLocation } from 'react-router';
+import { configureClient } from '@/api/client';
 import { AutoRefractorPage } from '@/features/exams/AutoRefractorPage';
 import { PASAY } from '@/mocks/users';
 import { startFakeServer } from '@/test/fakeServer';
@@ -36,7 +37,16 @@ vi.mock('@/mocks/demo', () => {
         os: ['-1.00', '0.00', '0'],
         status: 'Exam done',
       },
-      // A draft with no visit (an outside walk-up), the only kind that can be deleted.
+      {
+        id: 'done',
+        patient: 'Done Exam',
+        branch: 'PASAY',
+        time: '8:30 AM',
+        od: ['-1.25', '0.00', '0'],
+        os: ['-1.00', '0.00', '0'],
+        status: 'Exam done',
+      },
+      // A draft with no visit (an outside walk-up).
       {
         id: 'loose',
         patient: 'Loose Draft',
@@ -59,10 +69,10 @@ vi.mock('@/mocks/demo', () => {
   };
 });
 
-const renderPage = () =>
+const renderPage = (role: 'staff' | 'optometrist' = 'staff') =>
   renderWithProviders(<AutoRefractorPage />, {
     user: fakeUser({
-      role: 'staff',
+      role,
       branches: [{ id: 'b-pasay', code: 'PASAY', name: 'MRB Optical Clinic Pasay' }],
     }),
   });
@@ -317,6 +327,43 @@ describe('Auto-refractor', () => {
     });
     expect(res.status).toBe(409);
     expect((await res.json()).error.code).toBe('exam_final');
+  });
+
+  it('a doctor corrects a finished exam from its card; staff get no Edit', async () => {
+    renderPage();
+    expect(
+      within(await cardOf('Done Exam')).queryByRole('button', { name: /Edit exam/ }),
+    ).toBeNull();
+    cleanup();
+    configureClient({ getAccessToken: () => 'access-u-doctor', refresh: async () => null });
+    renderPage('optometrist');
+    await userEvent.click(
+      within(await cardOf('Done Exam')).getByRole('button', { name: /Edit exam/ }),
+    );
+    const dialog = screen.getByRole('dialog', { name: 'Edit exam' });
+    await type(dialog, 'Right eye (OD) Sphere', '-1.50');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Save changes' }));
+    expect(await within(await cardOf('Done Exam')).findByText('-1.50')).toBeInTheDocument();
+    configureClient({ getAccessToken: () => 'access-u-staff', refresh: async () => null });
+  });
+
+  it('the fake server lets only a doctor or the admin correct a final exam or prescription', async () => {
+    const patch = (path: string, user: string, body: object) =>
+      fetch(`http://localhost/api/${path}`, {
+        method: 'PATCH',
+        headers: { Authorization: `Bearer access-${user}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      });
+    const staffExam = await patch('exams/t1', 'u-staff', { pd: 62 });
+    expect(staffExam.status).toBe(409);
+    expect((await staffExam.json()).error.code).toBe('exam_final');
+    expect((await patch('prescriptions/rx-t1', 'u-staff', { pd: 62 })).status).toBe(403);
+    // The admin corrects the exam; its prescription keeps the numbers it was issued with.
+    expect((await patch('exams/t1', 'u-admin', { odSphere: -2 })).status).toBe(200);
+    const rx = await patch('prescriptions/rx-t1', 'u-doctor', { pd: 62 });
+    expect(await rx.json()).toMatchObject({ odSphere: -1, pd: 62 });
+    const draft = await patch('exams/loose', 'u-admin', { pd: 62 });
+    expect((await draft.json()).error.code).toBe('forbidden');
   });
 
   it("shows a failed drafts list with Try again, even with today's exams on screen", async () => {

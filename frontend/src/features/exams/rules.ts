@@ -67,8 +67,8 @@ export const photoProblem = (file: File): string | null =>
     ? null
     : 'Use a JPEG, PNG or WebP photo of at most 10 MB.';
 
-// An exam's numbers as the boxes hold them.
-export const readingsOf = (s: Scan): Readings => ({
+// An exam's or a prescription's numbers as the boxes hold them.
+export const readingsOf = (s: Pick<Scan, 'od' | 'os' | 'add' | 'pd'>): Readings => ({
   od: s.od,
   os: s.os,
   add: s.add ?? ['', ''],

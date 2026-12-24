@@ -16,15 +16,18 @@ import type { Appointment, PatientProfile, Scan } from '@/types/clinic';
 // The sections of the patient record, each from GET /patients/:id/history. They only show; an
 // action appears when the page passes its handler (the page decides who may do what).
 
-// Drafts and final exams. `onFinish` (doctors) puts Finish exam on each draft.
+// Drafts and final exams. `onFinish` (doctors) puts Finish exam on each draft, `onEdit` Edit on
+// each final exam.
 export function Exams({
   profile,
   today,
   onFinish,
+  onEdit,
 }: {
   profile: PatientProfile;
   today: string;
   onFinish?: (exam: Scan) => void;
+  onEdit?: (exam: Scan) => void;
 }) {
   const exams = profile.exams;
   return (
@@ -33,24 +36,41 @@ export function Exams({
         <PanelEmpty>No exams yet.</PanelEmpty>
       ) : (
         <ul>
-          {exams.map((e) => (
-            <RecordItem
-              key={e.id}
-              title={e.day ? `${formatVisitDate(e.day, today)}, ${e.time}` : e.time}
-              detail={[e.doctor, codePlace(e.branch)].filter(Boolean).join(' · ')}
-              badges={<StatusBadge tone={statusTone(e.status)}>{e.status}</StatusBadge>}
-              action={
-                onFinish &&
-                e.status === 'Needs review' && (
-                  <button type="button" onClick={() => onFinish(e)} className={rowActionSolid}>
-                    Finish exam
-                  </button>
-                )
-              }
-            >
-              <Readings od={e.od} os={e.os} add={e.add} pd={e.pd} />
-            </RecordItem>
-          ))}
+          {exams.map((e) => {
+            const title = e.day ? `${formatVisitDate(e.day, today)}, ${e.time}` : e.time;
+            return (
+              <RecordItem
+                key={e.id}
+                title={title}
+                detail={[e.doctor, codePlace(e.branch)].filter(Boolean).join(' · ')}
+                badges={<StatusBadge tone={statusTone(e.status)}>{e.status}</StatusBadge>}
+                action={
+                  e.status === 'Needs review'
+                    ? onFinish && (
+                        <button
+                          type="button"
+                          onClick={() => onFinish(e)}
+                          className={rowActionSolid}
+                        >
+                          Finish exam
+                        </button>
+                      )
+                    : onEdit && (
+                        <button
+                          type="button"
+                          aria-label={`Edit exam of ${title}`}
+                          onClick={() => onEdit(e)}
+                          className={rowAction}
+                        >
+                          Edit
+                        </button>
+                      )
+                }
+              >
+                <Readings od={e.od} os={e.os} add={e.add} pd={e.pd} />
+              </RecordItem>
+            );
+          })}
         </ul>
       )}
     </Panel>

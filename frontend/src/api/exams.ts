@@ -198,6 +198,41 @@ export async function startExam(input: NewExam) {
 export const saveExamReadings = (examId: string, readings: Readings) =>
   api<ApiExam>(`/exams/${examId}`, { method: 'PATCH', body: toNumbers(readings) }).then(toScan);
 
+// Only what changed is sent: the server logs each correction with its before and after.
+const changed = (before: Record<string, unknown>, after: Record<string, unknown>) =>
+  Object.fromEntries(Object.entries(after).filter(([k, v]) => v !== before[k]));
+
+// Corrects a final exam (optometrists at its branch, the admin). It stays final, and prescriptions
+// already issued keep their own numbers. 403 branch_forbidden; 422 for a number, under its box.
+export const correctExam = (examId: string, before: Readings, after: Readings) =>
+  api<unknown>(`/exams/${examId}`, {
+    method: 'PATCH',
+    body: changed(toNumbers(before), toNumbers(after)),
+  });
+
+// A prescription's glasses or contact lenses and its expiry (empty: none), as the window holds them.
+export interface RxTerms {
+  type: ApiPrescription['type'];
+  expiresOn: string;
+}
+const rxBody = ({ type, expiresOn, ...readings }: Readings & RxTerms) => ({
+  ...toNumbers(readings),
+  type,
+  expiresAt: expiresOn || null,
+});
+
+// Corrects a prescription (optometrists, the admin); its exam is not changed. 403 branch_forbidden
+// (an exam from a branch the doctor does not work at); 422 under the box.
+export const correctPrescription = (
+  id: string,
+  before: Readings & RxTerms,
+  after: Readings & RxTerms,
+) =>
+  api<unknown>(`/prescriptions/${id}`, {
+    method: 'PATCH',
+    body: changed(rxBody(before), rxBody(after)),
+  });
+
 // A draft exam started by mistake, gone with its slip photo (staff and optometrists). The visit
 // keeps its status. 409 exam_final once it is final.
 export const deleteDraftExam = (examId: string) =>
@@ -213,12 +248,9 @@ export const saveFinalPrescription = (examId: string, readings: Readings, prescr
 
 // A prescription the patient brought from another clinic (no exam here). 422 for a number out of
 // range or an expiry already past.
-export const addOutsidePrescription = (input: {
-  patientId: string;
-  type: ApiPrescription['type'];
-  expiresOn: string;
-  readings: Readings;
-}) =>
+export const addOutsidePrescription = (
+  input: RxTerms & { patientId: string; readings: Readings },
+) =>
   api<unknown>('/prescriptions', {
     method: 'POST',
     body: {

@@ -19,6 +19,9 @@ export const REFRESH = {
   walkIn: ['appointments', 'slots', 'patients'],
   // An exam moves its visit (In exam, Exam done): the visit lists, the record and field work follow.
   exam: ['exams', 'appointments', 'patients', 'field-work'],
+  // A correction to a final exam or a prescription moves no visit: the exams, the record and the
+  // patient's own prescriptions follow.
+  correction: ['exams', 'prescriptions', 'patients'],
   // An order or payment: the patient's balance and the job orders follow (pickup waits on the
   // balance; picking up completes the order).
   order: ['orders', 'patients', 'job-orders'],

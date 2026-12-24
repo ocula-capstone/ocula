@@ -11,13 +11,16 @@ import { StatusBadge } from '@/components/Status';
 import { statusTone } from '@/lib/format';
 import { useVisits } from '@/features/appointments/useAppointments';
 import {
+  CorrectionModal,
   ExamReadingsModal,
   FinalPrescriptionModal,
   StartExamModal,
   type Doctor,
 } from '@/features/exams/ExamModals';
 import { useDeleteDraft, useExams } from '@/features/exams/useExams';
+import { useAuth } from '@/features/auth/authContext';
 import { useBranch } from '@/features/branches/branchContext';
+import { examinesPatients } from '@/features/patients/rules';
 import { formatWeekday, manilaToday } from '@/lib/dates';
 import { cn } from '@/lib/utils';
 import type { Scan } from '@/types/clinic';
@@ -50,6 +53,9 @@ export function AutoRefractorPage() {
   // The draft being deleted, once its confirm is open.
   const [deleting, setDeleting] = useState<Scan | null>(null);
   const deleteDraft = useDeleteDraft();
+  // A doctor corrects a finished exam (staff never do).
+  const [correcting, setCorrecting] = useState<Scan | null>(null);
+  const isDoctor = examinesPatients(useAuth().user?.role);
   const shown = exams.filter((scan) => tab === 'All' || scan.status === tab);
 
   const waiting = visits.filter((v) => v.status === 'Waiting' && v.day === today);
@@ -137,6 +143,16 @@ export function AutoRefractorPage() {
                 )}
               </div>
             )}
+            {scan.status === 'Exam done' && isDoctor && (
+              <button
+                type="button"
+                onClick={() => setCorrecting(scan)}
+                className={cn(outlineButton, 'mt-4 w-full sm:w-auto')}
+              >
+                Edit exam
+                <span className="sr-only"> for {scan.patient}</span>
+              </button>
+            )}
           </li>
         ))}
       </ul>
@@ -156,6 +172,13 @@ export function AutoRefractorPage() {
             deleteDraft.mutate(deleting);
           }}
           onClose={() => setDeleting(null)}
+        />
+      )}
+      {correcting && (
+        <CorrectionModal
+          correction={{ exam: correcting }}
+          patient={correcting.patient}
+          onClose={() => setCorrecting(null)}
         />
       )}
       {finishing && (

@@ -97,6 +97,10 @@ export const worksFrontDesk = (role: Role | undefined) => role === 'staff';
 // Exams are finished by the doctor.
 export const examinesPatients = (role: Role | undefined) => role === 'optometrist';
 
+// A final exam or a prescription is corrected by a doctor or the admin.
+export const correctsRecords = (role: Role | undefined) =>
+  role === 'optometrist' || role === 'admin';
+
 interface Choice<K extends string = string> {
   value: K;
   label: string;
