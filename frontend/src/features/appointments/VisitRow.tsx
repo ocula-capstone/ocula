@@ -19,6 +19,7 @@ export function VisitRow({
   onRebook,
   onCancel,
   onNoShow,
+  onUndoNoShow,
 }: {
   v: Appointment;
   now: number;
@@ -27,6 +28,7 @@ export function VisitRow({
   onRebook: (v: Appointment) => void;
   onCancel: (v: Appointment) => void;
   onNoShow: (v: Appointment) => void;
+  onUndoNoShow: (v: Appointment) => void;
 }) {
   const away = isInactive(v);
   // Under the name: the service, the job order for a pickup, who cancelled.
@@ -77,6 +79,7 @@ export function VisitRow({
           onReschedule={onReschedule}
           onCancel={onCancel}
           onNoShow={onNoShow}
+          onUndoNoShow={onUndoNoShow}
         />
       </div>
     </div>
@@ -163,14 +166,17 @@ function VisitMenu({
   onReschedule,
   onCancel,
   onNoShow,
+  onUndoNoShow,
 }: {
   visit: Appointment;
   now: number;
   onReschedule: (v: Appointment) => void;
   onCancel: (v: Appointment) => void;
   onNoShow: (v: Appointment) => void;
+  onUndoNoShow: (v: Appointment) => void;
 }) {
   const recordsLink = useRecordsLink();
+  const isAdmin = useAuth().user?.role === 'admin';
   const record = (
     <MoreMenuItem key="record" render={<Link to={recordsLink(v)} />}>
       Open patient record
@@ -198,8 +204,12 @@ function VisitMenu({
     // is Rebook; recalls are made by the server after a final exam.
     case 'Exam done':
     case 'Cancelled':
+      safe.push(record);
+      break;
+    // The admin puts right a visit wrongly marked missed.
     case 'No-show':
       safe.push(record);
+      if (isAdmin) safe.push(choose('Undo no-show', () => onUndoNoShow(v)));
       break;
     // Waiting, In exam and Completed: the main button already opens the records, so no menu.
   }

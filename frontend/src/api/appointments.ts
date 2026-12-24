@@ -152,7 +152,8 @@ export const listMyAppointments = () =>
   }));
 
 // The step buttons: each is one POST, and the server refuses a wrong step with 409 invalid_status.
-export type VisitAction = 'confirm' | 'check-in' | 'complete' | 'no-show';
+// Undo no-show is the admin's (409 patient_busy when they have another visit at that time).
+export type VisitAction = 'confirm' | 'check-in' | 'complete' | 'no-show' | 'undo-no-show';
 export const stepAppointment = (id: string, action: VisitAction) =>
   api<ApiAppointment>(`/appointments/${id}/${action}`, { method: 'POST' }).then(toAppointment);
 

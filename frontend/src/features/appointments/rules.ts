@@ -33,6 +33,8 @@ export const STEP_TO: Record<VisitAction | 'cancel', VisitStatus> = {
   'check-in': 'Waiting',
   complete: 'Completed',
   'no-show': 'No-show',
+  // The patient did come: checked in, so the exam can still be recorded.
+  'undo-no-show': 'Waiting',
   cancel: 'Cancelled',
 };
 

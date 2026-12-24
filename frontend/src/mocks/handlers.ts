@@ -1110,6 +1110,7 @@ const STEPS: Record<string, { from: VisitStatus[]; to: VisitStatus }> = {
   'check-in': { from: ['Booked'], to: 'Waiting' },
   complete: { from: ['Exam done'], to: 'Completed' },
   'no-show': { from: ['Booked', 'Pending'], to: 'No-show' },
+  'undo-no-show': { from: ['No-show'], to: 'Waiting' },
   cancel: { from: ['Pending', 'Booked'], to: 'Cancelled' },
 };
 const toApiAppointment = (v: Appointment) => ({
@@ -1479,6 +1480,14 @@ const appointmentHandlers = [
       return HttpResponse.json(toApiAppointment(called));
     }
     if (!step || !visit) return error(404, 'not_found', 'Appointment not found');
+    if (params.action === 'undo-no-show') {
+      if (user.role !== 'admin') return error(403, 'forbidden', 'Admins only.');
+      if (visit.status !== 'No-show')
+        return error(409, 'invalid_status', 'Only a no-show can be undone.');
+      allAudit().unshift(
+        auditEntry('appointment.no_show_undo', user, new Date().toISOString(), visit.id),
+      );
+    }
     if (!step.from.includes(visit.status))
       return error(409, 'invalid_status', 'That step is not allowed from the current status');
     const { cancelledBy } = await body(request);
