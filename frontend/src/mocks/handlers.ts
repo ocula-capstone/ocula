@@ -2093,6 +2093,8 @@ const patientFileHandlers = [
     if (user.role === 'patient') return error(403, 'forbidden', 'Clinic staff only.');
     const p = patients.find((x) => x.id === params.id);
     if (!p) return error(404, 'not_found', 'Patient not found.');
+    // Every read is logged (who opened whose record), as on the server.
+    allAudit().unshift(auditEntry('patient.view', user, new Date().toISOString(), p.id));
     const mine = (v: { patientId?: string; patient: string }) =>
       v.patientId === p.id || v.patient === p.name;
     const exams = allExams().filter(mine).reverse();
