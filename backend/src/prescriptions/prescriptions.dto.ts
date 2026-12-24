@@ -10,6 +10,7 @@ import {
   Max,
   MaxLength,
   Min,
+  ValidateIf,
 } from 'class-validator';
 import { DATE_PATTERN } from '../common/clinic-time.js';
 import { PageQueryDto } from '../common/pagination.js';
@@ -167,6 +168,39 @@ export class CreatePrescriptionDto extends RxValuesDto {
       'The optometrist named on it ("Prescribed by Dr. _"). Optometrists default to themselves; staff must choose one.',
   })
   @IsOptional()
+  @IsUUID()
+  prescribedById?: string;
+}
+
+/** Correcting a prescription: send only what changes. Null clears a value (not type or doctor). */
+export class UpdatePrescriptionDto extends RxValuesDto {
+  @ApiPropertyOptional({ type: String, enum: PRESCRIPTION_TYPES })
+  @ValidateIf((o: UpdatePrescriptionDto) => o.type !== undefined)
+  @IsIn(PRESCRIPTION_TYPES)
+  type?: PrescriptionTypeName;
+
+  @ApiPropertyOptional({
+    type: String,
+    nullable: true,
+    example: '2027-11-25',
+    description: 'Manila date. null = no expiry.',
+  })
+  @IsOptional()
+  @Matches(DATE_PATTERN, { message: 'Use a date like 2027-11-25.' })
+  expiresAt?: string | null;
+
+  @ApiPropertyOptional({ type: String, nullable: true })
+  @IsOptional()
+  @Transform(trim)
+  @IsString()
+  @MaxLength(1000)
+  notes?: string | null;
+
+  @ApiPropertyOptional({
+    type: String,
+    description: 'The optometrist named on it ("Prescribed by Dr. _").',
+  })
+  @ValidateIf((o: UpdatePrescriptionDto) => o.prescribedById !== undefined)
   @IsUUID()
   prescribedById?: string;
 }

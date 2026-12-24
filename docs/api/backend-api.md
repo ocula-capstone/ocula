@@ -1,7 +1,7 @@
 # OCULA backend API — summary for the frontend
 
 Staging: `https://ocula-mu.vercel.app/api` · Full, always-current reference with request/response shapes: **`/api/docs`** (Swagger).
-This page is the overview: who can call what, the status flows and the error codes. Last updated Dec 15, 2026.
+This page is the overview: who can call what, the status flows and the error codes. Last updated Dec 24, 2026.
 
 ## Basics
 
@@ -56,7 +56,7 @@ This page is the overview: who can call what, the status flows and the error cod
 | POST | `/patients` | admin, staff, optometrist | A file **without** a login (walk-in). Send `privacyConsent: true` when they signed the privacy form. |
 | POST | `/patients/:id/consent` | admin, staff | Records that the patient agreed to the Data Privacy Notice (now, current version, you as recorder). Returns the file. |
 | GET/PATCH | `/patients/:id` | admin, staff, optometrist | `""` clears a field. Company: send **`companyId`** (from `GET /companies`); `null`/`""` clears it. A typed `companyName` still works: it is matched to the list, and added if missing. |
-| GET | `/patients/:id/history` | admin, staff, optometrist | **One call for the patient profile page.** `{ patient, summary, visits, exams, prescriptions, orders, recalls }`. `summary` = `{ visitCount, lastVisit, balance, nextRecall, lastExamAt, currentPrescriptionId }`. Each list is newest first, up to 100, and uses the same item shape as its own endpoint (`/appointments`, `/exams`, `/prescriptions`, `/orders` with payments + job order, `/recalls`). Covers **both branches** (each item has `branch`); exam drafts only from your own branches. Optometrists get `orders: null` and `summary.balance: null`. |
+| GET | `/patients/:id/history` | admin, staff, optometrist | **One call for the patient profile page.** `{ patient, summary, visits, exams, prescriptions, orders, recalls }`. `summary` = `{ visitCount, lastVisit, balance, nextRecall, lastExamAt, currentPrescriptionId }`. Each list is newest first, up to 100, and uses the same item shape as its own endpoint (`/appointments`, `/exams`, `/prescriptions`, `/orders` with payments + job order, `/recalls`). Covers **both branches** (each item has `branch`); exam drafts only from your own branches. Optometrists get `orders: null` and `summary.balance: null`. Every successful read is audit-logged as **`patient.view`** (who and which patient, no record contents), so call it only when someone opens the profile. |
 | POST | `/patients/:id/portal-access` | admin, staff | Gives the file a login → one-time `temporaryPassword`. 409 `already_has_account`, `phone_taken`, `email_taken`. |
 | POST | `/patients/:id/reset-password` | admin, staff | For patients without email. 409 `no_account`. |
 | GET/PATCH | `/me/patient` | patient | Own file (no staff notes). Company: `companyId` from `GET /catalog/companies`; a typed `companyName` must match a listed company (422 "Ask the clinic staff to add it"). |
@@ -109,6 +109,7 @@ Companies are a list (not typed text). Names that differ only in case, spaces or
 | POST | `/appointments/:id/check-in` | staff, admin | Same Manila day only. |
 | POST | `/appointments/:id/complete` | staff, admin, optometrist | Only from `exam_done`. |
 | POST | `/appointments/:id/no-show` | staff, admin | After the start time. |
+| POST | `/appointments/:id/undo-no-show` | admin | The patient did come: `no_show` → **`checked_in`** (Waiting), on any day. 409 `invalid_status` (not a no-show), 409 `patient_busy` (they already have another visit at that time). |
 | POST | `/appointments/mark-no-shows` | admin | Runs the nightly no-show job now. |
 | GET | `/me/appointments` | patient | `{ upcoming, past }`, no staff notes. |
 
@@ -117,6 +118,7 @@ Companies are a list (not typed text). Names that differ only in case, spaces or
 - Staff **and** optometrists at the exam's branch create, edit and finalize exams and upload the photo. Drafts are visible to the admin and to that branch's staff/optometrists; final exams to every clinic user.
 - Staff must send **`optometristId`** (exam) / **`prescribedById`** (prescription): an active optometrist at that branch. Optometrists default to themselves.
 - The **exam** holds the machine reading; the **prescription** holds the final numbers.
+- **Corrections** to final exams and prescriptions are audit-logged as `exam.update` / `prescription.update` with `data: { field: { from, to } }`. (Draft edits log `data: { fields: [...] }`.)
 - Starting the exam (`POST /exams` with an `appointmentId`, even with no readings yet) → visit **in_exam**. Saving the final prescription (or finalizing) → exam **final** + visit **exam_done**.
 - Refraction (minus-cylinder): sphere ±30 and cylinder −10…0 in 0.25 steps; axis 1–180 required when cylinder ≠ 0; add +0.75…+4.00; PD 50–75; VA ≤ 20 chars.
 
@@ -124,11 +126,14 @@ Companies are a list (not typed text). Names that differ only in case, spaces or
 |---|---|---|---|
 | POST | `/exams` | staff, optometrist | `{ patientId, branchId, appointmentId?, optometristId?, chiefComplaint?, readings… }`. Appointment must be checked in, same patient/branch, one exam each (409 `appointment_has_exam`). |
 | GET | `/exams` | clinic | `patientId`, `branchId`, `optometristId`, `status`, `from`/`to`. |
-| GET/PATCH/DELETE | `/exams/:id` | clinic / staff, optometrist | Edit/delete drafts only (409 `exam_final`). Response has `createdBy`, `updatedBy`. |
+| GET | `/exams/:id` | clinic | Response has `createdBy`, `updatedBy`. |
+| PATCH | `/exams/:id` | staff, optometrist; **final: optometrist, admin** | Drafts: staff and optometrists. **Final exams:** optometrists at the exam's branch and the admin; same body, stays final, both spheres must stay filled. Prescriptions already issued keep their own numbers (fix those with `PATCH /prescriptions/:id`). 409 `exam_final` (staff), 403 `branch_forbidden`, 403 `forbidden` (admin on a draft). |
+| DELETE | `/exams/:id` | staff, optometrist | Drafts only (409 `exam_final`). The visit goes from `in_exam` back to **`checked_in`** (Waiting), so a new exam can be started. |
 | POST | `/exams/:id/finalize` | staff, optometrist | Needs both spheres. Optional `{ createPrescription, type, expiresAt, notes, prescribedById }`. |
 | POST | `/exams/:id/image/upload-url` | staff, optometrist | `{ contentType: image/jpeg\|png\|webp }` → `{ path, uploadUrl, … }`. Then `PUT` the file to `uploadUrl` (straight to Supabase), then `PUT /exams/:id/image { path }`. Max 10 MB. |
 | GET/DELETE | `/exams/:id/image` | clinic / staff, optometrist | GET → `{ url, expiresIn: 300 }`. 404 `no_image`, 503 `storage_unavailable`. |
-| POST | `/prescriptions` | staff, optometrist | **Final Rx for an exam:** `{ examId, prescribedById?, type?, expiresAt?, notes?, final numbers? }` (numbers left out are copied from the exam). **Outside Rx:** `{ patientId, type, numbers… }`. Never edited; a correction is a new prescription. Response: `issuedBy` (typed by), `prescribedBy` (doctor). |
+| POST | `/prescriptions` | staff, optometrist | **Final Rx for an exam:** `{ examId, prescribedById?, type?, expiresAt?, notes?, final numbers? }` (numbers left out are copied from the exam). **Outside Rx:** `{ patientId, type, numbers… }`. Response: `issuedBy` (typed by), `prescribedBy` (doctor). |
+| PATCH | `/prescriptions/:id` | optometrist, admin | Correct a mistake; send only what changes: numbers, `type`, `expiresAt`, `notes`, `prescribedById`. `null` clears a number, `notes` or `expiresAt`; both spheres must stay filled. Does not change the exam. 403 `branch_forbidden` (exam from a branch you don't work at), 404, 422. |
 | GET | `/prescriptions[/:id]` | clinic | `patientId`, `examId`. |
 | GET | `/me/exams` | patient | Final exams only. |
 | GET | `/me/prescriptions` | patient | Newest first, `isExpired`, `prescribedBy` (name), notes. |

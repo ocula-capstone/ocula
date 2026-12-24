@@ -5,6 +5,7 @@ import {
   AppointmentView,
   toAppointmentView,
 } from '../appointments/appointments.service.js';
+import { AuditService } from '../audit/audit.service.js';
 import type { AuthUser } from '../auth/auth.types.js';
 import { BranchAccessService } from '../branches/branch-access.service.js';
 import { clinicDateOf } from '../common/clinic-time.js';
@@ -73,6 +74,7 @@ export class PatientHistoryService {
     private readonly prisma: PrismaService,
     private readonly patients: PatientsService,
     private readonly access: BranchAccessService,
+    private readonly audit: AuditService,
   ) {}
 
   async get(id: string, user: AuthUser): Promise<PatientHistory> {
@@ -127,6 +129,14 @@ export class PatientHistoryService {
         }) as Promise<RecallRow[]>,
         this.patients.stats([id]),
       ]);
+
+    // Data Privacy Act: who opened whose record. No record contents in the entry.
+    await this.audit.log({
+      userId: user.id,
+      action: 'patient.view',
+      entity: 'patient',
+      entityId: id,
+    });
 
     const s = stats.get(id)!;
     const rxViews = prescriptions.map(toPrescriptionView);

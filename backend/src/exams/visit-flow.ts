@@ -16,6 +16,7 @@ const fieldError = (fields: Record<string, string>) =>
  * The visit moves on by itself as the exam is filled in:
  *   checked_in → in_exam    when the first reading (typed numbers or a slip photo) is added
  *   in_exam    → exam_done  when the exam is finalized / its final prescription is saved
+ *   in_exam    → checked_in when the draft exam is deleted (back to Waiting)
  * Staff then press Complete (only from exam_done).
  */
 type Db = PrismaService | Prisma.TransactionClient;
@@ -50,6 +51,15 @@ export async function markInExam(db: Db, appointmentId: string | null) {
   await db.appointment.updateMany({
     where: { id: appointmentId, status: 'checked_in' },
     data: { status: 'in_exam' },
+  });
+}
+
+/** The draft was deleted: the patient waits again and a new exam can be started. */
+export async function markWaitingAgain(db: Db, appointmentId: string | null) {
+  if (!appointmentId) return;
+  await db.appointment.updateMany({
+    where: { id: appointmentId, status: 'in_exam' },
+    data: { status: 'checked_in' },
   });
 }
 

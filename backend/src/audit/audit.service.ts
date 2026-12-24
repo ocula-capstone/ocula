@@ -34,20 +34,38 @@ export class AuditService {
 
   async log(entry: AuditEntry): Promise<void> {
     try {
-      await this.prisma.auditLog.create({
-        data: {
-          userId: entry.userId,
-          action: entry.action,
-          entity: entry.entity,
-          entityId: entry.entityId ?? null,
-          ...(entry.data ? { data: entry.data as Prisma.InputJsonValue } : {}),
-        },
-      });
+      await this.write(this.prisma, entry);
     } catch (error) {
       this.logger.warn(
         `Could not write audit entry ${entry.action}: ${(error as Error).message}`,
       );
     }
+  }
+
+  /**
+   * For edits that must never go unlogged (final exams and prescriptions): writes the entry
+   * in the same transaction as the change, so if it fails the change is undone too.
+   */
+  async logInTransaction(
+    tx: Prisma.TransactionClient,
+    entry: AuditEntry,
+  ): Promise<void> {
+    await this.write(tx, entry);
+  }
+
+  private async write(
+    db: PrismaService | Prisma.TransactionClient,
+    entry: AuditEntry,
+  ): Promise<void> {
+    await db.auditLog.create({
+      data: {
+        userId: entry.userId,
+        action: entry.action,
+        entity: entry.entity,
+        entityId: entry.entityId ?? null,
+        ...(entry.data ? { data: entry.data as Prisma.InputJsonValue } : {}),
+      },
+    });
   }
 
   async list(query: ListAuditLogsQueryDto): Promise<Page<AuditLogView>> {

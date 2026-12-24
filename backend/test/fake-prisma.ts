@@ -1253,6 +1253,18 @@ export function createFakePrisma() {
         prescriptions.push(row);
         return withRxRelations(row);
       },
+      update: async ({
+        where,
+        data,
+      }: {
+        where: Where;
+        data: Record<string, unknown>;
+      }) => {
+        const r = prescriptions.find((x) => plain(x, where));
+        if (!r) throw new Error('not found');
+        assignDefined(r, data);
+        return withRxRelations(r);
+      },
     },
 
     products,

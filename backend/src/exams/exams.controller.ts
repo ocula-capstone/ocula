@@ -37,7 +37,8 @@ import { ExamsService } from './exams.service.js';
 
 /**
  * Eye exams: staff and optometrists at the branch fill in a draft, then it is finalized
- * (signed by an optometrist) and never edited. Final exams are shared across branches;
+ * (signed by an optometrist). After that only an optometrist or the admin can correct it,
+ * and each correction is in the audit log. Final exams are shared across branches;
  * a draft is seen by the admin and by the staff and optometrists of its branch.
  * The visit moves to in_exam with the first reading and to exam_done when finalized.
  */
@@ -73,9 +74,15 @@ export class ExamsController {
   }
 
   @Patch(':id')
-  @Roles('staff', 'optometrist')
-  @ApiForbiddenResponse({ description: 'branch_forbidden' })
-  @ApiConflictResponse({ description: 'exam_final' })
+  @Roles('admin', 'staff', 'optometrist')
+  @ApiOkResponse({
+    description:
+      'Drafts: staff and optometrists. Final exams: optometrists and the admin; every change is audit-logged with before and after. Prescriptions already issued are not changed.',
+  })
+  @ApiForbiddenResponse({
+    description: 'branch_forbidden, or forbidden (the admin on a draft)',
+  })
+  @ApiConflictResponse({ description: 'exam_final (staff)' })
   update(
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: UpdateExamDto,
@@ -87,7 +94,9 @@ export class ExamsController {
   @Delete(':id')
   @Roles('staff', 'optometrist')
   @HttpCode(204)
-  @ApiNoContentResponse({ description: 'Draft deleted.' })
+  @ApiNoContentResponse({
+    description: 'Draft deleted. Its visit goes back to checked_in (Waiting).',
+  })
   @ApiForbiddenResponse({ description: 'branch_forbidden' })
   @ApiConflictResponse({ description: 'exam_final' })
   remove(

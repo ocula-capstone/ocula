@@ -867,6 +867,32 @@ export class AppointmentsService {
   }
 
   /**
+   * Admin fix for a wrong no-show: the patient came but was not checked in. It becomes
+   * checked_in, not confirmed: check-in is same-day only, and the nightly job would mark a
+   * past confirmed visit as a no-show again.
+   */
+  async undoNoShow(id: string, user: AuthUser): Promise<AppointmentView> {
+    const current = await this.findFor(id, user);
+    if (current.status !== 'no_show')
+      throw invalidStatus('Only a no-show can be undone.');
+    await this.assertPatientFree(
+      current.patientId,
+      current.startsAt,
+      current.endsAt,
+      id,
+    );
+    const row = await this.setStatus(current, 'checked_in');
+    await this.audit.log({
+      userId: user.id,
+      action: 'appointment.no_show_undo',
+      entity: 'appointment',
+      entityId: id,
+      data: { status: { from: 'no_show', to: 'checked_in' } },
+    });
+    return toAppointmentView(row);
+  }
+
+  /**
    * The daily no-show job: at every branch whose closing time has passed, pending or
    * confirmed appointments that never checked in become no_show. Earlier days that were
    * missed are caught too.

@@ -6,6 +6,7 @@ import {
 import { AuditService } from '../audit/audit.service.js';
 import { BranchAccessService } from '../branches/branch-access.service.js';
 import type { AuthUser } from '../auth/auth.types.js';
+import { changesOf } from '../common/changes.js';
 import {
   addMonths,
   clinicDateOf,
@@ -29,6 +30,7 @@ import {
   ListPrescriptionsQueryDto,
   PrescriptionTypeName,
   RxOptionsDto,
+  UpdatePrescriptionDto,
 } from './prescriptions.dto.js';
 
 export const RX_FIELDS = [
@@ -79,7 +81,7 @@ export function defaultExpiry(examinedAt: Date): string {
   return addMonths(clinicDateOf(examinedAt), 12);
 }
 
-export function checkExpiry(expiresAt?: string): void {
+export function checkExpiry(expiresAt?: string | null): void {
   if (expiresAt && !isValidDate(expiresAt))
     throw fieldError({ expiresAt: 'Enter a real date.' });
 }
@@ -350,6 +352,93 @@ export class PrescriptionsService {
       },
       select: prescriptionSelect,
     })) as PrescriptionRow;
+  }
+
+  /**
+   * Correct a mistake (optometrists and the admin). A prescription from an exam can only be
+   * changed by a doctor of that exam's branch; an outside one by any doctor.
+   */
+  async update(
+    id: string,
+    dto: UpdatePrescriptionDto,
+    user: AuthUser,
+  ): Promise<PrescriptionView> {
+    const current = (await this.prisma.prescription.findUnique({
+      where: { id },
+      select: prescriptionSelect,
+    })) as PrescriptionRow | null;
+    if (!current) throw notFound();
+    let branchId: string | undefined;
+    if (current.examId) {
+      const exam = await this.prisma.eyeExam.findUnique({
+        where: { id: current.examId },
+        select: { branchId: true },
+      });
+      branchId = exam?.branchId;
+      if (branchId) await this.access.assertAccess(user, branchId);
+    }
+
+    const values = rxValuesOf(current);
+    for (const f of RX_FIELDS) {
+      const v = dto[f];
+      if (v !== undefined) values[f] = v;
+    }
+    const fields = { ...sphereErrors(values), ...axisErrors(values) };
+    if (Object.keys(fields).length) throw fieldError(fields);
+    checkExpiry(dto.expiresAt);
+    // Checked only when it changes: the original doctor may have left the clinic since.
+    if (dto.prescribedById && dto.prescribedById !== current.prescribedBy?.id) {
+      await assertOptometrist(
+        this.prisma,
+        'prescribedById',
+        dto.prescribedById,
+        branchId,
+      );
+    }
+
+    const row = await this.prisma.$transaction(
+      async (tx: Prisma.TransactionClient) => {
+        const updated = (await tx.prescription.update({
+          where: { id },
+          data: {
+            ...values,
+            type: dto.type,
+            notes: dto.notes === '' ? null : dto.notes,
+            expiresAt:
+              typeof dto.expiresAt === 'string'
+                ? toDateColumn(dto.expiresAt)
+                : dto.expiresAt,
+            prescribedById: dto.prescribedById,
+          },
+          select: prescriptionSelect,
+        })) as PrescriptionRow;
+        const before = toPrescriptionView(current);
+        const after = toPrescriptionView(updated);
+        const changes = changesOf(before, after, [
+          ...RX_FIELDS,
+          'type',
+          'notes',
+          'expiresAt',
+        ]);
+        if (before.prescribedBy?.id !== after.prescribedBy?.id) {
+          changes.prescribedBy = {
+            from: before.prescribedBy?.fullName ?? null,
+            to: after.prescribedBy?.fullName ?? null,
+          };
+        }
+        if (Object.keys(changes).length) {
+          await this.audit.logInTransaction(tx, {
+            userId: user.id,
+            action: 'prescription.update',
+            entity: 'prescription',
+            entityId: id,
+            data: changes,
+          });
+        }
+        return updated;
+      },
+    );
+    return toPrescriptionView(row);
   }
 
   async list(
