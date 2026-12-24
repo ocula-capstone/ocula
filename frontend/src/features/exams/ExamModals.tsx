@@ -20,6 +20,7 @@ import {
 import { ReadingFields } from '@/features/exams/ReadingFields';
 import { photoProblem, toSaved } from '@/features/exams/rules';
 import { useBranch } from '@/features/branches/branchContext';
+import { formatWeekday, manilaToday } from '@/lib/dates';
 import { cn } from '@/lib/utils';
 import type { Appointment, Scan } from '@/types/clinic';
 
@@ -132,6 +133,10 @@ export function StartExamModal({
   const [started, setStarted] = useState<Scan | null>(null);
   const start = useStartExam();
   const visit = waiting.find((v) => v.id === visitId);
+  // An earlier day's visit (a no-show undone) says its day.
+  const today = manilaToday();
+  const label = (v: Appointment) =>
+    [v.patient, v.day !== today && formatWeekday(v.day), v.time].filter(Boolean).join(', ');
   if (started) return <ExamReadingsModal scan={started} onClose={onClose} />;
   return (
     <Modal
@@ -147,12 +152,12 @@ export function StartExamModal({
             label="Checked-in patient"
             summary={
               visit
-                ? `${visit.patient}, ${visit.time}`
+                ? label(visit)
                 : waiting.length === 0
                   ? 'No one is checked in'
                   : 'Choose a patient'
             }
-            options={waiting.map((v) => ({ value: v.id, label: `${v.patient}, ${v.time}` }))}
+            options={waiting.map((v) => ({ value: v.id, label: label(v) }))}
             selected={[visitId]}
             onChange={([id]) => {
               setVisitId(id);

@@ -70,12 +70,14 @@ export const toAppointment = (a: ApiAppointment): Appointment => ({
 });
 
 interface AppointmentQuery {
-  // "YYYY-MM-DD" days, both included (Manila).
-  from: string;
-  to: string;
+  // "YYYY-MM-DD" days, both included (Manila); every day without them.
+  from?: string;
+  to?: string;
   branchId?: string;
   // Only visits still open (not completed, cancelled or no-show).
   open?: boolean;
+  // Only checked-in visits (Waiting).
+  waiting?: boolean;
 }
 
 const PAGE_SIZE = 100;
@@ -87,14 +89,12 @@ const MAX_PAGES = 10;
 export async function listAppointments(query: AppointmentQuery): Promise<Appointment[]> {
   const rows: ApiAppointment[] = [];
   for (let page = 1; page <= MAX_PAGES; page++) {
-    const params = new URLSearchParams({
-      from: query.from,
-      to: query.to,
-      page: String(page),
-      pageSize: String(PAGE_SIZE),
-    });
+    const params = new URLSearchParams({ page: String(page), pageSize: String(PAGE_SIZE) });
+    if (query.from) params.set('from', query.from);
+    if (query.to) params.set('to', query.to);
     if (query.branchId) params.set('branchId', query.branchId);
     if (query.open) params.set('open', 'true');
+    if (query.waiting) params.set('status', 'checked_in');
     const res = await api<{ items: ApiAppointment[]; total: number }>(`/appointments?${params}`);
     rows.push(...res.items);
     if (rows.length >= res.total || res.items.length === 0) break;

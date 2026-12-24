@@ -1455,9 +1455,11 @@ const appointmentHandlers = [
     const branchId = q.get('branchId');
     const code = branches.find((b) => b.id === branchId)?.code;
     const open = q.get('open') === 'true';
+    const status = q.get('status');
     const items = visits
       .filter((v) => v.day >= from && v.day <= to && (!code || v.branch === code))
       .filter((v) => !open || !CLOSED.includes(v.status))
+      .filter((v) => !status || API_STATUS[v.status] === status)
       .map(toApiAppointment);
     return HttpResponse.json({ items, total: items.length, page: 1, pageSize: 100 });
   }),

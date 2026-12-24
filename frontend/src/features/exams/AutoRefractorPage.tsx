@@ -9,7 +9,7 @@ import { ConfirmDialog } from '@/components/Modal';
 import { PageHeader, PrimaryAction } from '@/components/PageHeader';
 import { StatusBadge } from '@/components/Status';
 import { statusTone } from '@/lib/format';
-import { useVisits } from '@/features/appointments/useAppointments';
+import { useVisits, useWaitingVisits } from '@/features/appointments/useAppointments';
 import { CorrectionModal } from '@/features/exams/CorrectionModal';
 import {
   ExamReadingsModal,
@@ -58,7 +58,7 @@ export function AutoRefractorPage() {
   const isDoctor = examinesPatients(useAuth().user?.role);
   const shown = exams.filter((scan) => tab === 'All' || scan.status === tab);
 
-  const waiting = visits.filter((v) => v.status === 'Waiting' && v.day === today);
+  const waiting = useWaitingVisits();
   // The doctors seen today, to name who is responsible for an exam or a prescription.
   const doctors: Doctor[] = [
     ...new Map(

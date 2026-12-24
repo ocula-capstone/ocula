@@ -65,6 +65,8 @@ vi.mock('@/mocks/demo', () => {
       v('w3', 'Waiting Three', 'Waiting', ''),
       v('b1', 'Booked One', 'Booked'),
       v('d1', 'Done One', 'Exam done'),
+      // A no-show the admin undid: checked in on an earlier day.
+      { ...v('e1', 'Earlier Waiting', 'Waiting'), day: '2026-11-24' },
     ],
   };
 });
@@ -129,6 +131,10 @@ describe('Auto-refractor', () => {
     expect(await screen.findByRole('menuitemradio', { name: /Waiting One/ })).toBeInTheDocument();
     expect(screen.queryByRole('menuitemradio', { name: /Booked One/ })).toBeNull();
     expect(screen.queryByRole('menuitemradio', { name: /Done One/ })).toBeNull();
+    // An earlier day's checked-in visit is offered too, with its day.
+    expect(
+      screen.getByRole('menuitemradio', { name: 'Earlier Waiting, Tue, Nov 24, 10:00 AM' }),
+    ).toBeInTheDocument();
     await userEvent.click(screen.getByRole('menuitemradio', { name: /Waiting One/ }));
     // The visit's own doctor is filled in, and that is all Start exam needs.
     expect(
