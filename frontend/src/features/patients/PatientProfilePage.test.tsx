@@ -5,6 +5,7 @@ import { Route, Routes } from 'react-router';
 import { describe, expect, it, vi } from 'vitest';
 import { configureClient } from '@/api/client';
 import { PatientProfilePage } from '@/features/patients/PatientProfilePage';
+import { PASAY, TAGUIG } from '@/mocks/users';
 import { startFakeServer } from '@/test/fakeServer';
 import { fakeUser, renderWithProviders } from '@/test/render';
 
@@ -117,8 +118,14 @@ const server = startFakeServer();
 // record.
 const SIGNED_IN = {
   staff: fakeUser({ id: 'u-staff', role: 'staff' }),
-  optometrist: fakeUser({ id: 'u-doctor', role: 'optometrist', fullName: 'Dr. Jun Bueza' }),
+  optometrist: fakeUser({
+    id: 'u-doctor',
+    role: 'optometrist',
+    fullName: 'Dr. Jun Bueza',
+    branches: [PASAY],
+  }),
   admin: fakeUser({ id: 'u-admin', role: 'admin' }),
+  taguigDoctor: fakeUser({ id: 'u-doctor', role: 'optometrist', branches: [TAGUIG] }),
 };
 const open = (id: string, role: keyof typeof SIGNED_IN = 'staff') => {
   const user = SIGNED_IN[role];
@@ -216,6 +223,12 @@ describe('Patient record', () => {
       unmount();
     }
     open('uuid-1');
+    await heading();
+    expect(screen.queryByRole('button', { name: /^Edit (exam|prescription)/ })).toBeNull();
+  });
+
+  it("gives no Edit to a doctor who does not work at the exam's branch", async () => {
+    open('uuid-1', 'taguigDoctor');
     await heading();
     expect(screen.queryByRole('button', { name: /^Edit (exam|prescription)/ })).toBeNull();
   });

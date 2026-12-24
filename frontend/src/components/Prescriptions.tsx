@@ -9,21 +9,21 @@ import type { ReactNode } from 'react';
 // A patient's prescriptions, shown in the staff record and the patient's own records.
 
 // The current prescription first, then the rest newest first; expired ones are marked. `onAdd` puts
-// Add outside prescription in the corner and `onEdit` Edit on each; `load` shows their own loading
-// or error inside the card.
+// Add outside prescription in the corner and `editFor` Edit on each the person may correct; `load`
+// shows their own loading or error inside the card.
 export function Prescriptions({
   prescriptions,
   current,
   today,
   onAdd,
-  onEdit,
+  editFor,
   load = { isLoading: false, error: null, retry: () => {} },
 }: {
   prescriptions: Prescription[];
   current?: string | null;
   today: string;
   onAdd?: () => void;
-  onEdit?: (rx: Prescription) => void;
+  editFor?: (rx: Prescription) => (() => void) | undefined;
   load?: LoadState;
 }) {
   const list = [...prescriptions].sort(
@@ -46,42 +46,45 @@ export function Prescriptions({
           <PanelEmpty>No prescriptions yet.</PanelEmpty>
         ) : (
           <ul>
-            {list.map((rx) => (
-              <RecordItem
-                key={rx.id}
-                title={formatVisitDate(rx.day, today)}
-                detail={[
-                  rx.doctor ?? 'No doctor named',
-                  rx.outside && 'Outside prescription',
-                  rx.contactLens && 'Contact lenses',
-                  rx.expiresOn &&
-                    `${rx.isExpired ? 'Expired' : 'Expires'} ${formatVisitDate(rx.expiresOn, today)}`,
-                ]
-                  .filter(Boolean)
-                  .join(' · ')}
-                badges={
-                  rx.id === current ? (
-                    <StatusBadge tone="success">Current</StatusBadge>
-                  ) : (
-                    rx.isExpired && <StatusBadge tone="neutral">Expired</StatusBadge>
-                  )
-                }
-                action={
-                  onEdit && (
-                    <button
-                      type="button"
-                      aria-label={`Edit prescription of ${formatVisitDate(rx.day, today)}`}
-                      onClick={() => onEdit(rx)}
-                      className={rowAction}
-                    >
-                      Edit
-                    </button>
-                  )
-                }
-              >
-                <Readings od={rx.od} os={rx.os} add={rx.add} pd={rx.pd} notes={rx.notes} />
-              </RecordItem>
-            ))}
+            {list.map((rx) => {
+              const edit = editFor?.(rx);
+              return (
+                <RecordItem
+                  key={rx.id}
+                  title={formatVisitDate(rx.day, today)}
+                  detail={[
+                    rx.doctor ?? 'No doctor named',
+                    rx.outside && 'Outside prescription',
+                    rx.contactLens && 'Contact lenses',
+                    rx.expiresOn &&
+                      `${rx.isExpired ? 'Expired' : 'Expires'} ${formatVisitDate(rx.expiresOn, today)}`,
+                  ]
+                    .filter(Boolean)
+                    .join(' · ')}
+                  badges={
+                    rx.id === current ? (
+                      <StatusBadge tone="success">Current</StatusBadge>
+                    ) : (
+                      rx.isExpired && <StatusBadge tone="neutral">Expired</StatusBadge>
+                    )
+                  }
+                  action={
+                    edit && (
+                      <button
+                        type="button"
+                        aria-label={`Edit prescription of ${formatVisitDate(rx.day, today)}`}
+                        onClick={edit}
+                        className={rowAction}
+                      >
+                        Edit
+                      </button>
+                    )
+                  }
+                >
+                  <Readings od={rx.od} os={rx.os} add={rx.add} pd={rx.pd} notes={rx.notes} />
+                </RecordItem>
+              );
+            })}
           </ul>
         )}
       </PanelData>

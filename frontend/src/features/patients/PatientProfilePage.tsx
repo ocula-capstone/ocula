@@ -8,7 +8,7 @@ import type { BookingStart } from '@/features/appointments/booking';
 import { StaffBookingModal } from '@/features/appointments/BookingModal';
 import { useAuth } from '@/features/auth/authContext';
 import {
-  correctsRecords,
+  correctsRecord,
   examinesPatients,
   managesPatients,
   worksFrontDesk,
@@ -75,8 +75,10 @@ export function PatientProfilePage() {
   const isStaff = worksFrontDesk(user?.role);
   const isDoctor = examinesPatients(user?.role);
   const managesFile = managesPatients(user?.role);
-  const corrects = correctsRecords(user?.role);
-  const correct = (correction: Correction) => setOpen({ kind: 'correct', correction });
+  const editFor = (correction: Correction) =>
+    correctsRecord(user, correction.record.branch)
+      ? () => setOpen({ kind: 'correct', correction })
+      : undefined;
   const book = (start: BookingStart) => setOpen({ kind: 'book', start });
 
   return (
@@ -114,13 +116,13 @@ export function PatientProfilePage() {
             current={data.summary.currentPrescriptionId}
             today={today}
             onAdd={isStaff || isDoctor ? () => setOpen({ kind: 'outside' }) : undefined}
-            onEdit={corrects ? (record) => correct({ kind: 'prescription', record }) : undefined}
+            editFor={(record) => editFor({ kind: 'prescription', record })}
           />
           <Exams
             profile={data}
             today={today}
             onFinish={isDoctor ? (exam) => setOpen({ kind: 'finish', exam }) : undefined}
-            onEdit={corrects ? (record) => correct({ kind: 'exam', record }) : undefined}
+            editFor={(record) => editFor({ kind: 'exam', record })}
           />
           <Visits visits={data.visits} today={today} />
           {data.orders && (

@@ -142,7 +142,10 @@ export async function getPatientHistory(id: string): Promise<PatientProfile> {
     },
     visits: h.visits.map(toAppointment),
     exams: h.exams.map(toScan),
-    prescriptions: h.prescriptions.map(toHistoryPrescription),
+    prescriptions: h.prescriptions.map((p) => ({
+      ...toHistoryPrescription(p),
+      branch: h.exams.find((e) => e.id === p.examId)?.branch.code,
+    })),
     orders: h.orders && h.orders.map(toOrder),
     recalls: h.recalls.map(toRecall),
   };

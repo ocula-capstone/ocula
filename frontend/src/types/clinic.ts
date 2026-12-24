@@ -167,6 +167,9 @@ export interface Prescription {
   pd: string;
   // The doctor's instructions for the patient.
   notes: string | null;
+  // The branch of the exam it came from, by code ("PASAY"); none for an outside one or the patient's
+  // own copy.
+  branch?: string;
 }
 
 export interface PatientOrder {

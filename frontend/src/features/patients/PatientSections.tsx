@@ -16,18 +16,18 @@ import type { Appointment, PatientProfile, Scan } from '@/types/clinic';
 // The sections of the patient record, each from GET /patients/:id/history. They only show; an
 // action appears when the page passes its handler (the page decides who may do what).
 
-// Drafts and final exams. `onFinish` (doctors) puts Finish exam on each draft, `onEdit` Edit on
-// each final exam.
+// Drafts and final exams. `onFinish` (doctors) puts Finish exam on each draft; `editFor` gives a
+// final exam its Edit, when the person may correct it.
 export function Exams({
   profile,
   today,
   onFinish,
-  onEdit,
+  editFor,
 }: {
   profile: PatientProfile;
   today: string;
   onFinish?: (exam: Scan) => void;
-  onEdit?: (exam: Scan) => void;
+  editFor?: (exam: Scan) => (() => void) | undefined;
 }) {
   const exams = profile.exams;
   return (
@@ -38,6 +38,7 @@ export function Exams({
         <ul>
           {exams.map((e) => {
             const title = e.day ? `${formatVisitDate(e.day, today)}, ${e.time}` : e.time;
+            const edit = e.status === 'Exam done' ? editFor?.(e) : undefined;
             return (
               <RecordItem
                 key={e.id}
@@ -55,11 +56,11 @@ export function Exams({
                           Finish exam
                         </button>
                       )
-                    : onEdit && (
+                    : edit && (
                         <button
                           type="button"
                           aria-label={`Edit exam of ${title}`}
-                          onClick={() => onEdit(e)}
+                          onClick={edit}
                           className={rowAction}
                         >
                           Edit
