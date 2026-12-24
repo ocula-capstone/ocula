@@ -49,7 +49,10 @@ async function enableMocking() {
     if (request.method !== 'GET') saveMockData();
   });
   window.addEventListener('storage', (e) => {
-    if (e.key?.startsWith('ocula.mock.')) forgetMockData();
+    if (!e.key?.startsWith('ocula.mock.')) return;
+    forgetMockData();
+    // Show another tab's change here without a reload.
+    void queryClient.invalidateQueries();
   });
   await worker.start({ onUnhandledFrame: 'bypass' });
 }
