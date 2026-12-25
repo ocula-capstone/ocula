@@ -1,8 +1,9 @@
-import { screen, within } from '@testing-library/react';
+import { cleanup, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { HttpResponse, delay, http } from 'msw';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { useLocation } from 'react-router';
+import { configureClient } from '@/api/client';
 import { AutoRefractorPage } from '@/features/exams/AutoRefractorPage';
 import { PASAY } from '@/mocks/users';
 import { startFakeServer } from '@/test/fakeServer';
@@ -36,7 +37,16 @@ vi.mock('@/mocks/demo', () => {
         os: ['-1.00', '0.00', '0'],
         status: 'Exam done',
       },
-      // A draft with no visit (an outside walk-up), the only kind that can be deleted.
+      {
+        id: 'done',
+        patient: 'Done Exam',
+        branch: 'PASAY',
+        time: '8:30 AM',
+        od: ['-1.25', '0.00', '0'],
+        os: ['-1.00', '0.00', '0'],
+        status: 'Exam done',
+      },
+      // A draft with no visit (an outside walk-up).
       {
         id: 'loose',
         patient: 'Loose Draft',
@@ -55,14 +65,19 @@ vi.mock('@/mocks/demo', () => {
       v('w3', 'Waiting Three', 'Waiting', ''),
       v('b1', 'Booked One', 'Booked'),
       v('d1', 'Done One', 'Exam done'),
+      // A no-show the admin undid: checked in on an earlier day.
+      { ...v('e1', 'Earlier Waiting', 'Waiting'), day: '2026-11-24' },
+      // Missed, then booked again at the same time: the no-show cannot be undone.
+      { ...v('n1', 'Busy Patient', 'No-show'), patientId: 'P-busy' },
+      { ...v('n2', 'Busy Patient', 'Booked'), patientId: 'P-busy' },
     ],
   };
 });
 
-const renderPage = () =>
+const renderPage = (role: 'staff' | 'optometrist' = 'staff') =>
   renderWithProviders(<AutoRefractorPage />, {
     user: fakeUser({
-      role: 'staff',
+      role,
       branches: [{ id: 'b-pasay', code: 'PASAY', name: 'MRB Optical Clinic Pasay' }],
     }),
   });
@@ -119,6 +134,10 @@ describe('Auto-refractor', () => {
     expect(await screen.findByRole('menuitemradio', { name: /Waiting One/ })).toBeInTheDocument();
     expect(screen.queryByRole('menuitemradio', { name: /Booked One/ })).toBeNull();
     expect(screen.queryByRole('menuitemradio', { name: /Done One/ })).toBeNull();
+    // An earlier day's checked-in visit is offered too, with its day.
+    expect(
+      screen.getByRole('menuitemradio', { name: 'Earlier Waiting, Tue, Nov 24, 10:00 AM' }),
+    ).toBeInTheDocument();
     await userEvent.click(screen.getByRole('menuitemradio', { name: /Waiting One/ }));
     // The visit's own doctor is filled in, and that is all Start exam needs.
     expect(
@@ -271,22 +290,20 @@ describe('Auto-refractor', () => {
     expect(screen.queryByRole('heading', { name: 'Waiting One' })).toBeNull();
   });
 
-  it('deletes a draft with no visit, after asking; a visit’s draft cannot be deleted', async () => {
+  it('deletes a visit’s draft after asking, and the visit is Waiting again', async () => {
     renderPage();
     await userEvent.click(
       within(await startExam('Waiting Two')).getByRole('button', { name: 'Cancel' }),
     );
-    // Deleting it would leave the visit stuck In exam (the server does not move it back).
-    expect(
-      within(await cardOf('Waiting Two')).queryByRole('button', { name: /Delete draft/ }),
-    ).toBeNull();
-    const card = await cardOf('Loose Draft');
+    const card = await cardOf('Waiting Two');
     await userEvent.click(within(card).getByRole('button', { name: /Delete draft/ }));
     const confirm = await screen.findByRole('dialog', { name: 'Delete this draft exam?' });
     await userEvent.click(within(confirm).getByRole('button', { name: 'Delete draft' }));
     await vi.waitFor(() =>
-      expect(screen.queryByRole('heading', { name: 'Loose Draft' })).toBeNull(),
+      expect(screen.queryByRole('heading', { name: 'Waiting Two' })).toBeNull(),
     );
+    // Checked in again: a new exam can be started for the visit.
+    await startExam('Waiting Two');
   });
 
   it('a double-click on Delete draft sends one delete and says it worked', async () => {
@@ -317,6 +334,90 @@ describe('Auto-refractor', () => {
     });
     expect(res.status).toBe(409);
     expect((await res.json()).error.code).toBe('exam_final');
+  });
+
+  it('a doctor corrects a finished exam from its card; staff get no Edit', async () => {
+    renderPage();
+    expect(
+      within(await cardOf('Done Exam')).queryByRole('button', { name: /Edit exam/ }),
+    ).toBeNull();
+    cleanup();
+    configureClient({ getAccessToken: () => 'access-u-doctor', refresh: async () => null });
+    renderPage('optometrist');
+    await userEvent.click(
+      within(await cardOf('Done Exam')).getByRole('button', { name: /Edit exam/ }),
+    );
+    const dialog = screen.getByRole('dialog', { name: 'Edit exam' });
+    await type(dialog, 'Right eye (OD) Sphere', '-1.50');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Save changes' }));
+    expect(await within(await cardOf('Done Exam')).findByText('-1.50')).toBeInTheDocument();
+    configureClient({ getAccessToken: () => 'access-u-staff', refresh: async () => null });
+  });
+
+  it('the fake server lets only a doctor or the admin correct a final exam or prescription', async () => {
+    const patch = (path: string, user: string, body: object) =>
+      fetch(`http://localhost/api/${path}`, {
+        method: 'PATCH',
+        headers: { Authorization: `Bearer access-${user}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      });
+    const staffExam = await patch('exams/t1', 'u-staff', { pd: 62 });
+    expect(staffExam.status).toBe(409);
+    expect((await staffExam.json()).error.code).toBe('exam_final');
+    expect((await patch('prescriptions/rx-t1', 'u-staff', { pd: 62 })).status).toBe(403);
+    // The admin corrects the exam; its prescription keeps the numbers it was issued with.
+    expect((await patch('exams/t1', 'u-admin', { odSphere: -2 })).status).toBe(200);
+    const rx = await patch('prescriptions/rx-t1', 'u-doctor', { pd: 62 });
+    expect(await rx.json()).toMatchObject({ odSphere: -1, pd: 62 });
+    const draft = await patch('exams/loose', 'u-admin', { pd: 62 });
+    expect((await draft.json()).error.code).toBe('forbidden');
+  });
+
+  it('the fake server checks and logs corrections as the server does', async () => {
+    const send = (method: string, path: string, user: string, body?: object) =>
+      fetch(`http://localhost/api/${path}`, {
+        method,
+        headers: { Authorization: `Bearer access-${user}`, 'Content-Type': 'application/json' },
+        body: body && JSON.stringify(body),
+      });
+    const log = async () =>
+      (await (await send('GET', 'audit-logs?pageSize=100', 'u-admin')).json()).items;
+    // An outside prescription is corrected by any doctor.
+    const outside = await (
+      await send('POST', 'prescriptions', 'u-staff', {
+        patientId: 'p-1',
+        type: 'spectacles',
+        odSphere: -1,
+        osSphere: -1,
+      })
+    ).json();
+    expect(
+      (await send('PATCH', `prescriptions/${outside.id}`, 'u-doctor', { pd: 60 })).status,
+    ).toBe(200);
+    // A cylinder needs its axis.
+    const axis = await send('PATCH', 'exams/t1', 'u-admin', { odCylinder: -0.5, odAxis: null });
+    expect((await axis.json()).error.fields).toEqual({
+      odAxis: 'Enter the axis (1–180) for this cylinder.',
+    });
+    // Nothing changed: no entry.
+    const before = (await log()).length;
+    await send('PATCH', 'exams/t1', 'u-admin', { odSphere: -1 });
+    expect((await log()).length).toBe(before);
+    await send('PATCH', 'exams/t1', 'u-admin', { odSphere: -2 });
+    expect((await log())[0]).toMatchObject({
+      action: 'exam.update',
+      entity: 'eye_exam',
+      data: { odSphere: { from: -1, to: -2 } },
+    });
+  });
+
+  it('the fake server will not undo a no-show when the patient has another visit then', async () => {
+    const res = await fetch('http://localhost/api/appointments/n1/undo-no-show', {
+      method: 'POST',
+      headers: { Authorization: 'Bearer access-u-admin' },
+    });
+    expect(res.status).toBe(409);
+    expect((await res.json()).error.code).toBe('patient_busy');
   });
 
   it("shows a failed drafts list with Try again, even with today's exams on screen", async () => {

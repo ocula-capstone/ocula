@@ -1,5 +1,11 @@
-import { PHOTO_MAX_BYTES, PHOTO_TYPES, signed, type Readings } from '@/api/exams';
-import type { AddPair, Reading, Scan } from '@/types/clinic';
+import {
+  PHOTO_MAX_BYTES,
+  PHOTO_TYPES,
+  signed,
+  type CorrectionValues,
+  type Readings,
+} from '@/api/exams';
+import type { AddPair, ExamText, Prescription, Reading, Scan } from '@/types/clinic';
 
 // The prescription-writing rules, as pure functions: no state, no I/O.
 
@@ -67,13 +73,59 @@ export const photoProblem = (file: File): string | null =>
     ? null
     : 'Use a JPEG, PNG or WebP photo of at most 10 MB.';
 
-// An exam's numbers as the boxes hold them.
-export const readingsOf = (s: Scan): Readings => ({
+// An exam's or a prescription's numbers as the boxes hold them.
+export const readingsOf = (s: Pick<Scan, 'od' | 'os' | 'add' | 'pd'>): Readings => ({
   od: s.od,
   os: s.os,
   add: s.add ?? ['', ''],
   pd: s.pd ?? '',
 });
+
+// What the Edit window corrects: a final exam or a prescription.
+export type Correction =
+  { kind: 'exam'; record: Scan } | { kind: 'prescription'; record: Prescription };
+
+const NO_TEXT: ExamText = {
+  chiefComplaint: '',
+  odVa: '',
+  osVa: '',
+  diagnosis: '',
+  recommendations: '',
+};
+
+// The Edit window's boxes as the record was saved.
+export function correctionStart({ kind, record }: Correction): CorrectionValues {
+  const values = {
+    ...readingsOf(record),
+    ...NO_TEXT,
+    type: 'spectacles' as const,
+    expiresOn: '',
+    notes: '',
+    prescribedById: '',
+  };
+  if (kind === 'exam') return { ...values, ...record.text };
+  return {
+    ...values,
+    type: record.contactLens ? 'contact_lens' : 'spectacles',
+    expiresOn: record.expiresOn ?? '',
+    notes: record.notes ?? '',
+    prescribedById: record.doctorId ?? '',
+  };
+}
+
+// Who can be named on a prescription: its own doctor, then the clinic's doctors at its exam's branch
+// (any branch for an outside one), as the server checks.
+export const prescriberChoices = (
+  rx: Pick<Prescription, 'doctorId' | 'doctor' | 'branch'>,
+  doctors: { id: string; fullName: string; branches: { code: string }[] }[],
+) => [
+  ...(rx.doctorId ? [{ id: rx.doctorId, name: rx.doctor ?? '' }] : []),
+  ...doctors
+    .filter(
+      (d) => d.id !== rx.doctorId && (!rx.branch || d.branches.some((b) => b.code === rx.branch)),
+    )
+    .map((d) => ({ id: d.id, name: d.fullName })),
+];
 
 // Where each server field sits in the boxes.
 type Slot = { get: (r: Readings) => string; set: (r: Readings, v: string) => void };

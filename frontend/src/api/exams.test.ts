@@ -47,6 +47,11 @@ const exam: ApiExam = {
   branch: { id: 'b1', code: 'PASAY', name: 'MRB Optical Clinic Pasay' },
   optometrist: { id: 'd1', fullName: 'Dr. Jun Bueza' },
   ocrImagePath: null,
+  chiefComplaint: null,
+  odVa: null,
+  osVa: null,
+  diagnosis: null,
+  recommendations: null,
 };
 
 describe('reading numbers from the server', () => {

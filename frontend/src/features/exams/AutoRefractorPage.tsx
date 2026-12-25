@@ -9,7 +9,8 @@ import { ConfirmDialog } from '@/components/Modal';
 import { PageHeader, PrimaryAction } from '@/components/PageHeader';
 import { StatusBadge } from '@/components/Status';
 import { statusTone } from '@/lib/format';
-import { useVisits } from '@/features/appointments/useAppointments';
+import { useVisits, useWaitingVisits } from '@/features/appointments/useAppointments';
+import { CorrectionModal } from '@/features/exams/CorrectionModal';
 import {
   ExamReadingsModal,
   FinalPrescriptionModal,
@@ -17,7 +18,9 @@ import {
   type Doctor,
 } from '@/features/exams/ExamModals';
 import { useDeleteDraft, useExams } from '@/features/exams/useExams';
+import { useAuth } from '@/features/auth/authContext';
 import { useBranch } from '@/features/branches/branchContext';
+import { examinesPatients } from '@/features/patients/rules';
 import { formatWeekday, manilaToday } from '@/lib/dates';
 import { cn } from '@/lib/utils';
 import type { Scan } from '@/types/clinic';
@@ -50,9 +53,12 @@ export function AutoRefractorPage() {
   // The draft being deleted, once its confirm is open.
   const [deleting, setDeleting] = useState<Scan | null>(null);
   const deleteDraft = useDeleteDraft();
+  // A doctor corrects a finished exam (staff never do).
+  const [correcting, setCorrecting] = useState<Scan | null>(null);
+  const isDoctor = examinesPatients(useAuth().user?.role);
   const shown = exams.filter((scan) => tab === 'All' || scan.status === tab);
 
-  const waiting = visits.filter((v) => v.status === 'Waiting' && v.day === today);
+  const waiting = useWaitingVisits();
   // The doctors seen today, to name who is responsible for an exam or a prescription.
   const doctors: Doctor[] = [
     ...new Map(
@@ -124,18 +130,25 @@ export function AutoRefractorPage() {
                   Readings
                   <span className="sr-only"> for {scan.patient}</span>
                 </button>
-                {/* shortcut: visit-tied drafts can't be deleted until the backend returns the visit to Waiting on delete; ask Renz. */}
-                {!scan.visitId && (
-                  <button
-                    type="button"
-                    onClick={() => setDeleting(scan)}
-                    className={cn(outlineButton, 'w-full sm:w-auto')}
-                  >
-                    Delete draft
-                    <span className="sr-only"> for {scan.patient}</span>
-                  </button>
-                )}
+                <button
+                  type="button"
+                  onClick={() => setDeleting(scan)}
+                  className={cn(outlineButton, 'w-full sm:w-auto')}
+                >
+                  Delete draft
+                  <span className="sr-only"> for {scan.patient}</span>
+                </button>
               </div>
+            )}
+            {scan.status === 'Exam done' && isDoctor && (
+              <button
+                type="button"
+                onClick={() => setCorrecting(scan)}
+                className={cn(outlineButton, 'mt-4 w-full sm:w-auto')}
+              >
+                Edit exam
+                <span className="sr-only"> for {scan.patient}</span>
+              </button>
             )}
           </li>
         ))}
@@ -156,6 +169,13 @@ export function AutoRefractorPage() {
             deleteDraft.mutate(deleting);
           }}
           onClose={() => setDeleting(null)}
+        />
+      )}
+      {correcting && (
+        <CorrectionModal
+          correction={{ kind: 'exam', record: correcting }}
+          patient={correcting.patient}
+          onClose={() => setCorrecting(null)}
         />
       )}
       {finishing && (

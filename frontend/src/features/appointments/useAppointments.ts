@@ -195,6 +195,18 @@ export function useVisits(range: VisitRange) {
   };
 }
 
+// Every checked-in visit at this branch, whatever its day (a no-show the admin undid stays on its own
+// day, and the server still takes its exam).
+export function useWaitingVisits() {
+  const { current } = useBranch();
+  return (
+    useQuery({
+      ...branchQuery('appointments', current?.id, 'waiting'),
+      queryFn: () => listAppointments({ branchId: current?.id, waiting: true }),
+    }).data ?? []
+  );
+}
+
 // The signed-in patient's own visits (GET /me/appointments): upcoming soonest first, then past.
 // Kept under 'appointments' so a cancel, booking or move refreshes it like the staff lists.
 export function useMyVisits() {
@@ -229,6 +241,7 @@ const DONE: Record<VisitAction | 'cancel', (v: Appointment) => string> = {
   'check-in': (v) => `${v.patient} checked in`,
   complete: (v) => `${v.patient}'s visit completed`,
   'no-show': (v) => `${v.patient} marked as no-show`,
+  'undo-no-show': (v) => `${v.patient} is Waiting again`,
   cancel: (v) => `${v.patient}'s visit cancelled`,
 };
 
@@ -288,6 +301,7 @@ export function useVisitActions({ cancelled }: { cancelled?: string } = {}) {
     checkIn: step('check-in'),
     complete: step('complete'),
     noShow: step('no-show'),
+    undoNoShow: step('undo-no-show'),
     cancel: (v: Appointment, by: CancelledBy) => mutate({ v, action: 'cancel', by }),
     markCalled: called.mutate,
     isCalling: called.isPending,

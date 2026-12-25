@@ -1,10 +1,12 @@
-import { screen, within } from '@testing-library/react';
+import { act, screen, within } from '@testing-library/react';
+import { focusManager } from '@tanstack/react-query';
 import userEvent from '@testing-library/user-event';
 import { HttpResponse, http } from 'msw';
 import { Route, Routes } from 'react-router';
 import { describe, expect, it, vi } from 'vitest';
 import { configureClient } from '@/api/client';
 import { PatientProfilePage } from '@/features/patients/PatientProfilePage';
+import { PASAY, TAGUIG } from '@/mocks/users';
 import { startFakeServer } from '@/test/fakeServer';
 import { fakeUser, renderWithProviders } from '@/test/render';
 
@@ -105,7 +107,7 @@ vi.mock('@/mocks/demo', () => ({
       lastContactedOn: null,
     },
   ],
-  doctors: [],
+  doctors: ['Dr. Jun Bueza', 'Dr. Daisie Bueza'],
   openSlots: [],
 }));
 
@@ -117,8 +119,14 @@ const server = startFakeServer();
 // record.
 const SIGNED_IN = {
   staff: fakeUser({ id: 'u-staff', role: 'staff' }),
-  optometrist: fakeUser({ id: 'u-doctor', role: 'optometrist', fullName: 'Dr. Jun Bueza' }),
+  optometrist: fakeUser({
+    id: 'u-doctor',
+    role: 'optometrist',
+    fullName: 'Dr. Jun Bueza',
+    branches: [PASAY],
+  }),
   admin: fakeUser({ id: 'u-admin', role: 'admin' }),
+  taguigDoctor: fakeUser({ id: 'u-doctor', role: 'optometrist', branches: [TAGUIG] }),
 };
 const open = (id: string, role: keyof typeof SIGNED_IN = 'staff') => {
   const user = SIGNED_IN[role];
@@ -200,6 +208,124 @@ describe('Patient record', () => {
     expect(screen.queryByRole('button', { name: 'Edit' })).toBeNull();
     await userEvent.click(within(section('Exams')).getByRole('button', { name: 'Finish exam' }));
     expect(screen.getByRole('dialog', { name: 'Final prescription' })).toBeInTheDocument();
+  });
+
+  it('gives a doctor and the admin Edit on final exams and prescriptions, and staff none', async () => {
+    for (const role of ['optometrist', 'admin'] as const) {
+      const { unmount } = open('uuid-1', role);
+      await heading();
+      expect(
+        within(section('Prescriptions')).getByRole('button', { name: /^Edit prescription/ }),
+      ).toBeInTheDocument();
+      // The draft is still being worked on: only the final exam is corrected.
+      expect(within(section('Exams')).getAllByRole('button', { name: /^Edit exam/ })).toHaveLength(
+        1,
+      );
+      unmount();
+    }
+    open('uuid-1');
+    await heading();
+    expect(screen.queryByRole('button', { name: /^Edit (exam|prescription)/ })).toBeNull();
+  });
+
+  it("gives no Edit to a doctor who does not work at the exam's branch", async () => {
+    open('uuid-1', 'taguigDoctor');
+    await heading();
+    expect(screen.queryByRole('button', { name: /^Edit (exam|prescription)/ })).toBeNull();
+  });
+
+  it('a corrected prescription sends only what changed, and the record shows it', async () => {
+    const sent: unknown[] = [];
+    server.events.on('request:start', async ({ request }) => {
+      if (request.method === 'PATCH') sent.push(await request.clone().json());
+    });
+    open('uuid-1', 'optometrist');
+    await heading();
+    await userEvent.click(
+      within(section('Prescriptions')).getByRole('button', { name: /^Edit prescription/ }),
+    );
+    const dialog = screen.getByRole('dialog', { name: 'Edit prescription' });
+    const sphere = within(dialog).getByLabelText('Right eye (OD) Sphere');
+    expect(sphere).toHaveValue('-1.25');
+    await userEvent.clear(sphere);
+    await userEvent.type(sphere, '-1.50');
+    await userEvent.selectOptions(within(dialog).getByLabelText('For'), 'Contact lenses');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Save changes' }));
+    await vi.waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(await within(section('Prescriptions')).findByText(/Contact lenses/)).toBeInTheDocument();
+    expect(within(section('Prescriptions')).queryByText('-1.25')).toBeNull();
+    server.events.removeAllListeners();
+    expect(sent).toEqual([{ odSphere: -1.5, type: 'contact_lens' }]);
+  });
+
+  it("corrects a prescription's notes and the doctor named on it", async () => {
+    const sent: unknown[] = [];
+    server.events.on('request:start', async ({ request }) => {
+      if (request.method === 'PATCH') sent.push(await request.clone().json());
+    });
+    open('uuid-1', 'optometrist');
+    await heading();
+    await userEvent.click(
+      within(section('Prescriptions')).getByRole('button', { name: /^Edit prescription/ }),
+    );
+    const dialog = screen.getByRole('dialog', { name: 'Edit prescription' });
+    await userEvent.type(within(dialog).getByLabelText('Notes'), 'Wear for reading');
+    await userEvent.click(within(dialog).getByRole('button', { name: /^Prescribed by:/ }));
+    await userEvent.click(await screen.findByRole('menuitemradio', { name: 'Dr. Daisie Bueza' }));
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Save changes' }));
+    const record = section('Prescriptions');
+    expect(await within(record).findByText('Wear for reading')).toBeInTheDocument();
+    expect(within(record).getByText(/^Dr. Daisie Bueza/)).toBeInTheDocument();
+    server.events.removeAllListeners();
+    expect(sent).toEqual([{ notes: 'Wear for reading', prescribedById: 'Dr. Daisie Bueza' }]);
+  });
+
+  it("corrects a final exam's visual acuity and diagnosis", async () => {
+    const sent: unknown[] = [];
+    server.events.on('request:start', async ({ request }) => {
+      if (request.method === 'PATCH') sent.push(await request.clone().json());
+    });
+    open('uuid-1', 'admin');
+    await heading();
+    await userEvent.click(within(section('Exams')).getByRole('button', { name: /^Edit exam/ }));
+    const dialog = screen.getByRole('dialog', { name: 'Edit exam' });
+    await userEvent.type(within(dialog).getByLabelText('Right eye (OD) VA'), '20/40');
+    await userEvent.type(within(dialog).getByLabelText('Diagnosis'), 'Myopia');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Save changes' }));
+    await vi.waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    server.events.removeAllListeners();
+    expect(sent).toEqual([{ odVa: '20/40', diagnosis: 'Myopia' }]);
+  });
+
+  it('keeps Save changes off until something differs from what was saved', async () => {
+    open('uuid-1', 'optometrist');
+    await heading();
+    await userEvent.click(
+      within(section('Prescriptions')).getByRole('button', { name: /^Edit prescription/ }),
+    );
+    const dialog = screen.getByRole('dialog', { name: 'Edit prescription' });
+    const save = within(dialog).getByRole('button', { name: 'Save changes' });
+    expect(save).toBeDisabled();
+    const pd = within(dialog).getByLabelText('Both eyes PD (mm)');
+    await userEvent.type(pd, '62');
+    expect(save).toBeEnabled();
+    await userEvent.clear(pd);
+    expect(save).toBeDisabled();
+  });
+
+  it('a final exam correction the server refuses shows its reason under the box', async () => {
+    open('uuid-1', 'admin');
+    await heading();
+    await userEvent.click(within(section('Exams')).getByRole('button', { name: /^Edit exam/ }));
+    const dialog = screen.getByRole('dialog', { name: 'Edit exam' });
+    await userEvent.clear(within(dialog).getByLabelText('Left eye (OS) Sphere'));
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Save changes' }));
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent(
+      'Check the boxes marked in red.',
+    );
+    const box = within(dialog).getByLabelText('Left eye (OS) Sphere');
+    expect(box).toHaveAttribute('aria-invalid', 'true');
+    expect(box.parentElement).toHaveTextContent('Enter the sphere for the left eye (OS).');
   });
 
   it('saves edited details and shows them on the record', async () => {
@@ -292,6 +418,23 @@ describe('Patient record', () => {
     expect(
       await within(section('Checkup recalls')).findByText(/Called Thu, Nov 26/),
     ).toBeInTheDocument();
+  });
+
+  it('asks for the record once, not again when the window regains focus (each read is logged)', async () => {
+    let reads = 0;
+    server.events.on('request:start', ({ request }) => {
+      if (request.url.endsWith('/history')) reads += 1;
+    });
+    open('uuid-1');
+    await heading();
+    act(() => {
+      focusManager.setFocused(false);
+      focusManager.setFocused(true);
+    });
+    await new Promise((r) => setTimeout(r, 50));
+    focusManager.setFocused(undefined);
+    server.events.removeAllListeners();
+    expect(reads).toBe(1);
   });
 
   it('says so when the patient does not exist', async () => {

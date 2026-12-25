@@ -8,12 +8,15 @@ import type { BookingStart } from '@/features/appointments/booking';
 import { StaffBookingModal } from '@/features/appointments/BookingModal';
 import { useAuth } from '@/features/auth/authContext';
 import {
+  correctsRecord,
   examinesPatients,
   managesPatients,
   worksFrontDesk,
   formatLastVisit,
 } from '@/features/patients/rules';
+import { CorrectionModal } from '@/features/exams/CorrectionModal';
 import { FinalPrescriptionModal, OutsidePrescriptionModal } from '@/features/exams/ExamModals';
+import type { Correction } from '@/features/exams/rules';
 import { BillModal } from '@/features/orders/BillModal';
 import { NewOrderModal } from '@/features/orders/NewOrderModal';
 import { useOpenBill } from '@/features/orders/useOrders';
@@ -33,13 +36,14 @@ import type { Scan } from '@/types/clinic';
 type Open =
   | { kind: 'edit' | 'login' | 'reset' | 'outside' | 'order' }
   | { kind: 'book'; start: BookingStart }
-  | { kind: 'finish'; exam: Scan };
+  | { kind: 'finish'; exam: Scan }
+  | { kind: 'correct'; correction: Correction };
 
 // One patient's whole file (GET /patients/:id/history), opened from the patient list:
 // prescriptions, exams, visits, orders (staff only) and recalls from both branches, newest first.
 // Staff book, edit the file, manage its login, make and open its orders and work its recalls;
-// doctors finish draft exams; both add a prescription brought from another clinic; staff and the
-// admin print the record. On a phone the
+// doctors finish draft exams; both add a prescription brought from another clinic; doctors and the
+// admin correct final exams and prescriptions; staff and the admin print the record. On a phone the
 // sections stack, prescriptions first.
 export function PatientProfilePage() {
   const { id = '' } = useParams();
@@ -71,6 +75,10 @@ export function PatientProfilePage() {
   const isStaff = worksFrontDesk(user?.role);
   const isDoctor = examinesPatients(user?.role);
   const managesFile = managesPatients(user?.role);
+  const editFor = (correction: Correction) =>
+    correctsRecord(user, correction.record.branch)
+      ? () => setOpen({ kind: 'correct', correction })
+      : undefined;
   const book = (start: BookingStart) => setOpen({ kind: 'book', start });
 
   return (
@@ -108,11 +116,13 @@ export function PatientProfilePage() {
             current={data.summary.currentPrescriptionId}
             today={today}
             onAdd={isStaff || isDoctor ? () => setOpen({ kind: 'outside' }) : undefined}
+            editFor={(record) => editFor({ kind: 'prescription', record })}
           />
           <Exams
             profile={data}
             today={today}
             onFinish={isDoctor ? (exam) => setOpen({ kind: 'finish', exam }) : undefined}
+            editFor={(record) => editFor({ kind: 'exam', record })}
           />
           <Visits visits={data.visits} today={today} />
           {data.orders && (
@@ -156,6 +166,9 @@ export function PatientProfilePage() {
         />
       )}
       {bill && <BillModal bill={bill} onClose={closeBill} />}
+      {open?.kind === 'correct' && (
+        <CorrectionModal correction={open.correction} patient={patient.name} onClose={close} />
+      )}
       {open?.kind === 'finish' && user && (
         <FinalPrescriptionModal
           scan={open.exam}

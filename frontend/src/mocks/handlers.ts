@@ -584,11 +584,18 @@ const settingsHandlers = [
 ];
 
 // The audit log (this visit only): a few demo entries, then every sign-in here.
-const auditEntry = (action: string, who: MockUser | undefined, at: string) => ({
+type AuditSubject = { entityId?: string | null; entity?: string; data?: unknown };
+const auditEntry = (
+  action: string,
+  who: MockUser | undefined,
+  at: string,
+  { entityId = null, entity = action.split('.')[0], data }: AuditSubject = {},
+) => ({
   id: `al-${randomId()}`,
   action,
-  entity: action.split('.')[0],
-  entityId: null,
+  entity,
+  entityId,
+  data,
   createdAt: at,
   user: who ? { id: who.id, fullName: who.fullName, email: who.email ?? '', role: who.role } : null,
 });
@@ -1105,6 +1112,7 @@ const STEPS: Record<string, { from: VisitStatus[]; to: VisitStatus }> = {
   'check-in': { from: ['Booked'], to: 'Waiting' },
   complete: { from: ['Exam done'], to: 'Completed' },
   'no-show': { from: ['Booked', 'Pending'], to: 'No-show' },
+  'undo-no-show': { from: ['No-show'], to: 'Waiting' },
   cancel: { from: ['Pending', 'Booked'], to: 'Cancelled' },
 };
 const toApiAppointment = (v: Appointment) => ({
@@ -1449,9 +1457,11 @@ const appointmentHandlers = [
     const branchId = q.get('branchId');
     const code = branches.find((b) => b.id === branchId)?.code;
     const open = q.get('open') === 'true';
+    const status = q.get('status');
     const items = visits
       .filter((v) => v.day >= from && v.day <= to && (!code || v.branch === code))
       .filter((v) => !open || !CLOSED.includes(v.status))
+      .filter((v) => !status || API_STATUS[v.status] === status)
       .map(toApiAppointment);
     return HttpResponse.json({ items, total: items.length, page: 1, pageSize: 100 });
   }),
@@ -1474,6 +1484,19 @@ const appointmentHandlers = [
       return HttpResponse.json(toApiAppointment(called));
     }
     if (!step || !visit) return error(404, 'not_found', 'Appointment not found');
+    if (params.action === 'undo-no-show') {
+      if (user.role !== 'admin') return error(403, 'forbidden', 'Admins only.');
+      if (visit.status !== 'No-show')
+        return error(409, 'invalid_status', 'Only a no-show can be undone.');
+      const busy = clash(visit.branch, visit.day, visit.time, null, visit.patientId, visit.id);
+      if (busy) return busy;
+      allAudit().unshift(
+        auditEntry('appointment.no_show_undo', user, new Date().toISOString(), {
+          entityId: visit.id,
+          data: { status: { from: 'no_show', to: 'checked_in' } },
+        }),
+      );
+    }
     if (!step.from.includes(visit.status))
       return error(409, 'invalid_status', 'That step is not allowed from the current status');
     const { cancelledBy } = await body(request);
@@ -1505,7 +1528,9 @@ const RX = [
   'pd',
 ] as const;
 type Rx = Record<(typeof RX)[number], number | null>;
-interface MockExam extends Rx {
+// An exam's written part, beside the numbers.
+const TEXT = ['chiefComplaint', 'odVa', 'osVa', 'diagnosis', 'recommendations'] as const;
+interface MockExam extends Rx, Partial<Record<(typeof TEXT)[number], string | null>> {
   id: string;
   status: 'draft' | 'final';
   day: string;
@@ -1517,8 +1542,23 @@ interface MockExam extends Rx {
   doctor: string;
   // The slip photo's storage path, once attached.
   photo?: string;
-  diagnosis?: string;
   notes?: string;
+  // The prescription's own values once they differ from the exam's (a correction to either).
+  prescription?: RxValues;
+}
+// A prescription's values; prescribedBy is the doctor's id (their name here).
+type RxValues = Partial<Rx> & {
+  type?: string;
+  expiresAt?: string | null;
+  notes?: string | null;
+  prescribedBy?: string | null;
+};
+// A prescription from another clinic (no exam here), kept for its patient.
+interface MockOutsideRx {
+  id: string;
+  patientId: string;
+  issuedAt: string;
+  values: RxValues;
 }
 const fromReading = (od: Reading, os: Reading): Rx => {
   const n = (s: string) => (s.trim() === '' ? null : Number(s));
@@ -1542,13 +1582,28 @@ const seedExams = (): MockExam[] => [
     status: s.status === 'Exam done' ? 'final' : 'draft',
     day: manilaToday(),
     time: s.time,
-    appointmentId: s.visitId ?? null,
+    appointmentId: null,
     patientId: patients.find((p) => p.name === s.patient)?.id ?? s.patient,
     patient: s.patient,
     branch: s.branch,
     doctor: doctors[0] ?? 'Dr. Demo',
     ...fromReading(s.od, s.os),
   })),
+  // Every visit In exam has its draft, as on the server: Delete draft puts it back to Waiting.
+  ...visits
+    .filter((v) => v.status === 'In exam' && v.day === manilaToday())
+    .map((v): MockExam => ({
+      ...fromReading(['', '', ''], ['', '', '']),
+      id: `ex-${v.id}`,
+      status: 'draft',
+      day: v.day,
+      time: v.time,
+      appointmentId: v.id,
+      patientId: v.patientId ?? v.patient,
+      patient: v.patient,
+      branch: v.branch,
+      doctor: v.doctor ?? doctors[0] ?? 'Dr. Demo',
+    })),
   ...myExams.map(({ od, os, ...e }): MockExam => ({
     ...e,
     status: 'final',
@@ -1568,23 +1623,36 @@ const toApiExam = (e: MockExam) => ({
   branch: branches.find((b) => b.code === e.branch) ?? branches[0],
   optometrist: { id: e.doctor, fullName: e.doctor },
   ocrImagePath: e.photo ?? null,
+  ...Object.fromEntries(TEXT.map((k) => [k, e[k] ?? null])),
 });
-// The prescription a final exam stands in for: it expires 12 months after the exam (the server's
-// default) and is expired once that day has passed.
-const prescriptionOf = (e: MockExam) => {
-  const expiresAt = `${Number(e.day.slice(0, 4)) + 1}${e.day.slice(4)}`;
-  return {
-    ...Object.fromEntries(RX.map((k) => [k, e[k]])),
-    id: `rx-${e.id}`,
-    type: 'spectacles',
-    examId: e.id,
-    prescribedBy: { id: e.doctor, fullName: e.doctor },
-    notes: e.notes ?? null,
-    issuedAt: instant(e.day, e.time),
-    expiresAt,
-    isExpired: expiresAt < manilaToday(),
-  };
-};
+// A prescription as the server sends it; expired once its day has passed.
+const rxView = (id: string, examId: string | null, issuedAt: string, v: RxValues) => ({
+  ...Object.fromEntries(RX.map((k) => [k, v[k] ?? null])),
+  id,
+  examId,
+  type: v.type ?? 'spectacles',
+  notes: v.notes ?? null,
+  expiresAt: v.expiresAt ?? null,
+  prescribedBy: v.prescribedBy ? doctorRef(v.prescribedBy) : null,
+  issuedAt,
+  isExpired: Boolean(v.expiresAt && v.expiresAt < manilaToday()),
+});
+// The values of the prescription a final exam stands in for: the exam's numbers and doctor, expiring
+// 12 months after the exam (the server's default), then any correction.
+const rxValuesOf = (e: MockExam): RxValues => ({
+  ...Object.fromEntries(RX.map((k) => [k, e[k]])),
+  notes: e.notes ?? null,
+  expiresAt: `${Number(e.day.slice(0, 4)) + 1}${e.day.slice(4)}`,
+  prescribedBy: e.doctor,
+  ...e.prescription,
+});
+const prescriptionOf = (e: MockExam) =>
+  rxView(`rx-${e.id}`, e.id, instant(e.day, e.time), rxValuesOf(e));
+let outsideList: MockOutsideRx[] = [];
+const outsideOf = (patientId: string | undefined) =>
+  outsideList
+    .filter((o) => o.patientId === patientId)
+    .map((o) => rxView(o.id, null, o.issuedAt, o.values));
 // The signed-in patient's own final exams, newest first (none for a login without a file).
 const myFinalExams = (patientId: string | undefined) =>
   allExams()
@@ -1621,6 +1689,43 @@ function rxFrom(sent: Record<string, unknown>) {
   }
   return { fields, out };
 }
+// Both spheres stay filled on a final exam or a prescription, as on the server.
+const sphereErrors = (values: Partial<Rx>) => ({
+  ...(values.odSphere == null && { odSphere: 'Enter the sphere for the right eye (OD).' }),
+  ...(values.osSphere == null && { osSphere: 'Enter the sphere for the left eye (OS).' }),
+});
+// A cylinder needs its axis, and an axis needs a cylinder, as on the server.
+const axisErrors = (v: Partial<Rx>) =>
+  Object.fromEntries(
+    (['od', 'os'] as const).flatMap((eye) => {
+      const cylinder = v[`${eye}Cylinder`];
+      const axis = v[`${eye}Axis`];
+      if (cylinder != null && cylinder !== 0 && axis == null)
+        return [[`${eye}Axis`, 'Enter the axis (1–180) for this cylinder.']];
+      if (cylinder == null && axis != null)
+        return [[`${eye}Axis`, 'Leave the axis empty when there is no cylinder.']];
+      return [];
+    }),
+  );
+// What an edit changed, for the audit log: { field: { from, to } }, same values left out.
+const changesOf = (
+  before: Record<string, unknown>,
+  after: Record<string, unknown>,
+  keys: readonly string[],
+) =>
+  Object.fromEntries(
+    keys.filter((k) => before[k] !== after[k]).map((k) => [k, { from: before[k], to: after[k] }]),
+  );
+// A final exam or a prescription is corrected by the admin, or a doctor at the exam's branch (an
+// outside prescription by any doctor).
+const correctionRefused = (user: MockUser, exam?: MockExam) =>
+  user.role !== 'optometrist' && user.role !== 'admin'
+    ? error(403, 'forbidden', 'Optometrists and the admin only.')
+    : user.role === 'optometrist' &&
+        exam &&
+        !user.branchIds.includes(branches.find((b) => b.code === exam.branch)?.id ?? '')
+      ? error(403, 'branch_forbidden', 'You do not work at this branch.')
+      : undefined;
 const moveVisit = (id: string | null, from: VisitStatus[], to: VisitStatus) => {
   visits = visits.map((v) => (v.id === id && from.includes(v.status) ? { ...v, status: to } : v));
 };
@@ -1657,7 +1762,9 @@ const examHandlers = [
     if (!user) return unauthorized();
     if (user.role !== 'patient') return error(403, 'forbidden', 'Patients only.');
     return HttpResponse.json(
-      myFinalExams(user.patientId).map((e) => ({ ...prescriptionOf(e), prescribedBy: e.doctor })),
+      [...myFinalExams(user.patientId).map(prescriptionOf), ...outsideOf(user.patientId)].map(
+        (rx) => ({ ...rx, prescribedBy: rx.prescribedBy?.fullName ?? null }),
+      ),
     );
   }),
   http.get('*/api/exams', async ({ request }) => {
@@ -1723,22 +1830,54 @@ const examHandlers = [
     return HttpResponse.json(toApiExam(exam), { status: 201 });
   }),
   // A draft's numbers changed (an empty box sent as null clears one). The first reading moves the
-  // visit to In exam, as on the server.
+  // visit to In exam, as on the server. A final exam is corrected by a doctor or the admin: it stays
+  // final, its prescription keeps its own numbers, and the change is in the audit log.
   http.patch('*/api/exams/:id', async ({ request, params }) => {
     await wait();
-    if (!authedUser(request)) return unauthorized();
+    const user = authedUser(request);
+    if (!user) return unauthorized();
     const exam = allExams().find((e) => e.id === params.id);
     if (!exam) return error(404, 'not_found', 'Exam not found.');
-    if (exam.status === 'final') return error(409, 'exam_final', 'This exam is already final.');
-    const { fields, out } = rxFrom(await body(request));
+    const final = exam.status === 'final';
+    if (final && user.role === 'staff')
+      return error(
+        409,
+        'exam_final',
+        'This exam is final. Only an optometrist or the admin can correct it.',
+      );
+    if (!final && user.role === 'admin')
+      return error(403, 'forbidden', 'The admin can only correct final exams.');
+    const refused = final && correctionRefused(user, exam);
+    if (refused) return refused;
+    const sent = await body(request);
+    const { fields, out } = rxFrom(sent);
+    const next = { ...exam, ...out };
+    for (const k of TEXT) {
+      if (sent[k] === undefined) continue;
+      next[k] = str(sent[k]) || null;
+      if ((k === 'odVa' || k === 'osVa') && str(sent[k]).length > 20)
+        fields[k] = 'Use at most 20 characters, like 20/20 or 6/6.';
+    }
+    if (final) Object.assign(fields, sphereErrors(next), axisErrors(next));
     if (Object.keys(fields).length)
       return error(422, 'validation_failed', 'Please check the highlighted fields.', fields);
-    const next = { ...exam, ...out };
+    if (final) {
+      const changes = changesOf(toApiExam(exam), toApiExam(next), [...RX, ...TEXT]);
+      if (Object.keys(changes).length === 0) return HttpResponse.json(toApiExam(exam));
+      next.prescription = rxValuesOf(exam);
+      allAudit().unshift(
+        auditEntry('exam.update', user, new Date().toISOString(), {
+          entityId: exam.id,
+          entity: 'eye_exam',
+          data: changes,
+        }),
+      );
+    }
     examList = allExams().map((e) => (e.id === exam.id ? next : e));
     if (RX.some((k) => next[k] !== null)) moveVisit(exam.appointmentId, ['Waiting'], 'In exam');
     return HttpResponse.json(toApiExam(next));
   }),
-  // A draft started by mistake is deleted; the visit keeps its status, as on the server.
+  // A draft started by mistake is deleted; its visit goes back to Waiting, as on the server.
   http.delete('*/api/exams/:id', async ({ request, params }) => {
     await wait();
     const user = authedUser(request);
@@ -1749,6 +1888,7 @@ const examHandlers = [
     if (!exam) return error(404, 'not_found', 'Exam not found.');
     if (exam.status === 'final') return error(409, 'exam_final', 'This exam is final.');
     examList = allExams().filter((e) => e.id !== exam.id);
+    moveVisit(exam.appointmentId, ['In exam'], 'Waiting');
     return new HttpResponse(null, { status: 204 });
   }),
   // Slip photo, step 1: a link to send the photo to (the fake storage below).
@@ -1848,7 +1988,20 @@ const examHandlers = [
       const { fields, out } = rxFrom(sent);
       if (Object.keys(fields).length)
         return error(422, 'validation_failed', 'Please check the highlighted fields.', fields);
-      return HttpResponse.json({ id: 'rx-outside', examId: null, ...out }, { status: 201 });
+      const outside: MockOutsideRx = {
+        id: `rx-out-${randomId()}`,
+        patientId: String(sent.patientId),
+        issuedAt: new Date().toISOString(),
+        values: {
+          ...out,
+          type: str(sent.type) || 'spectacles',
+          expiresAt: str(sent.expiresAt) || null,
+        },
+      };
+      outsideList = [outside, ...outsideList];
+      return HttpResponse.json(rxView(outside.id, null, outside.issuedAt, outside.values), {
+        status: 201,
+      });
     }
     const exam = allExams().find((e) => e.id === sent.examId);
     if (!exam) return error(404, 'not_found', 'Exam not found.');
@@ -1864,6 +2017,60 @@ const examHandlers = [
       { id: `rx-${exam.id}`, examId: exam.id, ...Object.fromEntries(RX.map((k) => [k, done[k]])) },
       { status: 201 },
     );
+  }),
+  // A correction (optometrists and the admin): numbers, type, expiry, notes or doctor; the exam
+  // keeps its own. Logged with each change, and only when something changed.
+  http.patch('*/api/prescriptions/:id', async ({ request, params }) => {
+    await wait();
+    const user = authedUser(request);
+    if (!user) return unauthorized();
+    const exam = allExams().find((e) => `rx-${e.id}` === params.id && e.status === 'final');
+    const outside = outsideList.find((o) => o.id === params.id);
+    const current = exam ? rxValuesOf(exam) : outside?.values;
+    if (!current) return error(404, 'not_found', 'Prescription not found.');
+    const refused = correctionRefused(user, exam);
+    if (refused) return refused;
+    const sent = await body(request);
+    const { fields, out } = rxFrom(sent);
+    const { type, expiresAt, notes, prescribedById } = sent;
+    const next: RxValues = {
+      ...current,
+      ...out,
+      ...(type !== undefined && { type: String(type) }),
+      ...(expiresAt !== undefined && { expiresAt: expiresAt === null ? null : String(expiresAt) }),
+      ...(notes !== undefined && { notes: str(notes) || null }),
+      ...(typeof prescribedById === 'string' && { prescribedBy: prescribedById }),
+    };
+    // Checked only when it changes: the original doctor may have left the clinic since.
+    if (
+      next.prescribedBy &&
+      next.prescribedBy !== current.prescribedBy &&
+      !allHours().some((h) => h.doctor === next.prescribedBy && (!exam || h.branch === exam.branch))
+    )
+      fields.prescribedById = 'Choose an active optometrist who works at this branch.';
+    Object.assign(fields, sphereErrors(next), axisErrors(next));
+    if (typeof expiresAt === 'string' && !/^\d{4}-\d{2}-\d{2}$/.test(expiresAt))
+      fields.expiresAt = 'Use a date like 2027-11-25.';
+    if (Object.keys(fields).length)
+      return error(422, 'validation_failed', 'Please check the highlighted fields.', fields);
+    const id = String(params.id);
+    const view = (v: RxValues) => rxView(id, exam?.id ?? null, '', v);
+    const changes = changesOf(
+      { ...view(current), prescribedBy: current.prescribedBy ?? null },
+      { ...view(next), prescribedBy: next.prescribedBy ?? null },
+      [...RX, 'type', 'notes', 'expiresAt', 'prescribedBy'],
+    );
+    if (exam)
+      examList = allExams().map((e) => (e.id === exam.id ? { ...e, prescription: next } : e));
+    else outsideList = outsideList.map((o) => (o.id === id ? { ...o, values: next } : o));
+    if (Object.keys(changes).length)
+      allAudit().unshift(
+        auditEntry('prescription.update', user, new Date().toISOString(), {
+          entityId: id,
+          data: changes,
+        }),
+      );
+    return HttpResponse.json(exam ? prescriptionOf({ ...exam, prescription: next }) : view(next));
   }),
 ];
 
@@ -2009,10 +2216,17 @@ const patientFileHandlers = [
     if (user.role === 'patient') return error(403, 'forbidden', 'Clinic staff only.');
     const p = patients.find((x) => x.id === params.id);
     if (!p) return error(404, 'not_found', 'Patient not found.');
+    // Every read is logged (who opened whose record), as on the server.
+    allAudit().unshift(
+      auditEntry('patient.view', user, new Date().toISOString(), { entityId: p.id }),
+    );
     const mine = (v: { patientId?: string; patient: string }) =>
       v.patientId === p.id || v.patient === p.name;
     const exams = allExams().filter(mine).reverse();
-    const prescriptions = exams.filter((e) => e.status === 'final').map(prescriptionOf);
+    const prescriptions = [
+      ...exams.filter((e) => e.status === 'final').map(prescriptionOf),
+      ...outsideOf(p.id),
+    ];
     const seesMoney = user.role !== 'optometrist';
     return HttpResponse.json({
       patient: {
@@ -2618,6 +2832,7 @@ export function resetMockData() {
   forgetMockData();
   auditList = hoursList = savedDayList = undefined;
   examList = recallList = null;
+  outsideList = [];
   visits = [...agenda];
   changeList = [];
   clinicSettings = DEFAULT_SETTINGS;

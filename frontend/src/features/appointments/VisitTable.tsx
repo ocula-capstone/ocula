@@ -58,6 +58,8 @@ export function VisitTable({
   const [showDone, setShowDone] = useState(false);
   const [cancelling, setCancelling] = useState<Appointment | null>(null);
   const [noShowing, setNoShowing] = useState<Appointment | null>(null);
+  const [undoing, setUndoing] = useState<Appointment | null>(null);
+  const { undoNoShow } = useVisitActions();
   const groups = groupVisits(visits, day, today, slots.length > 0);
   const empty = visits.length === 0 && slots.length === 0;
   const when = dayWords(day, today);
@@ -166,6 +168,7 @@ export function VisitTable({
                           onRebook={onRebook}
                           onCancel={setCancelling}
                           onNoShow={setNoShowing}
+                          onUndoNoShow={setUndoing}
                         />
                       ),
                     )}
@@ -182,6 +185,19 @@ export function VisitTable({
       )}
       {cancelling && <CancelVisitDialog visit={cancelling} onClose={() => setCancelling(null)} />}
       {noShowing && <NoShowDialog visit={noShowing} onClose={() => setNoShowing(null)} />}
+      {undoing && (
+        <ConfirmDialog
+          title="Undo this no-show?"
+          description={`${undoing.patient}, ${undoing.time}. They are checked in (Waiting), so their exam can be recorded.`}
+          keepLabel="Keep no-show"
+          confirmLabel="Undo no-show"
+          onConfirm={() => {
+            undoNoShow(undoing);
+            setUndoing(null);
+          }}
+          onClose={() => setUndoing(null)}
+        />
+      )}
     </section>
   );
 }
@@ -236,14 +252,14 @@ function CancelVisitDialog({ visit, onClose }: { visit: Appointment; onClose: ()
   );
 }
 
-// "Mark as no-show?": one confirm, because a no-show cannot be taken back. Mount it only for the
-// visit being marked.
+// "Mark as no-show?": one confirm, because only the admin can take a no-show back. Mount it only for
+// the visit being marked.
 function NoShowDialog({ visit, onClose }: { visit: Appointment; onClose: () => void }) {
   const { noShow } = useVisitActions();
   return (
     <ConfirmDialog
       title="Mark as no-show?"
-      description={`${visit.patient}, ${visit.time}. This cannot be undone.`}
+      description={`${visit.patient}, ${visit.time}. Only the admin can undo it.`}
       keepLabel="Keep visit"
       confirmLabel="Mark as no-show"
       onConfirm={() => {

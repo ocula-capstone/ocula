@@ -1,6 +1,6 @@
 import { api, ApiError, NETWORK_ERROR } from '@/api/client';
 import { formatManilaTime, manilaDayKey } from '@/lib/dates';
-import type { AddPair, Exam, Prescription, Reading, Scan } from '@/types/clinic';
+import type { AddPair, Exam, ExamText, Prescription, Reading, Scan } from '@/types/clinic';
 
 // The exams and prescriptions endpoints, and the one place a server exam becomes the Scan the
 // Auto-refractor draws (and a server prescription the Prescription the patient record draws), plus
@@ -9,7 +9,7 @@ import type { AddPair, Exam, Prescription, Reading, Scan } from '@/types/clinic'
 type Eye = 'od' | 'os';
 type Numbers = Record<`${Eye}${'Sphere' | 'Cylinder' | 'Axis' | 'Add'}` | 'pd', number | null>;
 
-export interface ApiExam extends Numbers {
+export interface ApiExam extends Numbers, Record<keyof ExamText, string | null> {
   id: string;
   status: 'draft' | 'final';
   examinedAt: string;
@@ -42,7 +42,6 @@ const reading = (e: Numbers, eye: Eye): Reading => [
 
 export const toScan = (e: ApiExam): Scan => ({
   id: e.id,
-  ...(e.appointmentId && { visitId: e.appointmentId }),
   patient: e.patient.fullName,
   branch: e.branch.code,
   day: manilaDayKey(e.examinedAt),
@@ -55,6 +54,13 @@ export const toScan = (e: ApiExam): Scan => ({
   doctorId: e.optometrist.id,
   doctor: e.optometrist.fullName,
   hasPhoto: e.ocrImagePath !== null,
+  text: {
+    chiefComplaint: e.chiefComplaint ?? '',
+    odVa: e.odVa ?? '',
+    osVa: e.osVa ?? '',
+    diagnosis: e.diagnosis ?? '',
+    recommendations: e.recommendations ?? '',
+  },
 });
 
 export interface ApiPrescription extends Numbers {
@@ -88,8 +94,10 @@ const toPrescription = (p: ApiMyPrescription): Prescription => ({
 });
 
 // A prescription in a patient's history (GET /patients/:id/history), which sends the doctor whole.
-export const toHistoryPrescription = (p: ApiPrescription): Prescription =>
-  toPrescription({ ...p, prescribedBy: p.prescribedBy?.fullName ?? null });
+export const toHistoryPrescription = (p: ApiPrescription): Prescription => ({
+  ...toPrescription({ ...p, prescribedBy: p.prescribedBy?.fullName ?? null }),
+  doctorId: p.prescribedBy?.id,
+});
 
 // The signed-in patient's prescriptions, newest first; the server works out isExpired.
 export const listMyPrescriptions = () =>
@@ -198,8 +206,63 @@ export async function startExam(input: NewExam) {
 export const saveExamReadings = (examId: string, readings: Readings) =>
   api<ApiExam>(`/exams/${examId}`, { method: 'PATCH', body: toNumbers(readings) }).then(toScan);
 
-// A draft exam started by mistake, gone with its slip photo (staff and optometrists). The visit
-// keeps its status. 409 exam_final once it is final.
+// A prescription's glasses or contact lenses and its expiry (empty: none), as the window holds them.
+export interface RxTerms {
+  type: ApiPrescription['type'];
+  expiresOn: string;
+}
+
+// Everything the Edit window holds for a final exam or a prescription.
+export type CorrectionValues = Readings &
+  RxTerms &
+  ExamText & { notes: string; prescribedById: string };
+type CorrectionKind = 'exam' | 'prescription';
+
+// Each kind's body and route: a final exam's numbers and text (it stays final; prescriptions
+// already issued keep theirs), or a prescription's numbers, terms, notes and doctor (its exam is not
+// changed). An emptied text box clears it on the server.
+const CORRECTIONS = {
+  exam: {
+    path: 'exams',
+    body: (v: CorrectionValues) => ({
+      ...toNumbers(v),
+      chiefComplaint: v.chiefComplaint,
+      odVa: v.odVa,
+      osVa: v.osVa,
+      diagnosis: v.diagnosis,
+      recommendations: v.recommendations,
+    }),
+  },
+  prescription: {
+    path: 'prescriptions',
+    body: (v: CorrectionValues) => ({
+      ...toNumbers(v),
+      type: v.type,
+      expiresAt: v.expiresOn || null,
+      notes: v.notes,
+      prescribedById: v.prescribedById,
+    }),
+  },
+};
+
+// Only what changed is sent: the server logs each correction with its before and after.
+export function correctionBody(
+  kind: CorrectionKind,
+  before: CorrectionValues,
+  after: CorrectionValues,
+) {
+  const { body } = CORRECTIONS[kind];
+  const was: Record<string, unknown> = body(before);
+  return Object.fromEntries(Object.entries(body(after)).filter(([k, v]) => v !== was[k]));
+}
+
+// Corrects a final exam or a prescription (optometrists at the exam's branch, the admin). 403
+// branch_forbidden; 422 under the box.
+export const saveCorrection = (kind: CorrectionKind, id: string, body: object) =>
+  api<unknown>(`/${CORRECTIONS[kind].path}/${id}`, { method: 'PATCH', body });
+
+// A draft exam started by mistake, gone with its slip photo (staff and optometrists). Its visit goes
+// back to Waiting, so a new exam can be started. 409 exam_final once it is final.
 export const deleteDraftExam = (examId: string) =>
   api<void>(`/exams/${examId}`, { method: 'DELETE' });
 
@@ -213,12 +276,9 @@ export const saveFinalPrescription = (examId: string, readings: Readings, prescr
 
 // A prescription the patient brought from another clinic (no exam here). 422 for a number out of
 // range or an expiry already past.
-export const addOutsidePrescription = (input: {
-  patientId: string;
-  type: ApiPrescription['type'];
-  expiresOn: string;
-  readings: Readings;
-}) =>
+export const addOutsidePrescription = (
+  input: RxTerms & { patientId: string; readings: Readings },
+) =>
   api<unknown>('/prescriptions', {
     method: 'POST',
     body: {

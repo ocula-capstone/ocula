@@ -1,4 +1,4 @@
-import type { Role } from '@/types/auth';
+import type { AuthUser, Role } from '@/types/auth';
 import type { LastVisitWithin, PatientSort, PatientStatus } from '@/api/patients';
 import type { PatientSummary } from '@/types/clinic';
 import { formatMonthYear, formatShortDate, formatVisitDate } from '@/lib/dates';
@@ -96,6 +96,12 @@ export const worksFrontDesk = (role: Role | undefined) => role === 'staff';
 
 // Exams are finished by the doctor.
 export const examinesPatients = (role: Role | undefined) => role === 'optometrist';
+
+// A final exam or a prescription is corrected by the admin, or by a doctor at its exam's branch (an
+// outside prescription by any doctor), as the server checks.
+export const correctsRecord = (user: AuthUser | null, branch?: string) =>
+  user?.role === 'admin' ||
+  (user?.role === 'optometrist' && (!branch || user.branches.some((b) => b.code === branch)));
 
 interface Choice<K extends string = string> {
   value: K;

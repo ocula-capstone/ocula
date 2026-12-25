@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { delay, http, HttpResponse } from 'msw';
 import { Route, Routes } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { configureClient } from '@/api/client';
 import { UndoToastHost } from '@/app/AppShell';
 import { AppointmentsPage } from '@/features/appointments/AppointmentsPage';
 import { startFakeServer } from '@/test/fakeServer';
@@ -88,7 +89,8 @@ const server = startFakeServer();
 
 // The page, the message the shell would show, and a stand-in for the patients screen so a jump
 // there can be seen. Resolves once the server's visits are on screen.
-async function renderPage() {
+async function renderPage(role: 'staff' | 'admin' = 'staff') {
+  configureClient({ getAccessToken: () => `access-u-${role}`, refresh: async () => null });
   const view = renderWithProviders(
     <>
       <Routes>
@@ -99,7 +101,7 @@ async function renderPage() {
     </>,
     {
       user: fakeUser({
-        role: 'staff',
+        role,
         branches: [{ id: 'b-pasay', code: 'PASAY', name: 'MRB Optical Clinic Pasay' }],
       }),
       route: '/staff/appointments',
@@ -186,13 +188,38 @@ describe('Appointments (staff)', () => {
     await userEvent.click(await screen.findByRole('menuitem', { name: 'Mark as no-show' }));
     const dialog = await screen.findByRole('dialog');
     expect(
-      within(dialog).getByText('This cannot be undone.', { exact: false }),
+      within(dialog).getByText('Only the admin can undo it.', { exact: false }),
     ).toBeInTheDocument();
     await userEvent.click(within(dialog).getByRole('button', { name: 'Mark as no-show' }));
     expect(screen.queryByRole('dialog')).toBeNull();
     await waitFor(() =>
       expect(within(row('Noshow Patient')).getByText('No-show')).toBeInTheDocument(),
     );
+  });
+
+  it('the admin undoes a no-show after asking, and the visit is Waiting', async () => {
+    await renderPage('admin');
+    await click('More actions for Menu Missed');
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Undo no-show' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Undo this no-show?' });
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Undo no-show' }));
+    await waitFor(() =>
+      expect(within(row('Menu Missed')).getByText('Waiting')).toBeInTheDocument(),
+    );
+    expect(await screen.findByText('Menu Missed is Waiting again')).toBeInTheDocument();
+  });
+
+  it('the fake server undoes only a no-show, and only for the admin', async () => {
+    const undo = (id: string, user: string) =>
+      fetch(`http://localhost/api/appointments/${id}/undo-no-show`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer access-${user}` },
+      });
+    expect((await undo('b6', 'u-staff')).status).toBe(403);
+    const booked = await undo('a1', 'u-admin');
+    expect(booked.status).toBe(409);
+    expect((await booked.json()).error.code).toBe('invalid_status');
+    expect(await (await undo('b6', 'u-admin')).json()).toMatchObject({ status: 'checked_in' });
   });
 
   it('backing out of the no-show question leaves the visit Booked', async () => {

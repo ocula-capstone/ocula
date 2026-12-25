@@ -5,7 +5,7 @@ import { Loading } from '@/components/Panel';
 import { FormField, FormSelect } from '@/components/FormField';
 import { Modal, ModalFooter } from '@/components/Modal';
 import { OptionMenu } from '@/components/OptionMenu';
-import { PHOTO_TYPES, type Readings } from '@/api/exams';
+import { PHOTO_TYPES, type Readings, type RxTerms } from '@/api/exams';
 import {
   examError,
   useAddOutsidePrescription,
@@ -20,11 +20,12 @@ import {
 import { ReadingFields } from '@/features/exams/ReadingFields';
 import { photoProblem, toSaved } from '@/features/exams/rules';
 import { useBranch } from '@/features/branches/branchContext';
+import { formatWeekday, manilaToday } from '@/lib/dates';
 import { cn } from '@/lib/utils';
 import type { Appointment, Scan } from '@/types/clinic';
 
 // The reading forms: starting an exam and taking its readings, its final prescription, and a
-// prescription brought from another clinic.
+// prescription brought from another clinic. The Edit window (CorrectionModal) shares their parts.
 
 export type Doctor = { id: string; name: string };
 const EMPTY: Readings = { od: ['', '', ''], os: ['', '', ''], add: ['', ''], pd: '' };
@@ -33,7 +34,7 @@ const typed = ({ od, os, add, pd }: Readings) =>
   [...od, ...os, ...add, pd].some((x) => x.trim() !== '');
 
 // "Prescribed by" or "Doctor": who is responsible, from the doctors seen today.
-function DoctorMenu({
+export function DoctorMenu({
   label,
   doctors,
   value,
@@ -60,7 +61,7 @@ function DoctorMenu({
 }
 
 // The buttons under a form, and the server's reason when it refused.
-function FormFooter({
+export function FormFooter({
   error,
   label,
   disabled,
@@ -132,6 +133,10 @@ export function StartExamModal({
   const [started, setStarted] = useState<Scan | null>(null);
   const start = useStartExam();
   const visit = waiting.find((v) => v.id === visitId);
+  // An earlier day's visit (a no-show undone) says its day.
+  const today = manilaToday();
+  const label = (v: Appointment) =>
+    [v.patient, v.day !== today && formatWeekday(v.day), v.time].filter(Boolean).join(', ');
   if (started) return <ExamReadingsModal scan={started} onClose={onClose} />;
   return (
     <Modal
@@ -147,12 +152,12 @@ export function StartExamModal({
             label="Checked-in patient"
             summary={
               visit
-                ? `${visit.patient}, ${visit.time}`
+                ? label(visit)
                 : waiting.length === 0
                   ? 'No one is checked in'
                   : 'Choose a patient'
             }
-            options={waiting.map((v) => ({ value: v.id, label: `${v.patient}, ${v.time}` }))}
+            options={waiting.map((v) => ({ value: v.id, label: label(v) }))}
             selected={[visitId]}
             onChange={([id]) => {
               setVisitId(id);
@@ -350,6 +355,39 @@ export function FinalPrescriptionModal({
   );
 }
 
+// A prescription's glasses or contact lenses, and its expiry.
+export function RxTermsFields({
+  value,
+  error,
+  onChange,
+}: {
+  value: RxTerms;
+  error?: string;
+  onChange: (terms: RxTerms) => void;
+}) {
+  return (
+    <div className="grid gap-4 sm:grid-cols-2">
+      <FormSelect
+        label="For"
+        name="rx-type"
+        value={value.type}
+        onChange={(e) => onChange({ ...value, type: e.target.value as RxTerms['type'] })}
+      >
+        <option value="spectacles">Glasses</option>
+        <option value="contact_lens">Contact lenses</option>
+      </FormSelect>
+      <FormField
+        label="Expires (optional)"
+        name="rx-expires"
+        type="date"
+        value={value.expiresOn}
+        error={error}
+        onChange={(e) => onChange({ ...value, expiresOn: e.target.value })}
+      />
+    </div>
+  );
+}
+
 // A prescription the patient brought from another clinic, typed from the paper: the numbers,
 // glasses or contact lenses, and its expiry when written on it. Mount it only while open.
 export function OutsidePrescriptionModal({
@@ -362,33 +400,14 @@ export function OutsidePrescriptionModal({
   onClose: () => void;
 }) {
   const [readings, setReadings] = useState<Readings>(EMPTY);
-  const [type, setType] = useState<'spectacles' | 'contact_lens'>('spectacles');
-  const [expiresOn, setExpiresOn] = useState('');
+  const [terms, setTerms] = useState<RxTerms>({ type: 'spectacles', expiresOn: '' });
   const { error, boxes, refused } = useRefusal();
   const add = useAddOutsidePrescription();
   return (
     <Modal onClose={onClose} title="Add outside prescription" description={patient}>
       <div className="flex flex-col gap-5">
         <ReadingFields value={readings} errors={boxes} onChange={setReadings} />
-        <div className="grid gap-4 sm:grid-cols-2">
-          <FormSelect
-            label="For"
-            name="outside-kind"
-            value={type}
-            onChange={(e) => setType(e.target.value as typeof type)}
-          >
-            <option value="spectacles">Glasses</option>
-            <option value="contact_lens">Contact lenses</option>
-          </FormSelect>
-          <FormField
-            label="Expires (optional)"
-            name="outside-expires"
-            type="date"
-            value={expiresOn}
-            error={boxes.expiresAt}
-            onChange={(e) => setExpiresOn(e.target.value)}
-          />
-        </div>
+        <RxTermsFields value={terms} error={boxes.expiresAt} onChange={setTerms} />
       </div>
       <FormFooter
         error={error}
@@ -397,12 +416,7 @@ export function OutsidePrescriptionModal({
         onCancel={onClose}
         onSave={() =>
           add.mutate(
-            {
-              patientId,
-              type,
-              expiresOn,
-              readings: toSaved(readings),
-            },
+            { patientId, ...terms, readings: toSaved(readings) },
             { onSuccess: onClose, onError: refused },
           )
         }

@@ -59,7 +59,7 @@ it moves to `components/` or `lib/` when a second area needs it.
 | An area's rules and wording | `features/<area>/rules.ts` (`audit`, `dashboard`, `recalls` still call it `format.ts`) |
 | An area's data (queries and changes) | `appointments/useAppointments.ts`, `orders/useOrders.ts`, `patients/usePatientList.ts`, `reports/useRevenueReport.ts`, `schedules/useDoctorHours.ts`, `exams/useExams.ts`, `inventory/useInventory.ts`, `users/useUsers.ts`, `companies/useCompanies.ts`, `recalls/useRecalls.ts`, `notifications/useNotifications.ts`, `branches/useDoctorsIn.ts` |
 | A screen | `features/<area>/XPage.tsx` (dashboards: `features/dashboard/<Role>Dashboard.tsx`) |
-| A window | `features/<area>/XDialogs.tsx` or `XModal.tsx` (`InventoryDialogs`, `UserDialogs`, `CompanyDialogs`, `PatientDialogs`, `ExamModals`, `BookingModal`, `BillModal`, `NewOrderModal`, `WalkInModal`) |
+| A window | `features/<area>/XDialogs.tsx` or `XModal.tsx` (`InventoryDialogs`, `UserDialogs`, `CompanyDialogs`, `PatientDialogs`, `ExamModals`, `CorrectionModal` (Edit on a final exam or prescription), `BookingModal`, `BillModal`, `NewOrderModal`, `WalkInModal`) |
 | Who may open a page, the booking link redirect | `features/auth/RequireRole.tsx`, used by `app/router.tsx` |
 | Shared UI (cards and their empty, error and loading states, filters and search, modals, tables) | `components/` (`Panel`, `Filters`, `Modal`, `DataTable`, ...) |
 | What the fake server answers | `mocks/handlers.ts` (accounts and branches in `mocks/users.ts`, demo rows in `mocks/demo.ts`) |

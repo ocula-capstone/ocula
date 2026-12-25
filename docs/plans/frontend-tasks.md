@@ -153,6 +153,17 @@ doctors may list saved days; #41) and the public `GET /catalog/optometrists` (th
 - [x] **24. My records on real data** (patients): final exams and prescriptions (`/me/exams`,
       `/me/prescriptions`), expired prescriptions marked. Done 21 Dec: the record's Prescriptions
       card (Expired badge from the server's `isExpired`), then each exam with its diagnosis.
+- [x] **Backend PR #131 screens** (done 24 Dec): Edit on final exams and prescriptions for doctors
+      and the admin (patient record; finished exam cards for doctors), sending only what changed to
+      `PATCH /exams/:id` and `PATCH /prescriptions/:id`; Delete draft on every draft (the visit goes
+      back to Waiting); Undo no-show for the admin in a no-show visit's menu; "Viewed a patient
+      record" (`patient.view`) in the Audit log with its own filter. Review fixes (24 Dec): the
+      window also corrects an exam's VA, complaint, diagnosis and advice and a prescription's notes
+      and doctor; Save stays off until something changed; no Edit outside the doctor's branches;
+      Start exam lists earlier days' checked-in visits; the audit log shows each correction's
+      before → after. Backend asks: dedupe `patient.view` (every history read is logged, e.g. a new
+      order from Billing reads it too); put the patient id on `exam.update` / `prescription.update`
+      entries so they can link to the record.
 
 ## 5. CRM: keeping patients coming back
 

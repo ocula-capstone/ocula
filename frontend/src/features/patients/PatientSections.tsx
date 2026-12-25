@@ -16,15 +16,18 @@ import type { Appointment, PatientProfile, Scan } from '@/types/clinic';
 // The sections of the patient record, each from GET /patients/:id/history. They only show; an
 // action appears when the page passes its handler (the page decides who may do what).
 
-// Drafts and final exams. `onFinish` (doctors) puts Finish exam on each draft.
+// Drafts and final exams. `onFinish` (doctors) puts Finish exam on each draft; `editFor` gives a
+// final exam its Edit, when the person may correct it.
 export function Exams({
   profile,
   today,
   onFinish,
+  editFor,
 }: {
   profile: PatientProfile;
   today: string;
   onFinish?: (exam: Scan) => void;
+  editFor?: (exam: Scan) => (() => void) | undefined;
 }) {
   const exams = profile.exams;
   return (
@@ -33,24 +36,42 @@ export function Exams({
         <PanelEmpty>No exams yet.</PanelEmpty>
       ) : (
         <ul>
-          {exams.map((e) => (
-            <RecordItem
-              key={e.id}
-              title={e.day ? `${formatVisitDate(e.day, today)}, ${e.time}` : e.time}
-              detail={[e.doctor, codePlace(e.branch)].filter(Boolean).join(' · ')}
-              badges={<StatusBadge tone={statusTone(e.status)}>{e.status}</StatusBadge>}
-              action={
-                onFinish &&
-                e.status === 'Needs review' && (
-                  <button type="button" onClick={() => onFinish(e)} className={rowActionSolid}>
-                    Finish exam
-                  </button>
-                )
-              }
-            >
-              <Readings od={e.od} os={e.os} add={e.add} pd={e.pd} />
-            </RecordItem>
-          ))}
+          {exams.map((e) => {
+            const title = e.day ? `${formatVisitDate(e.day, today)}, ${e.time}` : e.time;
+            const edit = e.status === 'Exam done' ? editFor?.(e) : undefined;
+            return (
+              <RecordItem
+                key={e.id}
+                title={title}
+                detail={[e.doctor, codePlace(e.branch)].filter(Boolean).join(' · ')}
+                badges={<StatusBadge tone={statusTone(e.status)}>{e.status}</StatusBadge>}
+                action={
+                  e.status === 'Needs review'
+                    ? onFinish && (
+                        <button
+                          type="button"
+                          onClick={() => onFinish(e)}
+                          className={rowActionSolid}
+                        >
+                          Finish exam
+                        </button>
+                      )
+                    : edit && (
+                        <button
+                          type="button"
+                          aria-label={`Edit exam of ${title}`}
+                          onClick={edit}
+                          className={rowAction}
+                        >
+                          Edit
+                        </button>
+                      )
+                }
+              >
+                <Readings od={e.od} os={e.os} add={e.add} pd={e.pd} />
+              </RecordItem>
+            );
+          })}
         </ul>
       )}
     </Panel>

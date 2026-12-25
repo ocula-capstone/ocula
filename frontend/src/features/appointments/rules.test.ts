@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   canMarkNoShow,
+  canUndoNoShow,
   countNoShows,
   doctorsVisits,
   groupVisits,
@@ -237,6 +238,14 @@ describe('canMarkNoShow', () => {
   it('is always offered for an earlier day, never for a later one', () => {
     expect(canMarkNoShow(v('d', '9:00 PM', 'Booked', { day: '2026-11-25' }), now)).toBe(true);
     expect(canMarkNoShow(v('e', '9:00 AM', 'Booked', { day: '2026-11-27' }), now)).toBe(false);
+  });
+});
+
+describe('canUndoNoShow', () => {
+  it('is offered to the admin on a no-show only', () => {
+    expect(canUndoNoShow(v('a', '9:00 AM', 'No-show'), 'admin')).toBe(true);
+    expect(canUndoNoShow(v('b', '9:00 AM', 'No-show'), 'staff')).toBe(false);
+    expect(canUndoNoShow(v('c', '9:00 AM', 'Booked'), 'admin')).toBe(false);
   });
 });
 

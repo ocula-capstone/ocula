@@ -11,13 +11,20 @@ import {
   listMyExams,
   listMyPrescriptions,
   readSlip,
+  saveCorrection,
   saveFinalPrescription,
   slipPhotoUrl,
   type Readings,
 } from '@/api/exams';
 import { ApiError, errorMessage, fieldErrors } from '@/api/client';
 import { branchQuery, useBranch } from '@/features/branches/branchContext';
-import { fillFromSlip, readingsOf, slipMarks, slipNote } from '@/features/exams/rules';
+import {
+  fillFromSlip,
+  readingsOf,
+  slipMarks,
+  slipNote,
+  type Correction,
+} from '@/features/exams/rules';
 import { manilaToday, weekOf } from '@/lib/dates';
 import { loadOf, mergeLoads, useRefresh } from '@/lib/useRefresh';
 import { showError, showUndo } from '@/lib/undoToast';
@@ -199,7 +206,20 @@ export function useAddOutsidePrescription() {
   });
 }
 
-// Deletes a draft exam started by mistake; the exams list drops it.
+const CORRECTED = { exam: 'Exam corrected', prescription: 'Prescription corrected' };
+
+// Sends a correction's changed fields (correctionBody).
+export function useCorrection() {
+  const refresh = useRefresh('correction');
+  return useMutation({
+    mutationFn: ({ correction, body }: { correction: Correction; body: object }) =>
+      saveCorrection(correction.kind, correction.record.id, body),
+    onSuccess: (_, { correction }) => showUndo(CORRECTED[correction.kind]),
+    onSettled: refresh,
+  });
+}
+
+// Deletes a draft exam started by mistake; the exams list drops it and its visit is Waiting again.
 export function useDeleteDraft() {
   const refresh = useRefresh('exam');
   return useMutation({
