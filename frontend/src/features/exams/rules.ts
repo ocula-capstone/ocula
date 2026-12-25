@@ -33,39 +33,25 @@ export function formatPower(s: string, max: number): string {
   return signed(!t.includes('.') && Math.abs(n) > max ? n / 100 : n);
 }
 
-// One eye in the minus-cylinder form the server stores. A plus cylinder is the same lens written
-// the other way: sphere + cylinder, the cylinder's sign flipped, the axis turned 90°. "090" becomes
-// 90.
-function minusCylinder([sph, cyl, axis]: Reading): Reading {
-  const s = power(sph);
-  const c = power(cyl);
-  const a = /^\d+$/.test(axis.trim()) ? Number(axis.trim()) : null;
+// One eye as typed, with Plano and DS written as numbers and "090" as 90.
+function savedEye([sph, cyl, axis]: Reading): Reading {
   const text = (v: number | null | string) =>
     v === null ? '' : typeof v === 'number' ? signed(v) : v;
-  if (typeof c === 'number' && c > 0 && typeof s !== 'string' && a !== null) {
-    return [signed((s ?? 0) + c), signed(-c), String(a > 90 ? a - 90 : a + 90)];
-  }
-  return [text(s), text(c), a === null ? axis.trim() : String(a)];
+  const a = axis.trim();
+  return [text(power(sph)), text(power(cyl)), /^\d+$/.test(a) ? String(Number(a)) : a];
 }
 
-// Everything typed, ready to send: both eyes in minus-cylinder form, Plano and DS written as
-// numbers.
+// Everything typed, ready to send: each eye's cylinder as typed (plus or minus), Plano and DS
+// written as numbers.
 export const toSaved = (r: Readings): Readings => ({
   ...r,
-  od: minusCylinder(r.od),
-  os: minusCylinder(r.os),
+  od: savedEye(r.od),
+  os: savedEye(r.os),
   add: [r.add[0], r.add[1]].map((x) => {
     const v = power(x);
     return typeof v === 'number' ? signed(v) : (v ?? '');
   }) as Readings['add'],
 });
-
-// A plus cylinder was typed, so the form can say it will be saved in minus form.
-export const hasPlusCylinder = (r: Readings) =>
-  [r.od[1], r.os[1]].some((c) => {
-    const v = power(c);
-    return typeof v === 'number' && v > 0;
-  });
 
 // Why a slip photo cannot be saved (the server takes JPEG, PNG or WebP up to 10 MB), or null.
 export const photoProblem = (file: File): string | null =>

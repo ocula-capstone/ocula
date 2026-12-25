@@ -1,5 +1,5 @@
 import type { Readings } from '@/api/exams';
-import { formatPower, hasPlusCylinder, MAX_POWER } from '@/features/exams/rules';
+import { formatPower, MAX_POWER } from '@/features/exams/rules';
 import { cn } from '@/lib/utils';
 import type { AddPair, Reading } from '@/types/clinic';
 
@@ -138,11 +138,6 @@ export function ReadingFields({
           onChange={(pd) => onChange({ ...value, pd })}
         />
       </div>
-      {hasPlusCylinder(value) && (
-        <p className="text-[13px] text-subtle">
-          Plus cylinder is saved in minus form: the same lens, written the other way.
-        </p>
-      )}
     </>
   );
 }

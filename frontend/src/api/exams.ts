@@ -130,7 +130,7 @@ const toMyExam = (e: ApiMyExam): Exam => ({
 export const listMyExams = () => api<ApiMyExam[]>('/me/exams').then((rows) => rows.map(toMyExam));
 
 // A typed box back to the number the server wants; an empty box is "not measured". The server
-// checks the ranges and steps (sphere ±30 in 0.25 steps, cylinder −10 to 0, axis 1–180 with a
+// checks the ranges and steps (sphere ±30 in 0.25 steps, cylinder ±10, axis 1–180 with a
 // cylinder, add +0.75 to +4.00, PD 50 to 75 mm). Text that is not a number ("1.25x") goes as typed,
 // so the server refuses it under its box instead of it being saved as not measured.
 const num = (s: string): number | string | null => {
